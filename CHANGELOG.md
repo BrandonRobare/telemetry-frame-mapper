@@ -2,8 +2,60 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## Unreleased — v3.2.0 candidate
 
-## [3.0.0] — Unreleased
+Read the [upgrade steps](release-notes/v3.2.0.md#upgrading) before migrating from v3.0.0.
+
+### Upgrade actions
+
+- Supply checkpoint easting and northing in the reconstruction's UTM zone. Checkpoints,
+  target-area splat crops and Cesium ion uploads require a geo-transform (HTTP 422 if absent).
+  Comparisons require georeferencing on both sides. Local-only share bundles omit `tileset.json` ([#1000](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1000)).
+- Docker now runs as UID/GID 1000. Check write access to the app's data, imports, processed,
+  exports and logs mounts. Source users of the optional splat tool must run
+  `npm ci --prefix tools/splat-transform` to install the pinned CLI before use ([#998](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/998)).
+- Geotagging uses ffmpeg's original numbering. Pass `--start-number 0` for zero-based frames
+  and `--frame-rate` for trimmed sets so gaps preserve elapsed time ([#987](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/987)).
+
+### Changed and fixed
+
+- The macOS/Linux and Windows source launchers point the web app at the running API ([#985](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/985)).
+- Upload cleanup and cancellation protect imports in progress and files already imported
+  ([#988](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/988)). Images that cannot be scored are marked `unscored` and unusable. Find them with
+  the Review filter ([#990](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/990)).
+- GPS Sync accepts CSVs with a byte-order mark, skips missing and (0, 0) GPS fixes and
+  recomputes footprints for moved frames. Supply **Flight start (UTC)** for relative logs ([#991](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/991)).
+- Survey lanes follow the drawn polygon. Overlap and mission buffer fractions must be
+  below 1.0 ([#992](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/992)). New plans route transits around concavities
+  and holes, flag crossings between disconnected areas and include the route in battery
+  estimates ([#1005](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1005)).
+- Reconstruction handles duplicate filenames and keeps queue status in sync. Remote
+  workers must provide the shared splat before reporting completion ([#999](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/999)). Splat Viewer disables Profile and Volume until surface
+  heights are available ([#1001](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1001), [follow-up #1009](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1009)).
+- Survey reports show zero frames for empty sessions. Checkpoint validation distinguishes
+  missing, unreadable and empty surfaces
+  ([#989](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/989)). Survey reports support GET, WebODM ZIP downloads work, and the UI prevents
+  duplicate share submissions and lets you list and revoke links ([#997](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/997)).
+- The optional splat cleanup and compression endpoints use the locked CLI, verify output
+  before replacing previous files and support SPZ, SOG and compressed PLY exports
+  ([#1003](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1003)).
+- ODM georeferencing CSV exports escape formula-like cells ([#986](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/986)). Shared artifact paths
+  are relative to the bundle. New share keys have restrictive permissions, DJI keys stay
+  out of command arguments, Cesium upload URLs are checked and session errors expose
+  less internal detail ([#998](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/998)).
+- Migration 0005 handles databases from before projects existed ([#993](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/993)). Failed deletes
+  preserve artifact files. A comparison reference blocks deletion with HTTP 409. Remove
+  an unwanted comparison explicitly with `DELETE /comparisons/{id}` ([#994](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/994)).
+
+### Maintenance
+
+- Added an audit and remediation plan ([#984](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/984)), expanded dependency checks and adjusted
+  update scheduling ([#1016](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1016), [#1017](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1017)). Updated dependencies and CI actions ([#1002](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1002), [#1039](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1039),
+  [#1028](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1028), [#1040](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1040), [#1069](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1069)).
+- Classified Python tests by level and area and split the frontend test projects with
+  additional feature coverage ([#1018](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1018), [#1019](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1019)).
+
+## [3.0.0] — 2026-09-27
 
 Cross-platform acceleration release. Full details in `release-notes/v3.0.0.md`; highlights:
 
