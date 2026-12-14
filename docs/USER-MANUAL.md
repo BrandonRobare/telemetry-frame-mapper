@@ -134,7 +134,8 @@ ingest, analysis, planning, reconstruction, and export.
     to disable that filter. Set `sh_bands` to the highest spherical harmonic degree to keep
     (0–3, default 0 for DC only), or `null` to keep all. Morton ordering runs by
     default (`morton` set to `true`). Optional `decimate` is the fraction to keep
-    after filtering and ordering, greater than 0 and at most 1. For example,
+    after filtering and ordering, greater than 0 and at most 1. Decimation runs on the CPU.
+    For example,
     `{"sh_bands": 1, "decimate": 0.5}` keeps half the filtered Gaussians.
   - `POST /reconstruction/{id}/splat-transform-compress` accepts `format` values
     `spz` (default), `sog` and `compressed.ply`. SOG uses the CPU. Its optional

@@ -111,7 +111,8 @@ def test_cleanup_actions_match_pinned_cli_usage(source, monkeypatch):
         assert argv[:4] == [
             "/usr/bin/npx", "--no-install", "--offline", f"@playcanvas/splat-transform@{version}",
         ]
-        assert argv[4:-1] == [str(source), *actions]
+        flags = ["-g", "cpu"] if ratio is not None else []
+        assert argv[4:-1] == [*flags, str(source), *actions]
         staged = Path(argv[-1])
         assert staged.is_absolute() and staged != dst and staged.suffix == ".ply"
         staged.write_bytes(source.read_bytes())

@@ -213,7 +213,9 @@ def cleanup_splat(
     """Filter invalid rows, optionally limit opacity/SH, reorder and simplify."""
     if dst.suffix != ".ply" or dst.name.endswith(".compressed.ply"):
         raise RuntimeError("Cleanup requires a standard .ply output.")
-    args = [str(src.absolute()), "-N"]
+    # Automatic WebGPU selection fails on machines without a Vulkan or Metal adapter.
+    flags = ["-g", "cpu"] if decimate is not None else []
+    args = [*flags, str(src.absolute()), "-N"]
     # The CLI converts linear opacity to a logit for comparison with the PLY.
     if opacity_floor is not None and opacity_floor != 0:
         if not 0 < opacity_floor < 1:
