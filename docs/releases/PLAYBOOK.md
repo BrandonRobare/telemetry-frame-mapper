@@ -1,30 +1,20 @@
-# Agent playbook for a release task
+# Release checklist
 
 [Release index](README.md) · [Development setup](../../CONTRIBUTING.md) · [Test strategy](../audit/TEST-STRATEGY.md) · [Release workflow](../../.github/workflows/release.yml)
 
-## Give one worker this assignment
+## Scope and prerequisites
 
-Replace the three bracketed values. Send the guide and this playbook together. For a large issue such as #975 include the named subsection in the task.
+Each [milestone guide](README.md) lists its open issues, dependencies, tests and release criteria.
+For a large issue such as #975, name the specific subsection in the pull request. Record the base
+commit and check for an existing implementation before starting a new branch.
 
-```text
-Work on BrandonRobare/telemetry-frame-mapper at [base SHA or existing PR branch].
-Read docs/releases/PLAYBOOK.md and docs/releases/[version].md.
-Implement only [issue number and named task]. Read its discussion, dependencies
-and any existing PR before changing files. Confirm the observed baseline.
-Reproduce the failure or write a failing contract test, make the smallest
-coherent change and run the targeted checks. Preserve current DJI behavior.
-Report the changed files, results, remaining risks and the next dependent task.
-Leave unavailable checks explicitly open. Do not merge, tag, publish, provision
-hardware, upload data or start a long reconstruction under this assignment.
-```
+Confirm the current behavior with a failing test or a reproducible example. For a change that
+crosses services, agree on the API or file format first. Coordinate edits to shared lockfiles,
+Alembic revisions, generated type snapshots and CI workflows.
 
-When sharing a task before these guides land on main, provide a link to the reviewed documentation revision. Work against the current implementation branch. Do not copy the roadmap into each implementation PR.
-
-## Before editing
-
-1. Read the repository instructions and inspect the tree. Preserve any existing changes. Use a separate branch or the active draft assigned to the task. Check issue state, linked PRs and dependencies on GitHub. A merged change may have moved the file or solved part of the task.
-2. Identify the observable user outcome, one negative case, the touched files and the test that protects an unaffected workflow. Agree on shared interfaces first. Assign one owner per Alembic revision, generated type snapshot, workflow or lockfile change.
-3. Use disposable data. Never commit media, plate or face imagery, telemetry, private routes, local paths, signing material, weights, production databases, raw logs or generated scenes. Use synthetic fixtures and mocked external executables in ordinary CI.
+Use synthetic fixtures in CI. Keep original recordings, location data, identifying images, local
+paths, secrets, weights and generated scenes out of source control and public logs. Hardware
+tests and full reconstructions require separate scheduling.
 
 Set `ISSUE` to the numeric GitHub issue before running the inspection block.
 
@@ -45,15 +35,15 @@ npm ci --prefix frontend
 
 Recheck current manifests if the npm workspace or dependency groups changed. Never sync a shared accelerator environment in a way that removes its optional packages.
 
-## Definition of done for a task
+## Pull request checks
 
 - [ ] Add a focused test or a repeatable manual verification for documentation and hardware tasks. Confirm the initial failure is the expected one. Implement the task and demonstrate the correct result, the failure path and an unaffected workflow.
 - [ ] Use service-layer logic, thin routers, confined paths, bounded argument-list subprocesses and lazy optional imports. For new Python tests, check `tests/classification.py` and `tests/test_markers_contract.py`. Include negative contract checks and regenerate client types if needed.
 - [ ] For schema work add a new Alembic revision, preserve shipped IDs and compare a fresh DB with an upgraded populated copy. Validate references, indexes, startup, backup and recovery. For UI changes verify keyboard behavior, disabled states, errors, reload and narrow screens.
-- [ ] Run the guide's targeted commands from the repository root. Commands naming future tests or scripts apply after implementing them. Verify a nonzero number of relevant tests ran. Do not claim external binaries, browser rendering or hardware were exercised by mocks.
+- [ ] Run the guide's targeted commands from the repository root. Commands naming future tests or scripts apply after implementing them. Verify a nonzero number of relevant tests ran. List live browser, hardware and external tool checks separately from tests that use mocks.
 - [ ] Review the diff and create a focused commit. Follow the [PR template](../../.github/PULL_REQUEST_TEMPLATE.md). Use `Refs #N` for partial work and link existing drafts. Report a blocker with the failing command, sanitized evidence and the smallest missing prerequisite.
 
-### Return this evidence
+### Review evidence
 
 | Field | Include |
 |---|---|
@@ -61,11 +51,11 @@ Recheck current manifests if the npm workspace or dependency groups changed. Nev
 | Verification | Exact commands, environment, counts, expected vs observed behavior and skipped checks with reasons |
 | Proof | Redacted logs, synthetic screenshots, schema comparison or benchmark table as applicable |
 | Recovery | Failure injection result, rollback procedure, preserved inputs and prior artifacts |
-| Handoff | Open questions, remaining acceptance items and which worker can start next |
+| Follow-up | Open questions, outstanding acceptance criteria and related issues |
 
 ## Release owner checklist
 
-For a release candidate run the full checks on the same SHA. Use the current CI workflows for platform-specific dependencies and auditing. A single-issue worker may run a subset and report what remains.
+For a release candidate run the full checks on the same SHA. Use the current CI workflows for platform-specific dependencies and auditing. For an individual change, list the checks that still need to run on the combined candidate.
 
 ```sh
 git diff --check
