@@ -51,7 +51,7 @@ Read the [upgrade steps](release-notes/v3.2.0.md#upgrading) before migrating fro
 
 - Added an audit and remediation plan ([#984](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/984)), expanded dependency checks and adjusted
   update scheduling ([#1016](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1016), [#1017](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1017)). Updated dependencies and CI actions ([#1002](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1002), [#1039](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1039),
-  [#1028](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1028), [#1040](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1040), [#1069](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1069)).
+  [#1028](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1028), [#1040](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1040), [#1072](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1072)).
 - Classified Python tests by level and area and split the frontend test projects with
   additional feature coverage ([#1018](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1018), [#1019](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1019)).
 
