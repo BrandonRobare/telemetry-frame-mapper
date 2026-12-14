@@ -49,8 +49,15 @@ ingest, analysis, planning, reconstruction, and export.
 - **Geometry & coverage:** ground-footprint computation (Shapely/UTM from
   altitude + heading); coverage analysis against drawn target areas with gap and
   overlap detection.
-- **Mission planning:** lawnmower flight-plan generation with KML/GPX export and
-  battery-count estimates.
+- **Mission planning.** The Plan map shows the connections between survey lanes.
+  The route can follow the polygon boundary, including edges around holes. It
+  provides no additional clearance. If a connection crosses between disconnected
+  areas, review the lane numbers in the Plan warning and the corresponding KML
+  line or GPX departure point. The API lists the zero-based departure lanes in
+  `outside_transits`. Regenerate older plans and replace old exports before use.
+  Battery estimates include the horizontal route distance and use the configured
+  range. Each segment keeps its survey lanes intact, even when one lane alone
+  exceeds that range. Check the return path and reserve separately.
 - **Flight-log sync:** upload a supported telemetry CSV, preview timing deltas, then
   match positions to frames. Supported header contracts are DJI FlightRecord
   (`time(millisecond)`, `OSD.latitude`, `OSD.longitude`, optional

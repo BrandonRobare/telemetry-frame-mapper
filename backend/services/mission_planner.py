@@ -568,16 +568,12 @@ _RTH_CLEARANCE_MARGIN_M = 5.0
 
 
 def _flatten_lane_points(geo: dict) -> list[tuple[float, float]]:
-    """Return unique (lat, lon) points from a lanes GeometryCollection, in order."""
-    seen: set[tuple[float, float]] = set()
-    points: list[tuple[float, float]] = []
-    for geom in geo.get("geometries", []):
-        for coord in geom.get("coordinates", []):
-            key = (coord[1], coord[0])
-            if key not in seen:
-                seen.add(key)
-                points.append(key)
-    return points
+    """Preserve flight order including a landing point shared with a transit bend."""
+    return [
+        (coord[1], coord[0])
+        for geom in geo.get("geometries", [])
+        for coord in geom.get("coordinates", [])
+    ]
 
 
 def _planar_distance_m(a: tuple[float, float], b: tuple[float, float]) -> float:
@@ -665,7 +661,7 @@ def evaluate_rth_terrain_safety(
     farthest = max(points, key=lambda p: _planar_distance_m(home, p))
     path_points = _interpolate_path(farthest, home, _RTH_PATH_SAMPLES)
 
-    query_points = [home, *path_points, *points]
+    query_points = [home, *path_points, *dict.fromkeys(points)]
     elevations = svc.elevation_batch(query_points)
 
     home_result = elevations[0]
