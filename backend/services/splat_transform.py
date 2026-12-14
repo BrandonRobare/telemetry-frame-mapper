@@ -1,32 +1,26 @@
-"""Splat post-processing via @playcanvas/splat-transform (Node/npx subprocess).
+"""Post-process 3DGS PLYs with the locally installed, pinned splat-transform CLI.
 
-Capability-gated: detects Node.js/npx and the locked tool install at probe
-time and exposes availability via `splat_transform_available()`.  All
-operations call the CLI as a subprocess — nothing is installed at import time
-or at run time.
-
-The CLI version is pinned exactly in ``tools/splat-transform/package.json``
-and locked (with integrity hashes for the whole dependency tree) in its
-``package-lock.json``.  Install it once with
-``npm ci --prefix tools/splat-transform``; every call then runs
-``npx --no-install @playcanvas/splat-transform@<pinned>`` from that directory,
-so npx uses the locked install and never downloads from the registry.
-
-Operations:
-- cleanup: NaN/inf removal, opacity-floor filtering, SH-band stripping,
-  spatial crop, decimation, Morton reorder → cleaned standard PLY
-- compress: optional SPZ/SOG export for external sharing.
+Install once with ``npm ci --prefix tools/splat-transform``. Keep runtime calls
+offline and publish only validated results, including when retrying an export.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import shutil
 import subprocess
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
+
+import numpy as np
+
+from .ply_io import ply_property_names
 
 logger = logging.getLogger(__name__)
 
@@ -37,9 +31,6 @@ SPLAT_TRANSFORM_INSTALL_HINT = (
     "(Node.js >= 22), then restart the backend."
 )
 _EXACT_VERSION = re.compile(r"\d+\.\d+\.\d+")
-
-# probe module-level singleton — populated lazily
-_PROBE: dict[str, object] | None = None
 
 
 def _read_json(path: Path) -> dict:
@@ -66,41 +57,36 @@ def _installed_version() -> str | None:
 
 
 @lru_cache(maxsize=1)
-def _probe_node() -> dict[str, object]:
-    """Detect Node.js / npx and the locked splat-transform install.
+def _node_version(node_path: str) -> str | None:
+    try:
+        result = subprocess.run(
+            [node_path, "--version"], capture_output=True, text=True, timeout=5, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        logger.warning("Could not probe Node.js", exc_info=True)
+        return None
+    return result.stdout.strip() if result.returncode == 0 else None
 
-    Returns:
-        available: bool — node, npx and the pinned version's locked install found
-        node_path: str | None
-        npx_path: str | None
-        version: str | None — first line of node --version
-        pinned_version: str | None — exact version in tools/splat-transform/package.json
-        installed_version: str | None — version installed in its node_modules
-        reason: str | None — what is missing when unavailable
-    """
+
+def splat_transform_available() -> dict[str, object]:
+    """Cache the Node version but recheck PATH and the local install on every call."""
     node_path = shutil.which("node")
     npx_path = shutil.which("npx")
-    version = None
-    if node_path:
-        try:
-            result = subprocess.run(
-                [node_path, "--version"],
-                capture_output=True, text=True, timeout=5, check=False,
-            )
-            version = (result.stdout.strip() or result.stderr.strip()) or None
-        except Exception:
-            pass
+    version = _node_version(node_path) if node_path else None
+    major = re.match(r"v(\d+)\.", version or "")
+    executable = "splat-transform.cmd" if os.name == "nt" else "splat-transform"
+    binary = SPLAT_TRANSFORM_TOOL_DIR / "node_modules" / ".bin" / executable
     pinned = _pinned_version()
     installed = _installed_version()
     reason = None
-    if node_path is None or npx_path is None:
+    if not major or int(major[1]) < 22 or npx_path is None:
         reason = "splat-transform requires Node.js (>= 22) and npx on PATH."
     elif pinned is None:
         reason = "tools/splat-transform/package.json does not pin an exact splat-transform version."
-    elif installed != pinned:
+    elif installed != pinned or not binary.is_file() or not os.access(binary, os.X_OK):
         reason = (
             f"splat-transform {pinned} is not installed"
-            + (f" (found {installed})" if installed else "")
+            + (f" (found {installed})" if installed and installed != pinned else "")
             + f". {SPLAT_TRANSFORM_INSTALL_HINT}"
         )
     return {
@@ -114,31 +100,12 @@ def _probe_node() -> dict[str, object]:
     }
 
 
-def splat_transform_available() -> dict[str, object]:
-    """Return the cached Node probe result."""
-    global _PROBE
-    if _PROBE is None:
-        _PROBE = _probe_node()
-    return _PROBE
-
-
 def clear_splat_transform_cache() -> None:
-    global _PROBE
-    _PROBE = None
-    _probe_node.cache_clear()
+    _node_version.cache_clear()
 
 
 def _run_splat_transform(args: list[str], *, timeout: int = 300) -> subprocess.CompletedProcess:
-    """Run the pinned, locally installed splat-transform CLI and return the CompletedProcess.
-
-    Runs ``npx --no-install @playcanvas/splat-transform@<pinned> <args>`` from the
-    lockfile-installed tool directory: npx uses that install and refuses to download.
-    File arguments must therefore be absolute.
-
-    Raises RuntimeError if Node/npx or the locked install are not available, if the
-    subprocess exits non-zero, or if it times out.  Callers may assume a returned
-    CompletedProcess means the output file was written.
-    """
+    """Use absolute paths. The working directory selects the locked local package."""
     probe = splat_transform_available()
     if not probe["available"]:
         raise RuntimeError(
@@ -152,7 +119,7 @@ def _run_splat_transform(args: list[str], *, timeout: int = 300) -> subprocess.C
             "tools/splat-transform/package.json does not pin an exact splat-transform version."
         )
     npx = str(probe["npx_path"])
-    cmd = [npx, "--no-install", f"{SPLAT_TRANSFORM_PACKAGE}@{pinned}", *args]
+    cmd = [npx, "--no-install", "--offline", f"{SPLAT_TRANSFORM_PACKAGE}@{pinned}", *args]
     logger.debug("Running: %s", " ".join(cmd))
     try:
         result = subprocess.run(
@@ -165,12 +132,73 @@ def _run_splat_transform(args: list[str], *, timeout: int = 300) -> subprocess.C
         )
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError(f"splat-transform timed out after {timeout}s") from exc
+    except OSError as exc:
+        raise RuntimeError(
+            f"Cannot launch splat-transform. {SPLAT_TRANSFORM_INSTALL_HINT}"
+        ) from exc
     if result.returncode != 0:
         raise RuntimeError(
             (result.stderr or "").strip()[:5000]
             or f"splat-transform exited {result.returncode}"
         )
     return result
+
+
+@contextmanager
+def _staged_output(src: Path, dst: Path) -> Iterator[Path]:
+    """An unused filename on the destination filesystem preserves the format suffix."""
+    if src.suffix.lower() != ".ply" or src.resolve() == dst.resolve():
+        raise RuntimeError("splat-transform requires a PLY input and a separate output.")
+    try:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=dst.parent, prefix=".splat-") as directory:
+            staged = Path(directory).absolute() / dst.name
+            yield staged
+            staged.replace(dst)
+    except OSError as exc:
+        raise RuntimeError("Could not read or save the splat-transform output.") from exc
+
+
+def _normalize_cleanup_ply(path: Path) -> None:
+    """Restore INRIA order on the staged file, without loading the whole scene.
+
+    PlayCanvas writes rotation, scale and opacity ahead of SH, and normals
+    last. Only accept a permutation of the exact all-float layout we emit.
+    The permutation preserves both header length and vertex stride.
+    """
+    invalid = "splat-transform produced an invalid or incomplete 3DGS PLY."
+    with path.open("r+b") as stream:
+        header, marker, _ = stream.read(4096).partition(b"end_header\n")
+        lines = header.splitlines(keepends=True)
+        if not marker or len(lines) < 3 or lines[:2] != [
+            b"ply\n", b"format binary_little_endian 1.0\n",
+        ]:
+            raise RuntimeError(invalid)
+        count = re.fullmatch(rb"element vertex (\d+)\n", lines[2])
+        if not count:
+            raise RuntimeError(invalid)
+        n = int(count[1])
+        if n == 0:
+            raise RuntimeError("No Gaussians survived cleanup. Try a lower opacity floor.")
+
+        properties = lines[3:]
+        for degree in range(4):
+            expected = [f"property float {name}\n".encode() for name in ply_property_names(degree)]
+            if sorted(properties) == sorted(expected):
+                break
+        else:
+            raise RuntimeError(invalid)
+
+        row_size = len(properties) * 4
+        if path.stat().st_size != len(header) + len(marker) + n * row_size:
+            raise RuntimeError(invalid)
+        order = [properties.index(field) for field in expected]
+        stream.seek(0)
+        stream.writelines([*lines[:3], *expected, marker])
+        while data := stream.read(16384 * row_size):
+            rows = np.frombuffer(data, dtype="<f4").reshape(-1, len(properties))
+            stream.seek(-len(data), os.SEEK_CUR)
+            stream.write(rows[:, order].tobytes())
 
 
 def cleanup_splat(
@@ -182,28 +210,26 @@ def cleanup_splat(
     decimate: float | None = None,
     morton: bool = True,
 ) -> subprocess.CompletedProcess:
-    """Run splat-transform cleanup on *src*, writing cleaned PLY to *dst*.
-
-    Parameters:
-        opacity_floor: Remove gaussians below this opacity threshold (default 0.01).
-            Set to None to skip opacity filtering.
-        sh_bands: Number of SH bands to keep (0 = DC only, None = all bands).
-        decimate: Keep ratio (0.0–1.0) for random decimation.
-        morton: Apply Morton reorder (true by default).
-
-    Returns the subprocess CompletedProcess; raises RuntimeError on failure.
-    """
-    # The CLI runs from the tool directory, so pass absolute file paths.
-    args = ["cleanup", str(Path(src).absolute()), str(Path(dst).absolute())]
-    if opacity_floor is not None:
-        args += ["--opacity-floor", str(opacity_floor)]
+    """Filter invalid rows, optionally limit opacity/SH, reorder and simplify."""
+    if dst.suffix != ".ply" or dst.name.endswith(".compressed.ply"):
+        raise RuntimeError("Cleanup requires a standard .ply output.")
+    args = [str(src.absolute()), "-N"]
+    # The CLI converts linear opacity to a logit for comparison with the PLY.
+    if opacity_floor is not None and opacity_floor != 0:
+        if not 0 < opacity_floor < 1:
+            raise RuntimeError("opacity_floor must be at least 0 and less than 1.")
+        args += ["-V", f"opacity,gte,{opacity_floor}"]
     if sh_bands is not None:
-        args += ["--sh-bands", str(sh_bands)]
-    if decimate is not None:
-        args += ["--decimate", str(decimate)]
+        args += ["-H", str(sh_bands)]
     if morton:
-        args.append("--morton")
-    return _run_splat_transform(args)
+        args.append("-m")
+    if decimate is not None:
+        # Decimation writes directly to the output and must be the final action.
+        args += ["-d", f"{100 * decimate:.15g}%"]
+    with _staged_output(src, dst) as staged:
+        result = _run_splat_transform([*args, str(staged)])
+        _normalize_cleanup_ply(staged)
+    return result
 
 
 def compress_splat(
@@ -213,17 +239,26 @@ def compress_splat(
     *,
     quality: int | None = None,
 ) -> subprocess.CompletedProcess:
-    """Compress a PLY splat to SPZ or SOG format for external sharing.
-
-    Args:
-        src: Source PLY path.
-        dst: Output path (must end with .spz or .sog).
-        format: "spz" (default) or "sog".
-        quality: Compression quality 1–100 (SPZ only).
-    """
-    args = ["compress", str(Path(src).absolute()), str(Path(dst).absolute())]
-    if format and format != "spz":
-        args += ["--format", format]
+    """Export SPZ, SOG or compressed PLY. Only SOG supports SH iterations."""
+    if format not in ("spz", "sog", "compressed.ply") or not dst.name.endswith(f".{format}"):
+        raise RuntimeError("Compression requires a matching .spz, .sog or .compressed.ply output.")
+    flags = ["-g", "cpu"] if format == "sog" else []
     if quality is not None:
-        args += ["--quality", str(quality)]
-    return _run_splat_transform(args)
+        if format != "sog":
+            raise RuntimeError("quality sets SH iterations and is only supported for SOG.")
+        flags += ["-i", str(quality)]
+
+    with _staged_output(src, dst) as staged:
+        result = _run_splat_transform([*flags, str(src.absolute()), str(staged)])
+        # Ask the pinned reader to reopen the staged container before replacing a good export.
+        info = _run_splat_transform([str(staged), "--info", "json", "null"])
+        try:
+            metadata = json.loads(info.stdout)
+        except ValueError as exc:
+            raise RuntimeError("Could not verify compressed splat metadata.") from exc
+        if not isinstance(metadata, dict) or metadata.get("gaussian") is not True:
+            raise RuntimeError("Could not verify compressed splat metadata.")
+        count = metadata.get("numGaussians")
+        if not isinstance(count, int) or count < 1:
+            raise RuntimeError("The compressed file contains no Gaussians.")
+    return result
