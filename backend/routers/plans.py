@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 from sqlalchemy.orm import Session as DBSession
 
 from ..core.config import get_config
@@ -42,7 +43,12 @@ def _exports_dir() -> Path:
 
 def _plan_generation_or_422(generator, **kwargs):
     try:
-        return generator(**kwargs)
+        result = generator(**kwargs)
+        if result is not None:
+            result["batteries_estimated"] = estimate_batteries(
+                result["total_distance_m"], battery_range_m=get_config().battery_range_m
+            )
+        return result
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -73,6 +79,12 @@ class PlanOut(BaseModel):
     gpx_path: str | None
 
     model_config = {"from_attributes": True}
+
+    @computed_field
+    @property
+    def outside_transits(self) -> list[int]:
+        """Zero-based departure lanes whose transit to the next lane leaves the survey area."""
+        return json.loads(self.lanes_geojson or "{}").get("outside_transits", [])
 
 
 class PlanGenerateFromGapsIn(BaseModel):
@@ -121,8 +133,6 @@ def generate_plan(body: PlanIn, db: DBSession = Depends(get_db)):
         forward_overlap=body.forward_overlap_pct,
     )
 
-    batteries = estimate_batteries(total_distance_m=result["total_distance_m"])
-
     plan = MissionPlan(
         target_area_id=body.target_area_id,
         altitude_ft=body.altitude_ft,
@@ -130,7 +140,7 @@ def generate_plan(body: PlanIn, db: DBSession = Depends(get_db)):
         forward_overlap_pct=body.forward_overlap_pct,
         lane_count=result["lane_count"],
         total_distance_m=result["total_distance_m"],
-        batteries_estimated=batteries,
+        batteries_estimated=result["batteries_estimated"],
         lanes_geojson=result["lanes_geojson"],
         lane_spacing_ft=None,
         coverage_run_id=None,
@@ -278,8 +288,6 @@ def generate_plan_from_gaps(body: PlanGenerateFromGapsIn, db: DBSession = Depend
     if result is None:
         raise HTTPException(status_code=422, detail="Could not generate plan from gap geometry")
 
-    batteries = estimate_batteries(total_distance_m=result["total_distance_m"])
-
     plan = MissionPlan(
         target_area_id=cov_run.target_area_id,
         altitude_ft=body.altitude_ft,
@@ -287,7 +295,7 @@ def generate_plan_from_gaps(body: PlanGenerateFromGapsIn, db: DBSession = Depend
         forward_overlap_pct=body.forward_overlap_pct,
         lane_count=result["lane_count"],
         total_distance_m=result["total_distance_m"],
-        batteries_estimated=batteries,
+        batteries_estimated=result["batteries_estimated"],
         lanes_geojson=result["lanes_geojson"],
         lane_spacing_ft=None,
         coverage_run_id=cov_run.id,

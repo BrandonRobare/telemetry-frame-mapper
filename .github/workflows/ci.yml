@@ -75,6 +75,18 @@ jobs:
         if: matrix.python-version == '3.12'
         run: uv run --frozen --no-sync python tools/audit_dependencies.py
 
+      - name: Set up Node for real splat export tests
+        if: matrix.python-version == '3.12'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/splat-transform/package-lock.json
+
+      - name: Install the locked splat CLI for pytest
+        if: matrix.python-version == '3.12'
+        run: npm ci --prefix tools/splat-transform
+
       - name: Lint
         run: uv run --frozen --no-sync ruff check .
 
@@ -141,9 +153,22 @@ jobs:
         run: |
           set -euo pipefail
           printf 'deployment:\n  allow_unauthenticated_lan: true\n' > "$RUNNER_TEMP/telemetry-frame-mapper-ci.yaml"
+          # Start with a read-only bind mount, then retry with the same folder writable.
+          mkdir "$RUNNER_TEMP/exports"
+          sudo chown 1000:1000 "$RUNNER_TEMP/exports"
+          if timeout 45s docker run --rm \
+            --volume "$RUNNER_TEMP/telemetry-frame-mapper-ci.yaml:/app/config.yaml:ro" \
+            --volume "$RUNNER_TEMP/exports:/app/exports:ro" \
+            telemetry-frame-mapper:ci > "$RUNNER_TEMP/readonly.log" 2>&1; then
+            echo "Expected the read-only exports mount to prevent startup"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/readonly.log"
+          grep -F "Runtime directory not writable" "$RUNNER_TEMP/readonly.log" | grep -F "exports_dir"
           docker run --detach \
             --publish 127.0.0.1:8000:8000 \
             --volume "$RUNNER_TEMP/telemetry-frame-mapper-ci.yaml:/app/config.yaml:ro" \
+            --volume "$RUNNER_TEMP/exports:/app/exports:rw" \
             --name telemetry-frame-mapper-ci \
             telemetry-frame-mapper:ci
           trap 'docker rm --force telemetry-frame-mapper-ci >/dev/null 2>&1 || true' EXIT

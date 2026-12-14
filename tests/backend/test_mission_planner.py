@@ -2,13 +2,21 @@ from __future__ import annotations
 
 import json
 import math
+import xml.etree.ElementTree as ET
+from itertools import pairwise
 
 import pytest
 from shapely import make_valid
 from shapely.geometry import LineString, Point, shape
 from shapely.ops import transform, unary_union
 
-from backend.services.mission_planner import generate_lawnmower
+from backend.services.mission_planner import (
+    generate_lawnmower,
+    segment_plan,
+    validate_plan,
+    write_gpx,
+    write_kml,
+)
 
 _POLY = (
     '{"type":"Polygon","coordinates":'
@@ -31,6 +39,10 @@ _U_SHAPE = {
         [-80.47, 35.07], [-80.4, 35.07], [-80.4, 35.1], [-80.5, 35.1], [-80.5, 35.0],
     ]],
 }
+_HOLED = json.loads(_POLY)
+_HOLED["coordinates"].append([
+    [-80.47, 35.03], [-80.43, 35.03], [-80.43, 35.07], [-80.47, 35.07], [-80.47, 35.03],
+])
 # A square rotated 45 degrees, like a diagonal parcel.
 _DIAMOND = {
     "type": "Polygon",
@@ -221,6 +233,49 @@ def test_clipped_lanes_still_image_the_whole_area(area):
     )
     area_m = _to_local_m(polygon, lat0)
     assert area_m.difference(imaged).area / area_m.area < 1e-6
+
+
+@pytest.mark.parametrize("area", [_L_SHAPE, _U_SHAPE, _HOLED], ids=["L", "U", "hole"])
+def test_flight_path_including_exported_transits_stays_in_area(area, tmp_path):
+    # At this spacing the straight joins between consecutive lanes cut all three areas.
+    plan = generate_lawnmower(json.dumps(area), 220, 0.7, 0.8)
+    lanes = _lanes(plan)
+    path = [point for lane in lanes for point in lane]
+    polygon = shape(area)
+    inside = polygon.buffer(1e-9)
+    assert all(inside.covers(LineString([a, b])) for a, b in pairwise(path))
+    assert plan["outside_transits"] == []
+
+    geo = plan["lanes_geojson"]
+    kml = ET.parse(write_kml(1, geo, tmp_path))
+    kml_points = [
+        [float(x) for x in point.split(",")[:2]]
+        for coords in kml.findall(".//{*}LineString/{*}coordinates")
+        for point in coords.text.split()
+    ]
+    gpx = ET.parse(write_gpx(1, geo, tmp_path))
+    gpx_points = [
+        [float(pt.attrib["lon"]), float(pt.attrib["lat"])] for pt in gpx.findall(".//{*}trkpt")
+    ]
+    assert kml_points == gpx_points == path
+
+    def length(points):
+        return _to_local_m(LineString(points), polygon.centroid.y).length
+
+    actual_m = length(gpx_points)
+    assert plan["total_distance_m"] == round(actual_m, 1)
+    straight_m = length([pt for lane in lanes for pt in lane[:2]])
+    assert actual_m > straight_m
+    validation = validate_plan(geo, 220, 0.7, 0.8, battery_range_m=(straight_m + actual_m) / 2)
+    assert any("exceeds battery range" in warning for warning in validation.warnings)
+
+    segments = segment_plan(geo, actual_m, battery_range_m=actual_m / 3)
+    assert len(segments) > 1
+    for segment in segments:
+        flown = _lanes({"lanes_geojson": segment.lanes_geojson})
+        assert len(flown[-1]) == 2  # Land before starting the next transit.
+        assert segment.distance_m == round(length([pt for lane in flown for pt in lane]), 1)
+        assert segment.distance_m <= actual_m / 3
 
 
 def test_split_sweeps_are_flown_cell_by_cell_not_across_the_notch():
