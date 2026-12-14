@@ -331,6 +331,9 @@ def test_docker_uses_locked_uv_runtime_environment_and_ci_smokes_health() -> Non
     assert "docker run --detach" in ci
     assert "http://127.0.0.1:8000/health" in ci
     assert "docker logs telemetry-frame-mapper-ci" in ci
+    assert "exports:/app/exports:ro" in ci
+    assert "exports:/app/exports:rw" in ci
+    assert "Runtime directory not writable" in ci
 
 
 def test_dockerfile_images_are_pinned_by_digest() -> None:
@@ -389,6 +392,10 @@ def test_splat_transform_cli_is_pinned_locked_and_never_fetched_at_run_time() ->
     for path, entry in lock["packages"].items():
         if path:
             assert entry["integrity"].startswith("sha512-"), path
+    # Exercise the real CLI with pytest on at least one Linux runner.
+    python_job = CI_WORKFLOW.read_text(encoding="utf-8").split("\n  frontend:", 1)[0]
+    assert "npm ci --prefix tools/splat-transform" in python_job
+    assert "actions/setup-node@" in python_job
     # The backend runs that locked install from its directory and never lets npx download.
     assert '"--no-install"' in service
     assert "cwd=str(SPLAT_TRANSFORM_TOOL_DIR)" in service
