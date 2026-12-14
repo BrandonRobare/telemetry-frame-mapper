@@ -2,6 +2,8 @@
 
 Code review and repo-audit run over `BrandonRobare/telemetry-frame-mapper` at `main` @ `3ec2135` (branch `fix/jolly-meitner-wd69o6` was already level with `main`, so no rebase was needed). The skill's interactive dashboard is [`report.html`](../../report.html) at the repository root.
 
+For current status, follow-up issues and release checks, see the [release roadmap](../releases/README.md). The audit below records the original scope.
+
 ## Contents
 
 | Document | What it holds |
