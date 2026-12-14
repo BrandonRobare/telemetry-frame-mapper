@@ -148,6 +148,8 @@ docs/             Documentation
 | [VENDOR-PROJECT-IMPORT.md](docs/VENDOR-PROJECT-IMPORT.md) | Importing Pix4D / DroneDeploy projects |
 | [WINDOWS-INSTALLER.md](docs/WINDOWS-INSTALLER.md) | Building the distributable Windows installer |
 | [MACOS-BUNDLE.md](docs/MACOS-BUNDLE.md) | Building and validating the local arm64 macOS `.app` bundle |
+| [Release roadmap](docs/releases/README.md) | Milestones, assignable tasks and release checks |
+| [Tesla Dashcam proposal](docs/tesla/README.md) | Planned local reconstruction, pipeline UI and [technology research](docs/tesla/RESEARCH.md) |
 | [CHANGELOG.md](CHANGELOG.md) | Release history |
 
 ## Docker
