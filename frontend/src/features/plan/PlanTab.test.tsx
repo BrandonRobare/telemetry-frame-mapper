@@ -17,7 +17,7 @@ vi.mock('./PlanMap', () => ({
   }) => (
     <>
       <button onClick={() => onPolygonDrawn('{"type":"Polygon","coordinates":[[[0,0],[1,0],[0,1],[0,0]]]}')}>Draw area</button>
-      {lanesGeoJSON && <div data-testid="lanes-overlay" />}
+      {lanesGeoJSON && <div data-testid="lanes-overlay">{JSON.stringify(lanesGeoJSON)}</div>}
     </>
   ),
 }))
@@ -31,6 +31,7 @@ const plan = {
   side_overlap_pct: 0.7,
   forward_overlap_pct: 0.8,
   lane_count: 6,
+  outside_transits: [],
   total_distance_m: 6000,
   batteries_estimated: 2,
   lanes_geojson: null,
@@ -98,6 +99,44 @@ describe('PlanTab malformed lane geometry', () => {
     expect(await screen.findByText('Plan Summary')).toBeTruthy()
     expect(screen.queryByText('Render error. Check console for details')).toBeNull()
     expect(screen.queryByTestId('lanes-overlay')).toBeNull()
+  })
+})
+
+describe('PlanTab outside transits', () => {
+  it('warns before download and clears the warning on a connected plan', async () => {
+    const coordinates = [
+      [[0, 0], [0, 1], [1, 1]], [[2, 1], [2, 0]],
+      [[3, 0], [3, 1]], [[5, 1], [5, 0]],
+    ]
+    const lanes_geojson = JSON.stringify({
+      type: 'GeometryCollection',
+      geometries: coordinates.map(points => ({ type: 'LineString', coordinates: points })),
+    })
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.endsWith('/plans/generate-from-gaps')) {
+        return jsonResponse({ ...plan, lanes_geojson, outside_transits: [2] })
+      }
+      if (url.endsWith('/target-areas/')) return jsonResponse({ id: 7 })
+      if (url.endsWith('/plans/generate')) return jsonResponse(plan)
+      throw new Error(`Unexpected request: ${url}`)
+    }))
+    renderPlanTab()
+    await userEvent.type(screen.getByPlaceholderText('Coverage run ID'), '15')
+    await userEvent.click(screen.getByRole('button', { name: 'Re-fly' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toMatch(/outside the survey area/i)
+    expect(alert.textContent).toMatch(/3 → 4/)
+    const route = JSON.parse(screen.getByTestId('lanes-overlay').textContent!)
+    expect(route.features[0].geometry.coordinates).toEqual(coordinates.flat())
+    expect(route.features[1].properties.outside).toBe(true)
+    expect(route.features[1].geometry.coordinates).toEqual([[[3, 1], [5, 1]]])
+    expect(screen.getByRole('button', { name: 'KML ↓' })).toBeTruthy()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Draw area' }))
+    await screen.findByText(/Target area saved/)
+    await userEvent.click(screen.getByRole('button', { name: 'Generate Plan' }))
+    await screen.findByText('Plan Summary')
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })
 

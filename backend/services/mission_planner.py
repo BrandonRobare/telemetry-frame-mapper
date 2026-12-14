@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import heapq
 import json
 import logging
 import math
 from collections import Counter
 from dataclasses import dataclass, field
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -39,9 +41,9 @@ def generate_lawnmower(
 ) -> dict:
     """Returns lanes_geojson, lane_count, total_distance_m, waypoint_spacing_m.
 
-    Lanes run north-south and are clipped to the target polygon(s), so no waypoint lies
-    outside the drawn area (see ``_clipped_lanes``). *side_overlap* and
-    *forward_overlap* are fractions in [0, 1).
+    Each LineString starts with the two survey endpoints and may include bends
+    on the way to the next lane. Outside transits are indexed by departure lane
+    (zero-based). *side_overlap* and *forward_overlap* are fractions in [0, 1).
 
     When *terrain_follow* is True, waypoints embed per-point ground elevation
     sampled from *terrain_service* so that the requested AGL is maintained
@@ -85,46 +87,30 @@ def generate_lawnmower(
     meters_per_deg_lat = 111_320  # approximately constant per degree latitude
     lanes = _clipped_lanes(poly, lane_spacing_deg, meters_per_deg_lon, meters_per_deg_lat)
 
-    # Total distance: along-lane distances + inter-lane transit legs.
-    along_lane_dist = 0.0
-    for ln in lanes:
-        dx = (ln[1][0] - ln[0][0]) * meters_per_deg_lon
-        dy = (ln[1][1] - ln[0][1]) * meters_per_deg_lat
-        along_lane_dist += math.hypot(dx, dy)
-    # Transit legs between consecutive lanes
-    transit_dist = 0.0
-    for i in range(len(lanes) - 1):
-        transit_dist += math.hypot(
-            (lanes[i + 1][0][0] - lanes[i][1][0]) * meters_per_deg_lon,
-            (lanes[i + 1][0][1] - lanes[i][1][1]) * meters_per_deg_lat,
-        )
-    total_dist = along_lane_dist + transit_dist
+    outside = _route_transits(poly, lanes, meters_per_deg_lon)
+    total_dist = _path_distance_m([pt for lane in lanes for pt in lane], meters_per_deg_lon)
 
     # ---- terrain-following altitude enrichment ---------------------------
     terrain_degraded = False
     if terrain_follow:
         svc = terrain_service or get_terrain_service()
         # Build altitude-enriched lane coordinates
-        enriched_lanes, terrain_degraded = _enrich_lanes_with_terrain(
-            lanes, altitude_m, svc
-        )
+        lanes, terrain_degraded = _enrich_lanes_with_terrain(lanes, altitude_m, svc)
         if terrain_degraded:
             logger.warning(
                 "Terrain following was requested but no usable terrain data was returned "
                 "for this area; waypoint altitudes are plain AGL above the takeoff point."
             )
-        lanes_geojson = json.dumps({
-            "type": "GeometryCollection",
-            "geometries": [{"type": "LineString", "coordinates": ln} for ln in enriched_lanes],
-        })
-    else:
-        lanes_geojson = json.dumps({
-            "type": "GeometryCollection",
-            "geometries": [{"type": "LineString", "coordinates": ln} for ln in lanes],
-        })
 
+    lanes_geojson = json.dumps({
+        "type": "GeometryCollection",
+        "geometries": [{"type": "LineString", "coordinates": ln} for ln in lanes],
+        "outside_transits": outside,
+        "meters_per_deg_lon": meters_per_deg_lon,
+    })
     return {
         "lanes_geojson": lanes_geojson,
+        "outside_transits": outside,
         "lane_count": len(lanes),
         "total_distance_m": round(total_dist, 1),
         "waypoint_spacing_m": round(waypoint_spacing_m, 2),
@@ -271,6 +257,97 @@ def _route_cells(
         cell, option = divmod(int(np.argmin(distances)), 4)
 
 
+def _path_distance_m(points: list, meters_per_deg_lon: float) -> float:
+    """Horizontal distance in the survey's local projection, including every bend."""
+    return sum(
+        math.hypot((b[0] - a[0]) * meters_per_deg_lon, (b[1] - a[1]) * 111_320)
+        for a, b in pairwise(points)
+    )
+
+
+def _longitude_scale(geo: dict) -> float:
+    if "meters_per_deg_lon" in geo:
+        return geo["meters_per_deg_lon"]
+    # Plans saved before transit routing only have the lane coordinates.
+    lat = geo["geometries"][0]["coordinates"][0][1]
+    return max(111_320 * math.cos(math.radians(lat)), 1_000)
+
+
+def _inside_bends(area, vertices, start, end, meters_per_deg_lon: float) -> list:
+    """A* over visible boundary vertices, generating edges only as needed.
+
+    A shortest path in a polygon can only bend at a boundary vertex, including
+    vertices of holes. Test the whole candidate line, never just its endpoints.
+    """
+    nodes = np.vstack((start, end, vertices))
+    metres = (nodes - start) * [meters_per_deg_lon, 111_320]
+    remaining = np.linalg.norm(metres - metres[1], axis=1)
+    best = np.full(len(nodes), np.inf)
+    best[0] = 0
+    previous = {}
+    queue = [(0.0, 0)]
+    visited = set()
+    while queue:
+        _, current = heapq.heappop(queue)
+        if current == 1:
+            bends = []
+            while previous[current] != 0:
+                current = previous[current]
+                bends.append(nodes[current].tolist())
+            return bends[::-1]
+        if current in visited:
+            continue
+        visited.add(current)
+        distance = best[current] + np.linalg.norm(metres - metres[current], axis=1)
+        candidates = np.flatnonzero(distance < best)
+        origins = np.full_like(candidates, current)
+        edges = shapely.linestrings(nodes[np.column_stack((origins, candidates))])
+        for nxt in candidates[shapely.covers(area, edges)]:
+            previous[nxt] = current
+            best[nxt] = distance[nxt]
+            heapq.heappush(queue, (distance[nxt] + remaining[nxt], nxt))
+
+    # The component is connected. A numerical failure must not become a shortcut.
+    raise ValueError("Unable to route a transit inside the survey area. Check its boundaries.")
+
+
+def _route_transits(area, lanes: list, meters_per_deg_lon: float) -> list[int]:
+    """Add bends to departing lanes and flag only jumps between disconnected parts."""
+    if len(lanes) < 2:
+        return []
+    polygons = _parts_of_type(_as_valid(area), "Polygon")
+    # Allow sub-millimetre roundoff where clipped sweeps touch sloping edges.
+    allowed = unary_union(polygons).buffer(1e-10)
+    shapely.prepare(allowed)
+    joins = shapely.linestrings([[lane[1], nxt[0]] for lane, nxt in pairwise(lanes)])
+    blocked = np.flatnonzero(~shapely.covers(allowed, joins))
+    if not len(blocked):
+        return []
+
+    parts = shapely.get_parts(allowed)
+    shapely.prepare(parts)
+    index = shapely.STRtree(parts)
+    corners = shapely.get_coordinates(polygons)
+    vertices = {}
+    outside = []
+    for i in blocked.tolist():
+        start, end = lanes[i][1], lanes[i + 1][0]
+        matches = index.query(shapely.Point(start), predicate="intersects")
+        if not len(matches):
+            raise ValueError("Lane endpoint lies outside the survey area")
+        part = matches[0]
+        polygon = parts[part]
+        if not shapely.intersects_xy(polygon, *end):
+            outside.append(i)
+            continue
+        if part not in vertices:
+            # Use the original corners, never the buffered boundary, as waypoints.
+            inside = shapely.intersects_xy(polygon, corners[:, 0], corners[:, 1])
+            vertices[part] = np.unique(corners[inside], axis=0)
+        lanes[i].extend(_inside_bends(polygon, vertices[part], start, end, meters_per_deg_lon))
+    return outside
+
+
 def _enrich_lanes_with_terrain(
     lanes: list,
     requested_agl_m: float,
@@ -318,6 +395,32 @@ def _has_msl_altitudes(coords: list) -> bool:
     return bool(coords) and all(len(c) >= 3 for c in coords)
 
 
+def _legacy_warning(geo: dict) -> str:
+    if "outside_transits" not in geo and len(geo.get("geometries", [])) > 1:
+        return "Transits in this saved plan are unverified. Regenerate the plan before flight."
+    return ""
+
+
+def _outside_warning(geo: dict, departure: int) -> str:
+    lane = geo.get("first_lane", 0) + departure + 1
+    return f"Transit outside the survey area from lane {lane} to lane {lane + 1}"
+
+
+def _kml_paths(geo: dict):
+    """Draw the complete route with a separate named line for each outside leg."""
+    lanes = geo.get("geometries", [])
+    outside = set(geo.get("outside_transits", []))
+    path = []
+    for i, lane in enumerate(lanes):
+        path.extend(lane["coordinates"])
+        if i in outside:
+            yield "", path
+            yield _outside_warning(geo, i), [path[-1], lanes[i + 1]["coordinates"][0]]
+            path = []
+    if path:
+        yield _legacy_warning(geo), path
+
+
 def write_kml(plan_id: int, lanes_geojson: str, exports_dir: Path, suffix: str = "") -> Path:
     """Write KML file for the given plan. Returns the file path.
 
@@ -329,14 +432,15 @@ def write_kml(plan_id: int, lanes_geojson: str, exports_dir: Path, suffix: str =
     kml_path = exports_dir / f"plan_{plan_id}{suffix}.kml"
     geo = json.loads(lanes_geojson)
     placemarks = ""
-    for geom in geo.get("geometries", []):
-        if _has_msl_altitudes(geom["coordinates"]):
-            coords = " ".join(f"{c[0]},{c[1]},{c[2]}" for c in geom["coordinates"])
+    for warning, points in _kml_paths(geo):
+        if _has_msl_altitudes(points):
+            coords = " ".join(f"{c[0]},{c[1]},{c[2]}" for c in points)
             inner = f"<altitudeMode>absolute</altitudeMode><coordinates>{coords}</coordinates>"
         else:
-            coords = " ".join(f"{c[0]},{c[1]},0" for c in geom["coordinates"])
+            coords = " ".join(f"{c[0]},{c[1]},0" for c in points)
             inner = f"<coordinates>{coords}</coordinates>"
-        placemarks += f"<Placemark><LineString>{inner}</LineString></Placemark>\n"
+        name = f"<name>{warning}</name>" if warning else ""
+        placemarks += f"<Placemark>{name}<LineString>{inner}</LineString></Placemark>\n"
     kml_content = f"""<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2">
 <Document>{placemarks}</Document>
@@ -354,14 +458,21 @@ def write_gpx(plan_id: int, lanes_geojson: str, exports_dir: Path, suffix: str =
     gpx_path = exports_dir / f"plan_{plan_id}{suffix}.gpx"
     geo = json.loads(lanes_geojson)
     trkseg_points = ""
-    for geom in geo.get("geometries", []):
-        with_ele = _has_msl_altitudes(geom["coordinates"])
-        for c in geom["coordinates"]:
+    outside = set(geo.get("outside_transits", []))
+    for i, geom in enumerate(geo.get("geometries", [])):
+        points = geom["coordinates"]
+        with_ele = _has_msl_altitudes(points)
+        for j, c in enumerate(points):
             ele = f"<ele>{c[2]}</ele>" if with_ele else ""
-            trkseg_points += f'<trkpt lat="{c[1]}" lon="{c[0]}">{ele}</trkpt>\n'
+            name = ""
+            if i in outside and j == len(points) - 1:
+                name = f"<name>{_outside_warning(geo, i)}</name>"
+            trkseg_points += f'<trkpt lat="{c[1]}" lon="{c[0]}">{ele}{name}</trkpt>\n'
+    warning = _legacy_warning(geo)
+    description = f"<desc>{warning}</desc>" if warning else ""
     gpx_content = f"""<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1">
-<trk><trkseg>{trkseg_points}</trkseg></trk>
+<gpx version="1.1" creator="Telemetry Frame Mapper" xmlns="http://www.topografix.com/GPX/1/1">
+<trk>{description}<trkseg>{trkseg_points}</trkseg></trk>
 </gpx>"""
     gpx_path.write_text(gpx_content)
     return gpx_path
@@ -412,28 +523,13 @@ def validate_plan(
     if lane_count < 2:
         result.warnings.append("Single-lane plan; no adjacent-lane overlap checks possible")
 
-    # Compute total distance using the same logic as generate_lawnmower
-    lat_rad = math.radians(float(geo["geometries"][0]["coordinates"][0][1]))
-    meters_per_deg_lon = max(111_320 * math.cos(lat_rad), 1_000)
-    meters_per_deg_lat = 111_320
+    if warning := _legacy_warning(geo):
+        result.warnings.append(warning)
+    for departure in geo.get("outside_transits", []):
+        result.warnings.append(_outside_warning(geo, departure))
 
-    along_lane_dist = 0.0
-    for geom in geo["geometries"]:
-        coords = geom["coordinates"]
-        dx = (coords[1][0] - coords[0][0]) * meters_per_deg_lon
-        dy = (coords[1][1] - coords[0][1]) * meters_per_deg_lat
-        along_lane_dist += math.hypot(dx, dy)
-
-    transit_dist = 0.0
-    for i in range(lane_count - 1):
-        c0 = geo["geometries"][i]["coordinates"]
-        c1 = geo["geometries"][i + 1]["coordinates"]
-        transit_dist += math.hypot(
-            (c1[0][0] - c0[1][0]) * meters_per_deg_lon,
-            (c1[0][1] - c0[1][1]) * meters_per_deg_lat,
-        )
-
-    total_dist_m = along_lane_dist + transit_dist
+    points = [point for lane in geo["geometries"] for point in lane["coordinates"]]
+    total_dist_m = _path_distance_m(points, _longitude_scale(geo))
 
     if total_dist_m > battery_range_m:
         remaining = total_dist_m - battery_range_m
@@ -631,16 +727,21 @@ def estimate_batteries(
     total_distance_m: float,
     flight_speed_ms: float = 10.0,
     battery_flight_time_s: float = 1200,
+    *,
+    battery_range_m: float | None = None,
 ) -> float:
     """Deterministic battery estimate from total distance and flight budget.
 
-    Defaults assume ~10 m/s cruise speed and 20-minute battery budget.
+    Use the configured range when available. Standalone callers can supply
+    cruise speed and flight time instead.
     """
     if total_distance_m <= 0:
         return 0.0
-    time_needed_s = total_distance_m / flight_speed_ms
-    batteries = time_needed_s / battery_flight_time_s
-    return round(batteries, 2)
+    if battery_range_m is None:
+        battery_range_m = flight_speed_ms * battery_flight_time_s
+    if not math.isfinite(battery_range_m) or battery_range_m <= 0:
+        raise ValueError("Battery range must be finite and positive")
+    return round(total_distance_m / battery_range_m, 2)
 
 
 # ---------------------------------------------------------------------------
@@ -665,66 +766,55 @@ def segment_plan(
     battery_range_m: float = 3000,
     fov_h_deg: float = 84.0,
 ) -> list[Segment]:
-    """Split lawnmower lanes into sequential battery-sized sub-missions.
+    """Pack consecutive lanes and their intervening transits into each battery.
 
-    Uses a simple deterministic approach: divide lanes evenly by count
-    so each segment's distance stays within battery_range_m.
+    A battery swap lands at a lane end and resumes at the next lane start. Neither
+    export flies the intervening transit. A single oversize lane remains intact.
     """
     geo = json.loads(lanes_geojson)
     geometries = geo.get("geometries", [])
-    lane_count = len(geometries)
-
-    if lane_count == 0:
+    if not geometries:
         return []
 
-    avg_dist_per_lane = total_distance_m / lane_count if lane_count else 0
-    if avg_dist_per_lane <= 0 or total_distance_m <= battery_range_m:
-        # Fits in one battery
-        return [
-            Segment(
-                index=0,
-                lanes_geojson=lanes_geojson,
-                from_lane=0,
-                to_lane=lane_count - 1,
-                distance_m=total_distance_m,
-            )
-        ]
-
-    lanes_per_segment = max(1, int(lane_count * battery_range_m / total_distance_m))
+    lanes = [geom["coordinates"] for geom in geometries]
+    scale = _longitude_scale(geo)
+    outside = set(geo.get("outside_transits", []))
     segments: list[Segment] = []
+    start = 0
+    while start < len(lanes):
+        end = start
+        distance = _path_distance_m(lanes[start][:2], scale)
+        while end + 1 < len(lanes):
+            # End of current lane, all transit bends, then the next survey lane.
+            next_points = lanes[end][1:] + lanes[end + 1][:2]
+            extra = _path_distance_m(next_points, scale)
+            if distance + extra > battery_range_m:
+                break
+            distance += extra
+            end += 1
 
-    for seg_idx in range(0, lane_count, lanes_per_segment):
-        seg_lanes = geometries[seg_idx : seg_idx + lanes_per_segment]
-        if not seg_lanes:
-            break
-        from_idx = seg_idx
-        to_idx = seg_idx + len(seg_lanes) - 1
-
-        seg_geojson = json.dumps({
-            "type": "GeometryCollection",
-            "geometries": seg_lanes,
-        })
-
-        seg_distance = len(seg_lanes) * avg_dist_per_lane
-
-        landing_wpt = None
-        resume_wpt = None
-        if to_idx < lane_count - 1:
-            last_coords = seg_lanes[-1]["coordinates"]
-            landing_wpt = (last_coords[-1][0], last_coords[-1][1])
-            next_start = geometries[to_idx + 1]["coordinates"][0]
-            resume_wpt = (next_start[0], next_start[1])
-
+        subset = geometries[start : end + 1]
+        subset[-1] = {**subset[-1], "coordinates": lanes[end][:2]}
+        segment_geo = {
+            **geo,
+            "first_lane": start,
+            "geometries": subset,
+        }
+        if "outside_transits" in geo:
+            segment_geo["outside_transits"] = [
+                i - start for i in range(start, end) if i in outside
+            ]
+        swap = end + 1 < len(lanes)
         segments.append(Segment(
             index=len(segments),
-            lanes_geojson=seg_geojson,
-            from_lane=from_idx,
-            to_lane=to_idx,
-            distance_m=round(seg_distance, 1),
-            landing_wpt=landing_wpt,
-            resume_wpt=resume_wpt,
+            lanes_geojson=json.dumps(segment_geo),
+            from_lane=start,
+            to_lane=end,
+            distance_m=round(distance, 1),
+            landing_wpt=tuple(lanes[end][1][:2]) if swap else None,
+            resume_wpt=tuple(lanes[end + 1][0][:2]) if swap else None,
         ))
-
+        start = end + 1
     return segments
 
 
