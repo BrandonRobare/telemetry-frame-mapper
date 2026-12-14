@@ -89,6 +89,7 @@ def test_user_influenced_filesystem_boundaries_use_public_guard():
         "backend/services/session_bundle.py",
         "backend/services/share_bundle.py",
         "backend/services/storage_lifecycle.py",
+        "backend/services/tesla/scene.py",
         "backend/services/webodm_package.py",
     }
 
