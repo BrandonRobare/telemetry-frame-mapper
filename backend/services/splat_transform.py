@@ -250,8 +250,9 @@ def compress_splat(
 
     with _staged_output(src, dst) as staged:
         result = _run_splat_transform([*flags, str(src.absolute()), str(staged)])
-        # Ask the pinned reader to reopen the staged container before replacing a good export.
-        info = _run_splat_transform([str(staged), "--info", "json", "null"])
+        # --info alone can succeed on a truncated file with an intact header. Use -N
+        # to force a full decode before replacing a previous export.
+        info = _run_splat_transform([str(staged), "-N", "--info", "json", "null"])
         try:
             metadata = json.loads(info.stdout)
         except ValueError as exc:
@@ -259,6 +260,6 @@ def compress_splat(
         if not isinstance(metadata, dict) or metadata.get("gaussian") is not True:
             raise RuntimeError("Could not verify compressed splat metadata.")
         count = metadata.get("numGaussians")
-        if not isinstance(count, int) or count < 1:
+        if type(count) is not int or count < 1:
             raise RuntimeError("The compressed file contains no Gaussians.")
     return result

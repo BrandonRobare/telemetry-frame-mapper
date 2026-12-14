@@ -414,3 +414,23 @@ def test_missing_tool_disables_both_routes(client, reconstruction, source, monke
         assert client.get(f"{reconstruction}/splat").content == source.read_bytes()
     finally:
         splat_transform.clear_splat_transform_cache()
+
+
+def test_truncated_compressed_ply_retry_preserves_export(source, installed_cli, monkeypatch):
+    """An intact header can still describe a file that is missing the end of its SH data."""
+    dst = source.with_name("previous.compressed.ply")
+    dst.write_bytes(b"previous export")
+    run = splat_transform._run_splat_transform
+
+    def truncate_after_encode(args):
+        result = run(args)
+        if args[-1].endswith(".compressed.ply"):
+            staged = Path(args[-1])
+            with staged.open("r+b") as stream:
+                stream.truncate(staged.stat().st_size - 1)
+        return result
+
+    monkeypatch.setattr(splat_transform, "_run_splat_transform", truncate_after_encode)
+    with pytest.raises(RuntimeError):
+        compress_splat(source, dst, format="compressed.ply")
+    assert dst.read_bytes() == b"previous export"
