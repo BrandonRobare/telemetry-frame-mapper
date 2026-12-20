@@ -40,6 +40,8 @@ The default `SnapshotLimits` allow one million live rows and 128 MiB across both
 - `snapshot.ply` holds only the selected instant.
 - `receipt.json` records the PLY digest, size, selected count, total input rows across all layers, bounds, rotation, cameras, exclusions and atlas availability. `source_sha256` hashes the concatenated binary SHA-256 digests in inventory order, manifests then tiles. Keep both files private.
 
+Use the [local inspection guide](INSPECT.md) to open the snapshot and compare it with the source.
+
 ## Synthetic checks
 
 The [fixture builder](../../tests/backend/test_tesla_scene.py) creates adjacent standing tiles and a magenta mover. At one second, the red, green and blue markers lie east, north and above the white origin. The front camera moves east. Run the offline checks from the repository root.

@@ -134,6 +134,15 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+      - name: Verify the separate TeslaCam inspection build
+        working-directory: frontend
+        run: |
+          test ! -e dist/tesla.html
+          test ! -e dist/inspect.js
+          npm exec -- vite build --config vite.tesla.config.ts
+          test -s dist-tesla/tesla.html
+          test -s dist-tesla/inspect.js
+
   docker-build:
     runs-on: ubuntu-latest
     steps:
