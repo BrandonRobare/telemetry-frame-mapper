@@ -53,6 +53,7 @@ AREA_FILES = {
         backend/test_splat_backends.py
         backend/test_splat_cleanup.py backend/test_splat_trainer.py backend/test_splat_transform.py
         backend/test_tesla_scene.py
+        backend/test_tesla_snapshot.py
         test_heldout_parity_benchmark.py test_metal_preset_benchmark.py test_metal_release_gate.py
     """,
     "export-share": """
