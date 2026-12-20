@@ -49,8 +49,15 @@ ingest, analysis, planning, reconstruction, and export.
 - **Geometry & coverage:** ground-footprint computation (Shapely/UTM from
   altitude + heading); coverage analysis against drawn target areas with gap and
   overlap detection.
-- **Mission planning:** lawnmower flight-plan generation with KML/GPX export and
-  battery-count estimates.
+- **Mission planning.** The Plan map shows the connections between survey lanes.
+  The route can follow the polygon boundary, including edges around holes. It
+  provides no additional clearance. If a connection crosses between disconnected
+  areas, review the lane numbers in the Plan warning and the corresponding KML
+  line or GPX departure point. The API lists the zero-based departure lanes in
+  `outside_transits`. Regenerate older plans and replace old exports before use.
+  Battery estimates include the horizontal route distance and use the configured
+  range. Each segment keeps its survey lanes intact, even when one lane alone
+  exceeds that range. Check the return path and reserve separately.
 - **Flight-log sync:** upload a supported telemetry CSV, preview timing deltas, then
   match positions to frames. Supported header contracts are DJI FlightRecord
   (`time(millisecond)`, `OSD.latitude`, `OSD.longitude`, optional
@@ -113,8 +120,27 @@ ingest, analysis, planning, reconstruction, and export.
   per gaussian (that *is* the web/SH-quantization compaction); opacity is
   sigmoid-activated to alpha, log-space scale is exponentiated, and gaussians
   are written sorted by opacity descending. `preview`/`medium` additionally
-  prune by opacity keep-ratio (10%/50%) before writing. For heavier SPZ/SOG
-  compression via the external Node tool, see `splat_transform.py` instead.
+  prune by opacity keep-ratio (10%/50%) before writing.
+- **Optional splat processing** is available through the API in a source checkout.
+  Install Node.js 22 or newer with npx, run `npm ci --prefix tools/splat-transform`
+  once from the repository root, then check `GET /reconstruction/splat-transform-available`.
+  The backend uses the locked installation offline. Desktop bundles and Docker
+  omit this tool. Clients should hide these two actions when `available` is false.
+  Both operations require a completed reconstruction with a PLY. Each writes a
+  separate file and replaces its previous export only after validation.
+  - `POST /reconstruction/{id}/splat-transform-cleanup` removes invalid Gaussians
+    and writes a standard 3DGS PLY. The default `opacity_floor` is 0.01 on the
+    linear scale. Use a value strictly between 0 and 1. Set it to 0 or `null`
+    to disable that filter. Set `sh_bands` to the highest spherical harmonic degree to keep
+    (0–3, default 0 for DC only), or `null` to keep all. Morton ordering runs by
+    default (`morton` set to `true`). Optional `decimate` is the fraction to keep
+    after filtering and ordering, greater than 0 and at most 1. Decimation runs on the CPU.
+    For example,
+    `{"sh_bands": 1, "decimate": 0.5}` keeps half the filtered Gaussians.
+  - `POST /reconstruction/{id}/splat-transform-compress` accepts `format` values
+    `spz` (default), `sog` and `compressed.ply`. SOG uses the CPU. Its optional
+    `quality` sets the SH compression iterations (1–100, default 10).
+    Sending `quality` with SPZ or compressed PLY returns HTTP 422.
 - **System reporting:** CPU/RAM and optional CUDA utilisation/VRAM telemetry, plus
   structured accelerator kind/device/splat-backend usability and per-tool status.
   Unavailable tools show only guidance compatible with the detected accelerator;

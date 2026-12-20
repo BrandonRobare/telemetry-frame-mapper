@@ -1506,7 +1506,7 @@ def validate_checkpoints(
 # ---------------------------------------------------------------------------
 
 class SplatTransformCleanupIn(BaseModel):
-    opacity_floor: float | None = Field(default=0.01, ge=0.0, le=1.0)
+    opacity_floor: float | None = Field(default=0.01, ge=0.0, lt=1.0)
     sh_bands: int | None = Field(default=0, ge=0, le=3)
     decimate: float | None = Field(default=None, gt=0.0, le=1.0)
     morton: bool = True
@@ -1539,22 +1539,15 @@ def splat_transform_cleanup(
         )
     if not rec.splat_path:
         raise HTTPException(status_code=404, detail="No splat file available")
-    src = Path(rec.splat_path)
-    if not src.exists():
-        raise HTTPException(status_code=404, detail=f"Splat file not found on disk: {src}")
+    src = _safe_owned_http_path(Path(rec.splat_path))
+    if not src.is_file():
+        raise HTTPException(status_code=404, detail="Splat file not found on disk")
 
-    options = body.model_dump(exclude_none=False) if body else {}
+    options = (body or SplatTransformCleanupIn()).model_dump()
     dst = _reconstruction_artifact_path(rec.id, "splat_transform_cleaned.ply")
 
     try:
-        result = _splat_transform_cleanup(
-            src,
-            dst,
-            opacity_floor=options.get("opacity_floor"),
-            sh_bands=options.get("sh_bands"),
-            decimate=options.get("decimate"),
-            morton=options.get("morton", True),
-        )
+        result = _splat_transform_cleanup(src, dst, **options)
     except RuntimeError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -1567,8 +1560,8 @@ def splat_transform_cleanup(
 
 
 class SplatTransformCompressIn(BaseModel):
-    format: str = Field("spz", pattern="^(spz|sog)$")
-    quality: int | None = Field(default=None, ge=1, le=100)
+    format: str = Field("spz", pattern=r"^(spz|sog|compressed\.ply)$")
+    quality: int | None = Field(default=None, ge=1, le=100, description="SOG SH iterations only")
 
 
 class SplatTransformCompressOut(BaseModel):
@@ -1598,14 +1591,13 @@ def splat_transform_compress(
         )
     if not rec.splat_path:
         raise HTTPException(status_code=404, detail="No splat file available")
-    src = Path(rec.splat_path)
-    if not src.exists():
-        raise HTTPException(status_code=404, detail=f"Splat file not found on disk: {src}")
+    src = _safe_owned_http_path(Path(rec.splat_path))
+    if not src.is_file():
+        raise HTTPException(status_code=404, detail="Splat file not found on disk")
 
     fmt = body.format if body else "spz"
     quality = body.quality if body else None
-    ext = fmt if fmt == "spz" else "sog"
-    dst = _reconstruction_artifact_path(rec.id, f"splat_compressed.{ext}")
+    dst = _reconstruction_artifact_path(rec.id, f"splat_compressed.{fmt}")
 
     try:
         result = _splat_transform_compress(src, dst, format=fmt, quality=quality)

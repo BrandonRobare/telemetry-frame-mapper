@@ -58,5 +58,10 @@
   },
   "workspaces": [
     "scripts/api-types"
-  ]
+  ],
+  "overrides": {
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "^11.0.8"
+    }
+  }
 }

@@ -3997,6 +3997,11 @@ export interface components {
             lane_count: number | null;
             /** Lanes Geojson */
             lanes_geojson: string | null;
+            /**
+             * Outside Transits
+             * @description Zero-based departure lanes whose transit to the next lane leaves the survey area.
+             */
+            readonly outside_transits: number[];
             /** Side Overlap Pct */
             side_overlap_pct: number | null;
             /** Target Area Id */
@@ -4989,7 +4994,10 @@ export interface components {
              * @default spz
              */
             format?: string;
-            /** Quality */
+            /**
+             * Quality
+             * @description SOG SH iterations only
+             */
             quality?: number | null;
         };
         /** SplatTransformCompressOut */

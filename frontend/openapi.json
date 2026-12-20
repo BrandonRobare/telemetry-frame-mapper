@@ -4090,6 +4090,15 @@
             ],
             "title": "Lanes Geojson"
           },
+          "outside_transits": {
+            "description": "Zero-based departure lanes whose transit to the next lane leaves the survey area.",
+            "items": {
+              "type": "integer"
+            },
+            "readOnly": true,
+            "title": "Outside Transits",
+            "type": "array"
+          },
           "side_overlap_pct": {
             "anyOf": [
               {
@@ -4128,7 +4137,8 @@
           "batteries_estimated",
           "lanes_geojson",
           "kml_path",
-          "gpx_path"
+          "gpx_path",
+          "outside_transits"
         ],
         "title": "PlanOut",
         "type": "object"
@@ -7425,7 +7435,7 @@
           "opacity_floor": {
             "anyOf": [
               {
-                "maximum": 1.0,
+                "exclusiveMaximum": 1.0,
                 "minimum": 0.0,
                 "type": "number"
               },
@@ -7486,7 +7496,7 @@
         "properties": {
           "format": {
             "default": "spz",
-            "pattern": "^(spz|sog)$",
+            "pattern": "^(spz|sog|compressed\\.ply)$",
             "title": "Format",
             "type": "string"
           },
@@ -7501,6 +7511,7 @@
                 "type": "null"
               }
             ],
+            "description": "SOG SH iterations only",
             "title": "Quality"
           }
         },

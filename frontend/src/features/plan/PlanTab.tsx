@@ -12,7 +12,6 @@ import PlanMap from './PlanMap'
 import { computeCentroid, type CentroidGeometry } from './weatherAdvisor'
 import { parseRenderableGeoJSON } from '../../shared/utils/geojson'
 
-
 const DEFAULT_SETTINGS: FlightSettings = {
   altitudeFt: 200,
   sideOverlapPct: 75,
@@ -22,6 +21,40 @@ const DEFAULT_SETTINGS: FlightSettings = {
 function fmt(n: number | null | undefined, unit: string, decimals = 0) {
   if (n == null) return '—'
   return `${n.toFixed(decimals)} ${unit}`
+}
+
+function routeGeoJSON(plan: PlanOut | null) {
+  const data = parseRenderableGeoJSON(plan?.lanes_geojson)
+  if (
+    data?.type !== 'GeometryCollection' ||
+    !Array.isArray(data.geometries) ||
+    !data.geometries.every(g => g.type === 'LineString')
+  ) return data
+
+  // Include the joins between each lane's last waypoint and the next lane.
+  const lanes = data.geometries as GeoJSON.LineString[]
+  const coordinates = lanes.flatMap(lane => lane.coordinates)
+  const crossings = (plan?.outside_transits ?? []).flatMap(i => {
+    const start = lanes[i]?.coordinates.at(-1)
+    const end = lanes[i + 1]?.coordinates[0]
+    return start && end ? [[start, end]] : []
+  })
+  const route: GeoJSON.FeatureCollection = {
+    type: 'FeatureCollection',
+    features: [{
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'LineString', coordinates },
+    }],
+  }
+  if (crossings.length) {
+    route.features.push({
+      type: 'Feature',
+      properties: { outside: true },
+      geometry: { type: 'MultiLineString', coordinates: crossings },
+    })
+  }
+  return route
 }
 
 export default function PlanTab() {
@@ -121,9 +154,7 @@ export default function PlanTab() {
     onError: (e: Error) => addToast(e.message || 'Re-fly generation failed', 'error'),
   })
 
-  const lanesGeoJSON = useMemo(() => {
-    return parseRenderableGeoJSON(plan?.lanes_geojson)
-  }, [plan])
+  const lanesGeoJSON = useMemo(() => routeGeoJSON(plan), [plan])
   const isBusy = createArea.isPending || generatePlan.isPending
 
   function handlePolygonDrawn(geojsonStr: string) {
@@ -262,6 +293,18 @@ export default function PlanTab() {
                 <span style={{ color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>{String(value)}</span>
               </div>
             ))}
+
+            {plan.outside_transits?.length > 0 && (
+              <div
+                role="alert"
+                className="text-xs"
+                style={{ padding: 8, border: '1px solid var(--warning)', color: 'var(--text)' }}
+              >
+                <strong>Transit outside the survey area</strong>
+                <p>Review these lane crossings before flight or plan the areas separately.</p>
+                <p>{plan.outside_transits.map(i => `${i + 1} → ${i + 2}`).join(', ')}</p>
+              </div>
+            )}
 
             {/* Action buttons */}
             <div className="flex gap-2" style={{ marginTop: 12, marginBottom: 8 }}>

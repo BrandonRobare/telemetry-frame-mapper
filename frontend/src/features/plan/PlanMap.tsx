@@ -78,9 +78,11 @@ export default function PlanMap({ lanesGeoJSON, onPolygonDrawn }: PlanMapProps) 
 
       {lanesGeoJSON && (
         <GeoJSON
-          key={JSON.stringify(lanesGeoJSON).length}
+          key={JSON.stringify(lanesGeoJSON)}
           data={lanesGeoJSON as GeoJSON.GeoJsonObject}
-          style={{ color: '#f0c040', weight: 2, fillOpacity: 0 }}
+          style={feature => feature?.properties?.outside
+            ? { color: '#dc2626', weight: 4, dashArray: '8 5' }
+            : { color: '#f0c040', weight: 2, fillOpacity: 0 }}
         />
       )}
     </MapContainer>
