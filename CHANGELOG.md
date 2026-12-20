@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
-## Unreleased — v3.2.0 candidate
+## [3.2.0] — Unreleased
 
 Read the [upgrade steps](release-notes/v3.2.0.md#upgrading) before migrating from v3.0.0.
 
@@ -28,7 +28,7 @@ Read the [upgrade steps](release-notes/v3.2.0.md#upgrading) before migrating fro
 - Survey lanes follow the drawn polygon. Overlap and mission buffer fractions must be
   below 1.0 ([#992](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/992)). New plans route transits around concavities
   and holes, flag crossings between disconnected areas and include the route in battery
-  estimates ([#1005](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1005)).
+  estimates ([#1005](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1005), [#1077](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1077)).
 - Reconstruction handles duplicate filenames and keeps queue status in sync. Remote
   workers must provide the shared splat before reporting completion ([#999](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/999)). Splat Viewer disables Profile and Volume until surface
   heights are available ([#1001](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1001), [follow-up #1009](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1009)).
@@ -38,7 +38,7 @@ Read the [upgrade steps](release-notes/v3.2.0.md#upgrading) before migrating fro
   duplicate share submissions and lets you list and revoke links ([#997](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/997)).
 - The optional splat cleanup and compression endpoints use the locked CLI, verify output
   before replacing previous files and support SPZ, SOG and compressed PLY exports
-  ([#1003](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1003)).
+  ([#1003](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1003), [#1077](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1077)).
 - ODM georeferencing CSV exports escape formula-like cells ([#986](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/986)). Shared artifact paths
   are relative to the bundle. New share keys have restrictive permissions, DJI keys stay
   out of command arguments, Cesium upload URLs are checked and session errors expose
@@ -49,6 +49,8 @@ Read the [upgrade steps](release-notes/v3.2.0.md#upgrading) before migrating fro
 
 ### Maintenance
 
+- Added a read-only inspector for local Dashsplat scene metadata and synthetic fixtures
+  ([#1073](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1073)). The [release roadmap](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1078) describes the remaining TeslaCam work.
 - Added an audit and remediation plan ([#984](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/984)), expanded dependency checks and adjusted
   update scheduling ([#1016](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1016), [#1017](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1017)). Updated dependencies and CI actions ([#1002](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1002), [#1039](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1039),
   [#1028](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1028), [#1040](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1040), [#1072](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1072)).

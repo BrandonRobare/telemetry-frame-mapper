@@ -20,14 +20,14 @@ WINDOWS_INSTALLER = ROOT / "packaging/windows/telemetry-frame-mapper.iss"
 UV_LOCK = ROOT / "uv.lock"
 CHANGELOG = ROOT / "CHANGELOG.md"
 CONTRIBUTING = ROOT / "CONTRIBUTING.md"
-RELEASE_NOTES = ROOT / "release-notes/v3.0.0.md"
+RELEASE_VERSION = "3.2.0"
+RELEASE_NOTES = ROOT / f"release-notes/v{RELEASE_VERSION}.md"
 V3_RELEASE_NOTES = ROOT / "release-notes/v3.0.0.md"
 MACOS_BUNDLE_DOC = ROOT / "docs/MACOS-BUNDLE.md"
 INSTALL_DOC = ROOT / "docs/INSTALL.md"
 SPLAT_TRANSFORM_PACKAGE = ROOT / "tools/splat-transform/package.json"
 SPLAT_TRANSFORM_LOCK = ROOT / "tools/splat-transform/package-lock.json"
 SPLAT_TRANSFORM_SERVICE = ROOT / "backend/services/splat_transform.py"
-RELEASE_VERSION = "3.0.0"
 
 
 def _match_version(pattern: str, text: str) -> str:
