@@ -288,3 +288,24 @@ def test_explicit_home_point_overrides_default():
         terrain_service=_OffPathPeakTerrain(),
     )
     assert not any("Home point sits" in w for w in result.warnings)
+
+
+def test_battery_reserve_uses_final_waypoint_even_if_already_sampled_as_a_bend():
+    # From the final point it is 24.9 m home. From the last distinct point it is 22.3 m.
+    lanes = [
+        [[0.0004, 0.0002], [0.0004, 0], [0.0004, 0.0001], [0.0003, 0.0001]],
+        [[0.0003, 0], [0.0003, 0.0001]],
+    ]
+    result = evaluate_rth_terrain_safety(
+        lanes_geojson=json.dumps({
+            "type": "GeometryCollection",
+            "geometries": [{"type": "LineString", "coordinates": lane} for lane in lanes],
+        }),
+        altitude_ft=200,
+        rth_altitude_ft=200,
+        home_point=(0, 0.0001),
+        terrain_service=_FlatTerrain(),
+        total_distance_m=100,
+        battery_range_m=124,
+    )
+    assert any("battery reserve" in w.lower() for w in result.warnings)

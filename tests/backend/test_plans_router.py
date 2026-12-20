@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
+from shapely.geometry import MultiPolygon, box, mapping
 
+from backend.core.config import get_config
 from backend.db.models import CoverageRun, MissionPlan, TargetArea
 from backend.main import app
 
@@ -33,8 +36,41 @@ def test_generate_plan(client):
     assert resp.status_code == 200
     data = resp.json()
     assert data["lane_count"] > 0
+    assert data["outside_transits"] == []
     assert "kml_path" in data
     assert "id" in data
+
+
+@pytest.mark.parametrize("from_gaps", [False, True])
+def test_disconnected_plan_reports_crossings_batteries_and_exports(client, from_gaps, monkeypatch):
+    monkeypatch.setattr(get_config(), "battery_range_m", 750)
+    islands = MultiPolygon([box(0, 0, 0.0001, 0.001), box(0.002, 0, 0.0021, 0.001)])
+    geo = json.dumps(mapping(islands))
+    body = {"altitude_ft": 200, "side_overlap_pct": 0.7, "forward_overlap_pct": 0.8}
+    if from_gaps:
+        run = _make_coverage_run()
+        run.gap_geojson = geo
+        app.state.test_db_session.commit()
+        body["coverage_run_id"] = run.id
+        route = "/plans/generate-from-gaps"
+    else:
+        target = client.post("/target-areas/", json={"name": "Islands", "geom_geojson": geo})
+        body["target_area_id"] = target.json()["id"]
+        route = "/plans/generate"
+
+    response = client.post(route, json=body)
+    assert response.status_code == 200
+    plan = response.json()
+    assert plan["outside_transits"] == [0]
+    assert plan["total_distance_m"] == 445.3
+    assert plan["batteries_estimated"] == round(445.3 / 750, 2)
+    url = f"/plans/{plan['id']}"
+    validation = client.post(f"{url}/validate").json()
+    assert any("outside" in warning for warning in validation["warnings"])
+    for suffix in ("kml", "gpx", "segments/0/kml", "segments/0/gpx"):
+        download = client.get(f"{url}/{suffix}")
+        assert download.status_code == 200
+        assert b"outside the survey area from lane 1 to lane 2" in download.content
 
 
 def test_generate_plan_missing_area(client):
@@ -375,8 +411,6 @@ def test_get_segments_not_found(client):
 
 def test_segment_downloads_are_distinct_and_confined_to_selected_geometry(client, monkeypatch):
     """A segment-labelled download must never return the full mission export."""
-    from backend.core.config import get_config
-
     monkeypatch.setattr(get_config(), "battery_range_m", 1_000, raising=False)
     area = _make_target_area(client, name="Segment Download Area")
     plan = client.post(
@@ -417,8 +451,6 @@ def test_segment_downloads_are_distinct_and_confined_to_selected_geometry(client
 
 
 def test_segment_download_rejects_an_index_outside_the_plan(client, monkeypatch):
-    from backend.core.config import get_config
-
     monkeypatch.setattr(get_config(), "battery_range_m", 1_000, raising=False)
     area = _make_target_area(client, name="Invalid Segment Download Area")
     plan = client.post(
@@ -462,7 +494,6 @@ def test_plan_exports_land_in_the_configured_exports_dir(client, tmp_path, monke
     them, and artifact backup never copied them. #195 fixed exactly this for
     WebODM exports; the plans router was missed.
     """
-    from backend.core.config import get_config
     from backend.routers import plans as plans_router
 
     configured = tmp_path / "configured_exports"

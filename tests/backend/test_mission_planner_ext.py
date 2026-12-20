@@ -8,7 +8,7 @@ import math
 import xml.etree.ElementTree as ET
 
 import pytest
-from shapely.geometry import LineString, Point, mapping, shape
+from shapely.geometry import LineString, MultiPolygon, Point, box, mapping, shape
 from shapely.ops import transform, unary_union
 
 from backend.services.coverage import run_coverage
@@ -300,6 +300,68 @@ def _two_gap_coverage_result() -> str:
     return run_coverage([json.dumps(footprint)], json.dumps(target))["gap_geojson"]
 
 
+def test_disconnected_gaps_flag_the_exact_outside_leg_in_plan_and_exports(tmp_path):
+    gaps = MultiPolygon([box(0, 0, 0.0001, 0.001), box(0.002, 0, 0.0021, 0.001)])
+    plan = generate_lawnmower_from_gaps(json.dumps(mapping(gaps)), 200, 0.7, 0.8)
+    assert plan["lane_count"] == 2
+    assert plan["outside_transits"] == [0]
+    geo = plan["lanes_geojson"]
+    assert json.loads(geo)["outside_transits"] == [0]
+    validation = validate_plan(geo, 200, 0.7, 0.8)
+    assert any("outside" in warning.lower() for warning in validation.warnings)
+
+    kml = ET.parse(write_kml(1, geo, tmp_path))
+    crossing, = [
+        mark for mark in kml.findall(".//{*}Placemark")
+        if "outside" in mark.findtext("{*}name", "").lower()
+    ]
+    coords = crossing.findtext("{*}LineString/{*}coordinates")
+    first, second = _lanes(plan)
+    crossing_points = [[float(x) for x in pt.split(",")[:2]] for pt in coords.split()]
+    assert crossing_points == [first[-1], second[0]]
+    gpx = ET.parse(write_gpx(1, geo, tmp_path))
+    points = gpx.findall(".//{*}trkpt")
+    labels = [pt.findtext("{*}name", "").lower() for pt in points]
+    assert [i for i, label in enumerate(labels) if "outside" in label] == [1]
+    assert plan["total_distance_m"] == round(0.004 * 111_320, 1)
+
+    segments = segment_plan(geo, plan["total_distance_m"], battery_range_m=150)
+    assert len(segments) == 2
+    for segment in segments:
+        assert segment.distance_m == 111.3
+        assert not json.loads(segment.lanes_geojson).get("outside_transits")
+        for export in (write_kml, write_gpx):
+            assert "outside" not in export(1, segment.lanes_geojson, tmp_path).read_text().lower()
+
+
+def test_legacy_plan_transits_remain_unverified_after_segmentation(tmp_path):
+    legacy = json.dumps({
+        "type": "GeometryCollection",
+        "geometries": [
+            {"type": "LineString", "coordinates": [[x, 0], [x, 0.001]]}
+            for x in (0, 0.001, 0.01)
+        ],
+    })
+    validation = validate_plan(legacy, 200, 0.7, 0.8)
+    assert any("unverified" in w and "Regenerate" in w for w in validation.warnings)
+    multi, single = segment_plan(legacy, 1600, battery_range_m=500)
+    for export in (write_kml, write_gpx):
+        assert "unverified" in export(1, multi.lanes_geojson, tmp_path).read_text()
+        assert "unverified" not in export(1, single.lanes_geojson, tmp_path).read_text()
+
+
+def test_segment_export_preserves_the_global_lane_numbers_of_a_later_crossing(tmp_path):
+    islands = MultiPolygon([box(x, 0, x + 0.0001, 0.001) for x in (0, 0.01, 0.011)])
+    plan = generate_lawnmower(json.dumps(mapping(islands)), 200, 0.7, 0.8)
+    assert plan["outside_transits"] == [0, 1]
+    _, second = segment_plan(plan["lanes_geojson"], plan["total_distance_m"], 400)
+    assert json.loads(second.lanes_geojson)["outside_transits"] == [0]
+    for export in (write_kml, write_gpx):
+        text = export(1, second.lanes_geojson, tmp_path).read_text()
+        assert "from lane 2 to lane 3" in text
+        assert "from lane 1" not in text
+
+
 def _wrap_gaps(gap_geojson: str, wrapper: str) -> str:
     parts = list(shape(json.loads(gap_geojson)).geoms)
     if wrapper == "multipolygon":
@@ -397,6 +459,24 @@ def test_kml_and_gpx_carry_the_terrain_following_altitudes(tmp_path):
         pt.findtext("g:ele", namespaces=_GPX_NS) for pt in gpx.iterfind(".//g:trkpt", _GPX_NS)
     ]
     assert [float(e) if e is not None else None for e in gpx_elevations] == expected
+
+
+def test_terrain_following_samples_and_exports_the_bends_around_a_hole(tmp_path):
+    area = shape(json.loads(_POLY)).difference(box(-80.47, 35.03, -80.43, 35.07))
+    terrain = _SlopedTerrain()
+    plan = generate_lawnmower(
+        json.dumps(mapping(area)), 220, 0.7, 0.8, terrain_follow=True, terrain_service=terrain
+    )
+    bends = [point for lane in _lanes(plan) for point in lane[2:]]
+    assert bends
+    gpx = ET.parse(write_gpx(1, plan["lanes_geojson"], tmp_path))
+    elevations = {
+        (float(pt.attrib["lon"]), float(pt.attrib["lat"])): float(pt.findtext("{*}ele"))
+        for pt in gpx.findall(".//{*}trkpt")
+    }
+    for lon, lat, msl in bends:
+        expected = round(terrain.elevation(lat, lon).elevation_m + 220 * 0.3048, 2)
+        assert elevations[lon, lat] == msl == expected
 
 
 def test_kml_and_gpx_of_a_2d_plan_claim_no_absolute_altitude(tmp_path):
