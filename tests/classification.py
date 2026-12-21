@@ -39,7 +39,8 @@ AREA_FILES = {
         backend/test_accelerator.py backend/test_annotations_model.py
         backend/test_annotations_router.py backend/test_artifact_cleanup.py
         backend/test_benchmark_metal_presets.py backend/test_camera_calibration.py
-        backend/test_cesium_tiles.py backend/test_colmap_io.py backend/test_colmap_parser_compat.py
+        backend/test_cesium_tiles.py backend/test_colmap_capabilities.py
+        backend/test_colmap_io.py backend/test_colmap_parser_compat.py
         backend/test_comparisons_metrics.py backend/test_comparisons_router.py
         backend/test_dense_rerun.py backend/test_georeferencing_accuracy.py
         backend/test_georeferencing_router.py backend/test_georeferencing_solve.py
