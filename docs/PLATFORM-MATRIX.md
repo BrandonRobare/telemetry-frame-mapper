@@ -20,8 +20,8 @@ One-table capabilities across distribution and hardware boundaries, per #791/#81
 ## Boundary notes
 
 - Profile and Volume stay disabled until the viewer can sample surface heights.
-- The internal Dashsplat scene inspector is for development. TeslaCam import and
-  scene generation are outside the v3.2 interface.
+- The [local Dashsplat preview](tesla/INSPECT.md) requires a separate developer
+  build and an existing scene. The app has no TeslaCam import or scene generation.
 
 - **Per-frame CPU segmentation** (six super-categories) works everywhere the `semantic`
   dependency group is installed.
