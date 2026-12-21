@@ -27,6 +27,12 @@ updates:
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
 
+  - package-ecosystem: "npm"
+    directory: "/e2e"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+
   # The exact splat-transform pin the backend runs (#956); bumps update package.json and the lock.
   - package-ecosystem: "npm"
     directory: "/tools/splat-transform"
