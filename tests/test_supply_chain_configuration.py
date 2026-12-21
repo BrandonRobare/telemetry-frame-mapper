@@ -95,6 +95,23 @@ def test_ci_uses_locked_uv_environment_and_audits_runtime_groups() -> None:
     assert '"pip-audit==2.10.1"' in pyproject
 
 
+def test_measure_coverage_on_pull_requests_and_nightly() -> None:
+    ci = CI_WORKFLOW.read_text(encoding="utf-8")
+    assert re.search(r"^  schedule:\n    - cron:", ci, re.MULTILINE)
+    assert "  pull_request:" in ci
+    python, rest = ci.split("\n  frontend:", 1)
+    frontend = rest.split("\n  docker-build:", 1)[0]
+    assert "--cov-branch" in python
+    assert "npm run test:coverage" in frontend
+    for job, area in ((python, "python"), (frontend, "frontend")):
+        assert "fetch-depth: 0" in job
+        assert "COVERAGE_BASE: ${{ github.event.pull_request.base.sha }}" in job
+        assert f"python3 tools/coverage_gate.py {area}" in job
+        assert f"path: coverage/{area}" in job
+        assert "actions/upload-artifact@" in job
+        assert "continue-on-error" not in job
+
+
 def test_msplat_group_is_platform_pinned_locked_and_gated() -> None:
     project = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
     lock = tomllib.loads(UV_LOCK.read_text(encoding="utf-8"))
@@ -445,6 +462,7 @@ if __name__ == "__main__":
     test_ci_uses_locked_uv_environment_and_audits_runtime_groups()
     test_ci_audits_all_locked_groups_and_platforms_and_both_npm_lockfiles()
     test_dependency_audit_preserves_every_platform_and_python_version()
+    test_measure_coverage_on_pull_requests_and_nightly()
     test_msplat_group_is_platform_pinned_locked_and_gated()
     test_contributing_python_gates_use_uv_on_stock_macos()
     test_windows_ci_runs_documented_path_and_subprocess_sensitive_pytest_suites()
