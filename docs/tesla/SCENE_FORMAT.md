@@ -29,8 +29,21 @@ Call `inspect_scene(root)` to obtain a frozen inventory. The inspector limits ea
 
 Consume `inventory.iter_rows(tile)` to exhaustion so the digest check runs. Call `inventory.verify_unchanged()` before publishing derived output. Discard staged results if either check fails. The inspector writes nothing and performs no coordinate conversion. The strict TFM reader still requires 17 fields for SH0.
 
+## Static snapshot
+
+Call [`build_snapshot(inventory, time_s, output_dir)`](../../backend/services/tesla/snapshot.py) with a fresh directory name under an existing parent outside the release. Use front-camera seconds from zero through `inventory.duration_s`. The converter selects `t_birth <= time_s < t_death` from standing tiles and road discs, without visibility fades. A ground-only preview or an instant with no live geometry raises `UnsupportedSceneError`. Moving and predicted scans, atlas textures and sky are omitted.
+
+One +90° X rotation maps east, north, up to viewer X, Z, −Y. The converter rotates centres and left-multiplies normalized wxyz orientations. It preserves SH0, log scales and opacity logits. Front-camera poses use the same rotation after applying the ego yaw, pitch, roll rotation (`Rz Ry Rx`) and `T_ego_cam`. The output is already in viewer coordinates. Local metres provide no geographic or survey calibration.
+
+The default `SnapshotLimits` allow one million live rows and 128 MiB across both output files. The inspector's camera sample ceiling still applies. A true result from the optional `cancelled` callback raises `InterruptedError`. The converter verifies the complete 17-field PLY against the expected bytes and rechecks the inputs before publishing the directory.
+
+- `snapshot.ply` holds only the selected instant.
+- `receipt.json` records the PLY digest, size, selected count, total input rows across all layers, bounds, rotation, cameras, exclusions and atlas availability. `source_sha256` hashes the concatenated binary SHA-256 digests in inventory order, manifests then tiles. Keep both files private.
+
+## Synthetic checks
+
 The [fixture builder](../../tests/backend/test_tesla_scene.py) creates adjacent standing tiles and a magenta mover. At one second, the red, green and blue markers lie east, north and above the white origin. The front camera moves east. Run the offline checks from the repository root.
 
 ```sh
-uv run --no-sync pytest -q tests/backend/test_tesla_scene.py tests/backend/test_ply_io.py
+uv run --no-sync pytest -q tests/backend/test_tesla_scene.py tests/backend/test_tesla_snapshot.py tests/backend/test_ply_io.py
 ```
