@@ -78,6 +78,7 @@ AREA_FILES = {
         backend/test_projects.py backend/test_runtime_dir_access.py backend/test_settings_router.py
         backend/test_storage.py backend/test_storage_lifecycle.py backend/test_storage_router.py
         backend/test_system_router.py contract/test_openapi_types.py test_markers_contract.py
+        test_coverage_gate.py
     """,
     "db-migrations": """
         backend/db/test_backup_restore_roundtrip.py backend/db/test_migration_ownership.py

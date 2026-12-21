@@ -171,6 +171,17 @@ def test_upload_csv_rejects_unknown_headers_without_guessing_coordinates(client)
     assert "Unsupported flight log CSV headers" in resp.json()["detail"]
 
 
+@pytest.mark.parametrize(("row", "message"), [
+    (b"1000,35,-80,\xff", "Autel flight log CSV must be UTF-8 encoded"),
+    (b"1000,35,-80", "Autel flight log has invalid data in row 3"),
+    (b"1000,invalid,-80,100", "Autel flight log has invalid data in row 3"),
+])
+def test_autel_csv_rejects_invalid_data_after_a_good_fix(row, message):
+    log = b"Time(ms),Latitude,Longitude,Altitude(m)\n0,35,-80,100\n" + row
+    with pytest.raises(FlightLogCSVError, match=message):
+        parse_autel_csv(log)
+
+
 def test_autel_csv_reports_missing_required_headers():
     with pytest.raises(FlightLogCSVError, match="missing required header"):
         parse_autel_csv(b"Time(ms),Latitude,Longitude\n1000,35.0,-80.0\n")

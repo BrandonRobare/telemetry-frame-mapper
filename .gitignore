@@ -5,6 +5,7 @@ __pycache__/
 .ruff_cache/
 .mypy_cache/
 .coverage
+/coverage/
 htmlcov/
 dist/
 dist-installer/
