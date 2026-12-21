@@ -1,0 +1,30 @@
+#!/usr/bin/env python
+"""Small TXT model for the JPEGs that reached the real COLMAP workspace."""
+
+import shutil
+import sys
+from pathlib import Path
+
+
+def option(name):
+    return Path(sys.argv[sys.argv.index(name) + 1])
+
+
+command = sys.argv[1]
+if command in ("-h", "--help", "--version"):
+    print("COLMAP 3.9.1")
+elif command == "mapper":
+    images = option("--image_path")
+    model = option("--output_path") / "0"
+    model.mkdir()
+    shutil.copyfile(images.parent / "cameras.txt", model / "cameras.txt")
+    with (model / "images.txt").open("w") as poses:
+        for i, path in enumerate(sorted(images.iterdir())):
+            if not path.is_file():
+                sys.exit("Staged capture inaccessible")
+            poses.write(f"{i + 1} 1 0 0 0 {i % 2} {-(i // 2)} 0 1 {path.name}\n\n")
+    (model / "points3D.txt").write_text(
+        "1 0 0 1 255 0 0 0.2 1 0 2 0\n2 1 0 1 0 255 0 0.2 2 0 3 0\n3 0 1 1 0 0 255 0.2 3 0 4 0\n"
+    )
+elif command not in ("feature_extractor", "exhaustive_matcher", "model_converter"):
+    sys.exit(f"Unexpected COLMAP subcommand {command}")

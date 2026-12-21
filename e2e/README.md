@@ -1,0 +1,29 @@
+# Browser tests for the Docker image
+
+Run from the repository root with Docker running and Node 22.12 or later. The image includes the built frontend and production API. Rebuild after changing either one.
+
+```sh
+docker build -t telemetry-frame-mapper:ci .
+cd e2e
+npm ci
+npm audit --audit-level=moderate
+npx --no-install playwright install --with-deps chromium
+npm test
+```
+
+On macOS, `npx --no-install playwright install chromium --only-shell` is enough for headless runs. To run one journey, use `npm test -- smoke.spec.ts` or `npm test -- export.spec.ts`. TypeScript checks run first.
+
+Each spec creates a new container from the local tag. The only published port binds to a random port on `127.0.0.1`. A read-only mount supplies the test configuration and tools. The container generates four synthetic JPEGs with GPS metadata. Playwright copies them out and submits them through the browser's real folder input. External map tile requests are blocked.
+
+- **Smoke.** Check four map polygons and a persisted review flag. Start a reconstruction, open the preview in Chromium with software WebGL, then open and revoke a share link. Reloading the viewer must return HTTP 410 from the share API.
+- **Export.** Create a target area and run coverage through the API. Open the HTML report and read the downloaded WebODM archive and frame GeoJSON. Fetch each available download link and check its HTTP status, media type and contents, including the report JSON, LAS, footprint and coverage files. The fixture provides no optional mesh or orthomosaic.
+
+The in-container launcher supplies a deterministic COLMAP text model and replaces the GPU training backend with a small PLY writer. JPEG ingestion uses Pillow. FFmpeg and ExifTool shims answer version probes and fail unexpected operations. The production queue, reconstruction orchestration, preview pruning, exports and sharing endpoints run normally. This suite does not qualify photogrammetry or accelerator performance.
+
+## Diagnosing failures
+
+Playwright saves failure traces and screenshots under `e2e/test-results/`. From `e2e/`, run `npx --no-install playwright show-trace test-results/<test-directory>/trace.zip`. Traces contain synthetic captures and short-lived share URLs. Keep them out of commits.
+
+Teardown removes only the container created for the current test, including on timeout. A four-minute process alarm and Docker's automatic removal also limit the lifetime after a killed worker. To check for leftovers, run `docker ps --filter name=tfm-e2e-`. Re-run the failed spec to get a fresh database and signing key.
+
+The CI Docker job runs the suite on main, nightly, release verification and pull requests carrying `run-e2e`. Failure artifacts are retained for seven days.
