@@ -2,14 +2,18 @@
 
 import hashlib
 import json
+import subprocess
+import sys
 import threading
 from dataclasses import replace
 from http.client import HTTPConnection
+from types import SimpleNamespace
 
 import pytest
 
 from backend.services.tesla.scene import inspect_scene
 from backend.services.tesla.snapshot import build_snapshot
+from scripts import check_tesla_viewer
 from scripts import inspect_tesla_scene as review
 from tests.backend.test_tesla_scene import build_scene
 
@@ -132,3 +136,41 @@ def test_missing_or_redirected_viewer_build_stops_before_conversion(tmp_path, vi
     with pytest.raises(ValueError, match="vite.tesla.config.ts"):
         review.inspection_server(root, 1, output)
     assert not output.exists()
+
+
+@pytest.mark.parametrize("timeout", [False, True])
+def test_browser_check_releases_each_server_and_output(viewer_build, monkeypatch, timeout):
+    servers = {}
+    outputs = []
+
+    def start_server(root, time_s, output):
+        server, receipt = review.inspection_server(root, time_s, output)
+        servers[server.server_port] = server
+        outputs.append(output)
+        return server, receipt
+
+    def browser(command, **options):
+        assert command[0] == "node" and command[1].endswith("check-tesla-viewer.mjs")
+        assert options["check"] and options["timeout"] > 0
+        cases = json.loads(options["input"])
+        assert [case["time_s"] for case in cases] == [0, 0.25, 0.5, 1, 1.5, 2]
+        for case in cases:
+            server = servers[case["port"]]
+            status, _, ply = _request(server, "/snapshot.ply")
+            assert status == 200
+            assert case["time_s"] == case["receipt"]["time_s"]
+            assert hashlib.sha256(ply).hexdigest() == case["receipt"]["sha256"]
+        if timeout:
+            raise subprocess.TimeoutExpired(command, options["timeout"])
+
+    monkeypatch.setattr(sys, "argv", ["check_tesla_viewer"])
+    monkeypatch.setattr(check_tesla_viewer, "inspection_server", start_server)
+    monkeypatch.setattr(check_tesla_viewer, "subprocess", SimpleNamespace(run=browser))
+    if timeout:
+        with pytest.raises(subprocess.TimeoutExpired):
+            check_tesla_viewer.main()
+    else:
+        check_tesla_viewer.main()
+    assert len(servers) == 6
+    assert all(server.fileno() == -1 for server in servers.values())
+    assert all(not output.parent.exists() for output in outputs)
