@@ -202,7 +202,7 @@ reports. Follow the [local commands](../../CONTRIBUTING.md#coverage) to reproduc
   `COVERAGE_LOADED_ONLY=1 npm --prefix frontend run test:coverage`. Read
   `coverage/frontend-loaded/index.html` separately from the full-tree gate. The
   3.3 baseline run measured 67.24% of loaded lines and 62.77% across all sources.
-  `ReconstructionLogo3D.tsx` counted as 0/219 lines in the latter. Avoid importing
+  `ReconstructionLogo3D.tsx` counted as 0/200 lines (219 statements) in the latter. Avoid importing
   source files as raw text in tests. A raw module can shadow the executable V8
   mapping, which the gate detects as an empty statement map.
 
