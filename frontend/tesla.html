@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TeslaCam · Static scene review</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root { background: #10151d; color: #e5ebf3; font: 15px/1.45 system-ui, sans-serif; color-scheme: dark; }
+      body { margin: 0; }
+      main { height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+      header, footer, nav { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; }
+      header, footer { background: #1b222d; padding: .85rem 1.25rem; justify-content: space-between; }
+      h1 { font-size: 1.1rem; margin: 0; }
+      footer { font-size: .875rem; color: #b9c6d5; }
+      button { font: inherit; background: #2d3b4e; color: inherit; border: 1px solid #65778d; border-radius: .35rem; padding: .32rem .8rem; }
+      button:enabled, label { cursor: pointer; }
+      button:hover:enabled { background: #405369; }
+      button:disabled { opacity: .55; }
+      label { color: #63e4ef; }
+      input { accent-color: #63e4ef; }
+      [role=alert] { color: #ffada5; }
+      #viewer { position: relative; overflow: hidden; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/features/splat/inspectTesla.tsx"></script>
+  </body>
+</html>

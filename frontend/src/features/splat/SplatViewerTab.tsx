@@ -24,6 +24,7 @@ import type {
 } from '../../types/api'
 import { SEMANTIC_CLASS_COLORS } from '../../types/api'
 import { deriveGroundPlaneY, geoOriginLatLon, gpsToWorld, worldToGps, useRayCast } from './useViewerCoords'
+import { mountPlyViewer } from './plyViewer'
 import { smoothstep } from './smoothstep'
 import { cleanupFlythroughRecording } from './flythroughRecording'
 import MiniLeafletPane from './MiniLeafletPane'
@@ -1202,44 +1203,20 @@ function SplatCanvas({
   // Viewer init
   useEffect(() => {
     if (!containerRef.current) return
-    let cancelled = false
-
-    async function initViewer() {
-      try {
-        const { Viewer, SceneFormat } = await import('@mkkellogg/gaussian-splats-3d')
-        if (cancelled || !containerRef.current) return
-
-        const viewer = new Viewer({
-          cameraUp: [0, -1, 0],
-          initialCameraPosition: [0, -1, -3],
-          initialCameraLookAt: [0, 0, 0],
-          rootElement: containerRef.current,
-          // SharedArrayBuffer needs cross-origin isolation (COOP/COEP headers) that
-          // neither the Vite dev server nor typical static hosting provides — with
-          // the default, addSplatScene never resolves and the viewer hangs on load.
-          sharedMemoryForWorkers: false,
-        })
+    const splatUrl = apiUrl(`/reconstruction/${reconstructionId}/splat?lod=preview`)
+    const dispose = mountPlyViewer(containerRef.current, splatUrl, {
+      onReady(viewer) {
         viewerRef.current = viewer
-
-        const splatUrl = apiUrl(`/reconstruction/${reconstructionId}/splat?lod=preview`)
-        await viewer.addSplatScene(splatUrl, { streamView: true, format: SceneFormat.Ply })
-        if (!cancelled) {
-          setLoading(false)
-          setViewerReady(true)
-          viewer.start()
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Failed to load splat viewer')
-          setLoading(false)
-        }
-      }
-    }
-
-    initViewer()
+        setLoading(false)
+        setViewerReady(true)
+      },
+      onError(message) {
+        setError(message)
+        setLoading(false)
+      },
+    })
 
     return () => {
-      cancelled = true
       setViewerReady(false)
       cleanupFlythroughRecording({ rafRef, recorderRef })
       if (presentationRafRef.current !== null) {
@@ -1247,14 +1224,8 @@ function SplatCanvas({
         presentationRafRef.current = null
       }
       setRecording(false)
-      if (viewerRef.current) {
-        try {
-          (viewerRef.current as { dispose?: () => void }).dispose?.()
-        } catch {
-          // ignore cleanup errors
-        }
-        viewerRef.current = null
-      }
+      dispose()
+      viewerRef.current = null
     }
   }, [reconstructionId])
 
