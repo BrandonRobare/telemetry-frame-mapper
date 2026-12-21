@@ -20,6 +20,27 @@ Open the printed loopback URL in a WebGL 2 browser. Keep the terminal open. At o
 
 In **Front camera** on a landscape display, the nearer white marker appears left of the farther red marker. The view uses the recorded camera pose with a viewer field of view. Lens distortion and source pixel alignment are outside this check. Switch back to **Overview**, reload and confirm the overlay returns once. Close the page and press Ctrl+C to stop serving. The output stays on disk.
 
+## Repeat the synthetic browser check
+
+Use the Python environment and separate viewer build from the first section. Install the locked browser tools once. This opt-in check runs independently of the Docker tests.
+
+```sh
+npm ci --prefix e2e
+(cd e2e && npx playwright install chromium --only-shell)
+uv run --no-sync python -m scripts.check_tesla_viewer
+```
+
+The command accepts no source path. It generates the tiny fixture in a temporary directory, starts local inspectors and opens them in headless Chromium with software WebGL. The check compares the bytes Chromium receives against each receipt and reads the rendered pixels. Expect these visible static markers with the path hidden.
+
+| Front-camera seconds | Markers |
+| --- | --- |
+| 0 | White and red |
+| 0.25 | White, red and blue |
+| 0.5 and 1 | White, red, blue and green |
+| 1.5 and 2 | White, red and blue |
+
+The check also verifies eastward camera motion, near and far ordering, overlay controls and a narrow-screen reload. It prints the served viewer script digest and converter version. A mismatch exits with an error. The servers stop and temporary files are removed on exit. Rebuild the inspector after editing the viewer. A successful synthetic run leaves the private scene review open.
+
 ## Review an existing private scene
 
 Use an immutable physical release folder. Choose a new output name under an existing directory outside the release. Supply seconds from the start of the front camera.
