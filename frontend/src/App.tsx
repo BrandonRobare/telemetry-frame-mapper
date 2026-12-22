@@ -149,7 +149,7 @@ export default function App() {
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
     // Mount-only: subsequent URL writes flow through selectTab.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-running on activeTab would duplicate selectTab's URL write and re-attach popstate
   }, [])
 
   useEffect(() => {

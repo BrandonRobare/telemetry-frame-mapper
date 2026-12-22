@@ -1,4 +1,4 @@
-import { useEffect, useCallback } from 'react'
+import { useEffect, useState } from 'react'
 import { MapContainer, TileLayer, GeoJSON, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -47,9 +47,7 @@ function DrawControl({ onPolygonDrawn }: DrawControlProps) {
       map.removeControl(drawControl)
       map.removeLayer(drawnItems)
     }
-  // onPolygonDrawn ref won't change — suppress exhaustive-deps
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map])
+  }, [map, onPolygonDrawn])
 
   return null
 }
@@ -60,8 +58,8 @@ interface PlanMapProps {
 }
 
 export default function PlanMap({ lanesGeoJSON, onPolygonDrawn }: PlanMapProps) {
-  // Stable callback ref so DrawControl doesn't re-mount on parent re-renders
-  const stableCallback = useCallback(onPolygonDrawn, [])  // eslint-disable-line
+  // Keep the first callback so DrawControl doesn't re-mount on parent re-renders
+  const [stableCallback] = useState(() => onPolygonDrawn)
 
   return (
     <MapContainer

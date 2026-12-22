@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiUrl, get, post, del } from '../../shared/api/client'
@@ -8,6 +8,7 @@ import { Skeleton } from '../../shared/components/Skeleton'
 import EmptyState from '../../shared/components/EmptyState'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import { useToast } from '../../shared/hooks/useToast'
+import { downloadBlob } from '../../shared/utils/downloadBlob'
 import { easeOut } from '../../shared/motion'
 import type {
   Job,
@@ -449,6 +450,16 @@ function makeLabelTexture(text: string): HTMLCanvasElement {
   return canvas
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function disposeGroup(group: any) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  group.traverse((obj: any) => {
+    obj.geometry?.dispose()
+    if (obj.material?.map) obj.material.map.dispose()
+    obj.material?.dispose()
+  })
+}
+
 function useMeasurementLayer({ viewerRef, viewerReady, points, mode }: {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   viewerRef: React.RefObject<any>
@@ -466,12 +477,7 @@ function useMeasurementLayer({ viewerRef, viewerReady, points, mode }: {
 
     if (groupRef.current) {
       scene.remove(groupRef.current)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      groupRef.current.traverse((obj: any) => {
-        obj.geometry?.dispose()
-        if (obj.material?.map) obj.material.map.dispose()
-        obj.material?.dispose()
-      })
+      disposeGroup(groupRef.current)
       groupRef.current = null
     }
 
@@ -562,7 +568,9 @@ function useMeasurementLayer({ viewerRef, viewerReady, points, mode }: {
         group.add(sprite)
       }
 
-      if (!cancelled) {
+      if (cancelled) {
+        disposeGroup(group)
+      } else {
         scene.add(group)
         groupRef.current = group
       }
@@ -572,17 +580,11 @@ function useMeasurementLayer({ viewerRef, viewerReady, points, mode }: {
       cancelled = true
       if (groupRef.current) {
         scene.remove(groupRef.current)
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        groupRef.current.traverse((obj: any) => {
-          obj.geometry?.dispose()
-          if (obj.material?.map) obj.material.map.dispose()
-          obj.material?.dispose()
-        })
+        disposeGroup(groupRef.current)
         groupRef.current = null
       }
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [points, mode, viewerReady])
+  }, [viewerRef, points, mode, viewerReady])
 }
 
 // ---------------------------------------------------------------------------
@@ -1024,15 +1026,6 @@ function SplatCanvas({
     })
   }
 
-  function downloadBlob(blob: Blob, extension: 'mp4' | 'webm') {
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `flythrough_${reconstructionId}.${extension}`
-    a.click()
-    URL.revokeObjectURL(url)
-  }
-
   async function recordFlythrough() {
     const canvas = containerRef.current?.querySelector('canvas') as HTMLCanvasElement | null
     if (!canvas?.captureStream || typeof MediaRecorder === 'undefined') {
@@ -1055,7 +1048,7 @@ function SplatCanvas({
       if (event.data.size > 0) chunks.push(event.data)
     }
     recorder.onstop = () => {
-      downloadBlob(new Blob(chunks, { type: mimeType || 'video/webm' }), extension)
+      downloadBlob(new Blob(chunks, { type: mimeType || 'video/webm' }), `flythrough_${reconstructionId}.${extension}`)
       stream.getTracks().forEach((track) => track.stop())
       if (recorderRef.current === recorder) recorderRef.current = null
       setRecording(false)
@@ -1197,7 +1190,7 @@ function SplatCanvas({
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- jumpToKeyframe is new every render but reads only refs and the keyframe count listed here
   }, [presenting, flythroughKeyframes.length, onExitPresentation])
 
   // Viewer init
@@ -1860,19 +1853,25 @@ export default function SplatViewerTab() {
     setPresenting(false)
   }
 
+  // Two clicks can resolve before a re-render, both through the same stale
+  // handler, so the next list is built from a ref that is updated immediately.
+  const measurePointsRef = useRef(measurePoints)
+  useLayoutEffect(() => {
+    measurePointsRef.current = measurePoints
+  }, [measurePoints])
+
   function handleMeasurePoint(pt: MeasurePoint) {
-    setMeasurePoints((prev) => {
-      const next = [...prev, pt]
-      if (activeTool === 'measure-dist' && next.length >= 2) {
-        setMeasureMode('measure-dist')
-        setActiveTool('none')
-        return next.slice(0, 2)
-      }
-      if (activeTool === 'measure-area') setMeasureMode('measure-area')
-      if (activeTool === 'measure-profile') setMeasureMode('measure-profile')
-      if (activeTool === 'measure-volume') setMeasureMode('measure-volume')
-      return next
-    })
+    let next = [...measurePointsRef.current, pt]
+    if (activeTool === 'measure-dist' && next.length >= 2) {
+      next = next.slice(0, 2)
+      setMeasureMode('measure-dist')
+      setActiveTool('none')
+    }
+    measurePointsRef.current = next
+    setMeasurePoints(next)
+    if (activeTool === 'measure-area') setMeasureMode('measure-area')
+    if (activeTool === 'measure-profile') setMeasureMode('measure-profile')
+    if (activeTool === 'measure-volume') setMeasureMode('measure-volume')
   }
 
   function handleMeasureClose() {
