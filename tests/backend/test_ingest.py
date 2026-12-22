@@ -4,7 +4,7 @@ import io
 import os
 import random
 import tempfile
-from datetime import datetime
+from datetime import UTC, datetime
 from unittest.mock import patch
 
 import piexif
@@ -222,6 +222,56 @@ def test_extract_exif_keeps_fractions_of_a_second(tmp_path, subsec, microsecond)
     timestamp = extract_exif(str(path))["timestamp"]
 
     assert timestamp == datetime(2025, 8, 6, 18, 28, 47, microsecond)
+
+
+def _gps_stamp(date: bytes, hour: int, minute: int, second: int) -> dict:
+    return {
+        piexif.GPSIFD.GPSDateStamp: date,
+        piexif.GPSIFD.GPSTimeStamp: ((hour, 1), (minute, 1), (second * 1000, 1000)),
+    }
+
+
+_LOCAL = datetime(2025, 8, 6, 18, 28, 47)
+
+
+@pytest.mark.parametrize(
+    ("offset", "gps", "expected"),
+    [
+        (b"-04:00", {}, datetime(2025, 8, 6, 22, 28, 47, tzinfo=UTC)),
+        (b"+05:30\x00", {}, datetime(2025, 8, 6, 12, 58, 47, tzinfo=UTC)),
+        # The recorded zone wins over the GPS clock.
+        (
+            b"-04:00",
+            _gps_stamp(b"2025:08:06", 18, 28, 47),
+            datetime(2025, 8, 6, 22, 28, 47, tzinfo=UTC),
+        ),
+        # No zone: worked out from GPS time, which is UTC, across a date change too.
+        (None, _gps_stamp(b"2025:08:06", 22, 28, 40), datetime(2025, 8, 6, 22, 28, 47, tzinfo=UTC)),
+        (None, _gps_stamp(b"2025:08:07", 4, 28, 47), datetime(2025, 8, 7, 4, 28, 47, tzinfo=UTC)),
+        (None, _gps_stamp(b"2025:08:06", 12, 43, 47), datetime(2025, 8, 6, 12, 43, 47, tzinfo=UTC)),
+        # Frames tagged by this app: both clocks are UTC.
+        (None, _gps_stamp(b"2025:08:06", 18, 28, 47), datetime(2025, 8, 6, 18, 28, 47, tzinfo=UTC)),
+        # Unknown: no usable zone or GPS time, or a stale or impossible one.
+        (None, {}, _LOCAL),
+        (b"   :  ", {}, _LOCAL),
+        (b"\xff", {}, _LOCAL),
+        (None, _gps_stamp(b"2025:08:06", 22, 21, 0), _LOCAL),
+        (None, _gps_stamp(b"2025:08:01", 18, 28, 47), _LOCAL),
+        (None, _gps_stamp(b"not a date", 18, 28, 47), _LOCAL),
+        (None, {piexif.GPSIFD.GPSDateStamp: b"2025:08:06"}, _LOCAL),
+    ],
+)
+def test_extract_exif_converts_to_utc_only_when_the_zone_is_known(tmp_path, offset, gps, expected):
+    tags = {piexif.ExifIFD.DateTimeOriginal: b"2025:08:06 18:28:47"}
+    if offset is not None:
+        tags[piexif.ExifIFD.OffsetTimeOriginal] = offset
+    path = tmp_path / "frame.jpg"
+    Image.new("RGB", (4, 4)).save(path, exif=piexif.dump({"Exif": tags, "GPS": gps}))
+
+    timestamp = extract_exif(str(path))["timestamp"]
+
+    assert timestamp == expected
+    assert (timestamp.tzinfo is None) == (expected.tzinfo is None)
 
 
 def test_extract_exif_logs_unparseable_capture_date(tmp_path):

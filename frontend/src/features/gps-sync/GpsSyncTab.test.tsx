@@ -122,3 +122,27 @@ describe('GpsSyncTab flight-log upload', () => {
     expect(await screen.findByText('Session is not ready for GPS sync')).toBeTruthy()
   })
 })
+
+describe('GpsSyncTab photo time zone', () => {
+  async function uploadWith(zoneUnknown: number) {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const row = { offset_s: 0, matched: 0, total: 3, mean_abs_delta_s: null, zone_unknown: zoneUnknown }
+      const body = url.startsWith('/flight-logs/offset-preview') ? [row] : url.startsWith('/flight-logs/match-preview') ? [] : {}
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+    }))
+    useMapStore.setState({ selectedSessionId: 42 })
+    renderGpsSyncTab()
+    await selectFlightLog(new File(['x'], 'flight.csv', { type: 'text/csv' }))
+    await screen.findByLabelText('Step through previewed offsets')
+  }
+
+  it('explains the offset when photos do not record a time zone', async () => {
+    await uploadWith(3)
+    expect(screen.getByText(/3 photos do not record a time zone/)).toBeTruthy()
+  })
+
+  it('says nothing when every zone is known', async () => {
+    await uploadWith(0)
+    expect(screen.queryByText(/record a time zone/)).toBeNull()
+  })
+})

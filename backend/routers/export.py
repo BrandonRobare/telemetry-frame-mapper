@@ -237,7 +237,7 @@ def _geopackage_layers(
         image_records.append({
             "image_id": image.id,
             "filename": image.filename,
-            "timestamp": image.timestamp.isoformat() if image.timestamp else None,
+            "timestamp": image.timestamp_iso,
             "altitude_m": image.altitude_m,
             "gps_source": image.gps_source,
             "usable": image.usable,

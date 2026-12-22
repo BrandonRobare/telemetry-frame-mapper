@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 import os
 import re
-from datetime import datetime
+from datetime import UTC, datetime, timedelta, timezone
 
 import piexif
 from PIL import Image
@@ -76,12 +76,45 @@ def _extract_xmp_dji(filepath: str) -> dict:
     return result
 
 
+def _exif_utc_offset(exif_ifd: dict) -> timezone | None:
+    """The zone the camera recorded for DateTimeOriginal, if it did (EXIF 2.31)."""
+    raw = exif_ifd.get(piexif.ExifIFD.OffsetTimeOriginal) or b""
+    try:
+        parsed = datetime.strptime(raw.decode().strip(" \x00"), "%z")
+    except (AttributeError, UnicodeDecodeError, ValueError):
+        return None
+    return timezone(parsed.utcoffset())
+
+
+def _gps_utc_offset(gps: dict, local: datetime) -> timezone | None:
+    """Work the zone out from the GPS clock, which is always UTC.
+
+    Zones are whole quarter hours. A GPS time more than a minute away from one is
+    stale or wrong, so it says nothing about the zone. Frames this app geotags carry
+    UTC in both clocks and come out as UTC.
+    """
+    try:
+        day = datetime.strptime(gps[piexif.GPSIFD.GPSDateStamp].decode().strip(" \x00"), "%Y:%m:%d")
+        hours, minutes, seconds = (n / d for n, d in gps[piexif.GPSIFD.GPSTimeStamp])
+    except (AttributeError, KeyError, TypeError, UnicodeDecodeError, ValueError, ZeroDivisionError):
+        return None
+    utc = day + timedelta(hours=hours, minutes=minutes, seconds=seconds)
+    difference = (local - utc).total_seconds()
+    offset = round(difference / 900) * 900
+    if abs(difference - offset) > 60 or not -12 * 3600 <= offset <= 14 * 3600:
+        return None
+    return timezone(timedelta(seconds=offset))
+
+
 def extract_exif(filepath: str) -> dict:
     """Extract metadata from a JPEG file.
 
     Returns dict with: filename, filepath, timestamp, latitude, longitude,
     altitude_m, gps_source, yaw, gimbal_pitch, width, height, focal_length_mm,
     camera_make, camera_model, lens_model, focal_length_35mm, digital_zoom_ratio.
+
+    ``timestamp`` is timezone-aware UTC when the zone is known, and naive local time
+    when it is not.
 
     Raises UnreadableImageError when the file cannot be opened as an image.
     A readable image whose EXIF block or capture date cannot be parsed is
@@ -134,7 +167,11 @@ def extract_exif(filepath: str) -> dict:
             subsec = subsec.strip(b" \x00")
             if subsec.isdigit():
                 timestamp = timestamp.replace(microsecond=int(subsec[:6].ljust(6, b"0")))
-            result["timestamp"] = timestamp
+            zone = _exif_utc_offset(exif["Exif"]) or _gps_utc_offset(exif.get("GPS", {}), timestamp)
+            # Converted to UTC when the zone is known; otherwise left naive, in local time.
+            result["timestamp"] = (
+                timestamp.replace(tzinfo=zone).astimezone(UTC) if zone else timestamp
+            )
         except (AttributeError, UnicodeDecodeError, ValueError):
             logger.warning("Unparseable DateTimeOriginal %r in %s", dt_str, name)
 

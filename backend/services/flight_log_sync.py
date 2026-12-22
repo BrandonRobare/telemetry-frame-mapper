@@ -435,6 +435,10 @@ def build_offset_preview(
         steps = _MAX_PREVIEW_STEPS
         step_s = (window_s * 2) / steps
     sorted_points = _interpolation_points(log_points)
+    zone_unknown = sum(
+        img.timestamp is not None and getattr(img, "timestamp_has_zone", None) is False
+        for img in images
+    )
     rows = []
     for i in range(steps + 1):
         offset = center_offset_s - window_s + i * step_s
@@ -444,6 +448,7 @@ def build_offset_preview(
             "offset_s": round(offset, 3),
             "matched": len(matches),
             "total": len([img for img in images if img.timestamp is not None]),
+            "zone_unknown": zone_unknown,
             "mean_abs_delta_s": round(sum(deltas) / len(deltas), 3) if deltas else None,
         })
     return rows

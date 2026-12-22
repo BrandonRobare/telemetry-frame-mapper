@@ -358,3 +358,26 @@ def test_unknown_flag_is_rejected(client, bulk):
     assert client.patch(f"/images/{path}", json={"flag": "blury", **extra}).status_code == 422
     for flag in ("good", "blurry", "dark", "bright", "no_gps", "unscored"):
         assert client.patch(f"/images/{path}", json={"flag": flag, **extra}).status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("has_zone", "expected"),
+    [
+        (True, "2025-08-06T18:28:47Z"),
+        (False, "2025-08-06T18:28:47"),  # local time, so it must not claim to be UTC
+        (None, "2025-08-06T18:28:47Z"),  # imported before the zone was recorded: unchanged
+    ],
+)
+def test_image_time_claims_utc_only_when_the_zone_is_known(client, has_zone, expected):
+    from datetime import datetime
+
+    from backend.main import app
+
+    session, img = _insert_session_and_image(client)
+    img.timestamp = datetime(2025, 8, 6, 18, 28, 47)
+    img.timestamp_has_zone = has_zone
+    app.state.test_db_session.commit()
+
+    [listed] = client.get(f"/images?session_id={session.id}").json()
+    assert (listed["timestamp"], listed["timestamp_has_zone"]) == (expected, has_zone)
+    assert img.timestamp_iso == expected.replace("Z", "+00:00")

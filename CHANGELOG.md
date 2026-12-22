@@ -13,8 +13,15 @@ All notable changes to this project are documented here. The format follows [Kee
 - Unexpected errors return a short message and an error ID to look up in `logs/backend.jsonl`,
   not the raw exception text ([#1004](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1004), [#1105](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1105)).
 
+- `GET /images` adds `timestamp_has_zone`. When it is `false`, `timestamp` is the camera's
+  local time and has no offset. Photos already imported keep their times. Migration 0020 adds
+  the column ([#969](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/969)).
+
 ### Fixed
 
+- Photo times are converted to UTC when the photo records its time zone or GPS time. They were
+  stored as if the camera's local time were UTC, which put GPS Sync hours off
+  ([#969](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/969)).
 - Archiving raw frames updates the session, so its photos can still be opened and
   reconstructed. Photos in use by a running reconstruction are left alone ([#969](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/969)).
 - An import that fails or is cut short by a shutdown keeps its photo count and is marked as

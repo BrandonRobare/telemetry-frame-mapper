@@ -3702,6 +3702,8 @@ export interface components {
             thumb_path: string | null;
             /** Timestamp */
             timestamp: string | null;
+            /** Timestamp Has Zone */
+            timestamp_has_zone?: boolean | null;
             /** Usable */
             usable: boolean | null;
             /** Width */

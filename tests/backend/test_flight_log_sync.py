@@ -11,6 +11,7 @@ import codecs
 import json
 import subprocess
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -560,3 +561,13 @@ def test_log_with_only_null_island_points_matches_nothing():
         _IMAGES, no_fix, tolerance_s=2.0, window_s=1.0, step_s=1.0
     )
     assert [row["matched"] for row in rows] == [0, 0, 0]
+
+
+def test_offset_preview_counts_photos_without_a_time_zone():
+    when = datetime(2025, 8, 6, 18, 28, 47, tzinfo=UTC)
+    images = [
+        SimpleNamespace(id=i, filename="f.jpg", timestamp=t, timestamp_has_zone=zone)
+        for i, (t, zone) in enumerate([(when, False), (when, True), (when, None), (None, None)])
+    ]
+    rows = flight_log_sync.build_offset_preview(images, [], 2.0, window_s=1.0, step_s=1.0)
+    assert [row["zone_unknown"] for row in rows] == [1, 1, 1]

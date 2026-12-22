@@ -72,6 +72,10 @@ ingest, analysis, planning, reconstruction, and export.
   rejected, with the reason shown at that field, rather than placed in 1970. Points at
   (0, 0), the receiver's no-fix placeholder, never feed matching, and applying a
   sync recomputes the footprint of every frame it repositions.
+  Photo times are converted to UTC on import when the photo records its time zone or
+  GPS time. Otherwise the camera's local time is kept, and the GPS Sync tab asks for
+  the difference to UTC as the time offset. Photos imported before this was added keep
+  their stored times; import them again to have the time zone read.
 - **Battery/flight records:** per-session operator field records
   (`/sessions/{id}/flight-entries`) — battery ID, start/end charge %, flight
   duration (derived from flight-log telemetry when omitted), and notes.
