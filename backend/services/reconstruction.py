@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from shapely.geometry import Point, shape
+from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DBSession
 
@@ -51,6 +52,7 @@ from backend.services.job_queue import (
     SESSION_COMPARISON,
     JobNonRetryableError,
     enqueue,
+    executing_job_ids,
     mark_complete,
     register_handler,
     update_payload,
@@ -1506,7 +1508,11 @@ def _has_live_semantic_job(db: DBSession, reconstruction_id: int) -> bool:
         .filter(
             JobQueueEntry.job_type == SEMANTIC_LABELING,
             JobQueueEntry.target_id == reconstruction_id,
-            JobQueueEntry.status.in_(["pending", "running"]),
+            # A cancelled run still owns the row until its handler stops.
+            or_(
+                JobQueueEntry.status.in_(["pending", "running"]),
+                JobQueueEntry.id.in_(executing_job_ids()),
+            ),
         )
         .first()
         is not None

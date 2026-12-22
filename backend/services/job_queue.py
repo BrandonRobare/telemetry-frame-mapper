@@ -63,6 +63,15 @@ LIVE_RECONSTRUCTION_STATUSES = frozenset(
 
 LIVE_COMPARISON_STATUSES = frozenset({"pending", "running"})
 
+# Jobs that track their state in ``<prefix>_status`` and ``<prefix>_error`` on the
+# reconstruction, not in its own status.
+_OUTPUT_COLUMN_PREFIXES = {
+    MESH_EXPORT: "mesh",
+    FLYTHROUGH_RENDER: "flythrough",
+    SEMANTIC_LABELING: "semantic",
+    ORTHOMOSAIC_EXPORT: "ortho",
+}
+
 # Recorded when a handler returns while its entry still reads 'running'.
 HANDLER_RETURNED_WITHOUT_TERMINAL_STATE = (
     "Job handler returned without reaching a terminal state"
@@ -365,16 +374,21 @@ def _fail_unqueued_targets(now: datetime, db) -> None:
     """Fail live target rows that no queued job will ever finish (startup only)."""
     from backend.db.models import Reconstruction, SessionComparison
 
-    for job_type, model, live in (
-        (RECONSTRUCTION, Reconstruction, LIVE_RECONSTRUCTION_STATUSES),
-        (SESSION_COMPARISON, SessionComparison, LIVE_COMPARISON_STATUSES),
+    # Orthomosaic exports have their own pass, ``reset_dangling_ortho_status``.
+    for job_type, column, live in (
+        (RECONSTRUCTION, Reconstruction.status, LIVE_RECONSTRUCTION_STATUSES),
+        (SESSION_COMPARISON, SessionComparison.status, LIVE_COMPARISON_STATUSES),
+        (MESH_EXPORT, Reconstruction.mesh_status, ("pending", "running")),
+        (FLYTHROUGH_RENDER, Reconstruction.flythrough_status, ("pending", "running")),
+        (SEMANTIC_LABELING, Reconstruction.semantic_status, ("pending", "running")),
     ):
+        model = column.class_
         queued = db.query(JobQueueEntry.target_id).filter(
             JobQueueEntry.job_type == job_type,
             JobQueueEntry.status.in_(("pending", "running")),
         )
         for (target_id,) in db.query(model.id).filter(
-            model.status.in_(live), model.id.not_in(queued)
+            column.in_(live), model.id.not_in(queued)
         ):
             _terminalize_target(
                 JobQueueEntry(job_type=job_type, target_id=target_id),
@@ -590,7 +604,10 @@ def _target_completed(entry, db) -> bool:
     column = {
         RECONSTRUCTION: Reconstruction.status,
         SESSION_COMPARISON: SessionComparison.status,
-        ORTHOMOSAIC_EXPORT: Reconstruction.ortho_status,
+        **{
+            job_type: getattr(Reconstruction, f"{prefix}_status")
+            for job_type, prefix in _OUTPUT_COLUMN_PREFIXES.items()
+        },
     }.get(entry.job_type)
     if column is None:
         return False
@@ -665,12 +682,15 @@ def _terminalize_target(entry, status: str, error: str | None, now: datetime, db
             {"status": "failed", "error_msg": error or "Cancelled by user", "completed_at": now},
             synchronize_session=False,
         )
-    elif entry.job_type == ORTHOMOSAIC_EXPORT:
+    elif prefix := _OUTPUT_COLUMN_PREFIXES.get(entry.job_type):
+        if entry.job_type != FLYTHROUGH_RENDER and status == "cancelled":
+            # Only flythroughs have a 'cancelled' status.
+            status, error = "failed", "Cancelled by user"
         db.query(Reconstruction).filter(
             Reconstruction.id == entry.target_id,
-            Reconstruction.ortho_status.in_(("pending", "running")),
+            getattr(Reconstruction, f"{prefix}_status").in_(("pending", "running")),
         ).update(
-            {"ortho_status": "failed", "ortho_error": error or "Cancelled by user"},
+            {f"{prefix}_status": status, f"{prefix}_error": error},
             synchronize_session=False,
         )
 
