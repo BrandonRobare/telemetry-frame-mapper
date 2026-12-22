@@ -87,6 +87,7 @@ AREA_FILES = {
     """,
     "frontend-shared": "",
     "packaging-release": """
+        test_dependency_audit.py
         backend/test_dev_launcher_contract.py backend/test_macos_packaging.py
         backend/test_windows_packaging.py cli/test_wheel_contract.py
         test_supply_chain_configuration.py
