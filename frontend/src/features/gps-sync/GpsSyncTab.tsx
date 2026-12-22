@@ -24,6 +24,7 @@ interface OffsetPreviewRow {
   matched: number
   total: number
   mean_abs_delta_s: number | null
+  zone_unknown: number
 }
 
 /* A datetime-local value carries no zone. The field is labelled UTC, so read it
@@ -142,6 +143,7 @@ export default function GpsSyncTab() {
 
   const matches = matchPreviewQuery.data ?? []
   const hasMatches = matches.length > 0
+  const zoneUnknown = offsetPreviewQuery.data?.[0]?.zone_unknown ?? 0
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -309,6 +311,13 @@ export default function GpsSyncTab() {
             <h3 className="text-sm font-medium mb-3" style={{ color: 'var(--text)' }}>
               Offset Tuning
             </h3>
+            {zoneUnknown > 0 && (
+              <p role="status" className="text-xs mb-3" style={{ color: 'var(--warning)' }}>
+                {zoneUnknown === 1 ? '1 photo does' : `${zoneUnknown} photos do`} not record a time zone, so
+                the camera&apos;s local time is used. If nothing matches, enter the difference to UTC as the
+                time offset: 14400 if the camera was set to UTC−4, or −7200 for UTC+2.
+              </p>
+            )}
             <div className="grid gap-4 md:grid-cols-2">
               <label className="text-xs" style={{ color: 'var(--text-muted)' }}>
                 Time offset (sec)

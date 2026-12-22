@@ -948,3 +948,25 @@ def test_usable_edit_during_an_import_is_counted(tmp_path, setup_test_db):
 
     db.expire_all()
     assert (session.photo_count, session.usable_count) == (2, 1)
+
+
+def test_import_records_whether_the_time_zone_is_known(tmp_path, setup_test_db):
+    from datetime import UTC, datetime
+
+    from backend.db.models import Image as ImageModel
+
+    db, session = _new_session("zones", tmp_path)
+    for name, zone in (("a.jpg", b"-04:00"), ("b.jpg", None), ("c.jpg", None)):
+        tags = {piexif.ExifIFD.DateTimeOriginal: b"2025:08:06 18:28:47"} if name != "c.jpg" else {}
+        if zone:
+            tags[piexif.ExifIFD.OffsetTimeOriginal] = zone
+        PILImage.new("RGB", (64, 48)).save(tmp_path / name, exif=piexif.dump({"Exif": tags}))
+
+    _import_folder(session.id, tmp_path)
+
+    rows = db.query(ImageModel).filter_by(session_id=session.id).order_by(ImageModel.filename)
+    assert [(r.timestamp, r.timestamp_has_zone) for r in rows] == [
+        (datetime(2025, 8, 6, 22, 28, 47, tzinfo=UTC), True),
+        (datetime(2025, 8, 6, 18, 28, 47, tzinfo=UTC), False),
+        (None, None),
+    ]

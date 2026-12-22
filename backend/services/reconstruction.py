@@ -489,7 +489,7 @@ def build_reconstruction_diagnostics(db: DBSession, rec: Reconstruction) -> dict
         return {
             "id": img.id,
             "filename": img.filename,
-            "timestamp": img.timestamp.isoformat() if img.timestamp else None,
+            "timestamp": img.timestamp_iso,
             "latitude": img.latitude,
             "longitude": img.longitude,
             "altitude_m": img.altitude_m,

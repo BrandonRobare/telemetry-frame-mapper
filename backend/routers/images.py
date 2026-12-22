@@ -6,7 +6,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, field_serializer
 from sqlalchemy.orm import Session as DBSession
 
 from ..core.config import get_config
@@ -28,6 +28,7 @@ class ImageOut(BaseModel):
     filepath: str
     thumb_path: str | None
     timestamp: datetime.datetime | None
+    timestamp_has_zone: bool | None = None
     latitude: float | None
     longitude: float | None
     altitude_m: float | None
@@ -51,6 +52,11 @@ class ImageOut(BaseModel):
     notes: str | None
 
     model_config = {"from_attributes": True}
+
+    @field_serializer("timestamp")
+    def _omit_unknown_zone(self, value: datetime.datetime | None) -> datetime.datetime | None:
+        """Send local time without an offset, so clients do not convert it as if it were UTC."""
+        return value.replace(tzinfo=None) if value and self.timestamp_has_zone is False else value
 
 
 class ImagePatch(BaseModel):

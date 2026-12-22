@@ -256,12 +256,14 @@ def _run(session_id: int, folder: Path, db_factory) -> None:
             # generate thumbnail into processed_dir/<session_id>/thumbs/
             thumb_path = None
 
+            timestamp = exif.get("timestamp")
             img = Image(
                 session_id=session_id,
                 filename=filename,
                 filepath=str(accepted_file),
                 thumb_path=None,
-                timestamp=exif.get("timestamp"),
+                timestamp=timestamp,
+                timestamp_has_zone=timestamp and timestamp.tzinfo is not None,
                 latitude=exif.get("latitude"),
                 longitude=exif.get("longitude"),
                 altitude_m=exif.get("altitude_m"),

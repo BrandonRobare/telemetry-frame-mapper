@@ -103,6 +103,9 @@ class Image(Base):
     filepath = Column(String, nullable=False)
     thumb_path = Column(String)
     timestamp = Column(UtcDateTime)
+    # True: timestamp is UTC. False: it is the camera's local time, zone unknown.
+    # NULL: imported before this was recorded, so it could be either.
+    timestamp_has_zone = Column(Boolean)
     latitude = Column(Float)
     longitude = Column(Float)
     altitude_m = Column(Float)
@@ -132,6 +135,14 @@ class Image(Base):
     footprint = relationship(
         "Footprint", back_populates="image", uselist=False, cascade="all, delete-orphan"
     )
+
+    @property
+    def timestamp_iso(self) -> str | None:
+        """The capture time as ISO 8601, without an offset if it is known to be local."""
+        if self.timestamp is None:
+            return None
+        local = self.timestamp_has_zone is False
+        return (self.timestamp.replace(tzinfo=None) if local else self.timestamp).isoformat()
 
 
 class Footprint(Base):

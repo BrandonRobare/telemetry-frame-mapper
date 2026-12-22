@@ -610,7 +610,8 @@ def test_fk_rule_migration_upgrades_a_v3_0_0_database_without_data_loss(isolated
 
     head = ScriptDirectory.from_config(database_module._alembic_config()).get_current_head()
     assert _revision(db_path) == head
-    # Every row of every table survives, byte for byte.
+    # Every row of every table survives, byte for byte. 0020 adds an empty column to images.
+    before["images"] = [(*row, None) for row in before["images"]]
     assert _all_rows(db_path) == before
     inspector = sa.inspect(isolated_engine)
     for table in database_module.Base.metadata.tables:
@@ -888,3 +889,29 @@ def test_upgrade_fails_older_duplicate_live_runs_and_replays_cleanly(isolated_en
     command.upgrade(cfg, "head")
     assert LIVE_INDEX in _index_names(sa.inspect(isolated_engine), "reconstructions")
     assert _all_rows(db_path) == after
+
+
+def test_photo_zone_migration_keeps_existing_times_and_replays_cleanly(isolated_engine):
+    database_module.init_db()
+    cfg = database_module._alembic_config()
+    db_path = Path(isolated_engine.url.database)
+    command.downgrade(cfg, "0019")
+    with isolated_engine.begin() as conn:
+        conn.exec_driver_sql("insert into sessions (id, name) values (1, 'a')")
+        conn.exec_driver_sql(
+            "insert into images (id, session_id, filename, filepath, timestamp) "
+            "values (1, 1, 'a.jpg', '/a.jpg', '2026-09-02 14:59:59.000000')"
+        )
+    before = _all_rows(db_path)["images"]
+
+    database_module.init_db()
+    assert _all_rows(db_path)["images"] == [(*row, None) for row in before]
+
+    # Replaying over a database that already has the column is a no-op.
+    with isolated_engine.begin() as conn:
+        conn.execute(sa.text("update alembic_version set version_num = '0019'"))
+    database_module.init_db()
+    assert _all_rows(db_path)["images"] == [(*row, None) for row in before]
+
+    command.downgrade(cfg, "0019")
+    assert _all_rows(db_path)["images"] == before
