@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import json
+import os
+import stat
+import sys
 import zipfile
 from pathlib import Path
 from unittest.mock import patch
@@ -175,3 +178,18 @@ def test_usd_handoff_requires_obj_geometry(client, tmp_path, monkeypatch):
 
     assert response.status_code == 422
     assert response.json()["detail"] == "USD geometry export requires an existing OBJ mesh"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes")
+def test_atomic_write_follows_the_umask(tmp_path):
+    """mkstemp made 0600 exports, unreadable to the host user of a Docker bind mount."""
+    from backend.services.usd_export import _atomic_write_text
+
+    previous = os.umask(0o022)
+    try:
+        target = tmp_path / "mesh.usda"
+        _atomic_write_text(target, "#usda 1.0\n")
+    finally:
+        os.umask(previous)
+
+    assert stat.S_IMODE(target.stat().st_mode) == 0o644

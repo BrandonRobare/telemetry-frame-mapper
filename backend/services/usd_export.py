@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import json
 import os
-import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
+from uuid import uuid4
 
 
 def _atomic_write_text(path: Path, text: str) -> None:
@@ -14,9 +14,8 @@ def _atomic_write_text(path: Path, text: str) -> None:
 
     A concurrent writer or a crash mid-write leaves the previous file intact (#641).
     """
-    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
-    os.close(fd)
-    tmp_path = Path(tmp_name)
+    # Not mkstemp: it creates 0600 files, and exports must follow the umask.
+    tmp_path = path.with_name(f".{path.name}.{uuid4().hex}.tmp")
     try:
         tmp_path.write_text(text, encoding="utf-8")
         os.replace(tmp_path, path)
