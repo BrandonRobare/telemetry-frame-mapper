@@ -69,7 +69,7 @@ jobs:
       - name: Audit locked runtime dependencies
         run: |
           uv export --frozen --no-dev --no-emit-project --group backend --group reconstruction --format requirements-txt --output-file /tmp/runtime-requirements.txt
-          uv run --frozen --no-sync pip-audit -r /tmp/runtime-requirements.txt
+          uv run --frozen --no-sync python tools/audit_dependencies.py --runtime /tmp/runtime-requirements.txt
 
       - name: Audit every locked Python dependency group and platform
         if: matrix.python-version == '3.12'
@@ -339,7 +339,7 @@ jobs:
       - name: Audit locked runtime dependencies
         run: |
           uv export --frozen --no-dev --no-emit-project --group backend --group reconstruction --group splat-metal --format requirements-txt --output-file /tmp/macos-runtime-requirements.txt
-          uv run --frozen --no-sync pip-audit -r /tmp/macos-runtime-requirements.txt
+          uv run --frozen --no-sync python tools/audit_dependencies.py --runtime /tmp/macos-runtime-requirements.txt
 
       - name: Lint
         run: uv run --frozen --no-sync ruff check .

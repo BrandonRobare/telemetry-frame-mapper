@@ -299,7 +299,7 @@ def test_macos_ci_runs_full_arm64_bundle_and_real_tool_contract() -> None:
     ) in normalized_body
     assert "python tests/test_supply_chain_configuration.py" in body
     assert "uv lock --check" in body
-    assert "pip-audit -r /tmp/macos-runtime-requirements.txt" in body
+    assert "tools/audit_dependencies.py --runtime /tmp/macos-runtime-requirements.txt" in body
     assert "uv run --frozen --no-sync ruff check ." in body
     assert re.search(r"run: uv run --frozen --no-sync pytest\s*$", body, flags=re.MULTILINE)
     assert "npm ci" in body

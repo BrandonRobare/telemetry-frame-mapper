@@ -73,7 +73,7 @@ reconstruction = [
   "nvidia-ml-py>=12"
 ]
 semantic = [
-  "transformers>=4.48",
+  "transformers>=5.25.0",
   "safetensors",
 ]
 desktop-package = [
