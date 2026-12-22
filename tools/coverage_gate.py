@@ -52,7 +52,7 @@ BACKEND = {
         cesium_ion gis_project_files reproducibility_manifest quality_report geometry_exports""",
     "platform-ops": """system settings storage metrics projects defects session_log
         storage_lifecycle storage_summary_cache artifact_backup artifact_backup_schedule
-        pin_lock delete_guard __init__""",
+        pin_lock delete_guard _errors __init__""",
 }
 FEATURES = {
     "ingest-import": "import sessions review",

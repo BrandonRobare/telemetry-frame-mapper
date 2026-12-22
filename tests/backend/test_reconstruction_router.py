@@ -2315,8 +2315,10 @@ def test_unexpected_errors_hide_paths_and_log_the_cause(
 def test_frame_selection_database_errors_are_not_returned(
     client, monkeypatch, caplog, method, url, body
 ):
-    db = _get_db(client)
-    monkeypatch.setattr(db, "commit", lambda: (_ for _ in ()).throw(RuntimeError(_LEAK)))
+    def fail(_session):
+        raise RuntimeError(_LEAK)
+
+    monkeypatch.setattr("backend.routers.reconstruction.DBSession.commit", fail)
 
     response = client.request(method, url, json=body)
 
