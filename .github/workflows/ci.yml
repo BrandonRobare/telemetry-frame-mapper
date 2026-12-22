@@ -45,6 +45,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.11", "3.12"]
     steps:
@@ -71,15 +72,6 @@ jobs:
 
       - name: Install locked test environment
         run: uv sync --frozen --group backend --group reconstruction --group dev --group audit
-
-      - name: Audit locked runtime dependencies
-        run: |
-          uv export --frozen --no-dev --no-emit-project --group backend --group reconstruction --format requirements-txt --output-file /tmp/runtime-requirements.txt
-          uv run --frozen --no-sync python tools/audit_dependencies.py --runtime /tmp/runtime-requirements.txt
-
-      - name: Audit every locked Python dependency group and platform
-        if: matrix.python-version == '3.12'
-        run: uv run --frozen --no-sync python tools/audit_dependencies.py
 
       - name: Set up Node for real splat export tests
         if: matrix.python-version == '3.12'
@@ -123,6 +115,15 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Audit locked runtime dependencies
+        run: |
+          uv export --frozen --no-dev --no-emit-project --group backend --group reconstruction --format requirements-txt --output-file /tmp/runtime-requirements.txt
+          uv run --frozen --no-sync python tools/audit_dependencies.py --runtime /tmp/runtime-requirements.txt
+
+      - name: Audit every locked Python dependency group and platform
+        if: matrix.python-version == '3.12'
+        run: uv run --frozen --no-sync python tools/audit_dependencies.py
+
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -146,14 +147,6 @@ jobs:
       - name: Check generated API contracts
         working-directory: frontend
         run: npm run api:check
-
-      - name: Audit dependencies
-        working-directory: frontend
-        run: npm audit --audit-level=moderate
-
-      - name: Audit splat-transform dependencies
-        working-directory: tools/splat-transform
-        run: npm audit --package-lock-only --audit-level=moderate
 
       - name: Lint
         working-directory: frontend
@@ -189,6 +182,14 @@ jobs:
           npm exec -- vite build --config vite.tesla.config.ts
           test -s dist-tesla/tesla.html
           test -s dist-tesla/inspect.js
+
+      - name: Audit dependencies
+        working-directory: frontend
+        run: npm audit --audit-level=moderate
+
+      - name: Audit splat-transform dependencies
+        working-directory: tools/splat-transform
+        run: npm audit --package-lock-only --audit-level=moderate
 
   docker-build:
     runs-on: ubuntu-latest
@@ -412,11 +413,6 @@ jobs:
           uv sync --frozen --group backend --group reconstruction
           --group desktop-package --group splat-metal --group dev --group audit
 
-      - name: Audit locked runtime dependencies
-        run: |
-          uv export --frozen --no-dev --no-emit-project --group backend --group reconstruction --group splat-metal --format requirements-txt --output-file /tmp/macos-runtime-requirements.txt
-          uv run --frozen --no-sync python tools/audit_dependencies.py --runtime /tmp/macos-runtime-requirements.txt
-
       - name: Lint
         run: uv run --frozen --no-sync ruff check .
 
@@ -474,6 +470,11 @@ jobs:
             macos-build.log
             macos-smoke.log
             macos-system-resources.json
+
+      - name: Audit locked runtime dependencies
+        run: |
+          uv export --frozen --no-dev --no-emit-project --group backend --group reconstruction --group splat-metal --format requirements-txt --output-file /tmp/macos-runtime-requirements.txt
+          uv run --frozen --no-sync python tools/audit_dependencies.py --runtime /tmp/macos-runtime-requirements.txt
 
   metal-preset-benchmark:
     if: github.event_name == 'workflow_dispatch' && inputs.run_metal_preset_benchmark

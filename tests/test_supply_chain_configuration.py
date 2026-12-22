@@ -96,6 +96,18 @@ def test_ci_uses_locked_uv_environment_and_audits_runtime_groups() -> None:
     assert '"pip-audit==2.10.1"' in pyproject
 
 
+def test_an_advisory_cannot_hide_test_results() -> None:
+    ci = CI_WORKFLOW.read_text(encoding="utf-8")
+    for job, last_test_step in (
+        ("test", "Check Python coverage by area"),
+        ("frontend", "Test with V8 coverage"),
+        ("macos-package", "Run full Python suite"),
+    ):
+        body = re.split(r"\n  [\w-]+:\n", ci.split(f"\n  {job}:\n", 1)[1], maxsplit=1)[0]
+        assert body.index("- name: Audit ") > body.index(f"- name: {last_test_step}\n"), job
+    assert "fail-fast: false" in ci
+
+
 def test_measure_coverage_on_pull_requests_and_nightly() -> None:
     ci = CI_WORKFLOW.read_text(encoding="utf-8")
     assert re.search(r"^  schedule:\n    - cron:", ci, re.MULTILINE)
