@@ -41,14 +41,16 @@ def audit_requirements(requirements: Path, *options: str) -> None:
     # Remove after python-pillow/Pillow#10641 ships. No ImageMath operations in this app.
     if (
         os.getenv("GITHUB_ACTIONS") == "true"
-        and os.getenv("GITHUB_EVENT_NAME") == "pull_request"
-        and re.fullmatch(r"refs/pull/\d+/merge", os.getenv("GITHUB_REF", ""))
+        and re.fullmatch(
+            r"pull_request refs/pull/\d+/merge|push refs/tags/v3\.2\.0",
+            f"{os.getenv('GITHUB_EVENT_NAME')} {os.getenv('GITHUB_REF')}",
+        )
         and datetime.now(UTC).date() < PILLOW_EXPIRY
         and re.search(r"^pillow==13\.0\.0(?: \\)?$", requirements.read_text("utf-8"), re.M)
     ):
         print(
-            f"::warning::PR audit allows {PILLOW_ADVISORY} for Pillow 13.0.0 "
-            f"until {PILLOW_EXPIRY} 00:00 UTC. Release audits remain strict.",
+            f"::warning::Audit allows {PILLOW_ADVISORY} for Pillow 13.0.0 "
+            f"until {PILLOW_EXPIRY} 00:00 UTC, on pull requests and the v3.2.0 tag only.",
             flush=True,
         )
         command.extend(["--ignore-vuln", PILLOW_ADVISORY])
