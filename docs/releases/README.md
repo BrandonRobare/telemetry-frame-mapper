@@ -2,7 +2,7 @@
 
 **Status on 2026-12-22** · [GitHub milestones](https://github.com/BrandonRobare/telemetry-frame-mapper/milestones) · [Release checklist](PLAYBOOK.md) · [Tesla design](../tesla/README.md) · [Research](../tesla/RESEARCH.md)
 
-[**v3.0.0**](https://github.com/BrandonRobare/telemetry-frame-mapper/releases/tag/v3.0.0) is the latest published release. The [v3.2.0 candidate](v3.2.md) has an [upgrade guide](../../release-notes/v3.2.0.md) and now includes eight v3.4 fixes. Its checks must be repeated on the final commit once Pillow publishes a fix. Confirm the physical M5 runner is available before tagging.
+[**v3.2.0**](https://github.com/BrandonRobare/telemetry-frame-mapper/releases/tag/v3.2.0) is the latest published release. It includes eight v3.4 fixes. See the [upgrade guide](../../release-notes/v3.2.0.md) and the [evidence and known gaps](v3.2.md). Before the next release, update Pillow once a fix is published and confirm the physical M5 runner is available.
 
 The [TeslaCam developer preview](../tesla/INSPECT.md) takes an existing scene. Footage import and generation remain scheduled for v3.8 and v3.9.
 
@@ -14,7 +14,7 @@ See the linked GitHub issues for ownership and progress.
 | Guide | GitHub | Next steps | Evidence required to finish |
 |---|---|---|---|
 | [v3.1 · CUDA parity](v3.1.md) | [23](https://github.com/BrandonRobare/telemetry-frame-mapper/milestone/23) | #853 and existing Metal evidence review, then #784. Use the same hardware window for #794. | Paired, checksummed comparison or a documented valid miss, four real-device checks and #850 disposition. |
-| [v3.2 · Correctness](v3.2.md) | [24](https://github.com/BrandonRobare/telemetry-frame-mapper/milestone/24) | Review the upgrade evidence for #1015 and #1067. Check the hardware gate before publication. | Combined dependency checks, an upgrade walkthrough and notes for the chosen tag. |
+| [v3.2 · Correctness](v3.2.md) | [24](https://github.com/BrandonRobare/telemetry-frame-mapper/milestone/24) | Released as v3.2.0 on 2026-12-22. Still open: an upgrade check with a populated Windows project and the Pillow update ([#1104](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1104)). | Combined dependency checks, an upgrade walkthrough and notes for the chosen tag. |
 | [v3.3 · Test strategy](v3.3.md) | [25](https://github.com/BrandonRobare/telemetry-frame-mapper/milestone/25) | Migration, worker and API contracts merged. Verify #959 and #961, then wire #957. | Contracts, coverage, browser smoke, selective PR checks and full release verification. |
 | [v3.4 · Reliability](v3.4.md) | [26](https://github.com/BrandonRobare/telemetry-frame-mapper/milestone/26) | Eight fixes ship in v3.2.0. Next are #965 with #1004 and the rest of #967. | Nine audit items and eleven follow-ups exercised with failure cases. |
 | [v3.5 · Performance](v3.5.md) | [27](https://github.com/BrandonRobare/telemetry-frame-mapper/milestone/27) | Record baselines for #974–976, then divide work by subsystem. | Reproducible performance deltas with identical results and published budgets. |
