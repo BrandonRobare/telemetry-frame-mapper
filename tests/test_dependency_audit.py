@@ -23,8 +23,18 @@ def pr(monkeypatch):
     return clock
 
 
+@pytest.fixture
+def release(pr, monkeypatch):
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "push")
+    monkeypatch.setenv("GITHUB_REF", "refs/tags/v3.2.0")
+
+
+@pytest.mark.parametrize("context", ["pr", "release"])
 @pytest.mark.parametrize("runtime", [True, False])
-def test_only_pillow_advisory_is_allowed_in_pr(pr, tmp_path, monkeypatch, capsys, runtime):
+def test_only_pillow_advisory_is_allowed(
+    pr, tmp_path, monkeypatch, capsys, request, runtime, context
+):
+    request.getfixturevalue(context)
     run = Mock()
     monkeypatch.setattr(audit.subprocess, "run", run)
     if runtime:
@@ -60,18 +70,38 @@ def test_only_pillow_advisory_is_allowed_in_pr(pr, tmp_path, monkeypatch, capsys
         ("GITHUB_ACTIONS", "false"),
     ],
 )
-def test_non_pr_contexts_are_strict(pr, tmp_path, monkeypatch, key, value):
+def test_other_contexts_are_strict(pr, tmp_path, monkeypatch, key, value):
     monkeypatch.setenv(key, value)
     check_strict(tmp_path, monkeypatch, "pillow==13.0.0")
 
 
-def test_expiry_at_midnight_utc(pr, tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    "key, value",
+    [
+        ("GITHUB_REF", "refs/heads/main"),
+        ("GITHUB_REF", "refs/heads/v3.2.0"),
+        ("GITHUB_REF", "refs/tags/v3.2.1"),
+        ("GITHUB_REF", "refs/tags/v3.2.0-rc1"),
+        ("GITHUB_EVENT_NAME", "workflow_dispatch"),
+        ("GITHUB_ACTIONS", "false"),
+    ],
+)
+def test_only_the_v3_2_0_tag_push_is_excepted(release, tmp_path, monkeypatch, key, value):
+    monkeypatch.setenv(key, value)
+    check_strict(tmp_path, monkeypatch, "pillow==13.0.0")
+
+
+@pytest.mark.parametrize("context", ["pr", "release"])
+def test_expiry_at_midnight_utc(pr, tmp_path, monkeypatch, request, context):
+    request.getfixturevalue(context)
     pr.now.return_value = datetime(2027, 1, 3, tzinfo=UTC)
     check_strict(tmp_path, monkeypatch, "pillow==13.0.0")
 
 
 @pytest.mark.parametrize("requirement", ["pillow==13.0.1", "pillow==12.0.0", "numpy==2.4.6"])
-def test_exception_requires_exact_pin(pr, tmp_path, monkeypatch, requirement):
+@pytest.mark.parametrize("context", ["pr", "release"])
+def test_exception_requires_exact_pin(pr, tmp_path, monkeypatch, request, requirement, context):
+    request.getfixturevalue(context)
     check_strict(tmp_path, monkeypatch, requirement)
 
 
