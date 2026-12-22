@@ -38,6 +38,8 @@ Read the [upgrade steps](release-notes/v3.2.0.md#upgrading) before migrating fro
 - The Compare tab lists saved comparisons and can delete them. Blocked deletes point there.
   Cancelling or interrupting a comparison no longer leaves it running forever ([#1010](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1010),
   [#1094](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1094), [#1092](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1092)).
+- Mesh exports, flythroughs and semantic labeling can be started again after a cancel or a
+  restart. Jobs already stuck are released at the next startup ([#1093](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1093)).
 - Session archives, GeoPackages and plan KML/GPX files are replaced only when complete.
   WebODM uploads open one image at a time, and reading plan segments no longer writes files
   ([#968](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/968), [#1094](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1094)).

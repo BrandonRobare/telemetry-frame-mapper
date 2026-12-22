@@ -14,8 +14,10 @@ from sqlalchemy.exc import OperationalError
 from backend.db.models import JobQueueEntry, Reconstruction, SessionComparison
 from backend.db.models import Session as SessionModel
 from backend.services.job_queue import (
+    FLYTHROUGH_RENDER,
     MESH_EXPORT,
     RECONSTRUCTION,
+    SEMANTIC_LABELING,
     SESSION_COMPARISON,
     cancel_job,
     claim_stale_jobs,
@@ -960,6 +962,127 @@ def test_cancel_does_not_overwrite_a_job_that_just_finished(setup_test_db):
 
     assert cancel_job(entry.id) is False
     assert get_job(entry.id)["status"] == "completed"
+
+
+# ---------------------------------------------------------------------------
+# Per-reconstruction outputs follow their queue entry (#1093)
+# ---------------------------------------------------------------------------
+
+_OUTPUT_JOBS = pytest.mark.parametrize(
+    ("job_type", "prefix", "cancelled_as"),
+    [
+        (MESH_EXPORT, "mesh", "failed"),
+        (FLYTHROUGH_RENDER, "flythrough", "cancelled"),
+        (SEMANTIC_LABELING, "semantic", "failed"),
+    ],
+)
+
+
+def _output_job(db, job_type, prefix, status):
+    rec = Reconstruction(
+        session_id=_make_session(db).id, preset="quick", status="complete", frames_used=1,
+        **{f"{prefix}_status": status},
+    )
+    db.add(rec)
+    db.commit()
+    return rec, enqueue(job_type, rec.id)
+
+
+def _output_state(db, rec, prefix):
+    db.expire_all()
+    stored = db.get(Reconstruction, rec.id)
+    assert stored.status == "complete"
+    return getattr(stored, f"{prefix}_status"), getattr(stored, f"{prefix}_error")
+
+
+@_OUTPUT_JOBS
+def test_cancel_pending_output_job_releases_the_target(
+    setup_test_db, job_type, prefix, cancelled_as
+):
+    from backend.main import app
+
+    db = app.state.test_db_session
+    rec, entry = _output_job(db, job_type, prefix, "pending")
+
+    assert cancel_job(entry.id) is True
+
+    status, error = _output_state(db, rec, prefix)
+    assert status == cancelled_as
+    assert bool(error) is (cancelled_as == "failed")
+
+
+@_OUTPUT_JOBS
+def test_output_job_orphaned_by_restart_fails_the_target(
+    setup_test_db, job_type, prefix, cancelled_as
+):
+    from backend.main import app
+    from backend.services import job_queue as jq
+
+    db = app.state.test_db_session
+    rec, entry = _output_job(db, job_type, prefix, "running")
+    jq._claim_pending(db, entry.id, datetime.now(UTC))
+
+    assert claim_stale_jobs() == 1
+
+    status, error = _output_state(db, rec, prefix)
+    assert status == "failed"
+    assert error
+
+
+@_OUTPUT_JOBS
+def test_startup_recovers_stuck_output_jobs_and_leaves_queued_ones(
+    setup_test_db, job_type, prefix, cancelled_as
+):
+    from backend.main import app
+
+    db = app.state.test_db_session
+    stuck, entry = _output_job(db, job_type, prefix, "pending")
+    # What an older version left behind: the entry ended, the target did not.
+    db.get(JobQueueEntry, entry.id).status = "cancelled"
+    db.commit()
+    queued, _ = _output_job(db, job_type, prefix, "pending")
+
+    claim_stale_jobs()
+
+    assert _output_state(db, stuck, prefix)[0] == "failed"
+    assert _output_state(db, queued, prefix) == ("pending", None)
+
+
+@_OUTPUT_JOBS
+def test_output_that_finishes_despite_a_cancel_is_completed(
+    setup_test_db, job_type, prefix, cancelled_as
+):
+    from backend.main import app
+    from backend.services import job_queue as jq
+
+    db = app.state.test_db_session
+    rec, entry = _output_job(db, job_type, prefix, "running")
+    jq._claim_pending(db, entry.id, datetime.now(UTC))
+
+    def handler(e, db_session, cancel):
+        cancel_job(e.id)
+        setattr(db_session.get(Reconstruction, rec.id), f"{prefix}_status", "complete")
+        db_session.commit()
+        jq.mark_complete(e.id)
+
+    _execute_with_handler(job_type, handler, entry, rec)
+
+    assert _output_state(db, rec, prefix)[0] == "complete"
+    assert get_job(entry.id)["status"] == "completed"
+
+
+def test_semantic_retry_waits_for_a_cancelled_run_to_stop(setup_test_db, monkeypatch):
+    from backend.main import app
+    from backend.services import job_queue as jq
+    from backend.services import reconstruction as svc
+
+    db = app.state.test_db_session
+    rec, entry = _output_job(db, SEMANTIC_LABELING, "semantic", "running")
+    jq._claim_pending(db, entry.id, datetime.now(UTC))
+    cancel_job(entry.id)
+    monkeypatch.setattr(jq, "_RUNNING_JOBS", {entry.id})
+
+    assert svc._has_live_semantic_job(db, rec.id) is True
 
 
 # ---------------------------------------------------------------------------
