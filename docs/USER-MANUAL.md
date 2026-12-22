@@ -577,6 +577,7 @@ backup:
   local_destinations:
     - "E:/telemetry-backups"
   rclone_remote: "archive:telemetry-backups"   # credentials stay in the rclone config
+  rclone_timeout_seconds: 3600                  # optional; a longer copy is killed and reported failed
 ```
 
 Then submit `{"destination": "local", "local_destination": "E:/telemetry-backups"}` or

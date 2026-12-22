@@ -773,3 +773,24 @@ def test_restore_cleans_staging_after_truncated_artifact(client, tmp_path, monke
     assert _db(client).query(SessionModel).filter(SessionModel.name == "crafted").count() == 0
     restored_root = Path(cfg.imports_dir) / "restored_sessions"
     assert not list(restored_root.iterdir())
+
+
+def test_failed_archive_keeps_the_previous_one_and_leaves_no_temp_file(client, tmp_path):
+    from backend.db.models import Session as SessionModel
+    from backend.services import session_bundle
+
+    db = _db(client)
+    session = SessionModel(name="s", folder_path="/tmp/s", photo_count=0, usable_count=0)
+    db.add(session)
+    db.commit()
+    archive = tmp_path / "exports" / "bundle.zip"
+    archive.parent.mkdir()
+    archive.write_bytes(b"previous")
+    with (
+        patch.object(session_bundle, "get_config", return_value=_cfg(tmp_path)),
+        patch.object(session_bundle, "_bundle_artifacts", side_effect=OSError("disk full")),
+        pytest.raises(OSError, match="disk full"),
+    ):
+        session_bundle.build_session_archive(archive, session, db)
+    assert archive.read_bytes() == b"previous"
+    assert [path.name for path in archive.parent.iterdir()] == ["bundle.zip"]

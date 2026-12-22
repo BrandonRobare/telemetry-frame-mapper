@@ -307,7 +307,11 @@ def create_backup(
                 check=True,
                 capture_output=True,
                 text=True,
+                # `or`: an empty YAML value must not mean "no timeout".
+                timeout=backup_config.get("rclone_timeout_seconds") or 3600,
             )
+        except subprocess.TimeoutExpired as exc:
+            raise BackupError("rclone copy timed out") from exc
         except (OSError, subprocess.CalledProcessError) as exc:
             raise BackupError("rclone copy failed") from exc
         result = _result(snapshot, manifest, remote_snapshot)

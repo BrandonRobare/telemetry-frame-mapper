@@ -10,6 +10,7 @@ import zipfile
 from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -191,14 +192,17 @@ def _write_mapped_products_geopackage(
     exports_dir = Path(get_config().exports_dir)
     output_dir = confine_path(exports_dir / str(reconstruction.id), exports_dir)
     output_path = output_dir / "mapped_products.gpkg"
-    temporary_path = output_path.with_name(f"{output_path.stem}.tmp{output_path.suffix}")
-    write_geopackage(
-        temporary_path,
-        _geopackage_layers(reconstruction, comparison_id, db),
-        get_config().target_crs,
-        _elevation_sidecars(reconstruction),
-    )
-    os.replace(temporary_path, output_path)
+    temporary_path = output_path.with_name(f".{output_path.stem}.{uuid4().hex}.gpkg")
+    try:
+        write_geopackage(
+            temporary_path,
+            _geopackage_layers(reconstruction, comparison_id, db),
+            get_config().target_crs,
+            _elevation_sidecars(reconstruction),
+        )
+        os.replace(temporary_path, output_path)
+    finally:
+        temporary_path.unlink(missing_ok=True)
     return output_path
 
 

@@ -4,6 +4,7 @@ import json
 import math
 import xml.etree.ElementTree as ET
 from itertools import pairwise
+from pathlib import Path
 
 import pytest
 from shapely import make_valid
@@ -534,3 +535,20 @@ class TestTerrainDegradedSignal:
         )
         assert result["terrain_degraded"] is True
         assert any("Terrain data unavailable" in msg for msg in rth.info)
+
+
+@pytest.mark.parametrize(("writer", "extension"), [(write_kml, "kml"), (write_gpx, "gpx")])
+def test_failed_plan_write_keeps_the_previous_file(tmp_path, monkeypatch, writer, extension):
+    output = tmp_path / f"plan_1.{extension}"
+    output.write_bytes(b"previous")
+    real_write_text = Path.write_text
+
+    def partial_write(path, text, *args, **kwargs):
+        real_write_text(path, text[:10], *args, **kwargs)
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Path, "write_text", partial_write)
+    with pytest.raises(OSError, match="disk full"):
+        writer(1, '{"type":"GeometryCollection","geometries":[]}', tmp_path)
+    assert output.read_bytes() == b"previous"
+    assert [path.name for path in tmp_path.iterdir()] == [output.name]
