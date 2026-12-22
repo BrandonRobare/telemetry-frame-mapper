@@ -127,7 +127,14 @@ def extract_exif(filepath: str) -> dict:
     dt_str = exif.get("Exif", {}).get(piexif.ExifIFD.DateTimeOriginal)
     if dt_str:
         try:
-            result["timestamp"] = datetime.strptime(dt_str.decode(), "%Y:%m:%d %H:%M:%S")
+            timestamp = datetime.strptime(dt_str.decode(), "%Y:%m:%d %H:%M:%S")
+            # Decimal digits of a second. Without them, frames extracted at 2 fps or more
+            # share timestamps and look like duplicates.
+            subsec = exif["Exif"].get(piexif.ExifIFD.SubSecTimeOriginal) or b""
+            subsec = subsec.strip(b" \x00")
+            if subsec.isdigit():
+                timestamp = timestamp.replace(microsecond=int(subsec[:6].ljust(6, b"0")))
+            result["timestamp"] = timestamp
         except (AttributeError, UnicodeDecodeError, ValueError):
             logger.warning("Unparseable DateTimeOriginal %r in %s", dt_str, name)
 

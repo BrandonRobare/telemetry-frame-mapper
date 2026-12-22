@@ -9,7 +9,7 @@ from pathlib import Path
 from drone_video_geotagger.telemetry import TelemetryPoint, interpolate, resolve_altitudes
 
 # The number ffmpeg's image2 muxer gives the first frame it writes unless it is run with
-# `-start_number` (the documented `ffmpeg -i flight.mp4 -vf fps=8 frame_%05d.jpg` writes
+# `-start_number` (the documented `ffmpeg -i flight.mp4 -vf fps=8:round=up frame_%05d.jpg` writes
 # frame_00001.jpg first). Frame N was taken (N - start number) / fps seconds into the video.
 DEFAULT_START_NUMBER = 1
 

@@ -13,10 +13,12 @@ This walks the full pipeline on real data: extract frames from a DJI flight vide
 DJI MP4s embed GPS telemetry as a subtitle track, but frames you extract from the video carry no location data. Extract frames first:
 
 ```bash
-ffmpeg -i DJI_0081.MP4 -vf fps=2 frames/frame_%05d.jpg
+ffmpeg -i DJI_0081.MP4 -vf fps=2:round=up frames/frame_%05d.jpg
 ```
 
 `fps=2` (two frames per second) is a good default for mapping flights — enough overlap for reconstruction without thousands of near-duplicate images. A 146-second 4K flight yields ~291 frames.
+
+Keep `round=up`. Without it, ffmpeg picks each frame about half an interval late, so at 2 fps every position is off by about 0.25 seconds of flight.
 
 > Frame filenames must contain the frame number — the geotagger reads the **last** number in each filename as the frame index (`frame_00042.jpg` → 42).
 
@@ -147,7 +149,7 @@ When a job finishes (complete, failed, or cancelled) the app shows a toast from 
 ## Quick reference: one site, end to end
 
 ```bash
-ffmpeg -i DJI_0081.MP4 -vf fps=2 frames/frame_%05d.jpg
+ffmpeg -i DJI_0081.MP4 -vf fps=2:round=up frames/frame_%05d.jpg
 drone-video-geotagger --video DJI_0081.MP4 --frames frames --takeoff-altitude 334.0
 mv frames_geotagged imports/tower-site
 uv run --no-sync python -m backend    # terminal 1: one API process

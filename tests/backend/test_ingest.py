@@ -4,6 +4,7 @@ import io
 import os
 import random
 import tempfile
+from datetime import datetime
 from unittest.mock import patch
 
 import piexif
@@ -195,6 +196,32 @@ def test_extract_exif_logs_unparseable_exif_block(tmp_path):
     assert data["latitude"] is None
     mock_logger.warning.assert_called_once()
     assert "bad_exif.jpg" in mock_logger.warning.call_args.args
+
+
+@pytest.mark.parametrize(
+    ("subsec", "microsecond"),
+    [
+        (b"500", 500_000),
+        (b"05", 50_000),
+        (b"5  \x00", 500_000),
+        (b"1234567", 123_456),
+        (b"", 0),
+        (b"   ", 0),
+        (b"n/a", 0),
+        (b"\xff\xb2", 0),
+        (None, 0),
+    ],
+)
+def test_extract_exif_keeps_fractions_of_a_second(tmp_path, subsec, microsecond):
+    tags = {piexif.ExifIFD.DateTimeOriginal: b"2025:08:06 18:28:47"}
+    if subsec is not None:
+        tags[piexif.ExifIFD.SubSecTimeOriginal] = subsec
+    path = tmp_path / "frame.jpg"
+    Image.new("RGB", (4, 4)).save(path, exif=piexif.dump({"Exif": tags}))
+
+    timestamp = extract_exif(str(path))["timestamp"]
+
+    assert timestamp == datetime(2025, 8, 6, 18, 28, 47, microsecond)
 
 
 def test_extract_exif_logs_unparseable_capture_date(tmp_path):

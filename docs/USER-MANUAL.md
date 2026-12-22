@@ -488,7 +488,7 @@ Peak VRAM in both runs is COLMAP's GPU feature extraction; training itself held
 
 ```bash
 # 1. Extract frames from the video
-ffmpeg -i flight.mp4 -vf fps=8 extracted/frame_%05d.jpg
+ffmpeg -i flight.mp4 -vf fps=8:round=up extracted/frame_%05d.jpg
 
 # 2. Geotag them (takeoff altitude is meters above sea level)
 drone-video-geotagger --video flight.mp4 --frames extracted --takeoff-altitude 236.94

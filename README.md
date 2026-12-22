@@ -51,7 +51,7 @@ GPU training, is in [docs/INSTALL.md](docs/INSTALL.md).
 Extract frames, then geotag them:
 
 ```bash
-ffmpeg -i flight.mp4 -vf fps=8 extracted/frame_%05d.jpg
+ffmpeg -i flight.mp4 -vf fps=8:round=up extracted/frame_%05d.jpg
 drone-video-geotagger --video flight.mp4 --frames extracted --takeoff-altitude 236.94
 ```
 
