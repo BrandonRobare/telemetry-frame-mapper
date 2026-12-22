@@ -1,10 +1,11 @@
-import { useState, type ComponentProps } from 'react'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { get } from '../../shared/api/client'
 import {
   isLiveReconstructionStatus,
   useReconstructionStatusEvents,
 } from '../../shared/api/reconstructionStatusEvents'
+import { RECONSTRUCTION_STATUS_BADGES, reconstructionStatusBadge } from '../../shared/jobStatus'
 import { formatEta } from '../../shared/time'
 import type { Job, SystemResources, SystemTool, WorkflowStatus } from '../../types/api'
 import { SkeletonRow } from '../../shared/components/Skeleton'
@@ -299,32 +300,6 @@ function LogPanel({ recId, isActive }: { recId: number; isActive: boolean }) {
   )
 }
 
-type StatusBadge = { bg: string; text: string; label: string }
-
-const STATUS_BADGE: Record<Job['status'], StatusBadge> = {
-  pending:        { bg: 'var(--tan-soft)',     text: 'var(--tan-text)',      label: 'Pending' },
-  running_colmap: { bg: 'var(--warning-soft)', text: 'var(--warning)',       label: 'COLMAP' },
-  running_gsplat: { bg: 'var(--accent-soft)',  text: 'var(--accent-strong)', label: 'Gaussian' },
-  running_remote: { bg: 'var(--accent-soft)',  text: 'var(--accent-strong)', label: 'Remote' },
-  cancelling:     { bg: 'var(--warning-soft)', text: 'var(--warning)',       label: 'Cancelling' },
-  cancelled:      { bg: 'var(--surface)',      text: 'var(--text)',          label: 'Cancelled' },
-  complete:       { bg: 'var(--success-soft)', text: 'var(--success)',       label: 'Complete' },
-  failed:         { bg: 'var(--danger-soft)',  text: 'var(--danger)',        label: 'Failed' },
-}
-
-function statusBadge(status: string): StatusBadge {
-  return STATUS_BADGE[status as Job['status']] ?? { bg: 'var(--surface)', text: 'var(--text)', label: status }
-}
-
-function jobStatusBadgeColor(status: string): ComponentProps<typeof Badge>['color'] {
-  if (status === 'complete') return 'sage'
-  if (status === 'failed') return 'red'
-  if (status === 'pending') return 'tan'
-  if (status === 'running_colmap' || status === 'cancelling') return 'amber'
-  if (status === 'running_gsplat' || status === 'running_remote') return 'terracotta'
-  return 'muted'
-}
-
 function formatDuration(start: string, end: string | null): string {
   const startMs = new Date(start).getTime()
   const endMs = end ? new Date(end).getTime() : Date.now()
@@ -428,7 +403,7 @@ export default function JobsTab() {
             </h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {running.map((job) => {
-                const s = statusBadge(job.status)
+                const s = reconstructionStatusBadge(job.status)
                 const eta = formatEta(job.started_at, job.progress_pct)
                 return (
                   <div
@@ -441,7 +416,7 @@ export default function JobsTab() {
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                       <span className="text-xs" style={{ color: 'var(--text-muted)' }}>#{job.id}</span>
-                      <Badge color={jobStatusBadgeColor(job.status)} className="rounded" style={{ padding: '2px 8px' }}>
+                      <Badge color={s.color} className="rounded" style={{ padding: '2px 8px' }}>
                         {s.label}
                       </Badge>
                       <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
@@ -513,12 +488,12 @@ export default function JobsTab() {
               }}
             >
               <option value="all">All statuses</option>
-              <option value="complete">Complete</option>
-              <option value="failed">Failed</option>
-              <option value="pending">Pending</option>
-              <option value="running_colmap">COLMAP</option>
-              <option value="running_gsplat">Gaussian</option>
-              <option value="running_remote">Remote</option>
+              {/* History never lists live jobs, so their statuses would always match nothing. */}
+              {(Object.keys(RECONSTRUCTION_STATUS_BADGES) as Job['status'][])
+                .filter((status) => !isLiveReconstructionStatus(status))
+                .map((status) => (
+                  <option key={status} value={status}>{RECONSTRUCTION_STATUS_BADGES[status].label}</option>
+                ))}
             </select>
           </div>
           {done.length === 0 ? (
@@ -546,12 +521,12 @@ export default function JobsTab() {
               </thead>
               <tbody>
                 {done.map((job) => {
-                  const s = statusBadge(job.status)
+                  const s = reconstructionStatusBadge(job.status)
                   return (
                     <tr key={job.id} style={{ borderBottom: '1px solid var(--border)' }}>
                       <td style={{ padding: '8px 10px', color: 'var(--text-muted)' }}>{job.id}</td>
                       <td style={{ padding: '8px 10px' }}>
-                        <Badge color={jobStatusBadgeColor(job.status)} className="rounded" style={{ padding: '2px 7px' }}>
+                        <Badge color={s.color} className="rounded" style={{ padding: '2px 7px' }}>
                           {s.label}
                         </Badge>
                       </td>

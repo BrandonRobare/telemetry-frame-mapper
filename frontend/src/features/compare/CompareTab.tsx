@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { isLiveJobStatus } from '../../shared/jobStatus'
 import { apiUrl, del, get, post } from '../../shared/api/client'
 import { Button } from '../../shared/components/Button'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
@@ -34,14 +35,12 @@ function useJobs() {
   })
 }
 
-const isActive = (status: string | undefined) => status === 'pending' || status === 'running'
-
 function useComparison(comparisonId: number | null) {
   return useQuery<SessionComparison>({
     queryKey: ['comparison', comparisonId],
     queryFn: () => get<SessionComparison>(`/comparisons/${comparisonId!}`),
     enabled: comparisonId !== null,
-    refetchInterval: (query) => (isActive(query.state.data?.status) ? 2000 : false),
+    refetchInterval: (query) => (isLiveJobStatus(query.state.data?.status) ? 2000 : false),
   })
 }
 
@@ -172,7 +171,7 @@ export default function CompareTab() {
     queryKey: ['comparisons'],
     queryFn: () => get<SessionComparison[]>('/comparisons'),
     // Delete stays disabled while a job is active, so poll until it finishes.
-    refetchInterval: (query) => (query.state.data?.some((row) => isActive(row.status)) ? 2000 : false),
+    refetchInterval: (query) => (query.state.data?.some((row) => isLiveJobStatus(row.status)) ? 2000 : false),
   })
   const [toDelete, setToDelete] = useState<SessionComparison | null>(null)
   const deleteMutation = useMutation({
@@ -436,7 +435,7 @@ export default function CompareTab() {
                 variant="ghost"
                 size="sm"
                 aria-label={`Delete comparison ${row.id}`}
-                disabled={isActive(row.status)}
+                disabled={isLiveJobStatus(row.status)}
                 onClick={() => setToDelete(row)}
               >
                 Delete

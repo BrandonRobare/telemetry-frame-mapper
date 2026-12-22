@@ -12,6 +12,7 @@ from backend.db.database import SessionLocal
 from backend.db.models import JobQueueEntry, Reconstruction
 from backend.services.errors import AlreadyRunningError, NotFoundError
 from backend.services.job_queue import (
+    LIVE_JOB_STATUSES,
     ORTHOMOSAIC_EXPORT,
     executing_job_ids,
     mark_complete,
@@ -233,11 +234,11 @@ def reset_dangling_ortho_status() -> int:
         reaped = (
             db.query(Reconstruction)
             .filter(
-                Reconstruction.ortho_status.in_(["pending", "running"]),
+                Reconstruction.ortho_status.in_(LIVE_JOB_STATUSES),
                 Reconstruction.id.not_in(
                     db.query(JobQueueEntry.target_id).filter(
                         JobQueueEntry.job_type == ORTHOMOSAIC_EXPORT,
-                        JobQueueEntry.status.in_(["pending", "running"]),
+                        JobQueueEntry.status.in_(LIVE_JOB_STATUSES),
                     )
                 ),
             )
@@ -272,7 +273,7 @@ def start_orthomosaic_export(reconstruction_id: int, db: DBSession) -> Reconstru
         JobQueueEntry.job_type == ORTHOMOSAIC_EXPORT,
         JobQueueEntry.target_id == reconstruction_id,
         or_(
-            JobQueueEntry.status.in_(["pending", "running"]),
+            JobQueueEntry.status.in_(LIVE_JOB_STATUSES),
             and_(
                 JobQueueEntry.status == "cancelled",
                 JobQueueEntry.id.in_(executing_job_ids()),

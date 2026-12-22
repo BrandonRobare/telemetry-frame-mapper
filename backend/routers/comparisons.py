@@ -16,7 +16,7 @@ from ..response_schemas import ComparisonDiff
 from ..services.artifact_cleanup import remove_artifacts
 from ..services.delete_guard import commit_delete
 from ..services.errors import NotFoundError
-from ..services.job_queue import SESSION_COMPARISON
+from ..services.job_queue import LIVE_JOB_STATUSES, SESSION_COMPARISON
 from ..services.reconstruction import diff_to_geojson, start_session_comparison
 
 router = APIRouter(prefix="/comparisons", tags=["comparisons"])
@@ -97,7 +97,7 @@ def delete_comparison(comparison_id: int, db: DBSession = Depends(get_db)):
     live_job = db.query(JobQueueEntry).filter(
         JobQueueEntry.job_type == SESSION_COMPARISON,
         JobQueueEntry.target_id == comparison.id,
-        JobQueueEntry.status.in_(("pending", "running")),
+        JobQueueEntry.status.in_(LIVE_JOB_STATUSES),
     ).first()
     if live_job is not None:
         raise HTTPException(

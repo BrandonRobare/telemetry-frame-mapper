@@ -15,7 +15,7 @@ import RapidQACard from '../overview/RapidQACard'
 import { selectJobsForSession, selectRunningJobs } from './jobsSummary'
 import { prioritizeWarnings } from './warningPriority'
 
-const JOB_STATUS_LABEL: Record<string, string> = {
+const JOB_STATUS_LABEL: Record<Job['status'], string> = {
   pending: 'Queued',
   running_colmap: 'Aligning',
   running_gsplat: 'Training',
@@ -24,6 +24,7 @@ const JOB_STATUS_LABEL: Record<string, string> = {
   cancelled: 'Cancelled',
   complete: 'Complete',
   failed: 'Failed',
+  archived: 'Archived',
 }
 
 function useAllJobs() {

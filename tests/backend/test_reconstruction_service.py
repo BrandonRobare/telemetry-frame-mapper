@@ -15,6 +15,7 @@ import pytest
 from backend.db.models import Reconstruction, ReconstructionFrame, SessionComparison
 from backend.db.models import Session as SessionModel
 from backend.services.errors import AlreadyRunningError
+from backend.services.splat_backends import TrainerUnavailableError
 
 
 def _make_session(db):
@@ -1186,7 +1187,7 @@ def test_run_pipeline_gsplat_missing_completes_colmap_only(setup_test_db):
     db = app.state.test_db_session
     with tempfile.TemporaryDirectory() as tmp:
         rec, img, colmap_dir = _pipeline_fixture(db, tmp)
-        guidance = MagicMock(side_effect=RuntimeError(
+        guidance = MagicMock(side_effect=TrainerUnavailableError(
             "Gaussian-splat training dependencies (torch + gsplat) are not installed — "
             "see docs/SETUP.md for the GPU install. "
             "The reconstruction will complete with COLMAP sparse cloud only."
@@ -1447,6 +1448,8 @@ def test_run_pipeline_trainer_runtime_error_fails_not_colmap_only(setup_test_db)
             "COLMAP model contains no registered images",
             "COLMAP model contains no sparse points",
             "Training frame not found: /data/frames/f.jpg",
+            # Only the exception type means "no trainer here", never its wording.
+            "Lost frames; compare with COLMAP sparse cloud only",
         ):
             rec.status = "running"  # reset for each scenario
             db.commit()
@@ -1464,7 +1467,7 @@ def test_run_pipeline_sparse_cloud_only_sentinel_still_degrades(setup_test_db):
     db = app.state.test_db_session
     with tempfile.TemporaryDirectory() as tmp:
         rec, img, colmap_dir = _pipeline_fixture(db, tmp)
-        guidance = MagicMock(side_effect=RuntimeError(
+        guidance = MagicMock(side_effect=TrainerUnavailableError(
             "Gaussian-splat training dependencies (torch + gsplat) are not installed — "
             "see docs/SETUP.md for the GPU install. "
             "The reconstruction will complete with COLMAP sparse cloud only."
@@ -1485,7 +1488,7 @@ def test_run_pipeline_persists_frames_registered_from_colmap(setup_test_db):
     db = app.state.test_db_session
     with tempfile.TemporaryDirectory() as tmp:
         rec, img, colmap_dir = _pipeline_fixture(db, tmp)
-        gsplat_missing = MagicMock(side_effect=RuntimeError(
+        gsplat_missing = MagicMock(side_effect=TrainerUnavailableError(
             "Gaussian-splat training dependencies (torch + gsplat) are not installed — "
             "see docs/SETUP.md for the GPU install. "
             "The reconstruction will complete with COLMAP sparse cloud only."

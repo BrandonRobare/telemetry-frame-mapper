@@ -45,6 +45,7 @@ from backend.services.colmap_io import (
 from backend.services.errors import AlreadyRunningError, NotFoundError
 from backend.services.job_queue import (
     FLYTHROUGH_RENDER,
+    LIVE_JOB_STATUSES,
     LIVE_RECONSTRUCTION_STATUSES,
     MESH_EXPORT,
     RECONSTRUCTION,
@@ -78,6 +79,7 @@ from backend.services.semantic_segmenter import segment_frame
 from backend.services.splat_backends import (
     ReconstructionCancelled,
     TrainerConfig,
+    TrainerUnavailableError,
     get_renderer_backend,
     get_training_backend,
 )
@@ -944,7 +946,7 @@ def _run_gsplat(
     """Train a Gaussian splat. Returns {gaussian_count, psnr, ssim, training_metrics}."""
     backend = get_training_backend()
     if not backend.is_available():
-        raise RuntimeError(
+        raise TrainerUnavailableError(
             "Gaussian-splat training skipped because no usable Gaussian-splat training backend "
             "is available for the detected accelerator. The reconstruction will complete with "
             "COLMAP sparse cloud only."
@@ -1499,12 +1501,12 @@ def start_semantic_labeling(reconstruction_id: int, db: DBSession) -> Reconstruc
         raise NotFoundError("Splat file not found on disk")
     # A status left behind by a process that died has no live queue entry — clear
     # it rather than wedging the reconstruction as permanently "running".
-    if rec.semantic_status in {"pending", "running"} and not _has_live_semantic_job(
+    if rec.semantic_status in LIVE_JOB_STATUSES and not _has_live_semantic_job(
         db, reconstruction_id
     ):
         rec.semantic_status = None
         db.commit()
-    if rec.semantic_status in {"pending", "running"}:
+    if rec.semantic_status in LIVE_JOB_STATUSES:
         raise AlreadyRunningError(
             f"Semantic labeling already running for reconstruction {reconstruction_id}"
         )
@@ -1525,7 +1527,7 @@ def _has_live_semantic_job(db: DBSession, reconstruction_id: int) -> bool:
             JobQueueEntry.target_id == reconstruction_id,
             # A cancelled run still owns the row until its handler stops.
             or_(
-                JobQueueEntry.status.in_(["pending", "running"]),
+                JobQueueEntry.status.in_(LIVE_JOB_STATUSES),
                 JobQueueEntry.id.in_(executing_job_ids()),
             ),
         )
@@ -1748,7 +1750,7 @@ def start_mesh_export(reconstruction_id: int, db: DBSession) -> Reconstruction:
         raise NotFoundError("Reconstruction not found")
     if rec.status != "complete":
         raise ValueError("Reconstruction must be complete before mesh export")
-    if rec.mesh_status in {"pending", "running"}:
+    if rec.mesh_status in LIVE_JOB_STATUSES:
         raise AlreadyRunningError(
             f"Mesh export already running for reconstruction {reconstruction_id}"
         )
@@ -1847,7 +1849,7 @@ def start_flythrough_render(
         raise NotFoundError("Reconstruction not found")
     if rec.status != "complete":
         raise ValueError("Reconstruction must be complete before video render")
-    if rec.flythrough_status in {"pending", "running"}:
+    if rec.flythrough_status in LIVE_JOB_STATUSES:
         raise AlreadyRunningError(
             f"Flythrough render already running for reconstruction {reconstruction_id}"
         )
@@ -2320,7 +2322,7 @@ def cancel_reconstruction(reconstruction_id: int) -> None:
             .filter(
                 JobQueueEntry.job_type == "reconstruction",
                 JobQueueEntry.target_id == reconstruction_id,
-                JobQueueEntry.status.in_(["pending", "running"]),
+                JobQueueEntry.status.in_(LIVE_JOB_STATUSES),
             )
             .first()
         )
@@ -2515,7 +2517,24 @@ def _run_pipeline(entry, db, cancel: threading.Event) -> None:
                 ),
                 completed_at=datetime.now(UTC),
             )
+        except TrainerUnavailableError as exc:
+            # Nothing can train here, so the COLMAP result is the finished product.
+            _log_rec(reconstruction_id, f"Gaussian Splatting skipped: {exc}")
+            effective_splat_settings["splat_backend"] = None
+            _update_rec(
+                db, reconstruction_id,
+                status="complete",
+                step="colmap_only",
+                progress_pct=100.0,
+                effective_splat_settings=json.dumps(
+                    effective_splat_settings, sort_keys=True
+                ),
+                completed_at=datetime.now(UTC),
+            )
+            _log_rec(reconstruction_id, "Pipeline complete (COLMAP only)")
         except RuntimeError as exc:
+            # Matched by text because it is PyTorch's wording, not ours: it can arrive
+            # as a plain RuntimeError from any library that uses the GPU.
             if "CUDA out of memory" in str(exc):
                 message = "GPU ran out of memory — switch to 'quick' preset or reduce frame count"
                 _update_rec(
@@ -2526,24 +2545,6 @@ def _run_pipeline(entry, db, cancel: threading.Event) -> None:
                 )
                 # The same preset would run out of memory again: fail, don't retry.
                 raise JobNonRetryableError(message) from exc
-            elif "COLMAP sparse cloud only" in str(exc):
-                # The trainer's documented graceful-degradation contract: missing
-                # torch/gsplat is the only RuntimeError that means "COLMAP-only
-                # success". Key on the message family, not the exception type —
-                # every other trainer RuntimeError is a real failure.
-                _log_rec(reconstruction_id, f"Gaussian Splatting skipped: {exc}")
-                effective_splat_settings["splat_backend"] = None
-                _update_rec(
-                    db, reconstruction_id,
-                    status="complete",
-                    step="colmap_only",
-                    progress_pct=100.0,
-                    effective_splat_settings=json.dumps(
-                        effective_splat_settings, sort_keys=True
-                    ),
-                    completed_at=datetime.now(UTC),
-                )
-                _log_rec(reconstruction_id, "Pipeline complete (COLMAP only)")
             else:
                 # Unsupported camera model, empty sparse model, missing frame, ...
                 _log_rec(reconstruction_id, f"Gaussian Splatting failed: {exc}")
