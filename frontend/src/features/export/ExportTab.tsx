@@ -6,6 +6,7 @@ import { useToast } from '../../shared/hooks/useToast'
 import { Button } from '../../shared/components/Button'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import TabHeader from '../../shared/components/TabHeader'
+import { downloadBlob } from '../../shared/utils/downloadBlob'
 import EmptyState from '../../shared/components/EmptyState'
 import { useCoverageResult } from '../map/hooks/useCoverageResult'
 import { formatCoveragePct } from './coverageSummary'
@@ -562,12 +563,7 @@ export default function ExportTab() {
     const blob = new Blob([JSON.stringify(geojson, null, 2)], {
       type: 'application/geo+json',
     })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `session_${selectedSessionId}_frames.geojson`
-    a.click()
-    URL.revokeObjectURL(url)
+    downloadBlob(blob, `session_${selectedSessionId}_frames.geojson`)
 
     addToast(`GeoJSON downloaded: ${gpsImages.length} features`, 'success')
   }

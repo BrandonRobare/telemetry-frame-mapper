@@ -6,7 +6,7 @@ import ProjectPicker from './ProjectPicker'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); useMapStore.setState({ selectedProjectId: null, selectedSessionId: null }) })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); useMapStore.setState({ selectedProjectId: null, selectedSessionId: null, requestedTab: null }) })
 
 it('selects the first loaded project, clears the session when switching, and creates a named project', async () => {
   const fetchMock = mockApi((url, init) => {
@@ -27,4 +27,20 @@ it('selects the first loaded project, clears the session when switching, and cre
   await waitFor(() => expect(useMapStore.getState().selectedProjectId).toBe(3))
   const request = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')
   expect(JSON.parse(String(request?.[1]?.body))).toEqual({ name: 'Bridge' })
+})
+
+it('shows why a project delete was blocked and offers the Compare tab', async () => {
+  mockApi((url, init) => {
+    if (url === '/projects/1' && init?.method === 'DELETE') return jsonResponse({ detail: 'Session 1 is used by comparison 7. Delete the comparison first (in the Compare tab); nothing was deleted.' }, 409)
+    if (url === '/projects') return jsonResponse([{ id: 1, name: 'North' }])
+    throw new Error(`Unexpected request: ${url}`)
+  })
+  renderWithQuery(<ProjectPicker />)
+  await waitFor(() => expect(useMapStore.getState().selectedProjectId).toBe(1))
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete selected project' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Delete project' }))
+  expect((await screen.findByRole('alert')).textContent).toContain('used by comparison 7')
+  await userEvent.click(screen.getByRole('button', { name: 'Open Compare' }))
+  expect(useMapStore.getState().requestedTab).toBe('compare')
+  expect(screen.queryByRole('alertdialog')).toBeNull()
 })

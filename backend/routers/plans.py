@@ -224,12 +224,8 @@ def get_plan_segments(plan_id: int, db: DBSession = Depends(get_db)):
 
     out: list[SegmentOut] = []
     for seg in segments:
-        kml_path = write_kml(
-            plan.id, seg.lanes_geojson, _exports_dir(), suffix=f"_seg_{seg.index}"
-        )
-        gpx_path = write_gpx(
-            plan.id, seg.lanes_geojson, _exports_dir(), suffix=f"_seg_{seg.index}"
-        )
+        # Names only: the segment KML/GPX download endpoints write the files on request.
+        stem = _exports_dir() / f"plan_{plan.id}_seg_{seg.index}"
         out.append(
             SegmentOut(
                 index=seg.index,
@@ -239,8 +235,8 @@ def get_plan_segments(plan_id: int, db: DBSession = Depends(get_db)):
                 landing_wpt=list(seg.landing_wpt) if seg.landing_wpt else None,
                 resume_wpt=list(seg.resume_wpt) if seg.resume_wpt else None,
                 lanes_geojson=seg.lanes_geojson,
-                kml_path=str(kml_path),
-                gpx_path=str(gpx_path),
+                kml_path=f"{stem}.kml",
+                gpx_path=f"{stem}.gpx",
             )
         )
 

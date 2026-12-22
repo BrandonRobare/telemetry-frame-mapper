@@ -22,7 +22,11 @@ from ..db.models import Image, Project, Reconstruction
 from ..db.models import Session as SessionModel
 from ..db.session_search import install_session_search_schema
 from ..response_schemas import SessionProgress
-from ..services.artifact_cleanup import remove_artifacts, session_artifact_paths
+from ..services.artifact_cleanup import (
+    remove_artifacts,
+    remove_browser_upload,
+    session_artifact_paths,
+)
 from ..services.delete_guard import DeleteBlocked, commit_delete, refuse_if_compared
 from ..services.ingest_orchestrator import get_progress, start_import
 from ..services.preflight_quality import build_quick_report
@@ -281,8 +285,14 @@ def _stage_session_delete(s: SessionModel, db: DBSession) -> Callable[[], object
     paths = session_artifact_paths(s.id, images, reconstructions, cfg)
     for rec in reconstructions:
         cancel_reconstruction(rec.id)
+    folder_path = s.folder_path
     db.delete(s)
-    return lambda: remove_artifacts(paths, cfg)
+
+    def remove_files() -> None:
+        remove_artifacts(paths, cfg)
+        remove_browser_upload(folder_path, db, cfg)
+
+    return remove_files
 
 
 @router.post("/bulk", response_model=BulkSessionResponse)

@@ -57,3 +57,25 @@ it('ignores ESC during upload, aborts the chunk on cancel, and cancels the reser
   await userEvent.keyboard('{Escape}')
   expect(onClose).toHaveBeenCalledTimes(1)
 })
+
+it('lets ESC close the modal once import progress becomes unavailable', async () => {
+  // Server lost the in-memory progress (#507): the Close button works, so ESC must too.
+  let status = 'running'
+  mockApi((url) => {
+    if (url === '/health') return jsonResponse({ status: 'ok' })
+    if (url === '/sessions/import') return jsonResponse({ id: 7, name: 'Survey' })
+    if (url === '/sessions/7/progress') return jsonResponse({ processed: 0, total: 1, status })
+    return jsonResponse([])
+  })
+  const onClose = vi.fn()
+  renderWithQuery(<ImportModal open onClose={onClose} />)
+  await userEvent.type(screen.getByLabelText('Session name'), 'Survey')
+  await userEvent.click(screen.getByRole('button', { name: 'Server path' }))
+  await userEvent.type(screen.getByLabelText('Path inside imports/ folder'), 'synthetic-frames')
+  await userEvent.click(screen.getByRole('button', { name: 'Import' }))
+  await screen.findByRole('button', { name: 'Importing…' })
+  status = 'unknown'
+  await screen.findByRole('button', { name: 'Close' }, { timeout: 4000 })
+  await userEvent.keyboard('{Escape}')
+  expect(onClose).toHaveBeenCalledTimes(1)
+}, 10000)

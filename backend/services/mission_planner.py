@@ -15,6 +15,7 @@ from shapely.geometry import mapping, shape
 from shapely.ops import unary_union
 
 from .terrain import TerrainService, get_terrain_service
+from .usd_export import _atomic_write_text
 
 logger = logging.getLogger(__name__)
 
@@ -445,7 +446,7 @@ def write_kml(plan_id: int, lanes_geojson: str, exports_dir: Path, suffix: str =
 <kml xmlns="http://www.opengis.net/kml/2.2">
 <Document>{placemarks}</Document>
 </kml>"""
-    kml_path.write_text(kml_content)
+    _atomic_write_text(kml_path, kml_content)
     return kml_path
 
 
@@ -474,7 +475,7 @@ def write_gpx(plan_id: int, lanes_geojson: str, exports_dir: Path, suffix: str =
 <gpx version="1.1" creator="Telemetry Frame Mapper" xmlns="http://www.topografix.com/GPX/1/1">
 <trk>{description}<trkseg>{trkseg_points}</trkseg></trk>
 </gpx>"""
-    gpx_path.write_text(gpx_content)
+    _atomic_write_text(gpx_path, gpx_content)
     return gpx_path
 
 

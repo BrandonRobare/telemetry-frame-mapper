@@ -26,7 +26,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List Comparisons */
+        get: operations["list_comparisons_comparisons_get"];
         put?: never;
         /** Create Comparison */
         post: operations["create_comparison_comparisons_post"];
@@ -5074,6 +5075,13 @@ export interface components {
             /** Files */
             files: components["schemas"]["StorageFileItem"][];
         };
+        /** StorageOrphanedUploads */
+        StorageOrphanedUploads: {
+            /** Bytes */
+            bytes: number;
+            /** Count */
+            count: number;
+        };
         /** StorageSessionBreakdown */
         StorageSessionBreakdown: {
             /** Bytes */
@@ -5086,6 +5094,7 @@ export interface components {
             /** By Session */
             by_session: components["schemas"]["StorageSessionBreakdown"][];
             by_type: components["schemas"]["StorageStatsByType"];
+            orphaned_uploads: components["schemas"]["StorageOrphanedUploads"];
             /** Total Bytes */
             total_bytes: number;
         };
@@ -5563,6 +5572,26 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    list_comparisons_comparisons_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComparisonOut"][];
                 };
             };
         };

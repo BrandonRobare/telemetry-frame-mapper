@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { downloadBlob } from '../../shared/utils/downloadBlob'
 import type { VolumeResult } from './measurementMath'
 
 // ---------------------------------------------------------------------------
@@ -25,12 +26,7 @@ export default function VolumePanel({ volume, referenceElevation, onClear }: Vol
 
   function triggerCsvDownload() {
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'cut_fill_volume.csv'
-    a.click()
-    URL.revokeObjectURL(url)
+    downloadBlob(blob, 'cut_fill_volume.csv')
   }
 
   const netSign = volume.net_m3 > 0 ? '+' : volume.net_m3 < 0 ? '−' : ''

@@ -10,6 +10,7 @@ import { useToast } from '../../shared/hooks/useToast'
 import { useSessions } from '../sessions/useSessions'
 import { Button } from '../../shared/components/Button'
 import { Badge } from '../../shared/components/Badge'
+import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import TabHeader from '../../shared/components/TabHeader'
 import EmptyState from '../../shared/components/EmptyState'
 import { formatEta } from '../../shared/time'
@@ -260,6 +261,7 @@ export default function ReconstructTab() {
   const [targetAreaId, setTargetAreaId] = useState<number | null>(null)
   const [sseConnectedIds, setSseConnectedIds] = useState<ReadonlySet<number>>(new Set())
   const [multiSessionMode, setMultiSessionMode] = useState(false)
+  const [confirmCancelId, setConfirmCancelId] = useState<number | null>(null)
   const [selectedSessionIds, setSelectedSessionIds] = useState<ReadonlySet<number>>(new Set())
 
   const { data: sessions } = useSessions(selectedProjectId)
@@ -672,7 +674,7 @@ export default function ReconstructTab() {
                 type="button"
                 variant="danger"
                 size="sm"
-                onClick={() => cancelMutation.mutate(activeJob.id)}
+                onClick={() => setConfirmCancelId(activeJob.id)}
                 disabled={cancelMutation.isPending}
                 style={{ borderRadius: 4, fontSize: 12 }}
               >
@@ -780,6 +782,20 @@ export default function ReconstructTab() {
         )}
       </div>
     </div>
+    <ConfirmDialog
+      // Closes by itself if the job being confirmed stops being the live one.
+      open={activeJob !== undefined && activeJob.id === confirmCancelId}
+      title="Cancel this reconstruction?"
+      description="The run stops and will need to be started again."
+      confirmLabel="Cancel reconstruction"
+      cancelLabel="Keep running"
+      danger
+      onCancel={() => setConfirmCancelId(null)}
+      onConfirm={() => {
+        if (confirmCancelId !== null) cancelMutation.mutate(confirmCancelId)
+        setConfirmCancelId(null)
+      }}
+    />
     </div>
   )
 }

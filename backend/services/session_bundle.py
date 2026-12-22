@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import zipfile
 from datetime import datetime
@@ -196,11 +197,16 @@ def build_session_archive(zip_path: Path, session: Session, db: DBSession) -> di
     }
 
     zip_path.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        _bundle_artifacts(zf, manifest, "images", _IMAGE_PATH_FIELDS)
-        _bundle_artifacts(zf, manifest, "flight_logs", _FLIGHT_LOG_PATH_FIELDS)
-        _bundle_artifacts(zf, manifest, "reconstructions", _RECONSTRUCTION_PATH_FIELDS)
-        zf.writestr("manifest.json", json.dumps(manifest, indent=2))
+    staged = zip_path.with_name(f".{zip_path.name}.{uuid4().hex}.tmp")
+    try:
+        with zipfile.ZipFile(staged, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            _bundle_artifacts(zf, manifest, "images", _IMAGE_PATH_FIELDS)
+            _bundle_artifacts(zf, manifest, "flight_logs", _FLIGHT_LOG_PATH_FIELDS)
+            _bundle_artifacts(zf, manifest, "reconstructions", _RECONSTRUCTION_PATH_FIELDS)
+            zf.writestr("manifest.json", json.dumps(manifest, indent=2))
+        os.replace(staged, zip_path)
+    finally:
+        staged.unlink(missing_ok=True)
 
     manifest["bundle_path"] = str(zip_path)
     return manifest

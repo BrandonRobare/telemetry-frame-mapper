@@ -5,8 +5,9 @@ import userEvent from '@testing-library/user-event'
 import BulkSessionOperations from './BulkSessionOperations'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import type { Session } from '../../types/api'
+import { useMapStore } from '../../shared/stores/mapStore'
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); useMapStore.setState({ requestedTab: null }) })
 
 it('posts selected IDs and tags, reports partial failure, and retains only failed selections', async () => {
   const fetchMock = mockApi((url, init) => {
@@ -41,4 +42,19 @@ it('requires explicit DELETE confirmation before posting a destructive request',
   expect(await screen.findByText('1 completed')).toBeTruthy()
   const request = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')
   expect(JSON.parse(String(request?.[1]?.body))).toEqual({ operation: 'delete', session_ids: [1], confirm: 'DELETE' })
+})
+
+it('offers the Compare tab when a comparison blocks a delete', async () => {
+  mockApi((url) => {
+    if (url === '/projects') return jsonResponse([])
+    if (url === '/sessions/bulk') return jsonResponse({ operation: 'delete', outcomes: [{ session_id: 1, ok: false, error: 'Session 1 is used by comparison 7. Delete the comparison first (in the Compare tab); nothing was deleted.' }] })
+    throw new Error(`Unexpected request: ${url}`)
+  })
+  renderWithQuery(<BulkSessionOperations sessions={[{ id: 1, name: 'North field' }] as Session[]} />)
+  await userEvent.click(screen.getByText('Bulk'))
+  await userEvent.click(screen.getByRole('checkbox', { name: 'North field' }))
+  await userEvent.type(screen.getByLabelText('Confirm bulk delete'), 'DELETE')
+  await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Open Compare' }))
+  expect(useMapStore.getState().requestedTab).toBe('compare')
 })

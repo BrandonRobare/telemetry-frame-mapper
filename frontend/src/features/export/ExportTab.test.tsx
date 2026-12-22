@@ -315,3 +315,17 @@ it('exports frame GeoJSON with the public property keys and excludes missing GPS
   expect(Object.keys(geojson.features[0].properties).sort()).toEqual(exportSchemas.geojson.frames)
   expect(geojson.features[0].properties).toEqual({ filename: 'frame.jpg', altitude_m: null, flag: null, usable: null })
 })
+
+it('says so instead of downloading an empty GeoJSON when no image has GPS', async () => {
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  stubApi(({ method, url }) => {
+    if (method === 'GET' && url === `/images?session_id=${SESSION_ID}`) {
+      return jsonResponse([{ filename: 'no-gps.jpg', latitude: null, longitude: null, altitude_m: null, flag: 'no_gps', usable: false }])
+    }
+    return undefined
+  })
+  renderExportTab()
+  await userEvent.click(await screen.findByRole('button', { name: 'Export GeoJSON' }))
+  await waitFor(() => expect(useToast.getState().toasts.some((toast) => toast.message === 'No GPS images to export')).toBe(true))
+  expect(click).not.toHaveBeenCalled()
+})

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+from pathlib import Path
 from unittest.mock import patch
 
 import httpx
@@ -49,14 +50,20 @@ def test_webodm_client_uses_documented_project_task_and_poll_contract(tmp_path, 
     first.write_bytes(b"one")
     second.write_bytes(b"two")
     responses = [
-        httpx.Response(201, json={"id": 17}, request=httpx.Request("POST", "https://webodm.example.test/api/projects/")),
-        httpx.Response(201, json={"id": 23}, request=httpx.Request("POST", "https://webodm.example.test/api/projects/17/tasks/")),
+        httpx.Response(
+            201,
+            json={"id": 17},
+            request=httpx.Request("POST", "https://webodm.example.test/api/projects/"),
+        ),
+        httpx.Response(
+            201,
+            json={"id": 23},
+            request=httpx.Request("POST", "https://webodm.example.test/api/projects/17/tasks/"),
+        ),
         httpx.Response(
             200,
             json={"id": 23, "project": 17, "status": 20},
-            request=httpx.Request(
-                "GET", "https://webodm.example.test/api/projects/17/tasks/23/"
-            ),
+            request=httpx.Request("GET", "https://webodm.example.test/api/projects/17/tasks/23/"),
         ),
     ]
 
@@ -149,9 +156,7 @@ def test_webodm_get_task_rejects_mismatched_response_identity(monkeypatch):
     response = httpx.Response(
         200,
         json={"id": 24, "project": 17, "status": 20},
-        request=httpx.Request(
-            "GET", "https://webodm.example.test/api/projects/17/tasks/23/"
-        ),
+        request=httpx.Request("GET", "https://webodm.example.test/api/projects/17/tasks/23/"),
     )
     with (
         patch("backend.services.webodm.httpx.request", return_value=response),
@@ -170,7 +175,9 @@ def test_webodm_cancel_uses_documented_endpoint(monkeypatch):
     response = httpx.Response(
         200,
         json={},
-        request=httpx.Request("POST", "https://webodm.example.test/api/projects/17/tasks/23/cancel/"),
+        request=httpx.Request(
+            "POST", "https://webodm.example.test/api/projects/17/tasks/23/cancel/"
+        ),
     )
     with patch("backend.services.webodm.httpx.request", return_value=response) as request:
         cancel_task(_config(), 17, 23)
@@ -342,3 +349,36 @@ def test_pull_results_requires_completed_task_and_saves_to_exports(client, tmp_p
     assert all(response.json()["saved_assets"] == [str(output)] for response in responses)
     expected_dir = tmp_path / "exports" / "webodm" / "17" / "23"
     assert [call.args[-1] for call in download.call_args_list] == [expected_dir, expected_dir]
+
+
+def test_upload_files_are_opened_one_at_a_time(tmp_path, monkeypatch):
+    from backend.services import webodm
+
+    paths = [tmp_path / f"{index}.jpg" for index in range(3)]
+    for index, path in enumerate(paths):
+        path.write_bytes(bytes([index]) * 100_000)
+    handles = []
+    most_open = 0
+    real_open = Path.open
+
+    def tracking_open(self, *args, **kwargs):
+        handles.append(real_open(self, *args, **kwargs))
+        return handles[-1]
+
+    def consume_upload(method, url, *, headers, timeout, data, files):
+        nonlocal most_open
+        request = httpx.Request(method, url, data=data, files=files)
+        size = 0
+        for chunk in request.stream:
+            size += len(chunk)
+            most_open = max(most_open, sum(not handle.closed for handle in handles))
+        assert size == int(request.headers["Content-Length"])
+        return httpx.Response(201, json={"id": 5}, request=request)
+
+    monkeypatch.setattr(Path, "open", tracking_open)
+    monkeypatch.setattr(webodm.httpx, "request", consume_upload)
+    monkeypatch.setenv("WEBODM_JWT", "test-token")
+    config = {"enabled": True, "url": "https://webodm.example.test", "timeout_seconds": 5}
+    assert webodm.create_task(config, 1, "task", paths, []) == 5
+    assert most_open == 1
+    assert len(handles) == 3 and all(handle.closed for handle in handles)

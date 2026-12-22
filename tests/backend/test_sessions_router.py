@@ -693,3 +693,92 @@ def test_list_sessions_survives_a_null_folder_path(client):
     by_id = {row["id"]: row for row in resp.json()}
     assert good.id in by_id
     assert by_id[bad.id]["folder_path"] is None
+
+
+def _upload_cfg(tmp_path):
+    return type(
+        "Cfg",
+        (),
+        {
+            f"{name}_dir": str(tmp_path / name)
+            for name in ("exports", "imports", "processed", "data")
+        },
+    )()
+
+
+def _session_in(client, folder):
+    from backend.db.models import Session as SessionModel
+    from backend.main import app
+
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "a.jpg").write_bytes(b"x")
+    db = app.state.test_db_session
+    session = SessionModel(name="s", folder_path=str(folder), photo_count=1, usable_count=1)
+    db.add(session)
+    db.commit()
+    return session.id
+
+
+def test_deleting_the_last_session_removes_its_browser_upload(client, tmp_path):
+    folder = tmp_path / "imports" / "browser_imports" / ("a" * 32)
+    first, second = _session_in(client, folder), _session_in(client, folder)
+    with patch("backend.routers.sessions.get_config", return_value=_upload_cfg(tmp_path)):
+        assert client.delete(f"/sessions/{first}").status_code == 200
+        assert folder.is_dir()
+        assert client.delete(f"/sessions/{second}").status_code == 200
+    assert not folder.exists()
+
+
+@pytest.mark.parametrize(
+    "where", ["elsewhere/flight", "imports/flight", "imports/browser_imports/x"]
+)
+def test_deleting_a_session_keeps_folders_the_app_does_not_own(client, tmp_path, where):
+    folder = tmp_path / where
+    session_id = _session_in(client, folder)
+    with patch("backend.routers.sessions.get_config", return_value=_upload_cfg(tmp_path)):
+        assert client.delete(f"/sessions/{session_id}").status_code == 200
+    assert (folder / "a.jpg").is_file()
+
+
+def test_deleting_a_session_never_follows_a_symlinked_upload(client, tmp_path):
+    target = tmp_path / "mine"
+    target.mkdir()
+    link = tmp_path / "imports" / "browser_imports" / ("b" * 32)
+    link.parent.mkdir(parents=True)
+    link.symlink_to(target, target_is_directory=True)
+    session_id = _session_in(client, link)
+    with patch("backend.routers.sessions.get_config", return_value=_upload_cfg(tmp_path)):
+        assert client.delete(f"/sessions/{session_id}").status_code == 200
+    assert (target / "a.jpg").is_file()
+
+
+def test_deleting_a_session_keeps_an_upload_another_session_imports_a_subfolder_of(
+    client, tmp_path
+):
+    # The other session has no image rows yet: its import is still running.
+    folder = tmp_path / "imports" / "browser_imports" / ("c" * 32)
+    owner = _session_in(client, folder)
+    _session_in(client, folder / "sub")
+    with patch("backend.routers.sessions.get_config", return_value=_upload_cfg(tmp_path)):
+        assert client.delete(f"/sessions/{owner}").status_code == 200
+    assert (folder / "sub" / "a.jpg").is_file()
+
+
+@pytest.mark.parametrize(
+    "spelling", [lambda f: f"{f}\\a.jpg", lambda f: f"{f}/a.jpg".upper()]
+)
+def test_deleting_a_session_keeps_an_upload_an_image_spells_differently(
+    client, tmp_path, spelling
+):
+    from backend.db.models import Image
+    from backend.main import app
+
+    folder = tmp_path / "imports" / "browser_imports" / ("d" * 32)
+    owner = _session_in(client, folder)
+    other = _session_in(client, tmp_path / "elsewhere")
+    db = app.state.test_db_session
+    db.add(Image(session_id=other, filename="a.jpg", filepath=spelling(folder)))
+    db.commit()
+    with patch("backend.routers.sessions.get_config", return_value=_upload_cfg(tmp_path)):
+        assert client.delete(f"/sessions/{owner}").status_code == 200
+    assert (folder / "a.jpg").is_file()

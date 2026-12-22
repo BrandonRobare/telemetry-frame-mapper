@@ -109,10 +109,16 @@ class StorageStatsByType(BaseModel):
     data: int
 
 
+class StorageOrphanedUploads(BaseModel):
+    count: int
+    bytes: int
+
+
 class StorageStats(BaseModel):
     total_bytes: int
     by_type: StorageStatsByType
     by_session: list[StorageSessionBreakdown]
+    orphaned_uploads: StorageOrphanedUploads
 
 
 class BackupScheduleStatusResult(BaseModel):

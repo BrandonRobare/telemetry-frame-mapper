@@ -160,6 +160,30 @@ def test_get_comparison(client):
     assert resp.json()["status"] == "running"
 
 
+def test_list_comparisons_returns_newest_first(client):
+    db = _get_db(client)
+    assert client.get("/comparisons").json() == []
+    session_a = _make_session(db, "A")
+    session_b = _make_session(db, "B")
+    rec_a = _make_reconstruction(db, session_a)
+    rec_b = _make_reconstruction(db, session_b)
+    for status in ("complete", "running"):
+        db.add(SessionComparison(
+            session_a_id=session_a.id,
+            session_b_id=session_b.id,
+            reconstruction_a_id=rec_a.id,
+            reconstruction_b_id=rec_b.id,
+            status=status,
+        ))
+        db.commit()
+
+    resp = client.get("/comparisons")
+
+    assert resp.status_code == 200
+    assert [row["status"] for row in resp.json()] == ["running", "complete"]
+    assert resp.json()[0]["id"] > resp.json()[1]["id"]
+
+
 def test_get_diff_returns_json(client, tmp_path):
     db = _get_db(client)
     session_a = _make_session(db, "A")

@@ -118,8 +118,7 @@ def create_defect(session_id: int, body: DefectIn, db: DBSession = Depends(get_d
         note=body.note,
     )
     db.add(defect)
-    db.commit()
-    db.refresh(defect)
+    db.flush()  # Assigns defect.id; the defect and its links commit together below.
 
     for image_id in image_ids:
         db.add(DefectImage(defect_id=defect.id, image_id=image_id))

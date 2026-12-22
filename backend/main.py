@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import os
 import shutil
 from contextlib import asynccontextmanager
@@ -8,11 +9,13 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from starlette.responses import Response
+from starlette.responses import JSONResponse, Response
 from starlette.routing import Match, Mount
 from starlette.types import Scope
 
@@ -150,6 +153,27 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Telemetry Frame Mapper API", version="3.2.0", lifespan=lifespan)
+
+
+def _json_safe(value: object) -> object:
+    """Replace NaN and infinities, which JSON cannot carry, with their names."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    if isinstance(value, dict):
+        return {key: _json_safe(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_json_safe(item) for item in value]
+    return value
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_response(_: Request, exc: RequestValidationError) -> JSONResponse:
+    # FastAPI's default handler echoes the raw input, so a NaN body became a 500 (#1006).
+    return JSONResponse(
+        status_code=422, content={"detail": _json_safe(jsonable_encoder(exc.errors()))}
+    )
+
+
 app.include_router(sessions_router.router)
 app.include_router(target_areas_router.router)
 app.include_router(coverage_router.router)

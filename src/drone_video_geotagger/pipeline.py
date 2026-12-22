@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -350,16 +351,34 @@ def _run_export(spec: ExportSpec, dry_run: bool, *, output_root: Path) -> str:
 # ── YAML parsing ────────────────────────────────────────────────────────────
 
 
+def _finite_number(raw: dict, field: str, *, positive: bool = False) -> float:
+    value = raw[field]
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError(f"geotag.{field} must be a finite number, got {value!r}")
+    if positive and value <= 0:
+        raise ValueError(f"geotag.{field} must be greater than 0, got {value!r}")
+    return float(value)
+
+
+def _start_number(raw: dict) -> int:
+    value = raw.get("start_number", DEFAULT_START_NUMBER)
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ValueError(f"geotag.start_number must be a non-negative integer, got {value!r}")
+    return value
+
+
 def _parse_geotag(raw: dict) -> GeotagSpec:
     geotag = raw.get("geotag", raw)
     return GeotagSpec(
         video=Path(geotag["video"]),
         frames=Path(geotag["frames"]),
-        takeoff_altitude=float(geotag["takeoff_altitude"]),
+        takeoff_altitude=_finite_number(geotag, "takeoff_altitude"),
         output=Path(geotag["output"]) if "output" in geotag else None,
         srt=Path(geotag["srt"]) if "srt" in geotag else None,
-        frame_rate=float(geotag["frame_rate"]) if "frame_rate" in geotag else None,
-        start_number=int(geotag.get("start_number", DEFAULT_START_NUMBER)),
+        frame_rate=(
+            _finite_number(geotag, "frame_rate", positive=True) if "frame_rate" in geotag else None
+        ),
+        start_number=_start_number(geotag),
         ffmpeg=geotag.get("ffmpeg", "ffmpeg"),
         exiftool=geotag.get("exiftool", "exiftool"),
         in_place=bool(geotag.get("in_place", False)),
