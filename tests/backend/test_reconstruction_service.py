@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 import math
 import tempfile
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC
 from pathlib import Path
 from types import SimpleNamespace
@@ -3146,3 +3148,65 @@ def test_write_colmap_workspace_confines_image_filename_to_workspace(tmp_path, m
 
     assert outside.read_text().startswith("pin_lock:"), "workspace write escaped and clobbered it"
     assert (colmap_dir / "images" / "5_config.yaml").read_bytes() == b"image bytes"
+
+
+def test_concurrent_starts_leave_one_live_run_per_session(tmp_path, monkeypatch):
+    """#1007: two starts on separate connections both pass the early duplicate check."""
+    import sqlalchemy as sa
+    from sqlalchemy.orm import sessionmaker
+
+    import backend.services.job_queue as jq
+    import backend.services.reconstruction as svc
+    from backend.db.database import Base
+    from backend.db.models import Image, JobQueueEntry
+
+    engine = sa.create_engine(
+        f"sqlite:///{(tmp_path / 'race.db').as_posix()}",
+        connect_args={"check_same_thread": False},
+    )
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(bind=engine, autoflush=False)
+    monkeypatch.setattr(jq, "_make_session", factory)
+    with factory() as db:
+        for session_id in (1, 2):
+            db.add(SessionModel(id=session_id, name="s", folder_path="/tmp/s"))
+            db.add(Image(
+                session_id=session_id, filename="f.jpg", filepath="/tmp/f.jpg", usable=True
+            ))
+        db.commit()
+
+    # get_config is read between the early check and the insert, so both callers
+    # are past the check before either writes.
+    barrier = threading.Barrier(2)
+    real_config = svc.get_config
+
+    def meet_then_read():
+        barrier.wait(timeout=10)
+        return real_config()
+
+    def start(_):
+        with factory() as db:
+            try:
+                return svc.start_reconstruction(1, "quick", db).status
+            except AlreadyRunningError:
+                return "refused"
+
+    monkeypatch.setattr(svc, "get_config", meet_then_read)
+    with ThreadPoolExecutor(2) as pool:
+        outcomes = sorted(pool.map(start, range(2)))
+    monkeypatch.setattr(svc, "get_config", real_config)
+
+    assert outcomes == ["pending", "refused"]
+    with factory() as db:
+        assert db.query(Reconstruction).count() == 1
+        assert db.query(JobQueueEntry).count() == 1
+
+        # Another session, and this one once its run has finished, still start.
+        svc.start_reconstruction(2, "quick", db)
+        db.query(Reconstruction).filter(Reconstruction.session_id == 1).update(
+            {"status": "complete"}
+        )
+        db.commit()
+        svc.start_reconstruction(1, "quick", db)
+        assert db.query(Reconstruction).count() == 3
+    engine.dispose()

@@ -617,6 +617,7 @@ def test_fk_rule_migration_upgrades_a_v3_0_0_database_without_data_loss(isolated
         assert _reflected_foreign_keys(inspector, table) == _model_foreign_keys(table), table
     claim_columns = {c["name"]: c for c in inspector.get_columns("auto_import_records")}
     assert claim_columns["session_id"]["nullable"] is True
+    indexes_before["reconstructions"].add(LIVE_INDEX)  # 0019
     for table, names in indexes_before.items():
         assert _index_names(inspector, table) == names, table
 
@@ -820,3 +821,70 @@ def test_database_url_rejects_other_backends_before_loading_drivers(monkeypatch,
     with pytest.raises(ValueError, match="DATABASE_URL.*SQLite") as error:
         runpy.run_path(str(Path(database_module.__file__)))
     assert "secret" not in str(error.value)
+
+
+# --- one live reconstruction per session (#1007) -----------------------------
+
+LIVE_INDEX = "uq_reconstructions_live_session"
+
+
+def test_fresh_db_allows_one_live_reconstruction_per_session(isolated_engine):
+    database_module.init_db()
+
+    assert LIVE_INDEX in _index_names(sa.inspect(isolated_engine), "reconstructions")
+    with isolated_engine.connect() as conn:
+        conn.exec_driver_sql("insert into sessions (id, name) values (1, 's')")
+        insert = "insert into reconstructions (session_id, status) values (1, ?)"
+        conn.exec_driver_sql(insert, ("complete",))
+        conn.exec_driver_sql(insert, ("failed",))
+        conn.exec_driver_sql(insert, ("running_remote",))
+        with pytest.raises(sa.exc.IntegrityError):
+            conn.exec_driver_sql(insert, ("cancelling",))
+
+
+def test_upgrade_fails_older_duplicate_live_runs_and_replays_cleanly(isolated_engine):
+    database_module.init_db()
+    cfg = database_module._alembic_config()
+    db_path = Path(isolated_engine.url.database)
+    command.downgrade(cfg, "0018")
+    assert LIVE_INDEX not in _index_names(sa.inspect(isolated_engine), "reconstructions")
+
+    with isolated_engine.begin() as conn:
+        conn.exec_driver_sql("insert into sessions (id, name) values (1, 'a'), (2, 'b')")
+        conn.exec_driver_sql(
+            "insert into reconstructions (id, session_id, status) values "
+            "(1, 1, 'pending'), (2, 1, 'complete'), (3, 1, 'running_colmap'), "
+            "(4, 1, 'cancelling'), (5, 2, 'running_gsplat')"
+        )
+        conn.exec_driver_sql(
+            "insert into job_queue (id, job_type, target_id, status) values "
+            "(1, 'reconstruction', 1, 'pending'), (2, 'reconstruction', 3, 'running'), "
+            "(3, 'reconstruction', 4, 'running'), (4, 'reconstruction', 1, 'completed'), "
+            "(5, 'mesh_export', 1, 'pending')"
+        )
+    before = _all_rows(db_path)
+
+    database_module.init_db()
+
+    with isolated_engine.connect() as conn:
+        rows = dict(conn.exec_driver_sql("select id, status from reconstructions").all())
+        jobs = dict(conn.exec_driver_sql("select id, status from job_queue").all())
+        errors = dict(conn.exec_driver_sql("select id, error_msg from reconstructions").all())
+    # The newest (highest id) live run per session survives; nothing else changes.
+    assert rows == {1: "failed", 2: "complete", 3: "failed", 4: "cancelling", 5: "running_gsplat"}
+    assert jobs == {1: "failed", 2: "failed", 3: "running", 4: "completed", 5: "pending"}
+    assert errors[1] and errors[3] and errors[2] is None and errors[4] is None
+    after = _all_rows(db_path)
+    assert {t: len(r) for t, r in after.items()} == {t: len(r) for t, r in before.items()}
+    assert LIVE_INDEX in _index_names(sa.inspect(isolated_engine), "reconstructions")
+
+    # Replaying over a database that already has the index is a no-op.
+    with isolated_engine.begin() as conn:
+        conn.execute(sa.text("update alembic_version set version_num = '0018'"))
+    database_module.init_db()
+    assert _all_rows(db_path) == after
+
+    command.downgrade(cfg, "0018")
+    command.upgrade(cfg, "head")
+    assert LIVE_INDEX in _index_names(sa.inspect(isolated_engine), "reconstructions")
+    assert _all_rows(db_path) == after

@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from shapely.geometry import Point, shape
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DBSession
 
 from backend.core.config import (
@@ -2241,7 +2242,15 @@ def start_reconstruction(
         parent_reconstruction_id=parent_reconstruction_id,
     )
     db.add(rec)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        if "reconstructions.session_id" not in str(exc.orig):
+            raise
+        raise AlreadyRunningError(
+            f"Reconstruction already in progress for session {session_id}"
+        ) from exc
     db.refresh(rec)
 
     colmap_dir = Path(cfg.data_dir) / "colmap" / str(rec.id)

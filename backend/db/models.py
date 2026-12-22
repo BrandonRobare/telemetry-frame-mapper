@@ -2,7 +2,18 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    text,
+)
 from sqlalchemy.orm import relationship
 from sqlalchemy.types import TypeDecorator
 
@@ -255,6 +266,18 @@ class SessionLogEntry(Base):
 
 class Reconstruction(Base):
     __tablename__ = "reconstructions"
+    # One live run per session, so racing start requests cannot both insert (#1007).
+    __table_args__ = (
+        Index(
+            "uq_reconstructions_live_session",
+            "session_id",
+            unique=True,
+            sqlite_where=text(
+                "status IN ('pending', 'running_colmap', 'running_gsplat', "
+                "'running_remote', 'cancelling')"
+            ),
+        ),
+    )
     id = Column(Integer, primary_key=True, index=True)
     session_id = Column(Integer, ForeignKey("sessions.id"), nullable=False, index=True)
     # A dense re-run keeps its own artifacts, so deleting its parent only detaches it.

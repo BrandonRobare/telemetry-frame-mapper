@@ -106,8 +106,8 @@ def test_list_jobs_returns_all_entries(setup_test_db):
     from backend.main import app
 
     db = app.state.test_db_session
-    s = _make_session(db)
     for i in range(3):
+        s = _make_session(db)  # one live run per session
         rec = Reconstruction(session_id=s.id, preset="quick", status="pending", frames_used=1)
         db.add(rec)
         db.commit()
@@ -619,6 +619,7 @@ def test_gpu_concurrency_is_honored(setup_test_db):
 
     entry_ids = []
     for _i in range(2):
+        s = _make_session(db)  # one live run per session
         rec = Reconstruction(session_id=s.id, preset="quick", status="pending", frames_used=1)
         db.add(rec)
         db.commit()
