@@ -1,6 +1,8 @@
 name: CI
 
 on:
+  schedule:
+    - cron: "17 6 * * *"
   workflow_call:
   workflow_dispatch:
     inputs:
@@ -34,18 +36,21 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     strategy:
       matrix:
         python-version: ["3.11", "3.12"]
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
 
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -90,14 +95,41 @@ jobs:
       - name: Lint
         run: uv run --frozen --no-sync ruff check .
 
-      - name: Test
+      - name: Test on Python 3.11
+        if: matrix.python-version == '3.11'
         run: uv run --frozen --no-sync pytest
+
+      - name: Test with branch coverage
+        if: matrix.python-version == '3.12'
+        run: >-
+          uv run --frozen --no-sync pytest --cov --cov-branch
+          --cov-report=json:coverage/python/coverage.json
+          --cov-report=html:coverage/python/html
+          --cov-report=xml:coverage/python/coverage.xml
+
+      - name: Check Python coverage by area
+        if: matrix.python-version == '3.12'
+        env:
+          COVERAGE_BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 tools/coverage_gate.py python
+
+      - name: Upload Python coverage
+        if: always() && matrix.python-version == '3.12'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-coverage
+          path: coverage/python
+          if-no-files-found: error
+          retention-days: 14
 
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
 
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -126,9 +158,23 @@ jobs:
         working-directory: frontend
         run: npm run lint
 
-      - name: Test
+      - name: Test with V8 coverage
         working-directory: frontend
-        run: npm test -- --run
+        run: npm run test:coverage
+
+      - name: Check frontend coverage by area
+        env:
+          COVERAGE_BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 tools/coverage_gate.py frontend
+
+      - name: Upload frontend coverage
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend-coverage
+          path: coverage/frontend
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Build
         working-directory: frontend

@@ -54,6 +54,7 @@ dev = [
   "pytest>=8.0",
   "pytest-timeout==2.4.0",
   "pytest-asyncio==1.4.0",
+  "pytest-cov>=7.1.0",
   "ruff>=0.4"
 ]
 audit = [
@@ -100,6 +101,13 @@ ignore = ["B008"]
 
 [tool.ruff.lint.per-file-ignores]
 "backend/services/survey_report.py" = ["E501"]
+
+[tool.coverage.run]
+source = ["backend", "src", "scripts", "tools", "packaging"]
+omit = ["*/node_modules/*"]
+
+[tool.coverage.report]
+include_namespace_packages = true
 
 [tool.pytest.ini_options]
 addopts = "--strict-markers -ra"

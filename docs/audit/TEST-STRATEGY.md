@@ -70,7 +70,7 @@ The lowest-covered backend files are the tiles router (35.7%), terrain (50%), re
 | **perf** | pytest `-m perf` (pytest-benchmark or timing budget asserts) | Scaling budgets for the O(n^2) paths fixed in M4 and query-count assertions for N+1 fixes (query-count tests also run as integration). | nightly | < 10 min |
 | **platform / hardware** | existing CI jobs: Windows packaging, macOS packaging, Docker smoke, CUDA/Metal dispatch jobs | Packaging and real-accelerator behaviour. | PR only when packaging-release paths change (or label `run-packaging`); main, nightly, release; hardware jobs stay owner-dispatched | as today |
 
-**Full coverage run:** nightly (`schedule`), every push to `main`, and every release tag run all levels on all areas with `--cov-branch` and Vitest `coverage.all`, merge the reports, enforce per-area thresholds, and upload HTML/XML artifacts. PRs report diff coverage for touched areas.
+**Full coverage run:** nightly (`schedule`), every push to `main`, and every release tag run all levels on all areas with `--cov-branch` and the Vitest V8 source include list, enforce per-area thresholds, and upload HTML/XML artifacts. PRs report diff coverage for touched areas.
 
 ## 3. Coverage areas and path map
 
@@ -145,8 +145,9 @@ test: {
     { extends: true, test: { name: 'unit', environment: 'node', include: ['src/**/*.test.ts'] } },
     { extends: true, test: { name: 'component', environment: 'jsdom', include: ['src/**/*.test.tsx'], setupFiles: ['src/test/setup.ts'] } },
   ],
-  coverage: { provider: 'v8', all: true, include: ['src/**'], exclude: ['src/**/*.test.*', 'src/main.tsx'],
-              reporter: ['text-summary', 'json-summary', 'lcov'], thresholds: { lines: 50, branches: 41 } },
+  coverage: { provider: 'v8', include: ['src/**/*.{ts,tsx}'],
+              exclude: ['src/**/*.test.*', 'src/**/*.d.ts', 'src/test/**', 'src/types/api.generated.ts'],
+              reporter: ['text-summary', 'json', 'html', 'cobertura'] },
 }
 ```
 
@@ -177,7 +178,35 @@ Python 3.11 runs on PRs for the affected areas; the 3.11 + 3.12 matrix runs in f
 
 ### 4.4 Coverage thresholds
 
-Start each area at its measured baseline (rounded down) so today's code passes, then ratchet up 2 points per minor release until Python areas reach 85% lines / 75% branches and frontend feature folders reach 70% lines. PRs must cover at least 80% of changed lines in the touched areas (diff coverage).
+The [gate](../../tools/coverage_gate.py) checks every area independently on Linux
+with Python 3.12 and Node 22. Both jobs write summaries to GitHub Actions and upload
+reports. Follow the [local commands](../../CONTRIBUTING.md#coverage) to reproduce them.
+
+- `BASELINES` records the first v3.3 line and branch floors, rounded down to whole
+  percentages, separately for each language and area. Compare unrounded rates.
+  The first automatic increase is in 3.4. Each minor version in `pyproject.toml`
+  adds two points up to 85% lines and 75% branches for Python, and 70% lines
+  for the frontend. Higher floors stay in place. Frontend branch floors stay
+  at baseline until a branch target is adopted.
+- In PRs the merge checkout is compared with the base SHA. At least 80% of new
+  executable lines must run in **each** affected area of each language. Renamed
+  files count as new. Deleted lines and comments add nothing to the denominator.
+  A dash means no executable additions. Missing coverage inputs fail the job.
+- Python includes `backend`, `src`, `scripts`, `tools` and `packaging`. The summary
+  also shows backend plus CLI for comparison with the historical 84.1%.
+  Vitest 5 includes unimported sources through an explicit `include` glob. The
+  full report covers application TS and TSX, including entry points. Tests,
+  helpers in `src/test`, declarations and generated OpenAPI types are excluded.
+  Use `.d.ts` for files that consist only of declarations.
+- For the historical frontend denominator, run
+  `COVERAGE_LOADED_ONLY=1 npm --prefix frontend run test:coverage`. Read
+  `coverage/frontend-loaded/index.html` separately from the full-tree gate. The
+  3.3 baseline run measured 67.24% of loaded lines and 62.77% across all sources.
+  `ReconstructionLogo3D.tsx` counted as 0/200 lines (219 statements) in the latter. Avoid importing
+  source files as raw text in tests. A raw module can shadow the executable V8
+  mapping, which the gate detects as an empty statement map.
+
+The table below preserves the original 3.0 audit, before the source inventory expanded.
 
 | Area | Baseline (lines) | Initial threshold | Target |
 |---|---|---|---|

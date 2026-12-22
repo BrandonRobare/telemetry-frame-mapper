@@ -13,6 +13,9 @@ const manualChunks = (id: string) => {
   return undefined
 }
 
+// Reproduce the pre-v3.3 loaded-module denominator without overwriting the CI report.
+const loadedOnly = process.env.COVERAGE_LOADED_ONLY === '1'
+
 const browserHookTests = [
   'src/features/splat/useViewerCoords.test.ts',
   'src/features/map/hooks/useSlopeOverlay.test.ts',
@@ -33,6 +36,13 @@ export default defineConfig({
     },
   },
   test: {
+    coverage: {
+      provider: 'v8',
+      include: loadedOnly ? undefined : ['src/**/*.{ts,tsx}'],
+      exclude: ['src/**/*.test.*', 'src/**/*.d.ts', 'src/test/**', 'src/types/api.generated.ts'],
+      reportsDirectory: loadedOnly ? '../coverage/frontend-loaded' : '../coverage/frontend',
+      reporter: ['text-summary', 'json', 'html', 'cobertura'],
+    },
     projects: [
       { extends: true, test: { name: 'unit', environment: 'node', globals: true, include: ['src/**/*.test.ts'], exclude: browserHookTests } },
       { extends: true, test: { name: 'component', environment: 'jsdom', globals: true, include: ['src/**/*.test.tsx', ...browserHookTests] } },
