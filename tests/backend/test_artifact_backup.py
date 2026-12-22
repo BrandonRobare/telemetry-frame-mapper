@@ -81,9 +81,10 @@ def test_local_backup_is_versioned_checksummed_and_uses_sqlite_snapshot(tmp_path
     assert (snapshot / "config.yaml").read_text().count("***REDACTED***") == 1
     db_entry = next(entry for entry in manifest["files"] if entry["path"].startswith("database/"))
     assert db_entry["sha256"] == hashlib.sha256(db_copy.read_bytes()).hexdigest()
-    assert result["manifest_sha256"] == hashlib.sha256(
-        (snapshot / "manifest.json").read_bytes()
-    ).hexdigest()
+    assert (
+        result["manifest_sha256"]
+        == hashlib.sha256((snapshot / "manifest.json").read_bytes()).hexdigest()
+    )
 
 
 @pytest.mark.integration
@@ -206,14 +207,18 @@ def test_rclone_backup_uses_copy_without_deletion_flags(tmp_path, monkeypatch):
         cfg=cfg,
         config_path=config,
         database_path=database,
-        backup_config={"local_destinations": [], "rclone_remote": "archive:telemetry"},
+        backup_config={
+            "local_destinations": [],
+            "rclone_timeout_seconds": None,
+            "rclone_remote": "archive:telemetry",
+        },
     )
 
     command, kwargs = commands[0]
     assert command[0:2] == ["rclone", "copy"]
     assert command[-1] == result["destination"]
     assert not any("delete" in argument or argument == "sync" for argument in command)
-    assert kwargs == {"check": True, "capture_output": True, "text": True}
+    assert kwargs == {"check": True, "capture_output": True, "text": True, "timeout": 3600}
 
 
 @pytest.mark.integration
@@ -248,3 +253,26 @@ def test_backup_endpoint_keeps_validation_and_runtime_errors_distinct(client, mo
     response = client.post("/storage/backup", json={"destination": "rclone", "artifacts": []})
     assert response.status_code == 502
     assert response.json()["detail"] == "Backup could not be completed"
+
+
+@pytest.mark.integration
+def test_hung_rclone_is_reported_as_a_backup_failure(tmp_path, monkeypatch):
+    cfg, config, database, _ = _inputs(tmp_path)
+
+    def hang(command, **kwargs):
+        raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+
+    monkeypatch.setattr("backend.services.artifact_backup.subprocess.run", hang)
+    with pytest.raises(BackupError, match="timed out"):
+        create_backup(
+            destination="rclone",
+            artifacts=[],
+            cfg=cfg,
+            config_path=config,
+            database_path=database,
+            backup_config={
+                "local_destinations": [],
+                "rclone_remote": "archive:telemetry",
+                "rclone_timeout_seconds": 5,
+            },
+        )

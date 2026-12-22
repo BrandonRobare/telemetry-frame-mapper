@@ -263,3 +263,31 @@ def test_gis_project_files_reference_current_geopackage_and_sidecars(client, mon
     assert repeat.status_code == 200
     assert qgis_path.read_bytes() == first_qgis
     assert (output_dir / "mapped_products.lyrx").read_bytes() == first_arcgis
+
+
+def test_failed_geopackage_keeps_the_previous_file(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from backend.routers import export
+    from backend.services import geopackage_export
+
+    output = tmp_path / "7" / "mapped_products.gpkg"
+    output.parent.mkdir()
+    output.write_bytes(b"previous")
+    monkeypatch.setattr(
+        export,
+        "get_config",
+        lambda: SimpleNamespace(exports_dir=str(tmp_path), target_crs="EPSG:4326"),
+    )
+    monkeypatch.setattr(export, "_geopackage_layers", lambda *_: {})
+    monkeypatch.setattr(export, "_elevation_sidecars", lambda *_: [])
+
+    def partial_write(path, *_):
+        path.write_bytes(b"half")
+        raise OSError("disk full")
+
+    monkeypatch.setattr(geopackage_export, "write_geopackage", partial_write)
+    with pytest.raises(OSError, match="disk full"):
+        export._write_mapped_products_geopackage(SimpleNamespace(id=7), None, None)
+    assert output.read_bytes() == b"previous"
+    assert [path.name for path in output.parent.iterdir()] == ["mapped_products.gpkg"]

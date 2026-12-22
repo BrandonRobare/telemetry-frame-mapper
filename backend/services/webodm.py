@@ -5,8 +5,9 @@ from __future__ import annotations
 import json
 import os
 from collections.abc import Iterator
-from contextlib import ExitStack, contextmanager
+from contextlib import contextmanager
 from pathlib import Path
+from typing import BinaryIO
 from urllib.parse import urlparse
 
 import httpx
@@ -106,16 +107,43 @@ def create_project(config: dict, name: str) -> int:
     return project_id
 
 
+class _LazyFile:
+    """An upload that opens on first read and closes at EOF, so one image is open at a time."""
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+        self._handle: BinaryIO | None = None
+
+    def tell(self) -> int:
+        return self._handle.tell() if self._handle else 0
+
+    def seek(self, offset: int, whence: int = os.SEEK_SET) -> int:
+        if self._handle is None and whence == os.SEEK_END:
+            return self._path.stat().st_size + offset
+        self.close()
+        return offset
+
+    def read(self, size: int = -1) -> bytes:
+        if self._handle is None:
+            self._handle = self._path.open("rb")
+        chunk = self._handle.read(size)
+        if not chunk or size < 0:
+            self.close()
+        return chunk
+
+    def close(self) -> None:
+        if self._handle is not None:
+            self._handle.close()
+            self._handle = None
+
+
 def create_task(
     config: dict, project_id: int, name: str, images: list[Path], options: list[dict]
 ) -> int:
     if len(images) < 2:
         raise WebODMError("WebODM requires at least two images per task")
-    with ExitStack() as stack:
-        files = [
-            ("images", (image.name, stack.enter_context(image.open("rb")), "image/jpeg"))
-            for image in images
-        ]
+    files = [("images", (image.name, _LazyFile(image), "image/jpeg")) for image in images]
+    try:
         body = _json(
             _request(
                 config,
@@ -125,6 +153,9 @@ def create_task(
                 files=files,
             )
         )
+    finally:
+        for _, (_, lazy, _) in files:
+            lazy.close()
     task_id = body.get("id")
     if not isinstance(task_id, int):
         raise WebODMError("WebODM task response did not include an integer id")

@@ -506,3 +506,22 @@ def test_plan_exports_land_in_the_configured_exports_dir(client, tmp_path, monke
     assert resolved.exists()
     package_relative = Path(plans_router.__file__).parent.parent / "exports"
     assert resolved != package_relative
+
+
+def test_listing_segments_writes_no_files(client, tmp_path, monkeypatch):
+    area = _make_target_area(client, name="No side effects")
+    plan = client.post(
+        "/plans/generate",
+        json={
+            "target_area_id": area["id"],
+            "altitude_ft": 200,
+            "side_overlap_pct": 0.7,
+            "forward_overlap_pct": 0.8,
+        },
+    ).json()
+    monkeypatch.setattr("backend.routers.plans._exports_dir", lambda: tmp_path)
+    segments = client.get(f"/plans/{plan['id']}/segments").json()
+    assert list(tmp_path.iterdir()) == []
+    # The Plan tab shows its download buttons only when these are set.
+    assert all(seg["kml_path"] and seg["gpx_path"] for seg in segments)
+    assert client.get(f"/plans/{plan['id']}/segments/0/kml").status_code == 200
