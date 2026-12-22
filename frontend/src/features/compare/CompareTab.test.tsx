@@ -25,6 +25,7 @@ function comparisonApi(status = 200) {
     if (url === '/sessions/') return jsonResponse([{ id: 1, name: 'Before' }, { id: 2, name: 'After' }])
     if (url === '/jobs/') return jsonResponse(jobs)
     if (url === '/comparisons' && init?.method === 'POST') return jsonResponse(status === 200 ? { id: 7, status: 'complete' } : { detail: 'Cannot compare unreferenced reconstructions' }, status)
+    if (url === '/comparisons') return jsonResponse([])
     if (url === '/comparisons/7') return jsonResponse({ id: 7, status: 'complete' })
     if (url === '/comparisons/7/diff') return jsonResponse({ new: [], removed: [], summary: { new_count: 3, removed_count: 2 } })
     throw new Error(`Unexpected request: ${url}`)
@@ -51,4 +52,37 @@ it('reports a rejected comparison and leaves the action available for retry', as
   await waitFor(() => expect(useToast.getState().toasts.some((toast) => toast.message === 'Cannot compare unreferenced reconstructions')).toBe(true))
   expect(screen.queryByRole('link', { name: 'Export GeoJSON' })).toBeNull()
   expect((screen.getByRole('button', { name: 'Compare' }) as HTMLButtonElement).disabled).toBe(false)
+})
+
+const savedRow = (id: number, status: string) => ({ id, status, session_a_id: 1, session_b_id: 2, reconstruction_a_id: 11, reconstruction_b_id: 22 })
+
+it('lists saved comparisons and deletes one only after confirmation', async () => {
+  let saved = [savedRow(8, 'running'), savedRow(7, 'complete')]
+  const fetchMock = mockApi((url, init) => {
+    if (url === '/sessions/') return jsonResponse([{ id: 1, name: 'Before' }, { id: 2, name: 'After' }])
+    if (url === '/jobs/') return jsonResponse(jobs)
+    if (url === '/comparisons') return jsonResponse(saved)
+    if (url === '/comparisons/7' && init?.method === 'DELETE') {
+      saved = saved.filter((row) => row.id !== 7)
+      return jsonResponse({ ok: true })
+    }
+    throw new Error(`Unexpected request: ${url}`)
+  })
+  const deletes = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE')
+  renderWithQuery(<CompareTab />)
+
+  const running = await screen.findByRole('button', { name: 'Delete comparison 8' })
+  expect((running as HTMLButtonElement).disabled).toBe(true)
+
+  await userEvent.click(screen.getByRole('button', { name: 'Delete comparison 7' }))
+  expect(screen.getByRole('alertdialog')).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('alertdialog')).toBeNull()
+  expect(deletes()).toHaveLength(0)
+
+  await userEvent.click(screen.getByRole('button', { name: 'Delete comparison 7' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Delete comparison' }))
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Delete comparison 7' })).toBeNull())
+  expect(deletes().map(([url]) => url)).toEqual(['/comparisons/7'])
+  expect(screen.getByRole('button', { name: 'Delete comparison 8' })).toBeTruthy()
 })
