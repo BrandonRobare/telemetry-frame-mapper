@@ -794,3 +794,29 @@ def test_failed_archive_keeps_the_previous_one_and_leaves_no_temp_file(client, t
         session_bundle.build_session_archive(archive, session, db)
     assert archive.read_bytes() == b"previous"
     assert [path.name for path in archive.parent.iterdir()] == ["bundle.zip"]
+
+
+def test_restore_fails_rows_that_were_live_when_archived(client, tmp_path):
+    """#1007: two live rows would hit the one-live-run index, and neither has a job."""
+    cfg = _cfg(tmp_path)
+    db = _db(client)
+    zip_path = _crafted_bundle(
+        tmp_path,
+        reconstructions=[
+            {"id": 1, "status": "running_colmap"},
+            {"id": 2, "status": "pending"},
+            {"id": 3, "status": "complete"},
+        ],
+    )
+
+    resp = _restore(client, cfg, str(zip_path))
+
+    assert resp.status_code == 200
+    rows = (
+        db.query(Reconstruction)
+        .filter(Reconstruction.session_id == resp.json()["session_id"])
+        .order_by(Reconstruction.id)
+        .all()
+    )
+    assert [r.status for r in rows] == ["failed", "failed", "complete"]
+    assert rows[0].error_msg

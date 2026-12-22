@@ -11,11 +11,12 @@ from datetime import UTC, datetime
 import pytest
 from sqlalchemy.exc import OperationalError
 
-from backend.db.models import JobQueueEntry, Reconstruction
+from backend.db.models import JobQueueEntry, Reconstruction, SessionComparison
 from backend.db.models import Session as SessionModel
 from backend.services.job_queue import (
     MESH_EXPORT,
     RECONSTRUCTION,
+    SESSION_COMPARISON,
     cancel_job,
     claim_stale_jobs,
     enqueue,
@@ -105,8 +106,8 @@ def test_list_jobs_returns_all_entries(setup_test_db):
     from backend.main import app
 
     db = app.state.test_db_session
-    s = _make_session(db)
     for i in range(3):
+        s = _make_session(db)  # one live run per session
         rec = Reconstruction(session_id=s.id, preset="quick", status="pending", frames_used=1)
         db.add(rec)
         db.commit()
@@ -618,6 +619,7 @@ def test_gpu_concurrency_is_honored(setup_test_db):
 
     entry_ids = []
     for _i in range(2):
+        s = _make_session(db)  # one live run per session
         rec = Reconstruction(session_id=s.id, preset="quick", status="pending", frames_used=1)
         db.add(rec)
         db.commit()
@@ -824,6 +826,140 @@ def test_retry_still_retries_non_cancelled(setup_test_db):
     assert stored.status == "pending", (
         f"a non-cancelled job below max_attempts must retry, got {stored.status!r}"
     )
+
+
+# ---------------------------------------------------------------------------
+# Comparison rows follow their queue entry (#1010 review)
+# ---------------------------------------------------------------------------
+
+def _comparison(db, status: str = "pending") -> SessionComparison:
+    s = _make_session(db)
+    rec = Reconstruction(session_id=s.id, preset="quick", status="complete", frames_used=1)
+    db.add(rec)
+    db.commit()
+    row = SessionComparison(
+        session_a_id=s.id, session_b_id=s.id, reconstruction_a_id=rec.id,
+        reconstruction_b_id=rec.id, status=status,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def _assert_failed(db, row):
+    db.expire_all()
+    stored = db.get(SessionComparison, row.id)
+    assert stored.status == "failed"
+    assert stored.error_msg
+    assert stored.completed_at is not None
+
+
+def test_cancel_pending_comparison_fails_the_row(setup_test_db):
+    from backend.main import app
+
+    db = app.state.test_db_session
+    row = _comparison(db)
+    entry = enqueue(SESSION_COMPARISON, row.id)
+
+    assert cancel_job(entry.id) is True
+    _assert_failed(db, row)
+
+
+def test_comparison_orphaned_by_restart_fails_the_row(setup_test_db):
+    from backend.main import app
+    from backend.services import job_queue as jq
+
+    db = app.state.test_db_session
+    row = _comparison(db, "running")
+    entry = enqueue(SESSION_COMPARISON, row.id)
+    jq._claim_pending(db, entry.id, datetime.now(UTC))
+
+    assert claim_stale_jobs() == 1
+    _assert_failed(db, row)
+
+
+def test_startup_recovers_stuck_comparisons_and_leaves_the_rest(setup_test_db):
+    from backend.main import app
+
+    db = app.state.test_db_session
+    stuck = _comparison(db, "running")
+    queued = _comparison(db, "pending")
+    enqueue(SESSION_COMPARISON, queued.id)
+    done = _comparison(db, "complete")
+
+    claim_stale_jobs()
+
+    _assert_failed(db, stuck)
+    assert db.get(SessionComparison, queued.id).status == "pending"
+    assert db.get(SessionComparison, done.id).status == "complete"
+    assert db.get(SessionComparison, done.id).error_msg is None
+
+
+def test_startup_recovers_a_reconstruction_left_cancelling(setup_test_db):
+    from backend.main import app
+    from backend.services import job_queue as jq
+
+    db = app.state.test_db_session
+    rec, entry = _claimed_job(db, RECONSTRUCTION, rec_status="cancelling")
+    cancel_job(entry.id)
+
+    jq.claim_stale_jobs()
+
+    db.expire_all()
+    assert db.get(Reconstruction, rec.id).status == "failed"
+
+
+@pytest.mark.parametrize("outcome", ["stops", "raises"])
+def test_cancel_running_comparison_ends_in_a_terminal_row(setup_test_db, outcome):
+    from backend.main import app
+    from backend.services import job_queue as jq
+
+    db = app.state.test_db_session
+    row = _comparison(db, "running")
+    entry = enqueue(SESSION_COMPARISON, row.id)
+    jq._claim_pending(db, entry.id, datetime.now(UTC))
+
+    def handler(e, db_session, cancel):
+        cancel_job(e.id)
+        if outcome == "raises":
+            raise OSError("killed")
+
+    _execute_with_handler(SESSION_COMPARISON, handler, entry, row)
+
+    _assert_failed(db, row)
+    assert get_job(entry.id)["status"] == "cancelled"
+
+
+def test_cancel_before_the_handler_starts_does_not_run_it(setup_test_db):
+    from backend.main import app
+    from backend.services import job_queue as jq
+
+    db = app.state.test_db_session
+    row = _comparison(db)
+    entry = enqueue(SESSION_COMPARISON, row.id)
+    jq._claim_pending(db, entry.id, datetime.now(UTC))
+    cancel_job(entry.id)
+    ran = []
+
+    _execute_with_handler(SESSION_COMPARISON, lambda *a: ran.append(1), entry, row)
+
+    assert ran == []
+    _assert_failed(db, row)
+
+
+def test_cancel_does_not_overwrite_a_job_that_just_finished(setup_test_db):
+    from backend.main import app
+    from backend.services import job_queue as jq
+
+    db = app.state.test_db_session
+    row = _comparison(db, "complete")
+    entry = enqueue(SESSION_COMPARISON, row.id)
+    jq._claim_pending(db, entry.id, datetime.now(UTC))
+    jq.mark_complete(entry.id)
+
+    assert cancel_job(entry.id) is False
+    assert get_job(entry.id)["status"] == "completed"
 
 
 # ---------------------------------------------------------------------------

@@ -206,7 +206,7 @@ export default function ProjectPicker() {
       <ConfirmDialog
         open={projectToDelete !== null}
         title="Delete project?"
-        description={<>Delete <strong>{projectToDelete?.name}</strong>, all its sessions, and their on-disk thumbnails, reconstruction outputs, and exports. Running reconstruction jobs will be cancelled. This cannot be undone.
+        description={<>Delete <strong>{projectToDelete?.name}</strong>, all its sessions, and their on-disk thumbnails, photos uploaded through the browser, reconstruction outputs, and exports. Folders imported in place are kept. Running reconstruction jobs will be cancelled. This cannot be undone.
           {deleteProject.error && (
             <div role="alert" style={{ color: 'var(--danger)', marginTop: 8 }}>
               {deleteProject.error.message || 'Could not delete project'}

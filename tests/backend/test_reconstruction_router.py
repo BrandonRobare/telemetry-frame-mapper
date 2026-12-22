@@ -20,6 +20,7 @@ from backend.db.models import (
 )
 from backend.db.models import Session as SessionModel
 from backend.routers.reconstruction import _status_sse_payload
+from backend.services.errors import AlreadyRunningError, NotFoundError
 from backend.services.job_queue import RECONSTRUCTION, claim_stale_jobs, enqueue
 
 
@@ -76,8 +77,48 @@ def test_start_reconstruction_already_running(client):
     s = _make_session_with_images(db)
 
     with patch("backend.routers.reconstruction.start_reconstruction") as mock_start:
-        mock_start.side_effect = ValueError("already in progress")
+        mock_start.side_effect = AlreadyRunningError("already in progress")
         resp = client.post("/reconstruction/start", json={"session_id": s.id, "preset": "quick"})
+
+    assert resp.status_code == 409
+
+
+def test_dense_rerun_with_a_live_session_run_returns_409(client):
+    db = _get_db(client)
+    s = _make_session_with_images(db)
+    rec = Reconstruction(session_id=s.id, preset="quick", status="complete", frames_used=1)
+    db.add(rec)
+    db.commit()
+
+    with (
+        patch(
+            "backend.routers.reconstruction._dense_rerun_plan_or_http_error",
+            return_value={"preset": "quick", "rerun_image_ids": []},
+        ),
+        patch("backend.routers.reconstruction.start_reconstruction") as mock_start,
+    ):
+        mock_start.side_effect = AlreadyRunningError(
+            f"Reconstruction 1 already in progress for session {s.id}"
+        )
+        resp = client.post(f"/reconstruction/{rec.id}/dense-rerun", json={"confirm": True})
+
+    assert resp.status_code == 409
+
+
+@pytest.mark.parametrize("child_status", ["running_remote", "cancelling"])
+def test_dense_rerun_refuses_a_remote_or_cancelling_child(client, child_status):
+    db = _get_db(client)
+    s = _make_session_with_images(db)
+    rec = Reconstruction(session_id=s.id, preset="quick", status="complete", frames_used=1)
+    db.add(rec)
+    db.commit()
+    db.add(Reconstruction(
+        session_id=s.id, preset="quick", status=child_status, frames_used=1,
+        parent_reconstruction_id=rec.id,
+    ))
+    db.commit()
+
+    resp = client.post(f"/reconstruction/{rec.id}/dense-rerun", json={"confirm": True})
 
     assert resp.status_code == 409
 
@@ -706,7 +747,9 @@ def test_generate_mesh_starts_job(client):
 
 def test_generate_mesh_conflict(client):
     with patch("backend.routers.reconstruction.start_mesh_export") as mock_start:
-        mock_start.side_effect = ValueError("Mesh export already running for reconstruction 1")
+        mock_start.side_effect = AlreadyRunningError(
+            "Mesh export already running for reconstruction 1"
+        )
         resp = client.post("/reconstruction/1/mesh")
 
     assert resp.status_code == 409
@@ -1856,11 +1899,11 @@ def test_semantic_label_start_error_matrix(client, tmp_path):
     db.refresh(rec)
 
     with patch("backend.routers.reconstruction.start_semantic_labeling") as mock_start:
-        mock_start.side_effect = ValueError(
+        mock_start.side_effect = AlreadyRunningError(
             "Semantic labeling already running for reconstruction 1"
         )
         assert client.post(f"/reconstruction/{rec.id}/semantic-labels").status_code == 409
-        mock_start.side_effect = ValueError("Splat file not found on disk")
+        mock_start.side_effect = NotFoundError("Splat file not found on disk")
         assert client.post(f"/reconstruction/{rec.id}/semantic-labels").status_code == 404
         mock_start.side_effect = ValueError(
             "Reconstruction must be complete before semantic labeling"

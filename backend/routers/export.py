@@ -35,6 +35,7 @@ from ..db.models import (
 )
 from ..db.models import Session as SessionModel
 from ..response_schemas import CreatedShareLink, ShareLinkState, SurveyReport
+from ..services.errors import AlreadyRunningError
 from ..services.geometry_exports import feature_collection, geometry_feature
 
 router = APIRouter(prefix="/export", tags=["export"])
@@ -539,6 +540,8 @@ def export_orthomosaic(reconstruction_id: int, db: DBSession = Depends(get_db)):
     try:
         rec = start_orthomosaic_export(reconstruction_id, db)
         return rec
+    except AlreadyRunningError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ImportError as exc:

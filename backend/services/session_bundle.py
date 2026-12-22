@@ -29,6 +29,7 @@ from backend.db.models import (
     SessionFrameSelection,
     SessionLogEntry,
 )
+from backend.services.job_queue import LIVE_RECONSTRUCTION_STATUSES
 
 # Paths bundled as files (not directories — e.g. colmap_dir is skipped, too large).
 _IMAGE_PATH_FIELDS = ("filepath", "thumb_path")
@@ -392,6 +393,11 @@ def _restore_session_archive(zip_path: Path, db: DBSession, staging_root: Path) 
             data.pop("id", None)
             data["session_id"] = new_session.id
             data["parent_reconstruction_id"] = None
+            # No job comes with the archive, and two live rows would break the
+            # one-live-run index (#1007).
+            if data.get("status") in LIVE_RECONSTRUCTION_STATUSES:
+                data["status"] = data["step"] = "failed"
+                data["error_msg"] = "Archived while still running; start the reconstruction again"
             for field in _RECONSTRUCTION_PATH_FIELDS:
                 restored = _restore_artifact(
                     zf, manifest, "reconstructions", old_id, field, staging_root, restore_root
