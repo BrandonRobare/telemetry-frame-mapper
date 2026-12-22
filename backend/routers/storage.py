@@ -4,12 +4,15 @@ import time
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session as DBSession
 
 from ..core.config import get_backup_config, get_config
 from ..core.paths import confine_path
+from ..db.database import get_db
 from ..response_schemas import BackupScheduleStatus, PolicyResult, StorageFileList, StorageStats
+from ..services.storage_lifecycle import list_orphaned_uploads
 from ..services.storage_summary_cache import _cache, invalidate_storage_summary_cache
 
 router = APIRouter(prefix="/storage", tags=["storage"])
@@ -33,7 +36,7 @@ def _data_db_size(path: Path) -> int:
     )
 
 
-def _compute_summary() -> dict:
+def _compute_summary(db: DBSession) -> dict:
     cfg = get_config()
     dirs = {
         "imports": Path(cfg.imports_dir),
@@ -67,7 +70,14 @@ def _compute_summary() -> dict:
                     )
     except Exception:
         by_session = []
-    return {"total_bytes": total, "by_type": by_type, "by_session": by_session}
+    # Already counted in by_type["imports"]; reported so they can be reclaimed (#1008).
+    orphans = list_orphaned_uploads(db, cfg)
+    return {
+        "total_bytes": total,
+        "by_type": by_type,
+        "by_session": by_session,
+        "orphaned_uploads": {"count": len(orphans), "bytes": sum(map(_dir_size, orphans))},
+    }
 
 
 VALID_DIRECTORIES = {"imports", "processed", "exports", "data"}
@@ -163,10 +173,10 @@ def delete_file(
 
 
 @router.get("/summary", responses={200: {"model": StorageStats}})
-def get_storage_summary():
+def get_storage_summary(db: DBSession = Depends(get_db)):
     now = time.monotonic()
     if _cache["data"] is None or now - _cache["ts"] > _CACHE_TTL:
-        _cache["data"] = _compute_summary()
+        _cache["data"] = _compute_summary(db)
         _cache["ts"] = now
     return _cache["data"]
 

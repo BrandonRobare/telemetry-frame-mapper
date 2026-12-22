@@ -1,13 +1,17 @@
 from __future__ import annotations
 
 import logging
+import re
 import shutil
 from collections.abc import Iterable
 from pathlib import Path
 
+from sqlalchemy.orm import Session as DBSession
+
 from backend.core.config import AppConfig
 from backend.core.paths import confine_path
 from backend.db.models import Image, Reconstruction
+from backend.db.models import Session as SessionModel
 
 logger = logging.getLogger(__name__)
 
@@ -94,3 +98,52 @@ def remove_artifacts(paths: Iterable[Path], cfg: AppConfig) -> list[str]:
         except OSError as exc:
             logger.warning("Could not remove %s after deleting its record: %s", resolved, exc)
     return removed
+
+
+def owned_upload_dir(folder: Path, cfg: AppConfig) -> Path | None:
+    """Return *folder* resolved if it is an app-owned browser upload copy (#1008).
+
+    Folders the user imported in place never match: only a real directory named
+    ``imports/browser_imports/<32-hex upload id>`` is app-owned.
+    """
+    if not re.fullmatch(r"[0-9a-f]{32}", folder.name) or folder.is_symlink():
+        return None
+    root = Path(cfg.imports_dir) / "browser_imports"
+    try:
+        owned = confine_path(folder, root, reject_aliases=True)
+    except (OSError, RuntimeError, ValueError):
+        return None
+    if owned.parent != root.resolve() or not owned.is_dir():
+        return None
+    return owned
+
+
+def upload_is_referenced(upload_id: str, db: DBSession) -> bool:
+    """True if any session folder or image path mentions this upload id.
+
+    Deliberately looser than a path comparison: the id is a random UUID, so a match
+    anywhere (a subfolder import, Windows separators, another spelling or an earlier
+    location of the imports directory) means the files may still be in use.
+    """
+    return any(
+        db.query(column).filter(column.icontains(upload_id)).first() is not None
+        for column in (SessionModel.folder_path, Image.filepath)
+    )
+
+
+def remove_browser_upload(folder_path: str | None, db: DBSession, cfg: AppConfig) -> bool:
+    """Remove a browser upload's app-owned copy once no session or image uses it (#1008).
+
+    Call after the delete commits.
+    """
+    if not folder_path:
+        return False
+    owned = owned_upload_dir(Path(folder_path), cfg)
+    if owned is None or upload_is_referenced(owned.name, db):
+        return False
+    try:
+        shutil.rmtree(owned)
+    except OSError as exc:
+        logger.warning("Could not remove browser upload %s: %s", owned, exc)
+        return False
+    return True
