@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import logging
+import os
 import runpy
 import sqlite3
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -40,6 +43,121 @@ def test_frozen_bundle_uses_embedded_migrations_and_writable_working_data(
     assert database_module._default_database_url() == (
         f"sqlite:///{(app_data / 'data' / 'drone_mapping.db').as_posix()}"
     )
+
+
+# --- where the database lives (#966) -----------------------------------------
+
+
+def _install(tmp_path, monkeypatch, config: str = "data_dir: ./custom\n") -> tuple[Path, Path]:
+    """A working folder with a config; returns its (configured, earlier default) database."""
+    (tmp_path / "config.yaml").write_text(config, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(database_module, "_runtime_root", lambda: tmp_path)
+    return tmp_path / "custom" / "drone_mapping.db", tmp_path / "data" / "drone_mapping.db"
+
+
+def _put(path: Path, content: bytes = b"database") -> None:
+    path.parent.mkdir(exist_ok=True)
+    path.write_bytes(content)
+
+
+def test_default_database_is_in_data_dir(tmp_path, monkeypatch):
+    configured, _ = _install(tmp_path, monkeypatch)
+
+    assert database_module._default_database() == (configured, None)
+    assert database_module._default_database_url() == f"sqlite:///{configured.as_posix()}"
+    assert not configured.parent.exists(), "looking must not create anything"
+
+
+def test_existing_database_at_the_old_default_stays_in_use(tmp_path, monkeypatch):
+    configured, earlier = _install(tmp_path, monkeypatch)
+    _put(earlier)
+
+    path, notice = database_module._default_database()
+
+    assert path == earlier
+    assert str(earlier) in notice and str(configured) in notice
+    assert not configured.exists()
+
+
+def test_old_default_database_wins_when_both_exist(tmp_path, monkeypatch):
+    configured, earlier = _install(tmp_path, monkeypatch)
+    _put(earlier)
+    _put(configured)
+
+    path, notice = database_module._default_database()
+
+    assert path == earlier
+    assert "not being used" in notice
+
+
+def test_empty_file_at_the_old_default_is_not_a_database(tmp_path, monkeypatch):
+    configured, earlier = _install(tmp_path, monkeypatch)
+    _put(earlier, b"")
+
+    assert database_module._default_database() == (configured, None)
+
+
+def test_same_location_logs_nothing(tmp_path, monkeypatch):
+    _, earlier = _install(tmp_path, monkeypatch, "data_dir: ./data\n")
+    _put(earlier)
+
+    assert database_module._default_database() == (earlier, None)
+
+
+_BUNDLE_STARTUP = """
+import logging, sys
+sys.frozen, sys._MEIPASS = True, sys.argv[1]
+logging.basicConfig(level="INFO", stream=sys.stdout)
+from backend.db import database
+from backend.services.artifact_backup import sqlite_database_path
+database.init_db()
+print("BACKUP", sqlite_database_path())
+with database.engine.connect() as connection:
+    print("ROWS", connection.exec_driver_sql("select name from sessions").scalars().all())
+"""
+
+
+def _start_bundle(folder: Path, **extra_env: str) -> str:
+    env = {k: v for k, v in os.environ.items() if k != "DATABASE_URL"}
+    env |= {"PYTHONPATH": str(database_module.REPO_ROOT), **extra_env}
+    return subprocess.run(
+        [sys.executable, "-c", _BUNDLE_STARTUP, str(database_module.REPO_ROOT)],
+        cwd=folder, env=env, capture_output=True, text=True, check=True, timeout=120,
+    ).stdout
+
+
+def test_upgrade_with_a_custom_data_dir_keeps_the_old_database(tmp_path):
+    """The app, Alembic, the pre-migration snapshot and backups must all agree."""
+    config = tmp_path / "config.yaml"
+    earlier = tmp_path / "data" / "drone_mapping.db"
+    custom = tmp_path / "100% mine"
+    earlier.parent.mkdir()
+    _start_bundle(tmp_path)
+    with sqlite3.connect(earlier) as db:
+        db.execute("insert into sessions (name) values ('kept')")
+        db.execute("update alembic_version set version_num = '0018'")
+        db.execute(f"drop index {LIVE_INDEX}")
+    db.close()
+    config.write_text("data_dir: './100% mine'\n", encoding="utf-8")
+
+    output = _start_bundle(tmp_path)
+
+    assert f"BACKUP {earlier}" in output
+    assert "ROWS ['kept']" in output
+    assert "WARNING:backend.db.database:Using the existing database" in output
+    assert list((earlier.parent / "pre-migration").glob("*.db"))
+    assert not custom.exists()
+
+    earlier.rename(tmp_path / "moved.db")
+    output = _start_bundle(tmp_path)
+    assert f"Creating a new database at {custom / 'drone_mapping.db'}" in output
+    assert "ROWS []" in output
+
+    override = tmp_path / "override.db"
+    output = _start_bundle(tmp_path, DATABASE_URL=f"sqlite:///{override.as_posix()}")
+    assert f"BACKUP {override}" in output
+    assert "Using the existing database" not in output
 
 
 @pytest.fixture

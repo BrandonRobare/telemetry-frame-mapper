@@ -23,7 +23,7 @@ config = context.config
 # the live `engine` (rather than caching DATABASE_URL at import time) so this
 # stays correct if the module is reloaded with a different DATABASE_URL, e.g.
 # under test.
-config.set_main_option("sqlalchemy.url", str(engine.url))
+config.set_main_option("sqlalchemy.url", str(engine.url).replace("%", "%%"))
 
 # Interpret the config file for Python logging. `disable_existing_loggers` must
 # stay off: init_db() runs this inside the app's own process, and the default

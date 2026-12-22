@@ -665,6 +665,15 @@ def test_reset_restores_defaults(client, tmp_config):
     assert data["mission"]["altitude_ft"] == 200.0
 
 
+def test_reset_keeps_data_dir_because_the_database_is_in_it(client, tmp_config, tmp_path):
+    client.patch("/settings", json={"general": {"data_dir": "./mine", "exports_dir": "./out"}})
+
+    general = client.post("/settings/reset").json()["general"]
+
+    assert general["data_dir"] == str(tmp_path / "mine")
+    assert general["exports_dir"] == str(tmp_path / "exports")
+
+
 def test_reset_uses_explicit_defaults_without_creating_sentinel_file(
     client, tmp_config, monkeypatch
 ):
@@ -775,3 +784,30 @@ def test_patch_allows_windows_local_app_data(client, tmp_config):
     value = r"C:\Users\pilot\AppData\Local\Telemetry Frame Mapper\imports"
     resp = client.patch("/settings", json={"general": {"imports_dir": value}})
     assert resp.status_code == 200
+
+
+def test_save_through_a_symlink_updates_the_linked_file(client, tmp_config, tmp_path, monkeypatch):
+    """Replacing the link would move every relative folder in the file (#966)."""
+    folder = tmp_path / "linked"
+    folder.mkdir()
+    link = folder / "config.yaml"
+    link.symlink_to(tmp_config)
+    monkeypatch.setattr(settings_mod, "CONFIG_PATH", str(link))
+    before = client.get("/settings").json()["general"]["exports_dir"]
+
+    assert client.patch("/settings", json={"mission": {"altitude_ft": 310}}).status_code == 200
+
+    assert link.is_symlink()
+    assert yaml.safe_load(tmp_config.read_text(encoding="utf-8"))["altitude_ft"] == 310
+    assert client.get("/settings").json()["general"]["exports_dir"] == before
+
+
+def test_save_never_overwrites_a_config_it_cannot_understand(tmp_config):
+    tmp_config.write_text("- not\n- settings\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="top level"):
+        settings_mod.patch_settings(
+            settings_mod.SettingsPatch(mission=settings_mod.MissionSettings(altitude_ft=310))
+        )
+
+    assert tmp_config.read_text(encoding="utf-8") == "- not\n- settings\n"

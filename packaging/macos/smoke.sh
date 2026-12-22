@@ -160,9 +160,9 @@ for path in "$app_data/config.yaml" "$app_data/data" "$app_data/imports" "$app_d
     fi
 done
 
-database="$app_data/data/drone_mapping.db"
+database="$smoke_root/data/drone_mapping.db"   # data_dir in the config above
 if [[ ! -f "$database" ]]; then
-    printf '%s\n' "Packaged app did not create its SQLite database under Application Support" >&2
+    printf '%s\n' "Packaged app did not create its SQLite database in the configured data_dir" >&2
     exit 1
 fi
 

@@ -26,6 +26,8 @@ from backend.core.config import (
     get_deployment_config,
     get_logging_config,
     get_pin_lock_config,
+    pin_processed_dir,
+    validate_config,
 )
 from backend.core.paths import require_writable_runtime_dirs
 from backend.db.database import init_db
@@ -210,6 +212,7 @@ app.include_router(share_links_router.router)
 app.include_router(webodm_router.router)
 app.include_router(tiles_router.router)
 
+validate_config()
 deployment_config = get_deployment_config()
 pin_lock_config = get_pin_lock_config()
 api_key_config = get_api_key_config()
@@ -243,6 +246,7 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=sorted(_allowed_hosts))
 
 processed_dir = os.path.abspath(get_config().processed_dir)
 os.makedirs(processed_dir, exist_ok=True)
+pin_processed_dir(processed_dir)
 app.mount("/processed", StaticFiles(directory=processed_dir), name="processed")
 
 

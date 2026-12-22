@@ -633,7 +633,9 @@ backend, because the backend migrates the database on startup.
 
 2. **Stop the backend, then restore the database.** Delete the sidecars first: a `-wal`/`-shm` pair
    belongs to the database file that created it, and removing them is what guarantees the restored
-   file is read exactly as the snapshot left it. `data/` here is whatever `data_dir` points at.
+   file is read exactly as the snapshot left it. `data/` here is the folder the running
+   database is in: normally `data_dir`, or the app's own `data/` if the log says an existing database
+   there is in use.
 
    ```bash
    rm -f data/drone_mapping.db-wal data/drone_mapping.db-shm

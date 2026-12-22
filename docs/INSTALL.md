@@ -119,7 +119,13 @@ From the **repo root** (paths in `config.yaml` resolve relative to it):
 uv run --no-sync python -m backend    # one API process: http://localhost:8000, docs: /docs
 ```
 
-First run creates `data/drone_mapping.db` (SQLite, the only supported database backend — set `DATABASE_URL=sqlite:///path/to/drone_mapping.db` to choose a different file). Optional mission parameters (camera FOV, overlap targets, CRS, directories) live in [config.yaml](../config.yaml).
+First run creates `drone_mapping.db` in `data_dir`, which is `data/` by default. SQLite is the only supported database backend; set `DATABASE_URL=sqlite:///path/to/drone_mapping.db` to choose a different file, which always wins.
+
+Versions up to 3.2.0 ignored `data_dir` and kept the database in `data/` beside the app. If one is still there, the app keeps using it and logs a warning, even if `data_dir` is set to another folder that also holds a database. To move it, stop the app and move `drone_mapping.db` into `data_dir`. Changing `data_dir` later does not move the database either.
+
+A `config.yaml` with a wrong type of value stops the app at startup with a message that names the setting. Unknown settings are ignored, blank ones use their default, and a number may be in quotes.
+
+Optional mission parameters (camera FOV, overlap targets, CRS, directories) live in [config.yaml](../config.yaml).
 
 ### Optional local PIN lock
 

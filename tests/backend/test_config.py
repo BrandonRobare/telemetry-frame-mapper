@@ -1,8 +1,18 @@
 from __future__ import annotations
 
-import pytest
+import builtins
+import locale
+import logging
+import os
+from pathlib import Path
 
+import pytest
+import yaml
+
+from backend.core import config as config_module
 from backend.core.config import load_config
+
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_load_config_defaults():
@@ -239,3 +249,258 @@ def test_deployment_config_rejects_invalid_values(tmp_path, deployment):
 
     with pytest.raises(ValueError, match="deployment"):
         get_deployment_config(str(path))
+
+
+# --- one validated loader (#966) ---------------------------------------------
+
+
+def _write(tmp_path, text: str) -> str:
+    path = tmp_path / "config.yaml"
+    path.write_text(text, encoding="utf-8")
+    return str(path)
+
+
+def _use_cp1252(monkeypatch) -> None:
+    """Behave like Windows: text files opened without an encoding are read as cp1252."""
+    real_open = builtins.open
+
+    def windows_open(file, mode="r", buffering=-1, encoding=None, *args, **kwargs):
+        if "b" not in mode and encoding is None:
+            encoding = "cp1252"
+        return real_open(file, mode, buffering, encoding, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "open", windows_open)
+    monkeypatch.setattr(locale, "getpreferredencoding", lambda do_setlocale=True: "cp1252")
+
+
+def test_shipped_config_is_valid():
+    config_module.validate_config(str(ROOT / "config.yaml"))
+
+
+def test_list_top_level_is_rejected(tmp_path):
+    path = _write(tmp_path, "- imports_dir: ./imports\n")
+
+    with pytest.raises(config_module.ConfigError, match="config.yaml must contain .*not a list"):
+        load_config(path)
+
+
+@pytest.mark.parametrize("text", ["", "# only a comment\n", "{}\n"])
+def test_empty_config_uses_the_defaults(tmp_path, text):
+    path = _write(tmp_path, text)
+
+    config_module.validate_config(path)
+    assert load_config(path).altitude_ft == 200
+
+
+def test_non_ascii_path_round_trips_under_a_cp1252_locale(tmp_path, monkeypatch):
+    _use_cp1252(monkeypatch)
+    path = _write(tmp_path, "imports_dir: ./Flüge\n")
+
+    assert load_config(path).imports_dir == str(tmp_path / "Flüge")
+
+
+def test_config_saved_in_the_system_encoding_still_loads(tmp_path, monkeypatch):
+    _use_cp1252(monkeypatch)
+    path = tmp_path / "config.yaml"
+    path.write_bytes("imports_dir: ./Flüge\n".encode("cp1252"))
+
+    assert load_config(str(path)).imports_dir == str(tmp_path / "Flüge")
+
+
+def test_undecodable_config_is_rejected_by_name(tmp_path, monkeypatch):
+    monkeypatch.setattr(locale, "getpreferredencoding", lambda do_setlocale=True: "utf-8")
+    path = tmp_path / "config.yaml"
+    path.write_bytes(b"imports_dir: ./Z\xfcrich\n")
+
+    with pytest.raises(config_module.ConfigError, match="config.yaml must be saved as UTF-8"):
+        load_config(str(path))
+
+
+def test_folder_garbled_by_an_earlier_version_stays_in_use(tmp_path, monkeypatch, caplog):
+    """An upgrade must not lose files stored while the name was misread (Windows)."""
+    _use_cp1252(monkeypatch)
+    monkeypatch.setattr(logging.getLogger("backend"), "propagate", True)
+    config_module._warn_once.cache_clear()
+    path = _write(tmp_path, "exports_dir: ./Flüge\n")
+    garbled = tmp_path / "FlÃ¼ge"
+    garbled.mkdir()
+
+    assert load_config(path).exports_dir == str(garbled)
+    assert "exports_dir" in caplog.text
+
+    (tmp_path / "Flüge").mkdir()
+    assert load_config(path).exports_dir == str(tmp_path / "Flüge")
+
+
+def test_yaml_syntax_error_gives_the_line_without_quoting_it(tmp_path):
+    path = _write(tmp_path, "altitude_ft: 200\napi_token: hunter2: oops\n")
+
+    with pytest.raises(config_module.ConfigError, match="not valid YAML at line 2") as error:
+        load_config(path)
+
+    assert "hunter2" not in str(error.value)
+    assert error.value.__suppress_context__
+
+
+@pytest.mark.parametrize(
+    ("text", "key"),
+    [
+        ("altitude_ft: high", "altitude_ft"),
+        ("altitude_ft: true", "altitude_ft"),
+        ("altitude_ft: .nan", "altitude_ft"),
+        ("data_dir: [a]", "data_dir"),
+        ("basemap_providers: osm", "basemap_providers"),
+        ("basemap_providers: [osm]", "basemap_providers"),
+        ("ingest: fast", "ingest"),
+        ("ingest: {blur_threshold: hunter2}", "ingest.blur_threshold"),
+        ("ingest: {accepted_extensions: .jpg}", "ingest.accepted_extensions"),
+        ("ingest: {filter_zero_gps: maybe}", "ingest.filter_zero_gps"),
+        ("render: [1]", "render"),
+        ("upload_limits: {srt_max_bytes: 10MB}", "upload_limits.srt_max_bytes"),
+        ("browser_uploads: big", "browser_uploads"),
+        ("reconstruction: quick", "reconstruction"),
+        ("reconstruction: {dense_rerun: 1}", "reconstruction.dense_rerun"),
+        ("reconstruction: {presets: quick}", "reconstruction.presets"),
+        ("reconstruction: {presets: {quick: 5}}", "reconstruction.presets.quick"),
+        (
+            "reconstruction: {presets: {full: {iterations: many}}}",
+            "reconstruction.presets.full.iterations",
+        ),
+        (
+            "reconstruction: {camera_profiles: [{calibration_params: [x]}]}",
+            "reconstruction.camera_profiles",
+        ),
+        ("remote_worker: on-please", "remote_worker"),
+        ("remote_worker: {timeout_seconds: soon}", "remote_worker.timeout_seconds"),
+        ("webodm: 'yes please'", "webodm"),
+        ("cesium_ion: [1]", "cesium_ion"),
+        ("auto_import: {roots: /cards}", "auto_import.roots"),
+        ("backup: {local_destinations: /backups}", "backup.local_destinations"),
+        ("backup: {schedule: daily}", "backup.schedule"),
+        ("logging: loud", "logging"),
+        ("deployment: lan", "deployment"),
+        ("pin_lock: '***REDACTED***'", "pin_lock"),
+        ("api_key: '***REDACTED***'", "api_key"),
+    ],
+)
+def test_invalid_value_fails_with_a_message_naming_the_key(tmp_path, text, key):
+    path = _write(tmp_path, text + "\n")
+
+    with pytest.raises(config_module.ConfigError) as error:
+        config_module.validate_config(path)
+
+    assert str(error.value).startswith(f"{key} ")
+    assert "hunter2" not in str(error.value)
+
+
+def test_harmless_oddities_keep_working(tmp_path):
+    path = _write(
+        tmp_path,
+        "altitude_ft: '150'\n"
+        "rth_altitude_ft:\n"
+        "my_note: hello\n"
+        "logging: false\n"
+        "ingest:\n"
+        "render:\n  flythrough_fps: '24'\n  thumbnail_quality:\n  extra: 1\n"
+        "reconstruction:\n  presets:\n    quick:\n    mine: 3\n    full: {max_frames: 5}\n"
+        "webodm: {enabled: 'false', timeout_seconds: '5'}\n"
+        "remote_worker: false\n"
+        "backup:\n  schedule:\n",
+    )
+
+    config_module.validate_config(path)
+
+    config = load_config(path)
+    assert (config.altitude_ft, config.rth_altitude_ft) == (150, 100)
+    render = config_module.get_render_config(path)
+    assert (render["flythrough_fps"], render["thumbnail_quality"], render["extra"]) == (24, 85, 1)
+    assert config_module.get_ingest_config(path) == config_module.default_ingest_config()
+    presets = config_module.get_reconstruction_config(path)["presets"]
+    assert presets["quick"]["iterations"] == 1000
+    assert presets["mine"] == 3
+    assert "max_frames" not in presets["full"]
+    webodm = config_module.get_webodm_config(path)
+    assert (webodm["enabled"], webodm["timeout_seconds"]) == (False, 5)
+
+
+def test_rewrite_within_one_clock_tick_is_seen(tmp_path):
+    path = _write(tmp_path, "altitude_ft: 100\n")
+    stamp = os.stat(path)
+    assert load_config(path).altitude_ft == 100
+
+    _write(tmp_path, "altitude_ft: 300\n")
+    os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+
+    assert load_config(path).altitude_ft == 300
+
+
+def test_callers_cannot_change_the_cached_config(tmp_path):
+    path = _write(tmp_path, "ingest: {accepted_extensions: [.jpg]}\n")
+
+    config_module.get_ingest_config(path)["accepted_extensions"].append(".exe")
+    config_module.read_config_yaml(path)["ingest"].clear()
+
+    assert config_module.get_ingest_config(path)["accepted_extensions"] == [".jpg"]
+
+
+def test_relative_folders_resolve_beside_the_config_file(tmp_path, monkeypatch):
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    path = _write(tmp_path, "exports_dir: ./out\n")
+    monkeypatch.chdir(elsewhere)
+
+    config = load_config(path)
+
+    assert config.exports_dir == str(tmp_path / "out")
+    assert config.data_dir == str(tmp_path / "data")
+
+
+def test_symlinked_config_keeps_the_folders_it_had(tmp_path, monkeypatch):
+    app, real = tmp_path / "app", tmp_path / "real"
+    app.mkdir()
+    real.mkdir()
+    _write(real, "exports_dir: ./out\n")
+    (app / "config.yaml").symlink_to(real / "config.yaml")
+    monkeypatch.chdir(app)
+
+    config = load_config("config.yaml")
+
+    assert Path(config.exports_dir) == real / "out"
+    assert Path(config.data_dir) == app / "data"
+
+
+def test_blank_folder_uses_the_default_unless_the_old_none_folder_exists(tmp_path):
+    path = _write(tmp_path, "exports_dir:\n")
+    assert load_config(path).exports_dir == str(tmp_path / "exports")
+
+    (tmp_path / "None").mkdir()  # earlier versions turned a blank value into this name
+    assert load_config(path).exports_dir == str(tmp_path / "None")
+
+
+def test_dji_key_path_resolves_beside_the_config_then_the_working_directory(
+    tmp_path, monkeypatch
+):
+    monkeypatch.delenv("DJI_API_KEY", raising=False)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    path = _write(tmp_path, "dji_api_key_path: dji.txt\n")
+    assert config_module.get_dji_api_key(path) is None
+
+    (elsewhere / "dji.txt").write_text("from-cwd\n", encoding="utf-8")
+    assert config_module.get_dji_api_key(path) == "from-cwd"
+
+    (tmp_path / "dji.txt").write_text("beside-config\n", encoding="utf-8")
+    assert config_module.get_dji_api_key(path) == "beside-config"
+
+
+def test_processed_dir_change_waits_for_a_restart(tmp_path, monkeypatch):
+    path = _write(tmp_path, yaml.safe_dump({"processed_dir": "./new", "exports_dir": "./out"}))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(config_module, "_served_processed_dir", str(tmp_path / "served"))
+
+    running = load_config()
+
+    assert running.processed_dir == str(tmp_path / "served")
+    assert Path(running.exports_dir) == tmp_path / "out"
+    assert load_config(path).processed_dir == str(tmp_path / "new")  # what Settings shows

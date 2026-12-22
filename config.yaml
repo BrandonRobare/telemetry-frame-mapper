@@ -14,6 +14,10 @@ battery_range_m: 3000
 mission_buffer_pct: 0.10
 rth_altitude_ft: 100
 thumbnail_size_px: 200
+# Relative folders are resolved from the folder this file is in. The database is
+# data_dir/drone_mapping.db, unless DATABASE_URL is set or an earlier version left
+# one in the app's own data folder. Restart after changing processed_dir or data_dir;
+# files already stored are not moved.
 imports_dir: "./imports"
 processed_dir: "./processed"
 exports_dir: "./exports"

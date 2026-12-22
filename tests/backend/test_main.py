@@ -2,12 +2,20 @@ from __future__ import annotations
 
 import os
 
-from backend.core.config import get_config, get_deployment_config
+from backend.core.config import get_config, get_deployment_config, load_config
 from backend.main import app, processed_dir
 
 
 def test_processed_dir_resolves_via_config():
     assert processed_dir == os.path.abspath(get_config().processed_dir)
+
+
+def test_running_app_keeps_the_processed_dir_it_serves(tmp_path, monkeypatch):
+    """A changed processed_dir must not split writes from the /processed mount (#966)."""
+    (tmp_path / "config.yaml").write_text("processed_dir: ./moved\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    assert load_config().processed_dir == processed_dir
 
 
 def test_cors_uses_deployment_profile():

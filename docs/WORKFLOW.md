@@ -53,7 +53,7 @@ uv run --no-sync python -m backend          # one API process on http://localhos
 cd frontend && npm run dev                 # UI on  http://localhost:5173
 ```
 
-The backend creates `data/drone_mapping.db` (SQLite) on first run. Start it from the repo root so `config.yaml` and the `processed/` static mount resolve correctly.
+The backend creates `data/drone_mapping.db` (SQLite) on first run. Start it from the repo root so `config.yaml` is found.
 
 ## 4. Import a session
 
