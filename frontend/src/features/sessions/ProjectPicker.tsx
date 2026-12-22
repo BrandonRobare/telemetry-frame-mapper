@@ -31,7 +31,7 @@ const INPUT_STYLE: React.CSSProperties = {
 
 export default function ProjectPicker() {
   const { data: projects, isLoading } = useProjects()
-  const { selectedProjectId, setProject, setSession } = useMapStore()
+  const { selectedProjectId, setProject, setSession, setRequestedTab } = useMapStore()
   const prevProjectsLen = useRef(0)
   const [creating, setCreating] = useState(false)
   const [name, setName] = useState('')
@@ -77,8 +77,12 @@ export default function ProjectPicker() {
       setSession(null)
       setProjectToDelete(null)
     },
-    onError: (err: Error) => setError(err.message || 'Could not delete project'),
   })
+
+  const closeDelete = () => {
+    setProjectToDelete(null)
+    deleteProject.reset()
+  }
 
   const submit = () => {
     const trimmed = name.trim()
@@ -202,11 +206,27 @@ export default function ProjectPicker() {
       <ConfirmDialog
         open={projectToDelete !== null}
         title="Delete project?"
-        description={<>Delete <strong>{projectToDelete?.name}</strong>, all its sessions, and their on-disk thumbnails, reconstruction outputs, and exports. Running reconstruction jobs will be cancelled. This cannot be undone.</>}
+        description={<>Delete <strong>{projectToDelete?.name}</strong>, all its sessions, and their on-disk thumbnails, reconstruction outputs, and exports. Running reconstruction jobs will be cancelled. This cannot be undone.
+          {deleteProject.error && (
+            <div role="alert" style={{ color: 'var(--danger)', marginTop: 8 }}>
+              {deleteProject.error.message || 'Could not delete project'}
+            </div>
+          )}
+          {deleteProject.error?.message.includes('Compare tab') && (
+            <button
+              type="button"
+              onClick={() => { closeDelete(); setRequestedTab('compare') }}
+              className="text-xs cursor-pointer border-none bg-transparent"
+              style={{ color: 'var(--accent-strong)', fontFamily: 'inherit', padding: 0, marginTop: 4 }}
+            >
+              Open Compare
+            </button>
+          )}
+        </>}
         confirmLabel="Delete project"
         danger
         loading={deleteProject.isPending}
-        onCancel={() => setProjectToDelete(null)}
+        onCancel={closeDelete}
         onConfirm={() => { if (projectToDelete) deleteProject.mutate(projectToDelete) }}
       />
     </>

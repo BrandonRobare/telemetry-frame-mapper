@@ -80,6 +80,11 @@ def create_comparison(body: ComparisonIn, db: DBSession = Depends(get_db)):
         raise HTTPException(status_code=422, detail=msg) from exc
 
 
+@router.get("", response_model=list[ComparisonOut])
+def list_comparisons(db: DBSession = Depends(get_db)):
+    return db.query(SessionComparison).order_by(SessionComparison.id.desc()).all()
+
+
 @router.get("/{comparison_id}", response_model=ComparisonOut)
 def get_comparison(comparison_id: int, db: DBSession = Depends(get_db)):
     return _comparison_or_404(comparison_id, db)

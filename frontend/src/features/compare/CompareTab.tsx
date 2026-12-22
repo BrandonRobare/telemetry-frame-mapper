@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { apiUrl, get, post } from '../../shared/api/client'
+import { apiUrl, del, get, post } from '../../shared/api/client'
 import { Button } from '../../shared/components/Button'
+import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import { useToast } from '../../shared/hooks/useToast'
 import { useMapStore } from '../../shared/stores/mapStore'
 import type {
@@ -33,15 +34,14 @@ function useJobs() {
   })
 }
 
+const isActive = (status: string | undefined) => status === 'pending' || status === 'running'
+
 function useComparison(comparisonId: number | null) {
   return useQuery<SessionComparison>({
     queryKey: ['comparison', comparisonId],
     queryFn: () => get<SessionComparison>(`/comparisons/${comparisonId!}`),
     enabled: comparisonId !== null,
-    refetchInterval: (query) => {
-      const status = query.state.data?.status
-      return status === 'pending' || status === 'running' ? 2000 : false
-    },
+    refetchInterval: (query) => (isActive(query.state.data?.status) ? 2000 : false),
   })
 }
 
@@ -163,6 +163,25 @@ export default function CompareTab() {
       setComparisonId(created.id)
       addToast('Comparison started', 'success')
       qc.invalidateQueries({ queryKey: ['comparison', created.id] })
+      qc.invalidateQueries({ queryKey: ['comparisons'] })
+    },
+    onError: (err: Error) => addToast(err.message, 'error'),
+  })
+
+  const { data: saved = [], isError: savedFailed } = useQuery<SessionComparison[]>({
+    queryKey: ['comparisons'],
+    queryFn: () => get<SessionComparison[]>('/comparisons'),
+    // Delete stays disabled while a job is active, so poll until it finishes.
+    refetchInterval: (query) => (query.state.data?.some((row) => isActive(row.status)) ? 2000 : false),
+  })
+  const [toDelete, setToDelete] = useState<SessionComparison | null>(null)
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => del(`/comparisons/${id}`),
+    onSuccess: (_, id) => {
+      if (id === comparisonId) setComparisonId(null)
+      setToDelete(null)
+      qc.invalidateQueries({ queryKey: ['comparisons'] })
+      addToast('Comparison deleted', 'success')
     },
     onError: (err: Error) => addToast(err.message, 'error'),
   })
@@ -394,8 +413,49 @@ export default function CompareTab() {
 
           <DiffOverlay cells={visibleCells} />
         </section>
+
+        <section
+          className="p-5 flex flex-col gap-3"
+          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+        >
+          <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
+            Saved comparisons
+          </h2>
+          {saved.length === 0 && (
+            <p className="text-sm" style={{ color: 'var(--text-muted)', margin: 0 }}>
+              {savedFailed ? 'Could not load saved comparisons.' : 'No saved comparisons.'}
+            </p>
+          )}
+          {saved.map((row) => (
+            <div key={row.id} className="flex items-center justify-between gap-4 text-sm" style={{ borderTop: '1px solid var(--border)', paddingTop: 8 }}>
+              <span>
+                #{row.id} · {sessionsById.get(row.session_a_id) ?? `Session ${row.session_a_id}`} #{row.reconstruction_a_id}
+                {' → '}{sessionsById.get(row.session_b_id) ?? `Session ${row.session_b_id}`} #{row.reconstruction_b_id} · {row.status}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={`Delete comparison ${row.id}`}
+                disabled={isActive(row.status)}
+                onClick={() => setToDelete(row)}
+              >
+                Delete
+              </Button>
+            </div>
+          ))}
+        </section>
       </div>
     </div>
+      <ConfirmDialog
+        open={toDelete !== null}
+        title="Delete comparison?"
+        description={<>Delete comparison #{toDelete?.id} and its diff output. The reconstructions are kept. This cannot be undone.</>}
+        confirmLabel="Delete comparison"
+        danger
+        loading={deleteMutation.isPending}
+        onCancel={() => setToDelete(null)}
+        onConfirm={() => { if (toDelete) deleteMutation.mutate(toDelete.id) }}
+      />
     </div>
   )
 }

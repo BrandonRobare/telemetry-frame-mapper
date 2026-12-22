@@ -26,7 +26,7 @@ export default function BulkSessionOperations({ sessions }: Props) {
   const qc = useQueryClient()
   const { addToast } = useToast()
   const { data: projects } = useProjects()
-  const { selectedSessionId, setSession } = useMapStore()
+  const { selectedSessionId, setSession, setRequestedTab } = useMapStore()
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [projectId, setProjectId] = useState('')
   const [tagInput, setTagInput] = useState('')
@@ -180,6 +180,11 @@ export default function BulkSessionOperations({ sessions }: Props) {
             #{outcome.session_id}: {outcome.error}
           </div>
         ))}
+        {result?.outcomes.some((outcome) => outcome.error?.includes('Compare tab')) && (
+          <button onClick={() => setRequestedTab('compare')} style={{ ...controlStyle, marginTop: 4 }}>
+            Open Compare
+          </button>
+        )}
       </div>
     </details>
   )
