@@ -80,7 +80,15 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     log_level = logging.DEBUG if args.verbose else logging.WARNING
-    logging.basicConfig(level=log_level, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+    # The level sits on the handler too: a run lowers its logger to INFO for the log file,
+    # and those records must not spill onto the console.
+    console = logging.StreamHandler()
+    console.setLevel(log_level)
+    logging.basicConfig(
+        level=log_level,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+        handlers=[console],
+    )
 
     job_file: Path = args.job_file
     if not job_file.exists():

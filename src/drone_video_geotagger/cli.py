@@ -3,6 +3,8 @@ from __future__ import annotations
 import argparse
 import shutil
 import sys
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TextIO
 
@@ -93,36 +95,61 @@ def resolve_srt_path(video: Path, output_dir: Path, requested_srt: Path | None) 
     return output_dir / f"{video.stem}.srt"
 
 
-def warn_gps_lock(telemetry: list[TelemetryPoint], stream: TextIO | None = None) -> None:
-    """Print GPS-lock heuristic warnings for the parsed telemetry, if any."""
+def warn_gps_lock(
+    telemetry: list[TelemetryPoint],
+    stream: TextIO | None = None,
+    warn: Callable[[str], None] | None = None,
+) -> None:
+    """Report GPS-lock heuristic warnings for the parsed telemetry, if any."""
     report = assess_gps_lock(samples_from_telemetry(telemetry))
     for warning in report.warnings:
-        print(f"WARNING: {warning}", file=stream if stream is not None else sys.stderr)
+        if warn is not None:
+            warn(warning)
+        else:
+            _print_warning(warning, stream)
 
 
-def run(args: argparse.Namespace) -> int:
-    output_dir = args.frames if args.in_place else args.output or default_output_dir(args.frames)
-    srt_path = resolve_srt_path(args.video, output_dir, args.srt)
+def _print_warning(message: str, stream: TextIO | None = None) -> None:
+    print(f"WARNING: {message}", file=stream if stream is not None else sys.stderr)
+
+
+@dataclass(frozen=True)
+class GeotagResult:
+    frames_tagged: int
+    frame_rate: float
+    srt_points: int
+    output_dir: Path
+    audit_csv: Path
+
+
+def geotag(spec, warn: Callable[[str], None] = _print_warning) -> GeotagResult:
+    """The one geotag flow, shared by this CLI and the dvg-pipeline geotag step.
+
+    ``spec`` is anything with the CLI's argument names: the parsed arguments or a
+    ``pipeline.GeotagSpec``. Warnings go to ``warn`` as soon as they are found, so
+    they are still reported when a later stage fails.
+    """
+    output_dir = spec.frames if spec.in_place else spec.output or default_output_dir(spec.frames)
+    srt_path = resolve_srt_path(spec.video, output_dir, spec.srt)
 
     if not srt_path.exists():
-        extract_srt(args.ffmpeg, args.video, srt_path)
+        extract_srt(spec.ffmpeg, spec.video, srt_path)
 
     telemetry = parse_srt(srt_path)
-    warn_gps_lock(telemetry)
-    frames = collect_frames(args.frames)
-    if args.frame_rate is None:
-        video_duration_s = read_video_duration(args.ffmpeg, args.video)
+    warn_gps_lock(telemetry, warn=warn)
+    frames = collect_frames(spec.frames)
+    if spec.frame_rate is None:
+        video_duration_s = read_video_duration(spec.ffmpeg, spec.video)
         frame_rate = infer_frame_rate(
-            frames, telemetry[-1].end_s, video_duration_s, start_number=args.start_number
+            frames, telemetry[-1].end_s, video_duration_s, start_number=spec.start_number
         )
     else:
-        frame_rate = args.frame_rate
-    video_start = read_video_start(args.ffmpeg, args.video)
+        frame_rate = spec.frame_rate
+    video_start = read_video_start(spec.ffmpeg, spec.video)
     if video_start is None:
-        print(
-            "WARNING: ffmpeg did not report a creation_time for the video. "
-            "All EXIF timestamps will be skipped.",
-            file=sys.stderr,
+        warn(
+            "ffmpeg did not report a creation_time for the video. "
+            "All EXIF timestamps will be skipped."
         )
 
     tags = build_frame_tags(
@@ -130,23 +157,28 @@ def run(args: argparse.Namespace) -> int:
         telemetry=telemetry,
         output_dir=output_dir,
         frame_rate=frame_rate,
-        takeoff_altitude_m=args.takeoff_altitude,
+        takeoff_altitude_m=spec.takeoff_altitude,
         video_start=video_start,
-        in_place=args.in_place,
-        start_number=args.start_number,
+        in_place=spec.in_place,
+        start_number=spec.start_number,
     )
 
     copy_frames(tags)
     audit_csv = output_dir / "frame_geotags.csv"
     exif_args = output_dir / "exiftool_geotags.args"
     write_audit_csv(tags, audit_csv)
-    write_exif(args.exiftool, tags, exif_args)
+    write_exif(spec.exiftool, tags, exif_args)
 
-    print(f"Frames tagged: {len(tags)}")
-    print(f"Frame rate used: {frame_rate:g} fps")
-    print(f"SRT points used: {len(telemetry)}")
-    print(f"Output folder: {output_dir}")
-    print(f"Audit CSV: {audit_csv}")
+    return GeotagResult(len(tags), frame_rate, len(telemetry), output_dir, audit_csv)
+
+
+def run(args: argparse.Namespace) -> int:
+    result = geotag(args)
+    print(f"Frames tagged: {result.frames_tagged}")
+    print(f"Frame rate used: {result.frame_rate:g} fps")
+    print(f"SRT points used: {result.srt_points}")
+    print(f"Output folder: {result.output_dir}")
+    print(f"Audit CSV: {result.audit_csv}")
     return 0
 
 

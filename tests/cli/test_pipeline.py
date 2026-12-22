@@ -690,11 +690,8 @@ steps:
 def _run_geotag_job(monkeypatch: pytest.MonkeyPatch, yaml_file: Path) -> list[dict[str, str]]:
     import csv
 
-    from drone_video_geotagger import pipeline
-
-    # The two subprocess calls a live geotag step makes: ffprobe-by-ffmpeg and exiftool.
-    monkeypatch.setattr(pipeline, "read_video_start", lambda *_: None)
-    monkeypatch.setattr(pipeline, "write_exif", lambda exiftool, tags, args_path: None)
+    # The subprocess calls a live geotag step makes: ffmpeg and exiftool.
+    _fake_video_tools(monkeypatch, duration_s=None)
 
     result = load_and_run(yaml_file, dry_run=False)
 
@@ -753,3 +750,135 @@ def test_geotag_start_number_accepts_non_negative_integers(tmp_path: Path, value
 def test_geotag_frame_rate_must_be_positive_and_finite(tmp_path: Path, value: str) -> None:
     with pytest.raises(ValueError, match=r"geotag\.frame_rate"):
         parse_job_spec(_geotag_spec_file(tmp_path, f"frame_rate: {value}"))
+
+
+# ── One geotag flow for the CLI and the pipeline (#972) ────────────────────
+
+
+def _frozen_gps_job(tmp_path: Path, extra: str = "") -> Path:
+    """A geotag job whose GPS never moves, so the lock heuristics have something to say."""
+    yaml_file = _geotag_job(tmp_path, range(1, 13), extra=extra)
+    (tmp_path / "flight.srt").write_text(
+        "\n".join(
+            f"{t + 1}\n00:00:{t:02d},000 --> 00:00:{t + 1:02d},000\n"
+            "GPS (-81.0000, 41.0000, 24), H 100.00m\n"
+            for t in range(12)
+        ),
+        encoding="utf-8",
+    )
+    return yaml_file
+
+
+def _fake_video_tools(monkeypatch: pytest.MonkeyPatch, duration_s: float | None) -> list:
+    """Stand in for ffmpeg and exiftool; returns the tag lists handed to exiftool."""
+    from drone_video_geotagger import cli
+
+    written: list = []
+    monkeypatch.setattr(cli, "read_video_start", lambda *_: None)
+    monkeypatch.setattr(cli, "read_video_duration", lambda *_: duration_s)
+    monkeypatch.setattr(cli, "write_exif", lambda exiftool, tags, args_path: written.append(tags))
+    return written
+
+
+def _cli_argv(tmp_path: Path) -> list[str]:
+    return [
+        *("--video", str(tmp_path / "flight.mp4")),
+        *("--frames", str(tmp_path / "frames")),
+        *("--srt", str(tmp_path / "flight.srt")),
+        *("--output", str(tmp_path / "geotagged")),
+        *("--takeoff-altitude", "100"),
+    ]
+
+
+def test_cli_and_pipeline_give_identical_tags_and_warnings(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from drone_video_geotagger import cli
+
+    yaml_file = _frozen_gps_job(tmp_path)
+    # No frame_rate on either side, so both have to infer it.
+    yaml_file.write_text(yaml_file.read_text().replace("    frame_rate: 1\n", ""))
+    written = _fake_video_tools(monkeypatch, duration_s=11.0)
+
+    assert cli.main(_cli_argv(tmp_path)) == 0
+    cli_warnings = [
+        line.removeprefix("WARNING: ")
+        for line in capsys.readouterr().err.splitlines()
+        if line.startswith("WARNING: ")
+    ]
+    caplog.clear()
+    result = load_and_run(yaml_file)
+
+    assert result.success, result.steps[0].error
+    assert written[0] == written[1]
+    assert len(cli_warnings) == 2  # frozen GPS, no creation_time
+    assert [r.getMessage() for r in caplog.records if r.levelname == "WARNING"] == cli_warnings
+
+
+def test_pipeline_cross_checks_the_video_duration(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    yaml_file = _geotag_job(tmp_path, range(1, 13))
+    yaml_file.write_text(yaml_file.read_text().replace("    frame_rate: 1\n", ""))
+    (tmp_path / "flight.srt").write_text(
+        "1\n00:00:00,000 --> 00:00:06,000\nGPS (-81.0, 41.0, 24), H 100.00m\n\n"
+        "2\n00:00:06,000 --> 00:00:12,000\nGPS (-81.001, 41.001, 24), H 100.00m\n",
+        encoding="utf-8",
+    )
+    _fake_video_tools(monkeypatch, duration_s=60.0)
+
+    result = load_and_run(yaml_file)
+
+    assert result.success is False
+    assert "disagrees with the video duration" in result.steps[0].error
+
+
+def test_log_dir_gets_one_log_file_per_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from drone_video_geotagger import pipeline
+
+    yaml_file = _frozen_gps_job(tmp_path)
+    _fake_video_tools(monkeypatch, duration_s=None)
+    handlers = list(pipeline.logger.handlers)
+    level = pipeline.logger.level
+    log_dir = tmp_path / "logs"
+
+    assert load_and_run(yaml_file, log_dir=log_dir).success
+    (first,) = log_dir.glob("status-job-*.log")
+    first_text = first.read_text(encoding="utf-8")
+    assert load_and_run(yaml_file, log_dir=log_dir).success
+
+    assert "frozen" in first_text
+    assert "geotag" in first_text
+    assert len(list(log_dir.glob("*.log"))) == 2
+    assert first.read_text(encoding="utf-8") == first_text  # nothing leaked into it
+    assert pipeline.logger.handlers == handlers
+    assert pipeline.logger.level == level
+
+
+def test_log_file_records_a_failed_step(tmp_path: Path) -> None:
+    yaml_file = _write_job(tmp_path, "steps:\n  - kind: export\n    format: webodm_package\n")
+
+    load_and_run(yaml_file)
+
+    (log,) = (tmp_path / "out" / "logs").glob("*.log")
+    assert "cannot run headlessly" in log.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("gps", [{0: (2, 3, 0, 0)}, {2: ((1, 1),)}, {4: ((1, 1),)}])
+def test_ingest_needs_both_latitude_and_longitude(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gps: dict
+) -> None:
+    from drone_video_geotagger.pipeline import IngestSpec, _run_ingest
+
+    (tmp_path / "a.jpg").write_bytes(b"not decoded")
+    monkeypatch.setitem(sys.modules, "piexif", SimpleNamespace(load=lambda _: {"GPS": gps}))
+
+    output = _run_ingest(IngestSpec(tmp_path), dry_run=False, output_root=tmp_path / "output")
+
+    assert "GPS valid: 0" in output
+    assert "GPS missing: 1" in output
