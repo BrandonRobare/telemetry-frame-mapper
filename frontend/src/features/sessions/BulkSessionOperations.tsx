@@ -170,6 +170,10 @@ export default function BulkSessionOperations({ sessions }: Props) {
           </button>
         </div>
 
+        <div style={{ marginTop: 4, fontSize: 10, color: 'var(--text-muted)' }}>
+          Delete also removes photos uploaded through the browser. Folders imported in place are kept.
+        </div>
+
         <div style={{ minHeight: 17, marginTop: 6, fontSize: 10, color: 'var(--text-muted)' }}>
           {mutation.isPending && 'Applying…'}
           {mutation.isError && <span style={{ color: 'var(--danger)' }}>Bulk operation failed</span>}

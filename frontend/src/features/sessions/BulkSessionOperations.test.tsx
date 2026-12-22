@@ -37,6 +37,7 @@ it('requires explicit DELETE confirmation before posting a destructive request',
   await userEvent.click(screen.getByRole('checkbox', { name: 'North field' }))
   const remove = screen.getByRole('button', { name: 'Delete' })
   expect((remove as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.getByText('Delete also removes photos uploaded through the browser. Folders imported in place are kept.')).toBeTruthy()
   await userEvent.type(screen.getByLabelText('Confirm bulk delete'), 'DELETE')
   await userEvent.click(remove)
   expect(await screen.findByText('1 completed')).toBeTruthy()
