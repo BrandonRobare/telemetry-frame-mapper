@@ -90,7 +90,8 @@ def test_ci_uses_locked_uv_environment_and_audits_runtime_groups() -> None:
         "uv export --frozen --no-dev --no-emit-project "
         "--group backend --group reconstruction"
     ) in ci
-    assert "pip-audit -r /tmp/runtime-requirements.txt" in ci
+    assert "python tools/audit_dependencies.py --runtime /tmp/runtime-requirements.txt" in ci
+    assert "--ignore-vuln" not in ci
     assert not re.search(r"^\s*pip install\b", ci, flags=re.MULTILINE)
     assert '"pip-audit==2.10.1"' in pyproject
 

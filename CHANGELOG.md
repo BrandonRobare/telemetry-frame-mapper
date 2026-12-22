@@ -22,6 +22,7 @@ Read the [upgrade steps](release-notes/v3.2.0.md#upgrading) before migrating fro
 
 ### Changed and fixed
 
+- The optional semantic labeling group now requires Transformers 5.25.0 or newer ([#1088](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1088)). Frontend tests use parse5 8.1.1.
 - The macOS/Linux and Windows source launchers point the web app at the running API ([#985](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/985)).
 - Upload cleanup and cancellation protect imports in progress and files already imported
   ([#988](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/988)). Images that cannot be scored are marked `unscored` and unusable. Find them with
