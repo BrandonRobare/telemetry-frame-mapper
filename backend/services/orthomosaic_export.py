@@ -4,15 +4,21 @@ import os
 import threading
 from pathlib import Path
 
+from sqlalchemy import and_, exists, or_
 from sqlalchemy.orm import Session as DBSession
 
 from backend.core.config import get_config
 from backend.db.database import SessionLocal
-from backend.db.models import Reconstruction
+from backend.db.models import JobQueueEntry, Reconstruction
+from backend.services.errors import AlreadyRunningError, NotFoundError
+from backend.services.job_queue import (
+    ORTHOMOSAIC_EXPORT,
+    executing_job_ids,
+    mark_complete,
+    register_handler,
+)
 
 _ERROR_MSG_MAX_CHARS = 5000
-_ortho_jobs: set[int] = set()
-_ortho_jobs_lock = threading.Lock()
 
 # Matches elevation_export.MAX_RASTER_PIXELS. Bounds the accumulator so an
 # unusually wide point cloud coarsens the output instead of exhausting memory.
@@ -216,19 +222,25 @@ def _write_geotiff(output_path: Path, image, geotransform: tuple,
 
 
 def reset_dangling_ortho_status() -> int:
-    """Fail orthomosaic exports left live by a previous process (startup only).
+    """Fail orthomosaic exports that no queued job will finish (startup only).
 
-    ``ortho_status`` is committed before the write and only ever cleared by the
-    worker thread, which dies with its process.  A ``pending``/``running`` row
-    surviving a restart is therefore dead, and the "already running" guard in
-    ``start_orthomosaic_export`` would reject every retry forever (#628).
+    A queued export survives a restart, so its row is left alone; 'running'
+    entries count too because the drain thread may already have claimed one.
     Returns the number of rows reaped.
     """
     db = SessionLocal()
     try:
         reaped = (
             db.query(Reconstruction)
-            .filter(Reconstruction.ortho_status.in_(["pending", "running"]))
+            .filter(
+                Reconstruction.ortho_status.in_(["pending", "running"]),
+                Reconstruction.id.not_in(
+                    db.query(JobQueueEntry.target_id).filter(
+                        JobQueueEntry.job_type == ORTHOMOSAIC_EXPORT,
+                        JobQueueEntry.status.in_(["pending", "running"]),
+                    )
+                ),
+            )
             .update(
                 {
                     "ortho_status": "failed",
@@ -249,44 +261,57 @@ def reset_dangling_ortho_status() -> int:
 def start_orthomosaic_export(reconstruction_id: int, db: DBSession) -> Reconstruction:
     rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
     if rec is None:
-        raise ValueError("Reconstruction not found")
+        raise NotFoundError("Reconstruction not found")
     if rec.status != "complete":
         raise ValueError("Reconstruction must be complete before orthomosaic export")
 
-    ortho_status = getattr(rec, "ortho_status", None)
-    if ortho_status in {"pending", "running"}:
-        raise ValueError(
+    # Only a live job blocks: one still queued, or one whose worker has not stopped
+    # yet. Claiming the row and adding the entry in one transaction means two
+    # requests cannot both pass, and a status left by a dead job is overwritten.
+    live_job = exists().where(
+        JobQueueEntry.job_type == ORTHOMOSAIC_EXPORT,
+        JobQueueEntry.target_id == reconstruction_id,
+        or_(
+            JobQueueEntry.status.in_(["pending", "running"]),
+            and_(
+                JobQueueEntry.status == "cancelled",
+                JobQueueEntry.id.in_(executing_job_ids()),
+            ),
+        ),
+    )
+    claimed = (
+        db.query(Reconstruction)
+        .filter(Reconstruction.id == reconstruction_id, ~live_job)
+        .update({"ortho_status": "pending", "ortho_error": None}, synchronize_session=False)
+    )
+    if not claimed:
+        db.rollback()
+        raise AlreadyRunningError(
             f"Orthomosaic export already running for reconstruction {reconstruction_id}"
         )
-
-    with _ortho_jobs_lock:
-        if reconstruction_id in _ortho_jobs:
-            raise ValueError(
-                f"Orthomosaic export already running for reconstruction {reconstruction_id}"
-            )
-        _ortho_jobs.add(reconstruction_id)
-
-    rec.ortho_status = "pending"
-    rec.ortho_error = None
+    db.add(JobQueueEntry(job_type=ORTHOMOSAIC_EXPORT, target_id=reconstruction_id, priority=3))
     db.commit()
     db.refresh(rec)
-
-    threading.Thread(target=_run_ortho_job, args=(reconstruction_id,), daemon=True).start()
     return rec
 
 
-def _run_ortho_job(reconstruction_id: int) -> None:
-    db = SessionLocal()
-    try:
-        rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-        if rec is None:
-            return
-        rec.ortho_status = "running"
-        rec.ortho_error = None
-        db.commit()
+def _run_ortho_job(entry, db, cancel: threading.Event) -> None:
+    """Job queue handler for orthomosaic export."""
+    reconstruction_id = entry.target_id
+    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
+    if rec is None:
+        return
+    rec.ortho_status = "running"
+    rec.ortho_error = None
+    db.commit()
 
+    try:
         points, geo = _load_points_utm(rec)
+        if cancel.is_set():
+            return
         image, geotransform, crs_wkt = _rasterize_to_orthomosaic(points, geo)
+        if cancel.is_set():
+            return
 
         output_path = _reconstruction_export_dir(rec.id) / "orthomosaic.tif"
         _write_geotiff(output_path, image, geotransform, crs_wkt)
@@ -295,17 +320,15 @@ def _run_ortho_job(reconstruction_id: int) -> None:
         rec.ortho_status = "complete"
         rec.ortho_error = None
         db.commit()
+        mark_complete(entry.id)
     except Exception as exc:
-        rec_update = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id)
-        if rec_update.first() is not None:
-            rec_update.update(
-                {
-                    "ortho_status": "failed",
-                    "ortho_error": str(exc)[:_ERROR_MSG_MAX_CHARS],
-                }
-            )
-            db.commit()
-    finally:
-        db.close()
-        with _ortho_jobs_lock:
-            _ortho_jobs.discard(reconstruction_id)
+        db.rollback()
+        db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).update({
+            "ortho_status": "failed",
+            "ortho_error": str(exc)[:_ERROR_MSG_MAX_CHARS],
+        })
+        db.commit()
+        raise
+
+
+register_handler(ORTHOMOSAIC_EXPORT, _run_ortho_job)

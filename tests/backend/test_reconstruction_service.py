@@ -12,6 +12,7 @@ import pytest
 
 from backend.db.models import Reconstruction, ReconstructionFrame, SessionComparison
 from backend.db.models import Session as SessionModel
+from backend.services.errors import AlreadyRunningError
 
 
 def _make_session(db):
@@ -1621,7 +1622,7 @@ def test_start_reconstruction_refuses_while_a_run_is_live(setup_test_db, live_st
     db.commit()
 
     with patch("backend.services.reconstruction.enqueue") as enqueue:
-        with pytest.raises(ValueError, match="already in progress"):
+        with pytest.raises(AlreadyRunningError, match="already in progress"):
             start_reconstruction(s.id, "quick", db)
 
     enqueue.assert_not_called()
@@ -3007,7 +3008,7 @@ def test_start_semantic_labeling_rejects_a_queued_duplicate(setup_test_db, tmp_p
     db.refresh(rec)
 
     start_semantic_labeling(rec.id, db)
-    with pytest.raises(ValueError, match="already running"):
+    with pytest.raises(AlreadyRunningError, match="already running"):
         start_semantic_labeling(rec.id, db)
 
     # A status left "running" by a dead process has no live queue entry, so a
