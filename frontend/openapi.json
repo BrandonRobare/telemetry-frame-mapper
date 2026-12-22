@@ -7681,6 +7681,24 @@
         "title": "StartUploadResponse",
         "type": "object"
       },
+      "StorageError": {
+        "properties": {
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          }
+        },
+        "required": [
+          "location",
+          "error"
+        ],
+        "title": "StorageError",
+        "type": "object"
+      },
       "StorageFileItem": {
         "properties": {
           "modified": {
@@ -7778,6 +7796,13 @@
           "by_type": {
             "$ref": "#/components/schemas/StorageStatsByType"
           },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/StorageError"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
           "orphaned_uploads": {
             "$ref": "#/components/schemas/StorageOrphanedUploads"
           },
@@ -7790,7 +7815,8 @@
           "total_bytes",
           "by_type",
           "by_session",
-          "orphaned_uploads"
+          "orphaned_uploads",
+          "errors"
         ],
         "title": "StorageStats",
         "type": "object"

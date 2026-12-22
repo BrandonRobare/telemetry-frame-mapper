@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -11,6 +12,8 @@ from typing import BinaryIO
 from urllib.parse import urlparse
 
 import httpx
+
+logger = logging.getLogger(__name__)
 
 _ASSET_FILENAMES = {
     "orthophoto.tif": "orthophoto.tif",
@@ -192,7 +195,8 @@ def download_asset(
         temporary.replace(destination)
     except OSError as exc:
         temporary.unlink(missing_ok=True)
-        raise WebODMError(f"Unable to save WebODM asset: {exc}") from exc
+        logger.exception("Unable to save WebODM asset %s", destination)
+        raise WebODMError("Unable to save WebODM asset") from exc
     except WebODMError:
         temporary.unlink(missing_ok=True)
         raise

@@ -179,6 +179,7 @@ def _create_terrain_service() -> TerrainService:
                 "Failed to load DEM at %s: %s. Falling back to no-op terrain.",
                 dem_path,
                 exc,
+                exc_info=True,
             )
     return NoopTerrainService()
 

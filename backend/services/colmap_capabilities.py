@@ -46,6 +46,7 @@ def _run_colmap_help(*args: str) -> tuple[str, str] | None:
         )
         return result.stdout, result.stderr
     except Exception:
+        logger.warning("Could not run colmap %s", " ".join(args), exc_info=True)
         return None
 
 

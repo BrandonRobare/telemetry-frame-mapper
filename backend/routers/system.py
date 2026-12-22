@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import importlib.util
+import logging
 import shutil
 import subprocess
 from dataclasses import dataclass
+from functools import lru_cache
 
 import psutil
 from fastapi import APIRouter
@@ -16,13 +18,20 @@ try:
 
     pynvml.nvmlInit()
     _NVML_AVAILABLE = True
-except Exception:
+except Exception:  # noqa: BLE001 - normal without an NVIDIA driver
     pynvml = None  # type: ignore[assignment]
     _NVML_AVAILABLE = False
 
 from ..response_schemas import SystemResources
 
 router = APIRouter(prefix="/system", tags=["system"])
+logger = logging.getLogger(__name__)
+
+
+@lru_cache(maxsize=64)
+def _warn_once(message: str) -> None:
+    """Log the exception being handled, once per message: the UI polls this router."""
+    logger.warning(message, exc_info=True)
 
 
 @dataclass(frozen=True)
@@ -108,8 +117,9 @@ def _binary_status(check: BinaryCheck) -> dict[str, object]:
                 check=False,
             )
             version = _first_line(completed.stdout) or _first_line(completed.stderr)
-        except Exception as exc:  # pragma: no cover - defensive around local tools
-            error = str(exc)
+        except Exception:  # noqa: BLE001 - logged once
+            error = f"{check.label} version check failed"
+            _warn_once(error)
     return {
         "key": check.key,
         "label": check.label,
@@ -253,8 +263,9 @@ def _python_dependency_statuses(accelerator_kind: str) -> dict[str, dict[str, ob
                     "path": getattr(torch, "__file__", None),
                 }
             )
-        except Exception as exc:  # pragma: no cover - depends on local installation
-            statuses["torch"].update({"available": False, "error": str(exc)})
+        except Exception:  # noqa: BLE001 - logged once
+            _warn_once("torch import failed")
+            statuses["torch"].update({"available": False, "error": "torch import failed"})
 
     if gsplat_installed:
         spec = importlib.util.find_spec("gsplat")
@@ -328,8 +339,8 @@ def _gpu_status() -> dict[str, object]:
                     "vram_total_gb": round(mem_info.total / 1024**3, 2),
                 }
             )
-        except Exception:
-            pass
+        except Exception:  # noqa: BLE001 - logged once
+            _warn_once("GPU usage query failed")
     return status
 
 
@@ -432,7 +443,8 @@ def get_resources():
         from backend.services.colmap_capabilities import get_capabilities as _colmap_cap
 
         colmap_probe = _colmap_cap()
-    except Exception:  # pragma: no cover
+    except Exception:  # noqa: BLE001 - logged once  # pragma: no cover
+        _warn_once("COLMAP capability probe failed")
         colmap_probe = {}
 
     splat_transform_probe: dict[str, object] = {}
@@ -440,7 +452,8 @@ def get_resources():
         from backend.services.splat_transform import splat_transform_available as _st_probe
 
         splat_transform_probe = _st_probe()
-    except Exception:  # pragma: no cover
+    except Exception:  # noqa: BLE001 - logged once  # pragma: no cover
+        _warn_once("splat-transform probe failed")
         splat_transform_probe = {}
 
     return {

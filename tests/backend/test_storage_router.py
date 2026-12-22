@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -92,3 +94,42 @@ def test_summary_reports_only_unreferenced_browser_uploads(client, tmp_path):
     expected = sum(f.stat().st_size for f in orphan.iterdir())
     assert data["orphaned_uploads"] == {"count": 1, "bytes": expected}
     assert orphan.is_dir()  # reported, never deleted
+
+
+def test_unreadable_file_keeps_the_other_sessions_and_is_reported(
+    client, tmp_path, monkeypatch, caplog
+):
+    from backend.routers import storage
+
+    processed = tmp_path / "processed"
+    for name in ("1", "2"):
+        (processed / name).mkdir(parents=True)
+        (processed / name / "ok.jpg").write_bytes(b"x" * 10)
+    (processed / "1" / "bad.jpg").write_bytes(b"x" * 10)
+    dirs = {f"{name}_dir": str(tmp_path / name) for name in ("imports", "exports", "data")}
+    monkeypatch.setattr(
+        storage, "get_config", lambda: SimpleNamespace(processed_dir=str(processed), **dirs)
+    )
+    real_stat = os.stat
+
+    def stat(path, *args, **kwargs):
+        if str(path).endswith("bad.jpg"):
+            raise PermissionError(13, "Permission denied", str(path))
+        return real_stat(path, *args, **kwargs)
+
+    monkeypatch.setattr(storage.os, "stat", stat)
+    storage.invalidate_storage_summary_cache()
+    try:
+        response = client.get("/storage/summary")
+    finally:
+        storage.invalidate_storage_summary_cache()
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["by_session"] == [
+        {"session_id": "1", "bytes": 10}, {"session_id": "2", "bytes": 10}
+    ]
+    assert data["by_type"]["processed"] == 20
+    assert data["errors"] == [{"location": "processed/1", "error": "Permission denied"}]
+    assert str(tmp_path) not in response.text
+    assert "bad.jpg" in caplog.text

@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import logging
 import os
 
 import cv2
 import numpy as np
+
+logger = logging.getLogger(__name__)
 
 BLUR_THRESHOLD = 100.0
 DARK_THRESHOLD = 50.0
@@ -21,7 +24,8 @@ def _ingest_thresholds() -> tuple[float, float, float]:
             float(cfg.get("dark_threshold", DARK_THRESHOLD)),
             float(cfg.get("bright_threshold", BRIGHT_THRESHOLD)),
         )
-    except Exception:  # pragma: no cover
+    except Exception as exc:  # noqa: BLE001 - logged  # pragma: no cover
+        logger.warning("Ignoring the ingest threshold settings: %s", exc)
         return BLUR_THRESHOLD, DARK_THRESHOLD, BRIGHT_THRESHOLD
 
 

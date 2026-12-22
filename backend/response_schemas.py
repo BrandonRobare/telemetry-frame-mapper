@@ -114,11 +114,17 @@ class StorageOrphanedUploads(BaseModel):
     bytes: int
 
 
+class StorageError(BaseModel):
+    location: str
+    error: str
+
+
 class StorageStats(BaseModel):
     total_bytes: int
     by_type: StorageStatsByType
     by_session: list[StorageSessionBreakdown]
     orphaned_uploads: StorageOrphanedUploads
+    errors: list[StorageError]
 
 
 class BackupScheduleStatusResult(BaseModel):

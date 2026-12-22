@@ -3234,3 +3234,22 @@ def test_concurrent_starts_leave_one_live_run_per_session(tmp_path, monkeypatch)
         svc.start_reconstruction(1, "quick", db)
         assert db.query(Reconstruction).count() == 3
     engine.dispose()
+
+
+def test_glb_metadata_failure_is_logged_and_keeps_the_sidecar(tmp_path, monkeypatch, caplog):
+    import sys
+    from types import SimpleNamespace
+
+    from backend.services.reconstruction import _embed_glb_extras
+
+    def load(_self, _path):
+        raise ValueError("bad chunk header")
+
+    monkeypatch.setitem(
+        sys.modules, "pygltflib", SimpleNamespace(GLTF2=type("GLTF2", (), {"load": load}))
+    )
+    glb = tmp_path / "mesh.glb"
+    glb.write_bytes(b"glb")
+
+    assert _embed_glb_extras(glb, {}) is False
+    assert "bad chunk header" in caplog.text and "Traceback" in caplog.text

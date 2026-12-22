@@ -193,3 +193,38 @@ def test_atomic_write_follows_the_umask(tmp_path):
         os.umask(previous)
 
     assert stat.S_IMODE(target.stat().st_mode) == 0o644
+
+
+def test_usd_handoff_write_failure_hides_the_path(client, tmp_path, monkeypatch, caplog):
+    exports_dir = tmp_path / "exports"
+    monkeypatch.setattr(
+        export_router, "get_config", lambda: type("Cfg", (), {"exports_dir": str(exports_dir)})()
+    )
+    rec = _complete_mesh_reconstruction(client, exports_dir)
+    failure = OSError(28, "No space left on device", "/srv/private/mesh.usda")
+
+    with patch("backend.services.usd_export.write_usda_handoff", side_effect=failure):
+        response = client.get(f"/export/reconstructions/{rec.id}/usd")
+
+    assert response.status_code == 422
+    assert "/srv/private" not in response.text and "error id" in response.json()["detail"]
+    assert "/srv/private/mesh.usda" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("method", "route"), [("GET", "geopackage"), ("POST", "gis-project-files")]
+)
+def test_geopackage_driver_failure_hides_the_path(
+    client, tmp_path, monkeypatch, caplog, method, route
+):
+    rec = _complete_mesh_reconstruction(client, tmp_path / "exports")
+
+    def fail(*_args):
+        raise RuntimeError("cannot open /srv/private/products.gpkg")
+
+    monkeypatch.setattr(export_router, "_write_mapped_products_geopackage", fail)
+    response = client.request(method, f"/export/reconstructions/{rec.id}/{route}")
+
+    assert response.status_code == 422
+    assert "/srv/private" not in response.text and "error id" in response.json()["detail"]
+    assert "/srv/private/products.gpkg" in caplog.text

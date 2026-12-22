@@ -114,7 +114,7 @@ def _check_reconstruction_capabilities() -> int:
                 dataset.write(np.zeros((1, 1), dtype=np.uint8), 1)
             with memfile.open() as dataset:
                 dataset.read(1)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - printed below
         failures.append(f"rasterio (PROJ/GDAL): {exc}")
 
     try:
@@ -130,7 +130,7 @@ def _check_reconstruction_capabilities() -> int:
         las.write(buffer, laz_backend=laspy.LazBackend.Lazrs)  # needs the lazrs native backend
         if not buffer.getvalue():
             raise RuntimeError("LAZ write produced no bytes")
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - printed below
         failures.append(f"laspy (lazrs): {exc}")
 
     if failures:

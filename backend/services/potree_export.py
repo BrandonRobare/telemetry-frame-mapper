@@ -36,7 +36,7 @@ def export_potree(source_path: Path, output_dir: Path) -> Path:
     if source_path.suffix.lower() not in {".las", ".laz"}:
         raise ValueError("Potree export requires a LAS or LAZ point cloud")
     if not source_path.is_file():
-        raise FileNotFoundError("LAS point cloud file not found on disk")
+        raise ValueError("LAS point cloud file not found on disk")
 
     metadata_path = output_dir / "metadata.json"
     if metadata_path.is_file():

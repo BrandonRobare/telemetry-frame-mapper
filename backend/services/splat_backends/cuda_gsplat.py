@@ -37,6 +37,7 @@ One GPU job runs at a time (``_GPU_LOCK``): the target card has 4 GB of VRAM.
 from __future__ import annotations
 
 import json
+import logging
 import math
 import shutil
 import subprocess
@@ -56,6 +57,8 @@ from backend.services.splat_backends.base import (
     TrainerConfig,
     TrainingResult,
 )
+
+logger = logging.getLogger(__name__)
 
 # Progress window owned by training: COLMAP reports 0-40, the UI completes at 100
 # (the 99.0-100 tail covers LOD/thumbnail generation, which has no progress callbacks).
@@ -760,6 +763,7 @@ def render_thumbnail(
         Image.fromarray(pixels).save(out_path, format="JPEG", quality=quality)
         return out_path
     except Exception:
+        logger.warning("Thumbnail render failed for %s", splat_path, exc_info=True)
         return None
     finally:
         _GPU_LOCK.release()

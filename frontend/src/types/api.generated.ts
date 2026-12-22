@@ -5057,6 +5057,13 @@ export interface components {
             /** Upload Id */
             upload_id: string;
         };
+        /** StorageError */
+        StorageError: {
+            /** Error */
+            error: string;
+            /** Location */
+            location: string;
+        };
         /** StorageFileItem */
         StorageFileItem: {
             /** Modified */
@@ -5094,6 +5101,8 @@ export interface components {
             /** By Session */
             by_session: components["schemas"]["StorageSessionBreakdown"][];
             by_type: components["schemas"]["StorageStatsByType"];
+            /** Errors */
+            errors: components["schemas"]["StorageError"][];
             orphaned_uploads: components["schemas"]["StorageOrphanedUploads"];
             /** Total Bytes */
             total_bytes: number;

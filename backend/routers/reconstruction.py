@@ -79,6 +79,7 @@ from ..services.splat_transform import (
     splat_transform_available as _splat_transform_probe,
 )
 from ..services.webodm import WebODMError, create_project, create_task, validate_connection_config
+from ._errors import unexpected_error
 
 router = APIRouter(prefix="/reconstruction", tags=["reconstruction"])
 logger = logging.getLogger(__name__)
@@ -875,7 +876,7 @@ def set_frame_selection(body: FrameSelectionIn, db: DBSession = Depends(get_db))
         db.commit()
     except Exception as exc:
         db.rollback()
-        raise HTTPException(status_code=422, detail=f"Invalid frame selection: {exc}") from exc
+        raise unexpected_error(422, "Could not save the frame selection") from exc
 
 
 @router.delete("/frame-selection/{session_id}", status_code=204)
@@ -887,9 +888,7 @@ def clear_frame_selection(session_id: int, db: DBSession = Depends(get_db)):
         db.commit()
     except Exception as exc:
         db.rollback()
-        raise HTTPException(
-            status_code=422, detail=f"Failed to clear frame selection: {exc}"
-        ) from exc
+        raise unexpected_error(422, "Could not clear the frame selection") from exc
 
 
 @router.get("/frame-selection/{session_id}")
@@ -958,9 +957,7 @@ def download_pointcloud(
                 laz_backend=(format == "laz"),
             )
         except Exception as exc:
-            raise HTTPException(
-                status_code=422, detail=f"Failed to export point cloud: {exc}"
-            ) from exc
+            raise unexpected_error(422, "Failed to export point cloud") from exc
         # Cache the pointcloud path: track both so the reconstruct-out model
         # can surface which formats are available.
         if ext == "las":
@@ -994,8 +991,10 @@ def generate_potree_export(reconstruction_id: int, db: DBSession = Depends(get_d
         metadata_path = export_potree(
             source_path, _reconstruction_artifact_path(rec.id, "potree")
         )
-    except (FileNotFoundError, RuntimeError, ValueError) as exc:
+    except (RuntimeError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except OSError as exc:
+        raise unexpected_error(422, "Potree export failed") from exc
     return {"output_dir": str(metadata_path.parent), "metadata_path": str(metadata_path)}
 
 
@@ -1079,9 +1078,7 @@ def download_reconstruction_bundle(reconstruction_id: int, db: DBSession = Depen
             geo = _load_geo_transform_for_reconstruction(rec)
             georef_path = _write_mesh_georef(georef_path.parent, rec, geo)
         except Exception as exc:
-            raise HTTPException(
-                status_code=422, detail=f"Failed to build mesh georef sidecar: {exc}"
-            ) from exc
+            raise unexpected_error(422, "Failed to build mesh georef sidecar") from exc
 
     bundle_dir = _reconstruction_artifact_path(rec.id, "bundle.zip").parent
     bundle_dir.mkdir(parents=True, exist_ok=True)
@@ -1217,10 +1214,7 @@ def get_semantic_labels_summary(
     try:
         return semantic_summary(labels_path, lod=lod)
     except Exception as exc:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Failed to read semantic labels: {exc}",
-        ) from exc
+        raise unexpected_error(422, "Failed to read semantic labels") from exc
 
 
 @router.get("/{reconstruction_id}/semantic-labels/overlay")
@@ -1236,8 +1230,10 @@ def get_semantic_overlay(
         raise HTTPException(status_code=202, detail="Semantic labeling still in progress")
     try:
         payload = semantic_overlay_bytes(rec, lod=lod)
-    except Exception as exc:
+    except NotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except Exception as exc:
+        raise unexpected_error(404, "Failed to read the semantic overlay") from exc
     return Response(content=payload, media_type="application/octet-stream")
 
 
@@ -1341,7 +1337,7 @@ def cleanup_splat(
         )
     src = Path(rec.splat_path)
     if not src.exists():
-        raise HTTPException(status_code=404, detail=f"Splat file not found on disk: {src}")
+        raise HTTPException(status_code=404, detail="Splat file not found on disk")
 
     dst = _reconstruction_artifact_path(rec.id, "splat_cleaned.ply")
     options = body.model_dump(exclude_none=True) if body else {}
@@ -1365,9 +1361,7 @@ def cleanup_splat(
     try:
         stats, n_before, n_after = cleanup_ply_file(src, dst, **options)
     except Exception as exc:
-        raise HTTPException(
-            status_code=422, detail=f"Splat cleanup failed: {exc}"
-        ) from exc
+        raise unexpected_error(422, "Splat cleanup failed") from exc
     return CleanupOut(
         n_before=n_before,
         n_after=n_after,
@@ -1396,9 +1390,7 @@ def get_coverage_gaps(reconstruction_id: int, db: DBSession = Depends(get_db)):
     try:
         cells, output_path = compute_coverage_gaps(splat_path, reconstruction_id)
     except Exception as exc:
-        raise HTTPException(
-            status_code=422, detail=f"Failed to compute coverage gaps: {exc}"
-        ) from exc
+        raise unexpected_error(422, "Failed to compute coverage gaps") from exc
 
     rec.coverage_gaps_path = str(output_path)
     try:

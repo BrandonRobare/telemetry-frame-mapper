@@ -166,7 +166,7 @@ def _run(session_id: int, folder: Path, db_factory) -> None:
             filename = _unique_filename(accepted_file, root, duplicate_basenames)
             try:
                 exif = extract_exif(str(accepted_file))
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - recorded by _skip_image
                 # One unreadable image must not fail the whole batch: skip it.
                 # extract_exif raises UnreadableImageError for a file that is
                 # not an image at all (#943).
@@ -298,13 +298,14 @@ def _run(session_id: int, folder: Path, db_factory) -> None:
             _progress[session_id]["status"] = "done"
         invalidate_storage_summary_cache()
     except Exception as exc:
+        logger.exception("Import failed for session %s", session_id)
         with _progress_lock:
             _progress[session_id]["status"] = "error"
             _progress[session_id]["error"] = str(exc)
         try:
             db.rollback()
         except Exception:
-            pass
+            logger.exception("Rollback failed for session %s", session_id)
     finally:
         db.close()
 

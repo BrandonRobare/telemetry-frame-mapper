@@ -37,6 +37,7 @@ from ..db.models import Session as SessionModel
 from ..response_schemas import CreatedShareLink, ShareLinkState, SurveyReport
 from ..services.errors import AlreadyRunningError
 from ..services.geometry_exports import feature_collection, geometry_feature
+from ._errors import unexpected_error
 
 router = APIRouter(prefix="/export", tags=["export"])
 
@@ -117,8 +118,10 @@ def export_usd_handoff(reconstruction_id: int, db: DBSession = Depends(get_db)):
         # Serve a snapshot, not the durable bundle: on Windows the next request's
         # os.replace fails while a FileResponse still holds the target open (#653).
         download_path = _download_snapshot(bundle_path)
-    except (OSError, TypeError, ValueError, json.JSONDecodeError) as exc:
+    except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except (OSError, TypeError) as exc:
+        raise unexpected_error(422, "USD export failed") from exc
     return FileResponse(
         download_path,
         media_type="application/zip",
@@ -146,10 +149,10 @@ def export_geopackage(
 
     try:
         output_path = _write_mapped_products_geopackage(reconstruction, comparison_id, db)
+    except (ImportError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise unexpected_error(422, "GeoPackage export failed") from exc
 
     filename = f"reconstruction_{reconstruction_id}_mapped_products.gpkg"
     download_path = _download_snapshot(output_path)
@@ -178,10 +181,10 @@ def export_gis_project_files(
         from ..services.gis_project_files import write_gis_project_files
 
         manifest = write_gis_project_files(geopackage.parent)
+    except (ImportError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise unexpected_error(422, "GeoPackage export failed") from exc
     return {"reconstruction_id": reconstruction_id, **manifest}
 
 

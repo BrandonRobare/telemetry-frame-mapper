@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import logging
+import os
+import stat
 import time
+from collections.abc import Callable
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Literal
 
@@ -16,67 +20,74 @@ from ..services.storage_lifecycle import list_orphaned_uploads
 from ..services.storage_summary_cache import _cache, invalidate_storage_summary_cache
 
 router = APIRouter(prefix="/storage", tags=["storage"])
+logger = logging.getLogger(__name__)
 _CACHE_TTL = 30.0
 
 
-def _dir_size(path: Path) -> int:
-    if not path.exists():
-        return 0
-    return sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
+def _dir_size(
+    path: Path,
+    suffixes: set[str] | None = None,
+    on_error: Callable[[OSError], None] | None = None,
+) -> int:
+    """Add up the regular files under *path*, skipping what cannot be read."""
 
+    def failed(exc: OSError) -> None:
+        # A file deleted while we walk is not a problem to report.
+        if on_error and not isinstance(exc, FileNotFoundError):
+            on_error(exc)
 
-def _data_db_size(path: Path) -> int:
-    """Measure only DB and config files in the data directory."""
-    if not path.exists():
-        return 0
-    return sum(
-        f.stat().st_size
-        for f in path.rglob("*")
-        if f.is_file() and f.suffix.lower() in {".db", ".yaml", ".yml", ".json"}
-    )
+    total = 0
+    for root, _dirs, files in os.walk(path, onerror=failed):
+        for name in files:
+            file = os.path.join(root, name)
+            if suffixes and os.path.splitext(name)[1].lower() not in suffixes:
+                continue
+            try:
+                info = os.stat(file)
+            except OSError as exc:
+                failed(exc)
+            else:
+                total += info.st_size if stat.S_ISREG(info.st_mode) else 0
+    return total
 
 
 def _compute_summary(db: DBSession) -> dict:
     cfg = get_config()
-    dirs = {
-        "imports": Path(cfg.imports_dir),
-        "processed": Path(cfg.processed_dir),
-        "exports": Path(cfg.exports_dir),
-        "data": Path(cfg.data_dir),
-    }
-    by_type: dict[str, int] = {}
-    for name, d in dirs.items():
-        if name == "data":
-            by_type[name] = _data_db_size(d)
-        else:
-            by_type[name] = _dir_size(d)
+    errors: dict[str, str] = {}
 
-    total = sum(by_type.values())
-    # Per-session breakdown: walk sessions under processed_dir and sum sizes.
+    def measure(name: str, root: Path, suffixes: set[str] | None = None) -> int:
+        def record(exc: OSError) -> None:
+            # Report the category and its first folder only: no server paths.
+            parts = Path(exc.filename or root).relative_to(root).parts
+            location = "/".join([name, *parts[:1]])
+            if location not in errors:
+                errors[location] = exc.strerror or "Could not be read"
+                logger.warning("Could not measure %s", exc.filename, exc_info=exc)
+
+        return _dir_size(root, suffixes, record)
+
+    processed = Path(cfg.processed_dir)
+    by_type = {
+        "imports": measure("imports", Path(cfg.imports_dir)),
+        "processed": measure("processed", processed),
+        "exports": measure("exports", Path(cfg.exports_dir)),
+        # Only DB and config files count for the data directory.
+        "data": measure("data", Path(cfg.data_dir), {".db", ".yaml", ".yml", ".json"}),
+    }
     # Uses the same cache TTL as the top-level summary; cache is invalidated
     # on delete / import completion.
     try:
-        processed = Path(get_config().processed_dir)
-        by_session = []
-        if processed.exists():
-            for session_dir in sorted(processed.iterdir()):
-                if session_dir.is_dir():
-                    size = sum(f.stat().st_size for f in session_dir.rglob("*") if f.is_file())
-                    by_session.append(
-                        {
-                            "session_id": session_dir.name,
-                            "bytes": size,
-                        }
-                    )
-    except Exception:
-        by_session = []
+        folders = sorted(path for path in processed.iterdir() if path.is_dir())
+    except OSError:  # missing, or unreadable and already recorded by the walk above
+        folders = []
     # Already counted in by_type["imports"]; reported so they can be reclaimed (#1008).
     orphans = list_orphaned_uploads(db, cfg)
     return {
-        "total_bytes": total,
+        "total_bytes": sum(by_type.values()),
         "by_type": by_type,
-        "by_session": by_session,
+        "by_session": [{"session_id": path.name, "bytes": _dir_size(path)} for path in folders],
         "orphaned_uploads": {"count": len(orphans), "bytes": sum(map(_dir_size, orphans))},
+        "errors": [{"location": key, "error": value} for key, value in errors.items()],
     }
 
 
