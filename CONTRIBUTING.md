@@ -56,6 +56,31 @@ cd frontend && npm test -- --run
 
 Tests must assert clear, actionable failures for missing external tools instead of raw `FileNotFoundError`, traceback-only import failures, or silent hard imports.
 
+### Coverage
+
+Run from the repository root with Python 3.12, Node 22, both workspace installs
+(`npm ci --prefix frontend` and `npm ci --prefix tools/splat-transform`) and the locked
+`backend`, `reconstruction` and `dev` groups. Stage new source files so the independent
+Git inventory and the instrumented files agree.
+
+```bash
+uv run --frozen --no-sync pytest --cov --cov-branch \
+  --cov-report=json:coverage/python/coverage.json \
+  --cov-report=html:coverage/python/html --cov-report=xml:coverage/python/coverage.xml
+npm --prefix frontend run test:coverage
+export COVERAGE_BASE=$(git merge-base origin/main HEAD)
+uv run --no-sync python tools/coverage_gate.py python
+uv run --no-sync python tools/coverage_gate.py frontend
+```
+
+The tests exercise your working tree. The changed-line comparison uses commits through
+`HEAD`, so commit the intended changes before checking that comparison. Omit `COVERAGE_BASE`
+for a baseline-only run. Read `coverage/{python,frontend}/summary.md` or open
+`coverage/python/html/index.html` and `coverage/frontend/index.html` to find missed lines.
+Both CI jobs upload HTML, XML, JSON and the summary even when a coverage threshold fails.
+Add missing tests or correct the [area mapping and thresholds](docs/audit/TEST-STRATEGY.md#44-coverage-thresholds)
+when a source moves. Keep existing floors intact.
+
 ## API and export contracts
 
 Backend schemas are the source of frontend wire types. After a public schema change, run

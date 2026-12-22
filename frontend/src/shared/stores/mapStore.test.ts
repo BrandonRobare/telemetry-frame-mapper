@@ -1,3 +1,6 @@
+/// <reference types="node" />
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const store: Record<string, string> = {}
@@ -58,13 +61,13 @@ describe('mapStore theme preference', () => {
 describe('mapStore active layers', () => {
   it('has no layer key that nothing in frontend/src renders', async () => {
     const { useMapStore } = await loadMapStore()
-    const sources: string[] = Object.values(
-      import.meta.glob(['../../**/*.{ts,tsx}', '!../../**/*.test.{ts,tsx}'], {
-        query: '?raw',
-        import: 'default',
-        eager: true,
-      }),
-    )
+    // Importing every module as ?raw makes V8 count untested files as loaded
+    // with zero executable statements, so read the source as plain text.
+    const sources = readdirSync(new URL('../../', import.meta.url), {
+      recursive: true, withFileTypes: true,
+    })
+      .filter((file) => file.isFile() && /(?<!\.test)\.tsx?$/.test(file.name))
+      .map((file) => readFileSync(join(file.parentPath, file.name), 'utf8'))
 
     // LayerControls renders a checkbox per key via the generic activeLayers[key],
     // so a key only earns its checkbox if some component reads it by name (#666).
