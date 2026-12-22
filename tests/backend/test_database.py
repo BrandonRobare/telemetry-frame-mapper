@@ -195,6 +195,23 @@ def isolated_engine(monkeypatch, tmp_path):
         isolated_engine.dispose()
 
 
+def test_init_db_makes_the_folder_or_warns_about_the_database_in_use(
+    isolated_engine, tmp_path, monkeypatch, caplog
+):
+    configured, earlier = _install(tmp_path, monkeypatch)
+    monkeypatch.setattr(database_module, "_uses_default_database", True)
+    monkeypatch.setattr(logging.getLogger("backend"), "propagate", True)
+    caplog.set_level(logging.INFO, logger="backend.db.database")
+
+    database_module._announce_default_database()
+    assert configured.parent.is_dir()
+    assert f"Creating a new database at {configured}" in caplog.text
+
+    _put(earlier)
+    database_module.init_db()  # last: Alembic's logging setup detaches caplog
+    assert f"Using the existing database at {earlier}" in caplog.text
+
+
 def test_init_db_creates_fresh_schema_and_stamps_head(isolated_engine):
     database_module.init_db()
 
