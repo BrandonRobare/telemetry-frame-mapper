@@ -1,13 +1,17 @@
 import json
+import threading
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest import mock
 
 import numpy as np
 import pytest
 
+import backend.services.job_queue as jq
 import backend.services.orthomosaic_export as ortho
-from backend.db.models import Reconstruction
+from backend.db.models import JobQueueEntry, Reconstruction
 from backend.db.models import Session as SessionModel
+from tests.conftest import TestSessionLocal
 
 
 def _db(client):
@@ -74,12 +78,11 @@ class TestOrthoExportRoute:
                             "utm_origin": [500000, 5000000],
                         }))
 
-        with mock.patch.object(ortho, "_run_ortho_job"):
-            resp = client.post(f"/export/reconstructions/{rec.id}/orthomosaic")
-            assert resp.status_code == 202
-            body = resp.json()
-            assert body["ortho_status"] == "pending"
-            assert body.get("ortho_error") is None
+        resp = client.post(f"/export/reconstructions/{rec.id}/orthomosaic")
+        assert resp.status_code == 202
+        body = resp.json()
+        assert body["ortho_status"] == "pending"
+        assert body.get("ortho_error") is None
 
     def test_422_rejects_non_complete(self, client, tmp_path):
         db = _db(client)
@@ -220,10 +223,10 @@ class TestOrthoJob:
                         }))
         rec_id = rec.id
 
-        with (mock.patch.object(ortho, "_write_geotiff") as mock_write,
-              mock.patch.object(ortho, "SessionLocal") as mock_session_factory):
-            mock_session_factory.return_value = db
-            ortho._run_ortho_job(rec_id)
+        with mock.patch.object(ortho, "_write_geotiff") as mock_write:
+            job = _start_and_run(client, db, rec_id)
+
+        assert job.status == "completed"
 
         rec2 = db.query(Reconstruction).get(rec_id)
         assert rec2.ortho_status == "complete"
@@ -249,11 +252,12 @@ class TestOrthoJob:
                         }))
         rec_id = rec.id
 
-        with (mock.patch.object(ortho, "_write_geotiff",
-                                side_effect=ImportError("no rasterio")),
-              mock.patch.object(ortho, "SessionLocal") as mock_session_factory):
-            mock_session_factory.return_value = db
-            ortho._run_ortho_job(rec_id)
+        with mock.patch.object(ortho, "_write_geotiff", side_effect=ImportError("no rasterio")):
+            job = _start_and_run(client, db, rec_id)
+
+        # A failing worker ends as failed in both places.
+        assert job.status == "failed"
+        assert "no rasterio" in job.error_msg
 
         rec2 = db.query(Reconstruction).get(rec_id)
         assert rec2.ortho_status == "failed"
@@ -262,9 +266,141 @@ class TestOrthoJob:
         assert rec2.ortho_path is None
 
 
+class TestOrthoQueue:
+    """#967: the export is a queued job and ``ortho_status`` follows its entry."""
+
+    def _rec(self, client, tmp_path):
+        db = _db(client)
+        session = SessionModel(name="S", folder_path=str(tmp_path))
+        db.add(session)
+        db.commit()
+        splat = tmp_path / "splat.ply"
+        _write_tiny_ply(splat, 30)
+        return db, _make_rec(db, session, splat_path=str(splat)).id
+
+    def _start(self, client, rec_id):
+        return client.post(f"/export/reconstructions/{rec_id}/orthomosaic")
+
+    def test_start_is_listed_as_a_job_and_a_duplicate_is_409(self, client, tmp_path):
+        _db_, rec_id = self._rec(client, tmp_path)
+
+        assert self._start(client, rec_id).status_code == 202
+        assert [(j["target_id"], j["status"]) for j in _ortho_jobs()] == [(rec_id, "pending")]
+        assert self._start(client, rec_id).status_code == 409
+        assert len(_ortho_jobs()) == 1
+        assert jq.ORTHOMOSAIC_EXPORT not in jq.GPU_JOB_TYPES
+
+    def test_cancelling_a_queued_export_allows_a_retry(self, client, tmp_path):
+        db, rec_id = self._rec(client, tmp_path)
+        self._start(client, rec_id)
+
+        assert jq.cancel_job(_ortho_jobs()[0]["id"]) is True
+
+        db.expire_all()
+        assert db.get(Reconstruction, rec_id).ortho_status == "failed"
+        assert self._start(client, rec_id).status_code == 202
+
+    def test_a_dead_job_does_not_block_a_retry(self, client, tmp_path):
+        db, rec_id = self._rec(client, tmp_path)
+        db.get(Reconstruction, rec_id).ortho_status = "running"
+        db.commit()
+
+        assert self._start(client, rec_id).status_code == 202
+
+    def test_a_queued_export_survives_a_restart(self, client, tmp_path):
+        db, rec_id = self._rec(client, tmp_path)
+        self._start(client, rec_id)
+
+        jq.claim_stale_jobs()
+        with mock.patch.object(ortho, "SessionLocal", TestSessionLocal):
+            assert ortho.reset_dangling_ortho_status() == 0
+
+        db.expire_all()
+        assert db.get(Reconstruction, rec_id).ortho_status == "pending"
+        assert _ortho_jobs()[0]["status"] == "pending"
+
+    def test_a_running_export_orphaned_by_a_restart_fails_in_both_places(
+        self, client, tmp_path
+    ):
+        db, rec_id = self._rec(client, tmp_path)
+        self._start(client, rec_id)
+        jq._claim_pending(db, _ortho_jobs()[0]["id"], datetime.now(UTC))
+
+        jq.claim_stale_jobs()
+
+        db.expire_all()
+        assert db.get(Reconstruction, rec_id).ortho_status == "failed"
+        assert _ortho_jobs()[0]["status"] == "failed"
+
+    def test_cancelling_a_running_export_blocks_retry_until_the_worker_stops(
+        self, client, tmp_path
+    ):
+        db, rec_id = self._rec(client, tmp_path)
+        self._start(client, rec_id)
+        during = []
+        load = ortho._load_points_utm
+
+        def cancel_midway(rec):
+            points = load(rec)
+            jq.cancel_job(_ortho_jobs()[0]["id"])
+            during.append(self._start(client, rec_id).status_code)
+            return points
+
+        jobs_id = _ortho_jobs()[0]["id"]
+        cancel = threading.Event()
+        with (
+            mock.patch.object(ortho, "_load_points_utm", cancel_midway),
+            mock.patch.object(ortho, "_write_geotiff") as write,
+        ):
+            jq._claim_pending(db, jobs_id, datetime.now(UTC))
+            jq._cancel_events[jobs_id] = cancel
+            with jq._RUNNING_LOCK:
+                jq._RUNNING_JOBS.add(jobs_id)
+            jq._execute_job(jobs_id, jq.ORTHOMOSAIC_EXPORT, rec_id, None, cancel)
+
+        assert during == [409]
+        write.assert_not_called()
+        db.expire_all()
+        assert db.get(Reconstruction, rec_id).ortho_status == "failed"
+        assert _ortho_jobs()[0]["status"] == "cancelled"
+        assert self._start(client, rec_id).status_code == 202
+
+    def test_an_export_finishing_as_it_is_cancelled_is_recorded_as_completed(
+        self, client, tmp_path
+    ):
+        db, rec_id = self._rec(client, tmp_path)
+
+        def cancel_while_writing(*_args):
+            jq.cancel_job(_ortho_jobs()[0]["id"])
+
+        with mock.patch.object(ortho, "_write_geotiff", cancel_while_writing):
+            job = _start_and_run(client, db, rec_id)
+
+        assert job.status == "completed"
+        assert db.get(Reconstruction, rec_id).ortho_status == "complete"
+
+
 # ---------------------------------------------------------------------------
 # helpers
 # ---------------------------------------------------------------------------
+
+@pytest.fixture(autouse=True)
+def _queue_uses_test_db(monkeypatch):
+    monkeypatch.setattr(jq, "_make_session", TestSessionLocal)
+
+
+def _ortho_jobs():
+    return jq.list_jobs(job_type=jq.ORTHOMOSAIC_EXPORT)
+
+
+def _start_and_run(client, db, rec_id):
+    """Start through the API, then run the claimed entry as the drain loop would."""
+    assert client.post(f"/export/reconstructions/{rec_id}/orthomosaic").status_code == 202
+    job_id = next(j["id"] for j in _ortho_jobs() if j["status"] == "pending")
+    assert jq._claim_pending(db, job_id, datetime.now(UTC))
+    jq._execute_job(job_id, jq.ORTHOMOSAIC_EXPORT, rec_id, None, threading.Event())
+    db.expire_all()
+    return db.get(JobQueueEntry, job_id)
 
 def _write_tiny_ply(path, n_points: int) -> None:
     import numpy as np
@@ -557,9 +693,6 @@ class TestDanglingOrthoStatusReaper:
         db.commit()
         rec_id = rec.id
 
-        # Wedged: every retry is rejected while the stale status stands.
-        assert client.post(f"/export/reconstructions/{rec_id}/orthomosaic").status_code == 422
-
         with mock.patch.object(ortho, "SessionLocal", return_value=db):
             assert ortho.reset_dangling_ortho_status() == 1
 
@@ -567,10 +700,10 @@ class TestDanglingOrthoStatusReaper:
         assert reaped.ortho_status == "failed"
         assert "restart" in (reaped.ortho_error or "").lower()
 
-        with mock.patch.object(ortho, "_run_ortho_job"):
-            resp = client.post(f"/export/reconstructions/{rec_id}/orthomosaic")
+        resp = client.post(f"/export/reconstructions/{rec_id}/orthomosaic")
         assert resp.status_code == 202
         assert resp.json()["ortho_status"] == "pending"
+        assert client.post(f"/export/reconstructions/{rec_id}/orthomosaic").status_code == 409
 
     def test_pending_is_reaped_and_terminal_rows_are_untouched(self, client, tmp_path):
         db = _db(client)

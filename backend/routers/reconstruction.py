@@ -43,6 +43,8 @@ from ..services.artifact_cleanup import reconstruction_artifact_paths, remove_ar
 from ..services.camera_calibration import build_calibration_drift_report
 from ..services.colmap_io import _pick_best_submodel, read_model
 from ..services.delete_guard import DeleteBlocked, commit_delete, refuse_if_compared
+from ..services.errors import AlreadyRunningError, NotFoundError
+from ..services.job_queue import LIVE_RECONSTRUCTION_STATUSES
 from ..services.preflight_quality import build_preflight_quality_report
 from ..services.quality_report import (
     build_quality_scorecard,
@@ -465,12 +467,8 @@ class CheckpointValidationIn(BaseModel):
 
 
 def _raise_start_error(exc: ValueError) -> None:
-    msg = str(exc)
-    if "not found" in msg.lower():
-        raise HTTPException(status_code=404, detail=msg) from exc
-    if "already running" in msg:
-        raise HTTPException(status_code=409, detail=msg) from exc
-    raise HTTPException(status_code=422, detail=msg) from exc
+    status = {NotFoundError: 404, AlreadyRunningError: 409}.get(type(exc), 422)
+    raise HTTPException(status_code=status, detail=str(exc)) from exc
 
 
 def _webodm_start_error(exc: WebODMError) -> HTTPException:
@@ -608,10 +606,7 @@ def start(body: StartIn, db: DBSession = Depends(get_db)):
                 parent_reconstruction_id=body.parent_reconstruction_id,
             )
         except ValueError as exc:
-            msg = str(exc)
-            if "already in progress" in msg:
-                raise HTTPException(status_code=409, detail=msg) from exc
-            raise HTTPException(status_code=422, detail=msg) from exc
+            _raise_start_error(exc)
         return rec
 
     # Single-session path (backward compatible)
@@ -636,10 +631,7 @@ def start(body: StartIn, db: DBSession = Depends(get_db)):
             parent_reconstruction_id=body.parent_reconstruction_id,
         )
     except ValueError as exc:
-        msg = str(exc)
-        if "already in progress" in msg:
-            raise HTTPException(status_code=409, detail=msg) from exc
-        raise HTTPException(status_code=422, detail=msg) from exc
+        _raise_start_error(exc)
     return rec
 
 
@@ -690,7 +682,7 @@ def start_dense_rerun(
         raise HTTPException(status_code=404, detail="Reconstruction not found")
     active_child = db.query(Reconstruction).filter(
         Reconstruction.parent_reconstruction_id == rec.id,
-        Reconstruction.status.in_(["pending", "running_colmap", "running_gsplat"]),
+        Reconstruction.status.in_(LIVE_RECONSTRUCTION_STATUSES),
     ).first()
     if active_child:
         raise HTTPException(
@@ -813,11 +805,6 @@ async def stream_status_events(reconstruction_id: int, db: DBSession = Depends(g
     )
 
 
-LIVE_RECONSTRUCTION_STATUSES = {
-    "pending", "running_colmap", "running_gsplat", "running_remote", "cancelling"
-}
-
-
 @router.post(
     "/{reconstruction_id}/cancel", response_model=ReconstructionOut,
     responses={200: {"model": ReconstructionContract}}
@@ -829,10 +816,17 @@ def request_cancel(reconstruction_id: int, db: DBSession = Depends(get_db)):
     if rec.status not in LIVE_RECONSTRUCTION_STATUSES:
         raise HTTPException(status_code=409, detail="Reconstruction is not running")
 
-    rec.status = "cancelling"
-    rec.step = "cancelling"
-    rec.error_msg = None
+    # Conditional: a run that finished since the read above must stay finished.
+    cancelling = db.query(Reconstruction).filter(
+        Reconstruction.id == rec.id,
+        Reconstruction.status.in_(LIVE_RECONSTRUCTION_STATUSES),
+    ).update(
+        {"status": "cancelling", "step": "cancelling", "error_msg": None},
+        synchronize_session=False,
+    )
     db.commit()
+    if not cancelling:
+        raise HTTPException(status_code=409, detail="Reconstruction is not running")
     cancel_reconstruction(reconstruction_id)
     db.refresh(rec)
     return rec

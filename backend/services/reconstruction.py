@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from shapely.geometry import Point, shape
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DBSession
 
 from backend.core.config import (
@@ -40,6 +41,7 @@ from backend.services.colmap_io import (
     images_by_workspace_name,
     workspace_image_name,
 )
+from backend.services.errors import AlreadyRunningError, NotFoundError
 from backend.services.job_queue import (
     FLYTHROUGH_RENDER,
     LIVE_RECONSTRUCTION_STATUSES,
@@ -1473,11 +1475,11 @@ def compute_semantic_labels(
 def start_semantic_labeling(reconstruction_id: int, db: DBSession) -> Reconstruction:
     rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
     if rec is None:
-        raise ValueError("Reconstruction not found")
+        raise NotFoundError("Reconstruction not found")
     if rec.status != "complete":
         raise ValueError("Reconstruction must be complete before semantic labeling")
     if not rec.splat_path:
-        raise ValueError("Splat file not found on disk")
+        raise NotFoundError("Splat file not found on disk")
     # A status left behind by a process that died has no live queue entry — clear
     # it rather than wedging the reconstruction as permanently "running".
     if rec.semantic_status in {"pending", "running"} and not _has_live_semantic_job(
@@ -1486,7 +1488,7 @@ def start_semantic_labeling(reconstruction_id: int, db: DBSession) -> Reconstruc
         rec.semantic_status = None
         db.commit()
     if rec.semantic_status in {"pending", "running"}:
-        raise ValueError(
+        raise AlreadyRunningError(
             f"Semantic labeling already running for reconstruction {reconstruction_id}"
         )
     rec.semantic_status = "pending"
@@ -1719,11 +1721,13 @@ def _export_mesh_assets(rec: Reconstruction) -> dict[str, Path | None]:
 def start_mesh_export(reconstruction_id: int, db: DBSession) -> Reconstruction:
     rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
     if rec is None:
-        raise ValueError("Reconstruction not found")
+        raise NotFoundError("Reconstruction not found")
     if rec.status != "complete":
         raise ValueError("Reconstruction must be complete before mesh export")
     if rec.mesh_status in {"pending", "running"}:
-        raise ValueError(f"Mesh export already running for reconstruction {reconstruction_id}")
+        raise AlreadyRunningError(
+            f"Mesh export already running for reconstruction {reconstruction_id}"
+        )
 
     rec.mesh_status = "pending"
     rec.mesh_error = None
@@ -1816,11 +1820,11 @@ def start_flythrough_render(
 ) -> Reconstruction:
     rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
     if rec is None:
-        raise ValueError("Reconstruction not found")
+        raise NotFoundError("Reconstruction not found")
     if rec.status != "complete":
         raise ValueError("Reconstruction must be complete before video render")
     if rec.flythrough_status in {"pending", "running"}:
-        raise ValueError(
+        raise AlreadyRunningError(
             f"Flythrough render already running for reconstruction {reconstruction_id}"
         )
 
@@ -2078,7 +2082,7 @@ def start_session_comparison(
     rec_a = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_a_id).first()
     rec_b = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_b_id).first()
     if rec_a is None or rec_b is None:
-        raise ValueError("Reconstruction not found")
+        raise NotFoundError("Reconstruction not found")
     if rec_a.session_id != session_a_id or rec_b.session_id != session_b_id:
         raise ValueError("Reconstruction does not belong to the requested session")
     if rec_a.status != "complete" or rec_b.status != "complete":
@@ -2135,6 +2139,8 @@ def _run_comparison_job(entry, db, cancel: threading.Event) -> None:
         cfg = get_config()
         output_path = Path(cfg.exports_dir) / "comparisons" / str(comparison_id) / "diff.json"
         _compute_voxel_diff(rec_a, rec_b, output_path, voxel_size_m=voxel_size_m)
+        if cancel.is_set():
+            return
         comparison.diff_path = str(output_path)
         comparison.status = "complete"
         comparison.completed_at = datetime.now(UTC)
@@ -2170,7 +2176,7 @@ def start_reconstruction(
         Reconstruction.status.in_(LIVE_RECONSTRUCTION_STATUSES),
     ).first()
     if running:
-        raise ValueError(
+        raise AlreadyRunningError(
             f"Reconstruction {running.id} already in progress for session {session_id}"
         )
 
@@ -2236,7 +2242,15 @@ def start_reconstruction(
         parent_reconstruction_id=parent_reconstruction_id,
     )
     db.add(rec)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        if "reconstructions.session_id" not in str(exc.orig):
+            raise
+        raise AlreadyRunningError(
+            f"Reconstruction already in progress for session {session_id}"
+        ) from exc
     db.refresh(rec)
 
     colmap_dir = Path(cfg.data_dir) / "colmap" / str(rec.id)

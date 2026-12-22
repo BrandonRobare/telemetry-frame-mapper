@@ -15,6 +15,7 @@ from ..db.models import JobQueueEntry, SessionComparison
 from ..response_schemas import ComparisonDiff
 from ..services.artifact_cleanup import remove_artifacts
 from ..services.delete_guard import commit_delete
+from ..services.errors import NotFoundError
 from ..services.job_queue import SESSION_COMPARISON
 from ..services.reconstruction import diff_to_geojson, start_session_comparison
 
@@ -73,11 +74,10 @@ def create_comparison(body: ComparisonIn, db: DBSession = Depends(get_db)):
             db,
             voxel_size_m=body.voxel_size_m,
         )
+    except NotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
-        msg = str(exc)
-        if "not found" in msg.lower():
-            raise HTTPException(status_code=404, detail=msg) from exc
-        raise HTTPException(status_code=422, detail=msg) from exc
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.get("", response_model=list[ComparisonOut])

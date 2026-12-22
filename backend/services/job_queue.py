@@ -31,6 +31,7 @@ MESH_EXPORT = "mesh_export"
 FLYTHROUGH_RENDER = "flythrough_render"
 SESSION_COMPARISON = "session_comparison"
 SEMANTIC_LABELING = "semantic_labeling"
+ORTHOMOSAIC_EXPORT = "orthomosaic_export"
 
 # Job types that contend for the GPU — the drain loop runs one of these at a time.
 GPU_JOB_TYPES = frozenset(
@@ -59,6 +60,8 @@ _max_concurrent_gpu: int = 1  # Only one GPU job at a time
 LIVE_RECONSTRUCTION_STATUSES = frozenset(
     {"pending", "running_colmap", "running_gsplat", "running_remote", "cancelling"}
 )
+
+LIVE_COMPARISON_STATUSES = frozenset({"pending", "running"})
 
 # Recorded when a handler returns while its entry still reads 'running'.
 HANDLER_RETURNED_WITHOUT_TERMINAL_STATE = (
@@ -146,31 +149,42 @@ def get_job(job_id: int) -> dict | None:
 
 
 def cancel_job(job_id: int) -> bool:
-    """Set a cancel event and mark a job cancelled in the DB.
+    """Mark a job cancelled in the DB and set its cancel event.
 
-    Returns True if the job was found and cancellable, False otherwise.
+    Returns True if the job was found and cancellable, False otherwise. A running
+    job's target row is settled by ``_execute_job`` once the handler has stopped.
     """
+    db = _make_session()
+    try:
+        now = datetime.now(UTC)
+        # Conditional updates: a job that finished or was claimed since the caller
+        # looked must not be overwritten from a stale read.
+        for was in ("pending", "running"):
+            if (
+                db.query(JobQueueEntry)
+                .filter(JobQueueEntry.id == job_id, JobQueueEntry.status == was)
+                .update({"status": "cancelled", "completed_at": now}, synchronize_session=False)
+            ):
+                break
+        else:
+            return False
+        if was == "pending":
+            entry = db.query(JobQueueEntry).filter(JobQueueEntry.id == job_id).one()
+            _terminalize_target(entry, "cancelled", None, now, db)
+        db.commit()
+    finally:
+        db.close()
+
     event = _cancel_events.get(job_id)
     if event:
         event.set()
+    return True
 
-    db = _make_session()
-    try:
-        entry = db.query(JobQueueEntry).filter(JobQueueEntry.id == job_id).first()
-        if entry is None:
-            return False
-        if entry.status not in ("pending", "running"):
-            return False
-        was_pending = entry.status == "pending"
-        entry.status = "cancelled"
-        now = datetime.now(UTC)
-        entry.completed_at = now
-        if was_pending:
-            _terminalize_reconstruction(entry, "cancelled", None, now, db)
-        db.commit()
-        return True
-    finally:
-        db.close()
+
+def executing_job_ids() -> set[int]:
+    """Entries whose handler is still running in this process, cancelled or not."""
+    with _RUNNING_LOCK:
+        return set(_RUNNING_JOBS)
 
 
 def _serialize(entry: JobQueueEntry) -> dict:
@@ -337,12 +351,35 @@ def claim_stale_jobs() -> int:
                 error = "Worker restart — job was orphaned by previous shutdown"
                 entry.error_msg = error
                 entry.completed_at = now
-                _terminalize_reconstruction(entry, "failed", error, now, db)
+                _terminalize_target(entry, "failed", error, now, db)
             acted += 1
+        db.flush()
+        _fail_unqueued_targets(now, db)
         db.commit()
         return acted
     finally:
         db.close()
+
+
+def _fail_unqueued_targets(now: datetime, db) -> None:
+    """Fail live target rows that no queued job will ever finish (startup only)."""
+    from backend.db.models import Reconstruction, SessionComparison
+
+    for job_type, model, live in (
+        (RECONSTRUCTION, Reconstruction, LIVE_RECONSTRUCTION_STATUSES),
+        (SESSION_COMPARISON, SessionComparison, LIVE_COMPARISON_STATUSES),
+    ):
+        queued = db.query(JobQueueEntry.target_id).filter(
+            JobQueueEntry.job_type == job_type,
+            JobQueueEntry.status.in_(("pending", "running")),
+        )
+        for (target_id,) in db.query(model.id).filter(
+            model.status.in_(live), model.id.not_in(queued)
+        ):
+            _terminalize_target(
+                JobQueueEntry(job_type=job_type, target_id=target_id),
+                "failed", "Server restart — no queued job is left to finish this", now, db,
+            )
 
 
 # Module-level session factory — tests can override to point at the test DB.
@@ -466,7 +503,7 @@ def _execute_job(
     db = _make_session()
     try:
         entry = db.query(JobQueueEntry).filter(JobQueueEntry.id == job_id).first()
-        if entry is None:
+        if entry is None or entry.status == "cancelled":
             return
         handler(entry, db, cancel)
     except JobNonRetryableError as exc:
@@ -512,12 +549,54 @@ def _execute_job(
             logger.exception("Error checking job %s for a terminal state", job_id)
     finally:
         _cancel_events.pop(job_id, None)
-        with _RUNNING_LOCK:
-            _RUNNING_JOBS.discard(job_id)
         try:
             db.close()
         except Exception:
             pass
+        try:
+            _settle_cancelled(job_id)
+        except Exception:
+            logger.exception("Error settling cancelled job %s", job_id)
+        # Last: until here a retry must still see this job as executing.
+        with _RUNNING_LOCK:
+            _RUNNING_JOBS.discard(job_id)
+
+
+def _settle_cancelled(job_id: int) -> None:
+    """Make a cancelled entry and its target agree once the handler has stopped.
+
+    Work that finished anyway wins: the entry becomes completed. Otherwise the
+    target is terminalized.
+    """
+    db = _make_session()
+    try:
+        entry = db.query(JobQueueEntry).filter(
+            JobQueueEntry.id == job_id, JobQueueEntry.status == "cancelled"
+        ).first()
+        if entry is None:
+            return
+        if _target_completed(entry, db):
+            entry.status = "completed"
+        else:
+            _terminalize_target(entry, "cancelled", None, datetime.now(UTC), db)
+        db.commit()
+    finally:
+        db.close()
+
+
+def _target_completed(entry, db) -> bool:
+    from backend.db.models import Reconstruction, SessionComparison
+
+    column = {
+        RECONSTRUCTION: Reconstruction.status,
+        SESSION_COMPARISON: SessionComparison.status,
+        ORTHOMOSAIC_EXPORT: Reconstruction.ortho_status,
+    }.get(entry.job_type)
+    if column is None:
+        return False
+    return (
+        db.query(column).filter(column.class_.id == entry.target_id).scalar() == "complete"
+    )
 
 
 def _mark_failed(job_id: int, error: str, *, db=None) -> None:
@@ -534,7 +613,7 @@ def _mark_failed(job_id: int, error: str, *, db=None) -> None:
         entry.status = "failed"
         entry.error_msg = error
         entry.completed_at = now
-        _terminalize_reconstruction(entry, "failed", error, now, db)
+        _terminalize_target(entry, "failed", error, now, db)
         db.commit()
     finally:
         if own_db:
@@ -561,28 +640,39 @@ def _fail_if_still_running(job_id: int, error: str, db) -> None:
     if updated:
         logger.warning("JobQueue: job %s handler returned while still running", job_id)
         entry = db.query(JobQueueEntry).filter(JobQueueEntry.id == job_id).one()
-        _terminalize_reconstruction(entry, "failed", error, now, db)
+        _terminalize_target(entry, "failed", error, now, db)
     db.commit()
 
 
-def _terminalize_reconstruction(entry, status: str, error: str | None, now: datetime, db) -> None:
-    """Finish a live reconstruction when its queue entry reaches a terminal state."""
-    if entry.job_type != RECONSTRUCTION:
-        return
-    from backend.db.models import Reconstruction
+def _terminalize_target(entry, status: str, error: str | None, now: datetime, db) -> None:
+    """Finish a live target row when its queue entry reaches a terminal state."""
+    from backend.db.models import Reconstruction, SessionComparison
 
-    db.query(Reconstruction).filter(
-        Reconstruction.id == entry.target_id,
-        Reconstruction.status.in_(LIVE_RECONSTRUCTION_STATUSES),
-    ).update(
-        {
-            "status": status,
-            "step": status,
-            "error_msg": error,
-            "completed_at": now,
-        },
-        synchronize_session=False,
-    )
+    if entry.job_type == RECONSTRUCTION:
+        db.query(Reconstruction).filter(
+            Reconstruction.id == entry.target_id,
+            Reconstruction.status.in_(LIVE_RECONSTRUCTION_STATUSES),
+        ).update(
+            {"status": status, "step": status, "error_msg": error, "completed_at": now},
+            synchronize_session=False,
+        )
+    elif entry.job_type == SESSION_COMPARISON:
+        # Comparisons have no 'cancelled' status.
+        db.query(SessionComparison).filter(
+            SessionComparison.id == entry.target_id,
+            SessionComparison.status.in_(LIVE_COMPARISON_STATUSES),
+        ).update(
+            {"status": "failed", "error_msg": error or "Cancelled by user", "completed_at": now},
+            synchronize_session=False,
+        )
+    elif entry.job_type == ORTHOMOSAIC_EXPORT:
+        db.query(Reconstruction).filter(
+            Reconstruction.id == entry.target_id,
+            Reconstruction.ortho_status.in_(("pending", "running")),
+        ).update(
+            {"ortho_status": "failed", "ortho_error": error or "Cancelled by user"},
+            synchronize_session=False,
+        )
 
 
 def mark_complete(job_id: int) -> None:
