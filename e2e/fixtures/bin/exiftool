@@ -1,0 +1,5 @@
+#!/bin/sh
+case "$1" in
+  -ver|--version) echo "13.0" ;;
+  *) echo "Unexpected metadata operation in JPEG smoke test" >&2; exit 1 ;;
+esac

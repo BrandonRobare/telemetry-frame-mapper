@@ -249,6 +249,22 @@ def test_windows_ci_runs_documented_path_and_subprocess_sensitive_pytest_suites(
     assert "path, subprocess, and redirected-stream behavior" in body
 
 
+def test_packaged_browser_checks_use_the_smoked_image_and_keep_failure_traces() -> None:
+    ci = CI_WORKFLOW.read_text(encoding="utf-8")
+    assert re.search(r"^  schedule:\n    - cron:", ci, re.MULTILINE)
+    assert "  push:\n    branches: [main]" in ci
+    assert re.search(r"^  pull_request:\n    types: .*labeled", ci, re.MULTILINE)
+    job = ci.split("\n  docker-build:", 1)[1].split("\n  distribution:", 1)[0]
+    assert "github.event_name != 'pull_request'" in job
+    assert "contains(github.event.pull_request.labels.*.name, 'run-e2e')" in job
+    assert job.index("docker build") < job.index("Smoke container health") < job.index("npm ci")
+    assert "npm audit --audit-level=moderate" in job
+    assert "playwright install --with-deps chromium" in job
+    assert "npm test" in job
+    assert "failure()" in job and "path: e2e/test-results/" in job
+    assert "continue-on-error" not in job
+
+
 def test_reusable_ci_builds_and_smokes_the_wheel_distribution() -> None:
     ci = CI_WORKFLOW.read_text(encoding="utf-8")
 
@@ -467,6 +483,7 @@ if __name__ == "__main__":
     test_msplat_group_is_platform_pinned_locked_and_gated()
     test_contributing_python_gates_use_uv_on_stock_macos()
     test_windows_ci_runs_documented_path_and_subprocess_sensitive_pytest_suites()
+    test_packaged_browser_checks_use_the_smoked_image_and_keep_failure_traces()
     test_reusable_ci_builds_and_smokes_the_wheel_distribution()
     test_tag_release_invokes_reusable_full_verification_before_publication()
     test_release_download_pattern_matches_ci_native_bundle_artifact_names()

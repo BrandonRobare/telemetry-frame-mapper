@@ -10,6 +10,7 @@ __pycache__
 *.egg-info
 
 **/node_modules
+e2e/
 frontend/dist
 frontend/dist-tesla
 frontend/.vite

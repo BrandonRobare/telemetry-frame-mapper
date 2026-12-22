@@ -1,0 +1,13 @@
+{
+  "name": "@tfm/e2e",
+  "private": true,
+  "scripts": {
+    "test": "tsc --noEmit && playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "22.20.8",
+    "fflate": "0.8.4",
+    "typescript": "5.9.3"
+  }
+}
