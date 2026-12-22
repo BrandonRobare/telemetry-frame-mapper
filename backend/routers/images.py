@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import datetime
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import RedirectResponse
@@ -11,8 +12,13 @@ from sqlalchemy.orm import Session as DBSession
 from ..core.config import get_config
 from ..db.database import get_db
 from ..db.models import Footprint, Image, Reconstruction, ReconstructionFrame
+from ..services.ingest_orchestrator import update_usable_count
 
 router = APIRouter(prefix="/images", tags=["images"])
+
+
+# Every flag ingest assigns (quality.flag_image, UNSCORED_FLAG); the UI offers no others.
+ImageFlag = Literal["good", "blurry", "dark", "bright", "no_gps", "unscored"]
 
 
 class ImageOut(BaseModel):
@@ -48,13 +54,13 @@ class ImageOut(BaseModel):
 
 
 class ImagePatch(BaseModel):
-    flag: str | None = None
+    flag: ImageFlag | None = None
     usable: bool | None = None
 
 
 class ImageBulkPatch(BaseModel):
     image_ids: list[int]
-    flag: str | None = None
+    flag: ImageFlag | None = None
     usable: bool | None = None
 
 
@@ -119,6 +125,10 @@ def bulk_patch_images(body: ImageBulkPatch, db: DBSession = Depends(get_db)) -> 
         .filter(Image.id.in_(body.image_ids))
         .update(values, synchronize_session=False)
     )
+    if body.usable is not None:
+        update_usable_count(
+            db, db.query(Image.session_id).filter(Image.id.in_(body.image_ids)).distinct()
+        )
     db.commit()
     return {"updated": updated}
 
@@ -132,6 +142,8 @@ def patch_image(image_id: int, body: ImagePatch, db: DBSession = Depends(get_db)
         img.flag = body.flag
     if body.usable is not None:
         img.usable = body.usable
+        db.flush()
+        update_usable_count(db, [img.session_id])
     db.commit()
     db.refresh(img)
     return img

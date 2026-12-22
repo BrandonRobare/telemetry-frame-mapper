@@ -2658,6 +2658,14 @@
           "flag": {
             "anyOf": [
               {
+                "enum": [
+                  "good",
+                  "blurry",
+                  "dark",
+                  "bright",
+                  "no_gps",
+                  "unscored"
+                ],
                 "type": "string"
               },
               {
@@ -3000,6 +3008,14 @@
           "flag": {
             "anyOf": [
               {
+                "enum": [
+                  "good",
+                  "blurry",
+                  "dark",
+                  "bright",
+                  "no_gps",
+                  "unscored"
+                ],
                 "type": "string"
               },
               {

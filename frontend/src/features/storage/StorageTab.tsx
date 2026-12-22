@@ -45,7 +45,7 @@ interface PolicyRuleInput {
 
 const TARGETS = [
   { value: 'raw_frames', label: 'Raw Frames (imports/)' },
-  { value: 'colmap_intermediates', label: 'COLMAP Intermediates (processed/*/colmap/)' },
+  { value: 'colmap_intermediates', label: 'COLMAP feature databases (finished runs only)' },
   { value: 'reconstruction_artifacts', label: 'Reconstruction Artifacts (splats, meshes, LAS)' },
 ]
 

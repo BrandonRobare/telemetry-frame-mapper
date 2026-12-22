@@ -2,6 +2,29 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- The **COLMAP** storage cleanup rule now deletes only the feature database of finished runs.
+  It used to look in a folder nothing writes to, so it never freed space ([#969](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/969)).
+- `PATCH /images` rejects flags other than `good`, `blurry`, `dark`, `bright`, `no_gps` and
+  `unscored` with HTTP 422 ([#969](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/969)).
+- Unexpected errors return a short message and an error ID to look up in `logs/backend.jsonl`,
+  not the raw exception text ([#1004](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1004), [#1105](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1105)).
+
+### Fixed
+
+- Archiving raw frames updates the session, so its photos can still be opened and
+  reconstructed. Photos in use by a running reconstruction are left alone ([#969](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/969)).
+- An import that fails or is cut short by a shutdown keeps its photo count and is marked as
+  failed in the session log ([#969](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/969)).
+- The usable photo count follows edits made in Review ([#969](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/969)).
+- Reconstruction says which original photos are missing, for example when a memory card has
+  been removed ([#969](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/969)).
+- An unreadable file no longer breaks the Storage page, and failures that used to be hidden
+  are logged with their cause ([#965](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/965), [#1105](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1105)).
+
 ## [3.2.0] — 2026-12-22
 
 Read the [upgrade steps](release-notes/v3.2.0.md#upgrading) before migrating from v3.0.0.

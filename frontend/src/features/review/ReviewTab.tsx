@@ -1,5 +1,5 @@
 import { useState, useEffect, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { apiUrl, get, patch, post } from '../../shared/api/client'
 import { useMapStore } from '../../shared/stores/mapStore'
 import TabHeader from '../../shared/components/TabHeader'
@@ -40,6 +40,12 @@ function useSetFrameSelection(sessionId: number | null) {
   })
 }
 
+// The session's usable count is shown outside this tab.
+function invalidateUsableCount(qc: QueryClient, sessionId: number | null) {
+  qc.invalidateQueries({ queryKey: ['sessions'] })
+  qc.invalidateQueries({ queryKey: ['session', sessionId] })
+}
+
 // Bulk flag/usable edit over many images in a single request (backend /images/bulk).
 function useBulkPatch(sessionId: number | null) {
   const qc = useQueryClient()
@@ -66,7 +72,10 @@ function useBulkPatch(sessionId: number | null) {
     onError: (_e, _v, ctx) => {
       if (ctx?.previous) qc.setQueryData(['images', sessionId], ctx.previous)
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: ['images', sessionId] }),
+    onSettled: (_d, _e, body) => {
+      qc.invalidateQueries({ queryKey: ['images', sessionId] })
+      if (body.usable != null) invalidateUsableCount(qc, sessionId)
+    },
   })
 }
 
@@ -254,7 +263,10 @@ function ImageCard({ img, sessionId, isSelected, onSelect }: CardProps) {
     onError: (_err, _vars, context) => {
       if (context?.previous) qc.setQueryData(['images', sessionId], context.previous)
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: ['images', sessionId] }),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['images', sessionId] })
+      invalidateUsableCount(qc, sessionId)
+    },
   })
 
   const createDefect = useMutation({
