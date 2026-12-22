@@ -47,11 +47,12 @@ function renderReviewTab() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
-  return render(
+  render(
     <QueryClientProvider client={queryClient}>
       <ReviewTab />
     </QueryClientProvider>,
   )
+  return queryClient
 }
 
 afterEach(() => {
@@ -146,5 +147,23 @@ describe('ReviewTab unscored frames', () => {
 
     await screen.findByRole('button', { name: 'Flag: Good, click to cycle' })
     expect(screen.queryByRole('button', { name: /Unscored/ })).toBeNull()
+  })
+})
+
+describe('ReviewTab usable count', () => {
+  it('refreshes the session after a photo is marked as skip', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/images?session_id=42') return jsonResponse([image])
+      if (url === '/reconstruction/frame-selection/42') return jsonResponse({ image_ids: [] })
+      if (url === '/images/1' && init?.method === 'PATCH') return jsonResponse({ ...image, usable: false })
+      throw new Error(`Unexpected request: ${url}`)
+    }))
+    useMapStore.setState({ selectedSessionId: 42 })
+    const queryClient = renderReviewTab()
+    queryClient.setQueryData(['session', 42], { usable_count: 1 })
+
+    await userEvent.click(await screen.findByTitle('Mark as skip'))
+
+    await waitFor(() => expect(queryClient.getQueryState(['session', 42])?.isInvalidated).toBe(true))
   })
 })

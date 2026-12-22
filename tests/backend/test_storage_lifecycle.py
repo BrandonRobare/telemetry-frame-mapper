@@ -6,9 +6,10 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from sqlalchemy.exc import SQLAlchemyError
 
 from backend.core.config import AppConfig
-from backend.db.models import Reconstruction
+from backend.db.models import Image, Reconstruction, ReconstructionFrame, SessionLogEntry
 from backend.db.models import Session as SessionModel
 from backend.services.storage_lifecycle import (
     PolicyRule,
@@ -66,7 +67,7 @@ class TestPathSafety:
 
 
 class TestApplyPolicyDryRun:
-    def test_dry_run_returns_candidates(self, tmp_path):
+    def test_dry_run_returns_candidates(self, tmp_path, db_session):
         """Dry run with a real temp dir should find candidates or return empty."""
         imports = tmp_path / "imports"
         imports.mkdir()
@@ -86,7 +87,9 @@ class TestApplyPolicyDryRun:
         )
 
         rules = [{"target": "raw_frames", "age_days": 0}]
-        result = apply_policy(rules, execute=False, cfg=cfg, db=_FakeDb())
+        result = apply_policy(
+            rules, execute=False, cfg=cfg, db=_old_session(db_session, session_dir)
+        )
         assert result["mode"] == "dry-run"
         assert isinstance(result["candidates"], list)
         assert len(result["candidates"]) == 1
@@ -106,7 +109,7 @@ class TestApplyPolicyDryRun:
 
 
 class TestExecuteSafety:
-    def test_execute_stays_inside_roots(self, tmp_path):
+    def test_execute_stays_inside_roots(self, tmp_path, db_session):
         imports = tmp_path / "imports"
         imports.mkdir()
         session_dir = imports / "test_session"
@@ -125,7 +128,9 @@ class TestExecuteSafety:
         )
 
         rules = [{"target": "raw_frames", "age_days": 0}]
-        result = apply_policy(rules, execute=False, cfg=cfg, db=_FakeDb())
+        result = apply_policy(
+            rules, execute=False, cfg=cfg, db=_old_session(db_session, session_dir)
+        )
         for c in result["candidates"]:
             assert any(Path(c["path"]).resolve().is_relative_to(r) for r in _configured_roots(cfg))
 
@@ -159,27 +164,20 @@ class TestEndpoint:
         assert resp.status_code == 422
 
 
-class _Query:
-    def filter(self, *args, **kwargs):
-        return self
-
-    def first(self):
-        return SessionModel(
+def _old_session(db_session, folder: Path, days: int = 1):
+    """Record *folder* as a session imported *days* ago and return the database."""
+    db_session.add(
+        SessionModel(
             name="old",
-            folder_path="/tmp/old_session",
-            imported_at=datetime.now(UTC) - timedelta(days=1),
+            folder_path=str(folder.resolve()),
+            imported_at=datetime.now(UTC) - timedelta(days=days),
         )
-
-    def all(self):
-        return [self.first()]
-
-
-class _FakeDb:
-    def query(self, _model):
-        return _Query()
+    )
+    db_session.commit()
+    return db_session
 
 
-def test_execute_archives_age_based_raw_frames(tmp_path):
+def test_execute_archives_age_based_raw_frames(tmp_path, db_session):
     imports = tmp_path / "imports"
     imports.mkdir()
     session_dir = imports / "old_session"
@@ -202,7 +200,7 @@ def test_execute_archives_age_based_raw_frames(tmp_path):
         [{"target": "raw_frames", "age_days": 0}],
         execute=True,
         cfg=cfg,
-        db=_FakeDb(),
+        db=_old_session(db_session, session_dir),
     )
 
     assert result["summary"]["archived_items"] == 1
@@ -214,7 +212,7 @@ def test_execute_archives_age_based_raw_frames(tmp_path):
     assert archived.is_relative_to((exports / "storage_archive").resolve())
 
 
-def test_execute_does_not_expose_storage_exception(tmp_path, monkeypatch):
+def test_execute_does_not_expose_storage_exception(tmp_path, db_session, monkeypatch):
     imports = tmp_path / "imports"
     imports.mkdir()
     session_dir = imports / "old_session"
@@ -236,7 +234,8 @@ def test_execute_does_not_expose_storage_exception(tmp_path, monkeypatch):
     monkeypatch.setattr("backend.services.storage_lifecycle.shutil.move", fail_move)
 
     result = apply_policy(
-        [{"target": "raw_frames", "age_days": 0}], execute=True, cfg=cfg, db=_FakeDb()
+        [{"target": "raw_frames", "age_days": 0}],
+        execute=True, cfg=cfg, db=_old_session(db_session, session_dir),
     )
 
     assert result["executed"]["failed"] == [
@@ -256,25 +255,7 @@ def test_apply_policy_without_db_dry_run_returns_empty_candidates(tmp_path):
     assert result["candidates"] == []
 
 
-def test_apply_policy_uses_session_import_date_for_dry_run(tmp_path):
-    class SessionQuery:
-        def filter(self, *args, **kwargs):
-            return self
-
-        def first(self):
-            return SessionModel(
-                name="old",
-                folder_path="/tmp/old_session",
-                imported_at=datetime.now(UTC) - timedelta(days=10),
-            )
-
-        def all(self):
-            return [self.first()]
-
-    class Db:
-        def query(self, _model):
-            return SessionQuery()
-
+def test_apply_policy_uses_session_import_date_for_dry_run(tmp_path, db_session):
     imports = tmp_path / "imports"
     imports.mkdir()
     session_dir = imports / "old_session"
@@ -291,7 +272,8 @@ def test_apply_policy_uses_session_import_date_for_dry_run(tmp_path):
     )
 
     result = apply_policy(
-        [{"target": "raw_frames", "age_days": 5}], execute=False, cfg=cfg, db=Db()
+        [{"target": "raw_frames", "age_days": 5}],
+        execute=False, cfg=cfg, db=_old_session(db_session, session_dir, 10),
     )
 
     assert len(result["candidates"]) == 1
@@ -689,3 +671,127 @@ class TestDiskPressureDeletes:
         assert result["summary"]["removed_items"] == 0
         for entry in result["executed"]["archived"]:
             assert Path(entry["archive_path"]).exists()
+
+
+class TestRawFramesKeepSessionsUsable:
+    """#969: moving a session's photos must not leave its rows pointing at the old place."""
+
+    @staticmethod
+    def _setup(tmp_path, db_session):
+        cfg = TestDiskPressureDeletes._cfg(tmp_path)
+        folder = TestDiskPressureDeletes._session_dir(tmp_path, db_session)
+        (folder / "sub").mkdir()
+        (folder / "sub" / "b.jpg").write_bytes(b"b")
+        lookalike = folder.parent / "frames_session_2" / "c.jpg"
+        session = db_session.query(SessionModel).filter_by(folder_path=str(folder)).one()
+        images = [
+            Image(session_id=session.id, filename=p.name, filepath=str(p))
+            for p in (folder / "frame.jpg", folder / "sub" / "b.jpg", lookalike)
+        ]
+        db_session.add_all(images)
+        db_session.commit()
+        return cfg, folder, session, images
+
+    @staticmethod
+    def _apply(cfg, db_session, **rule):
+        rule = rule or {"age_days": 1}
+        return apply_policy(
+            [{"target": "raw_frames", **rule}], execute=True, cfg=cfg, db=db_session
+        )
+
+    def test_archiving_updates_every_path_into_the_folder(self, tmp_path, db_session):
+        cfg, folder, session, images = self._setup(tmp_path, db_session)
+        subfolder = SessionModel(name="sub", folder_path=str(folder / "sub"))
+        db_session.add(subfolder)
+        db_session.flush()
+        rec = Reconstruction(session_id=session.id, status="complete")
+        db_session.add(rec)
+        db_session.commit()
+        link = tmp_path / "data" / "colmap" / str(rec.id) / "images" / "s1_frame.jpg"
+        link.parent.mkdir(parents=True)
+        link.symlink_to(folder / "frame.jpg")
+        untouched = images[2].filepath
+
+        result = self._apply(cfg, db_session)
+
+        archive = Path(result["executed"]["archived"][0]["archive_path"])
+        db_session.expire_all()
+        assert session.folder_path == str(archive)
+        assert subfolder.folder_path == str(archive / "sub")
+        assert [i.filepath for i in images] == [
+            str(archive / "frame.jpg"), str(archive / "sub" / "b.jpg"), untouched,
+        ]
+        assert Path(images[0].filepath).is_file() and Path(images[1].filepath).is_file()
+        assert link.is_symlink() and link.read_bytes() == b"x" * 100
+        [entry] = db_session.query(SessionLogEntry).filter_by(session_id=session.id).all()
+        assert entry.event_type == "raw_frames_archived"
+
+    def test_a_failed_save_moves_the_folder_back(self, tmp_path, db_session, monkeypatch):
+        cfg, folder, session, images = self._setup(tmp_path, db_session)
+
+        def fail():
+            raise SQLAlchemyError("database is locked")
+
+        monkeypatch.setattr(db_session, "commit", fail)
+        result = self._apply(cfg, db_session)
+
+        assert result["executed"]["failed"] == [
+            {"path": str(folder), "reason": "operation failed"}
+        ]
+        assert (folder / "frame.jpg").is_file()
+        db_session.expire_all()
+        assert session.folder_path == str(folder)
+        assert images[0].filepath == str(folder / "frame.jpg")
+
+    def test_disk_pressure_delete_is_recorded_on_the_session(self, tmp_path, db_session):
+        cfg, folder, session, _ = self._setup(tmp_path, db_session)
+
+        self._apply(cfg, db_session, disk_pct=0)
+
+        assert not folder.exists()
+        [entry] = db_session.query(SessionLogEntry).filter_by(session_id=session.id).all()
+        assert entry.event_type == "raw_frames_deleted"
+
+    def test_photos_in_use_by_a_running_reconstruction_are_left_alone(self, tmp_path, db_session):
+        cfg, folder, _, images = self._setup(tmp_path, db_session)
+        merged = SessionModel(name="merged into", folder_path=str(tmp_path / "elsewhere"))
+        db_session.add(merged)
+        db_session.flush()
+        rec = Reconstruction(session_id=merged.id, status="running_colmap")
+        db_session.add(rec)
+        db_session.flush()
+        db_session.add(ReconstructionFrame(reconstruction_id=rec.id, image_id=images[0].id))
+        db_session.commit()
+
+        assert self._apply(cfg, db_session)["candidates"] == []
+        assert folder.is_dir()
+
+
+@pytest.mark.parametrize("status", ["complete", "failed", "running_colmap"])
+def test_colmap_rule_removes_only_the_feature_database_of_finished_runs(
+    tmp_path, db_session, status
+):
+    cfg = TestDiskPressureDeletes._cfg(tmp_path)
+    workspace = tmp_path / "data" / "colmap" / "7"
+    (workspace / "sparse" / "0").mkdir(parents=True)
+    (workspace / "database.db").write_bytes(b"x" * 100)
+    # Mesh and orthomosaic exports still read these after the run.
+    keep = [workspace / "sparse" / "0" / "points3D.txt", workspace / "geo_transform.json"]
+    for path in keep:
+        path.write_text("needed")
+    session = SessionModel(name="s", folder_path=str(tmp_path / "s"))
+    db_session.add(session)
+    db_session.flush()
+    db_session.add(
+        Reconstruction(session_id=session.id, status=status, colmap_dir=str(workspace))
+    )
+    db_session.commit()
+
+    result = apply_policy(
+        [{"target": "colmap_intermediates", "disk_pct": 0}], execute=True, cfg=cfg, db=db_session
+    )
+
+    finished = status != "running_colmap"
+    assert [c["bytes"] for c in result["candidates"]] == ([100] if finished else [])
+    assert (workspace / "database.db").exists() is not finished
+    assert all(path.is_file() for path in keep)

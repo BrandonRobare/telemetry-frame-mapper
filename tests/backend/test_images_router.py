@@ -329,3 +329,32 @@ def test_get_thumb_foreign_absolute_path_serves_existing_basename(
 
     assert resp.status_code == 307
     assert resp.headers["location"] == "/processed/frame.jpg"
+
+
+def test_review_edits_keep_the_usable_count_current(client):
+    from backend.db.models import Session as SM
+    from backend.main import app
+
+    session, first = _insert_session_and_image(client)
+    second = _add_second_image(client, session.id)
+    other, other_image = _insert_session_and_image(client)
+
+    def usable(session_id):
+        app.state.test_db_session.expire_all()
+        return app.state.test_db_session.get(SM, session_id).usable_count
+
+    client.patch(f"/images/{first.id}", json={"usable": False})
+    assert usable(session.id) == 1  # the second image, which the stored count had missed
+    client.patch("/images/bulk", json={"image_ids": [second.id, other_image.id], "usable": False})
+    assert (usable(session.id), usable(other.id)) == (0, 0)
+    client.patch(f"/images/{first.id}", json={"usable": True})
+    assert usable(session.id) == 1
+
+
+@pytest.mark.parametrize("bulk", [False, True])
+def test_unknown_flag_is_rejected(client, bulk):
+    _, img = _insert_session_and_image(client)
+    path, extra = ("bulk", {"image_ids": [img.id]}) if bulk else (img.id, {})
+    assert client.patch(f"/images/{path}", json={"flag": "blury", **extra}).status_code == 422
+    for flag in ("good", "blurry", "dark", "bright", "no_gps", "unscored"):
+        assert client.patch(f"/images/{path}", json={"flag": flag, **extra}).status_code == 200

@@ -1,17 +1,23 @@
 from __future__ import annotations
 
 import json
+import logging
+import os
 import shutil
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session as DBSession
 
 from backend.core.config import AppConfig
 from backend.core.paths import confine_path
-from backend.db.models import Reconstruction
+from backend.db.models import Image, Reconstruction, ReconstructionFrame, SessionLogEntry
 from backend.db.models import Session as SessionModel
 from backend.services.artifact_cleanup import owned_upload_dir, upload_is_referenced
+from backend.services.job_queue import LIVE_RECONSTRUCTION_STATUSES
+
+logger = logging.getLogger(__name__)
 
 # Reconstruction columns holding a path to an artifact this policy may sweep.
 # Each candidate carries the column it came from so the execute pass can null it
@@ -150,6 +156,8 @@ def _discover_candidates(
                 # directory must be left alone, not aged by fallback (#643).
                 continue
             session = matches[0]
+            if _photos_in_use(db, session.id):
+                continue
             if session.imported_at:
                 age = _age_from_dt(session.imported_at)
             else:
@@ -174,25 +182,23 @@ def _discover_candidates(
                     "reason": reason,
                     "action": rule.action,
                     "directory": True,
+                    "session_id": session.id,
                 }
             )
 
     elif rule.target == "colmap_intermediates":
-        processed = Path(cfg.processed_dir).resolve()
-        if not processed.exists():
-            return candidates
-
-        for session_dir in sorted(processed.iterdir()):
-            if not session_dir.is_dir():
+        # Only COLMAP's feature database: large, and nothing reads it once the run has
+        # ended. The camera model beside it still feeds mesh and orthomosaic exports.
+        finished = db.query(Reconstruction).filter(
+            Reconstruction.colmap_dir.is_not(None),
+            Reconstruction.status.not_in(LIVE_RECONSTRUCTION_STATUSES),
+        )
+        for rec in finished:
+            database = Path(rec.colmap_dir) / "database.db"
+            if not database.is_file() or not _is_relative_to_any(database, roots):
                 continue
-            colmap_dir = session_dir / "colmap"
-            if not colmap_dir.is_dir():
-                continue
-            age = _age_from_file(colmap_dir)
+            age = _age_from_file(database)
             if cutoff is not None and rule.age_days is not None and age <= rule.age_days:
-                continue
-            size = _size_of(colmap_dir)
-            if size == 0:
                 continue
             reason = (
                 f"Age {age}d > {rule.age_days}d threshold"
@@ -201,13 +207,12 @@ def _discover_candidates(
             )
             candidates.append(
                 {
-                    "path": str(colmap_dir.resolve()),
-                    "bytes": size,
+                    "path": str(database.resolve()),
+                    "bytes": database.stat().st_size,
                     "reason": reason,
-                    # Not rule.action: COLMAP intermediates are regenerable cache,
-                    # never worth archiving, so this target always deletes.
+                    # Not rule.action: COLMAP can rebuild it, so it is never worth archiving.
                     "action": "delete",
-                    "directory": True,
+                    "directory": False,
                 }
             )
 
@@ -253,6 +258,69 @@ def _discover_candidates(
                 )
 
     return candidates
+
+
+def _photos_in_use(db: DBSession, session_id: int) -> bool:
+    """True while a queued or running reconstruction, merged ones included, reads them."""
+    return (
+        db.query(ReconstructionFrame.image_id)
+        .join(Image, Image.id == ReconstructionFrame.image_id)
+        .join(Reconstruction, Reconstruction.id == ReconstructionFrame.reconstruction_id)
+        .filter(
+            Image.session_id == session_id,
+            Reconstruction.status.in_(LIVE_RECONSTRUCTION_STATUSES),
+        )
+        .first()
+        is not None
+    )
+
+
+def _paths_inside(db: DBSession, folder: Path) -> list[tuple[object, str, Path]]:
+    """Every session folder and image path at or under *folder*, relative to it."""
+    found = []
+    for model, column in ((SessionModel, "folder_path"), (Image, "filepath")):
+        attribute = getattr(model, column)
+        for row in db.query(model).filter(attribute.contains(folder.name, autoescape=True)):
+            path = Path(getattr(row, column))
+            # Resolve the parent only, so a photo that is itself a link stays where it is.
+            path = path.parent.resolve() / path.name
+            if path.is_relative_to(folder):
+                found.append((row, column, path.relative_to(folder)))
+    return found
+
+
+def _relink_workspaces(cfg: AppConfig, old: Path, new: Path) -> None:
+    """Point COLMAP workspace links at photos that moved from *old* to *new*."""
+    for link in (Path(cfg.data_dir) / "colmap").glob("*/images/*"):
+        try:
+            if not link.is_symlink():
+                continue
+            target = Path(os.readlink(link))
+            if target.is_relative_to(old):
+                link.unlink()
+                link.symlink_to(new / target.relative_to(old))
+        except OSError:
+            logger.warning("Could not update workspace link %s", link, exc_info=True)
+
+
+def _archive_session_folder(db: DBSession, cfg: AppConfig, folder: Path, destination: Path) -> None:
+    """Move a session's photos and every stored path to them, or neither (#969)."""
+    rows = _paths_inside(db, folder)
+    shutil.move(str(folder), str(destination))
+    try:
+        for row, column, relative in rows:
+            setattr(row, column, str(destination / relative))
+        db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        shutil.move(str(destination), str(folder))
+        raise
+    _relink_workspaces(cfg, folder, destination)
+
+
+def _log_raw_frames(db: DBSession, session_id: int, event_type: str, message: str) -> None:
+    db.add(SessionLogEntry(session_id=session_id, event_type=event_type, message=message))
+    db.commit()
 
 
 def _clear_db_reference(db: DBSession, cand: dict) -> bool:
@@ -411,13 +479,13 @@ def apply_policy(
         archived: list[dict] = []
         failed: list[dict] = []
         roots = _configured_roots(cfg)
-        db_dirty = False
 
         for cand in all_candidates:
             p = Path(cand["path"])
             if not p.exists():
                 removed.append(cand["path"])
-                db_dirty |= _clear_db_reference(db, cand)
+                if _clear_db_reference(db, cand):
+                    db.commit()
                 continue
             try:
                 resolved = p.resolve()
@@ -427,11 +495,19 @@ def apply_policy(
             if not _is_relative_to_any(resolved, roots):
                 failed.append({"path": str(resolved), "reason": "outside storage roots"})
                 continue
+            session_id = cand.get("session_id")
             try:
                 if cand.get("action") == "archive":
                     destination = _archive_destination(p, cfg)
                     destination.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.move(str(p), str(destination))
+                    if session_id is not None:
+                        _archive_session_folder(db, cfg, resolved, destination)
+                        _log_raw_frames(
+                            db, session_id, "raw_frames_archived",
+                            f"Storage cleanup moved the original photos to {destination}",
+                        )
+                    else:
+                        shutil.move(str(p), str(destination))
                     entry = {
                         "path": str(resolved),
                         "archive_path": str(destination),
@@ -446,18 +522,24 @@ def apply_policy(
                     else:
                         p.unlink()
                     removed.append(str(resolved))
-            except (OSError, ValueError):
+                    if session_id is not None:
+                        _log_raw_frames(
+                            db, session_id, "raw_frames_deleted",
+                            "Storage cleanup deleted the original photos to free disk space",
+                        )
+            except (OSError, ValueError, SQLAlchemyError):
+                logger.warning("Storage cleanup failed for %s", resolved, exc_info=True)
                 failed.append({"path": str(resolved), "reason": "operation failed"})
                 continue
-            db_dirty |= _clear_db_reference(db, cand)
+            # Saved one by one, so a later failure cannot undo it.
+            if _clear_db_reference(db, cand):
+                db.commit()
 
         manifest = None
         if archived:
             # Written after the moves so a manifest failure can't be mistaken for
             # a failed move; the archive root is provably writable by this point.
             manifest = _write_archive_manifest(archived, cfg)
-        if db_dirty:
-            db.commit()
 
         result["executed"] = {
             "removed": removed,

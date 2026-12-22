@@ -3646,7 +3646,7 @@ export interface components {
         /** ImageBulkPatch */
         ImageBulkPatch: {
             /** Flag */
-            flag?: string | null;
+            flag?: ("good" | "blurry" | "dark" | "bright" | "no_gps" | "unscored") | null;
             /** Image Ids */
             image_ids: number[];
             /** Usable */
@@ -3712,7 +3712,7 @@ export interface components {
         /** ImagePatch */
         ImagePatch: {
             /** Flag */
-            flag?: string | null;
+            flag?: ("good" | "blurry" | "dark" | "bright" | "no_gps" | "unscored") | null;
             /** Usable */
             usable?: boolean | null;
         };

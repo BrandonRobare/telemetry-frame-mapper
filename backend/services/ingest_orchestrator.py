@@ -7,6 +7,7 @@ from collections import Counter
 from hashlib import sha256
 from pathlib import Path
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session as DBSession
 
 from ..core.paths import confine_path
@@ -34,6 +35,67 @@ def get_progress(session_id: int) -> dict:
                 session_id, {"processed": 0, "total": 0, "skipped": 0, "status": "unknown"}
             )
         )
+
+
+def update_usable_count(db: DBSession, session_ids) -> None:
+    """Set usable_count from the image rows. *session_ids* is a list or a subquery."""
+    usable = (
+        db.query(func.count(Image.id))
+        .filter(Image.session_id == SessionModel.id, Image.usable.is_(True))
+        .correlate(SessionModel)
+        .scalar_subquery()
+    )
+    db.query(SessionModel).filter(SessionModel.id.in_(session_ids)).update(
+        {"usable_count": usable}, synchronize_session=False
+    )
+
+
+def _record_failed_import(db: DBSession, session_id: int, reason: str) -> None:
+    """Store what an unfinished import did save, and say in the session log that it failed."""
+    imported = db.query(Image).filter(Image.session_id == session_id).count()
+    db.query(SessionModel).filter(SessionModel.id == session_id).update(
+        {"photo_count": imported}, synchronize_session=False
+    )
+    update_usable_count(db, [session_id])
+    message = f"{reason}. Photos imported: {imported}."
+    db.add(SessionLogEntry(
+        session_id=session_id,
+        event_type="import_error",
+        photo_count=imported,
+        message=message,
+    ))
+    db.commit()
+
+
+def fail_interrupted_imports(db_factory) -> int:
+    """Mark imports a previous shutdown cut short (startup only). Returns how many.
+
+    photo_count stays 0 until an import ends, and every ending writes a log entry,
+    so a session with neither never finished.
+    """
+    db: DBSession = db_factory()
+    try:
+        ended = db.query(SessionLogEntry.session_id).filter(
+            SessionLogEntry.session_id.is_not(None),
+            SessionLogEntry.event_type.in_(["import_complete", "import_error"]),
+        )
+        interrupted = [
+            row.id
+            for row in db.query(SessionModel.id).filter(
+                func.coalesce(SessionModel.photo_count, 0) == 0,
+                SessionModel.id.not_in(ended),
+            )
+        ]
+        reason = "The import did not finish. Import the folder again to get every photo"
+        for session_id in interrupted:
+            _record_failed_import(db, session_id, reason)
+            with _progress_lock:
+                _progress[session_id] = {
+                    "processed": 0, "total": 0, "skipped": 0, "status": "error", "error": reason,
+                }
+        return len(interrupted)
+    finally:
+        db.close()
 
 
 def build_footprint(img: Image, cfg) -> Footprint | None:
@@ -142,10 +204,14 @@ def _run(session_id: int, folder: Path, db_factory) -> None:
             "status": "running",
         }
     if not accepted_files:
-        with _progress_lock:
-            _progress[session_id].update(
-                status="error", error="No importable files found in the selected folder"
-            )
+        reason = "No importable files found in the selected folder"
+        db = db_factory()
+        try:
+            _record_failed_import(db, session_id, reason)
+        finally:
+            db.close()
+            with _progress_lock:
+                _progress[session_id].update(status="error", error=reason)
         return
 
     duplicate_basenames = {
@@ -156,7 +222,6 @@ def _run(session_id: int, folder: Path, db_factory) -> None:
 
     db: DBSession = db_factory()
     try:
-        usable = 0
         imported = 0
         skipped = 0
         cfg = load_config()
@@ -265,8 +330,6 @@ def _run(session_id: int, folder: Path, db_factory) -> None:
                 ))
 
             imported += 1
-            if img.usable:
-                usable += 1
 
             try:
                 footprint = build_footprint(img, cfg)
@@ -286,7 +349,11 @@ def _run(session_id: int, folder: Path, db_factory) -> None:
         session = db.query(SessionModel).filter(SessionModel.id == session_id).first()
         if session:
             session.photo_count = imported
-            session.usable_count = usable
+            # Counted from the rows: photos can be edited in Review while others import.
+            db.flush()
+            update_usable_count(db, [session_id])
+            db.refresh(session)
+            usable = session.usable_count
             db.add(SessionLogEntry(
                 session_id=session_id,
                 event_type="import_complete",
@@ -304,8 +371,9 @@ def _run(session_id: int, folder: Path, db_factory) -> None:
             _progress[session_id]["error"] = str(exc)
         try:
             db.rollback()
+            _record_failed_import(db, session_id, f"Import failed: {exc}")
         except Exception:
-            logger.exception("Rollback failed for session %s", session_id)
+            logger.exception("Could not record the failed import of session %s", session_id)
     finally:
         db.close()
 

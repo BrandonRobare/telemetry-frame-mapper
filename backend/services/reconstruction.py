@@ -207,6 +207,7 @@ def _write_colmap_workspace(colmap_dir: Path, images: list) -> None:
     )
 
     staged: set[str] = set()
+    missing: list[str] = []
     for img in images:
         src = Path(img.filepath)
         # Session-prefixed so two sessions' DJI_0001.JPG both reach COLMAP. The name is
@@ -225,10 +226,21 @@ def _write_colmap_workspace(colmap_dir: Path, images: list) -> None:
         dest = images_dir / name
         if dest.exists():  # staged by an earlier attempt at this reconstruction
             continue
+        if not src.is_file():
+            missing.append(src.name)
+            continue
+        dest.unlink(missing_ok=True)  # a link left by an earlier attempt, now broken
         try:
             os.symlink(src.resolve(), dest)
         except (OSError, NotImplementedError):
             shutil.copy2(src, dest)
+    if missing:
+        # A link to nothing would only fail later, inside COLMAP, without a reason (#969).
+        raise ValueError(
+            f"{len(missing)} of {len(images)} original photos could not be found "
+            f"(for example {missing[0]}). Reconnect the drive or card they were imported "
+            "from, or import them again."
+        )
 
 
 # ---------------------------------------------------------------------------

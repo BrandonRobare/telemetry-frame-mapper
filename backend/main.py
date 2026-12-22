@@ -109,8 +109,10 @@ async def lifespan(app: FastAPI):
     )
     configure_application_logging(get_logging_config())
     init_db()
+    from backend.db.database import SessionLocal
     from backend.services.artifact_backup_schedule import scheduled_backup_from_config
     from backend.services.auto_import import AutoImportWatcher
+    from backend.services.ingest_orchestrator import fail_interrupted_imports
     from backend.services.job_queue import shutdown_worker, start_worker
     from backend.services.orthomosaic_export import reset_dangling_ortho_status
 
@@ -131,6 +133,11 @@ async def lifespan(app: FastAPI):
         if reaped:
             logging.getLogger("backend").info(
                 "Recovered %d orphaned orthomosaic export(s) on startup", reaped
+            )
+        interrupted = fail_interrupted_imports(SessionLocal)
+        if interrupted:
+            logging.getLogger("backend").warning(
+                "%d import(s) did not finish before the last shutdown", interrupted
             )
 
     watcher = AutoImportWatcher()

@@ -315,6 +315,8 @@ def test_run_marks_empty_folder_as_an_error(tmp_path, setup_test_db):
     progress = get_progress(session.id)
     assert progress["status"] == "error"
     assert progress["error"] == "No importable files found in the selected folder"
+    [entry] = _log_entries(db, session.id, "import_error")
+    assert "No importable files" in entry.message
 
 
 # ---------------------------------------------------------------------------
@@ -871,3 +873,78 @@ def test_failed_import_is_logged_even_when_the_rollback_fails(tmp_path, caplog):
     assert ingest_orchestrator.get_progress(987)["status"] == "error"
     assert "bad config" in caplog.text and "connection lost" in caplog.text
     db.close.assert_called_once_with()
+
+
+def test_import_that_fails_partway_records_what_was_imported(tmp_path, setup_test_db):
+    from backend.services import ingest_orchestrator
+
+    db, session = _new_session("fails-partway", tmp_path)
+    for name in ("a.jpg", "b.jpg"):
+        _make_gps_jpg(tmp_path, name, lat=35.0, lon=-80.0)
+    real = ingest_orchestrator._unique_filename
+
+    def fail_on_second(path, *args):
+        if path.name == "b.jpg":
+            raise RuntimeError("disk went away")
+        return real(path, *args)
+
+    with patch.object(ingest_orchestrator, "_unique_filename", fail_on_second):
+        _import_folder(session.id, tmp_path)
+
+    db.expire_all()
+    assert session.photo_count == 1
+    [entry] = _log_entries(db, session.id, "import_error")
+    assert "disk went away" in entry.message and entry.photo_count == 1
+
+
+def test_startup_marks_only_interrupted_imports_as_failed(tmp_path, setup_test_db):
+    from backend.db.models import Image as ImageModel
+    from backend.db.models import SessionLogEntry
+    from backend.services.ingest_orchestrator import fail_interrupted_imports, get_progress
+    from tests.conftest import TestSessionLocal
+
+    db, interrupted = _new_session("interrupted", tmp_path)
+    _, finished = _new_session("finished with nothing usable", tmp_path)
+    for name, usable in (("a.jpg", True), ("b.jpg", False)):
+        db.add(ImageModel(
+            session_id=interrupted.id, filename=name, filepath=str(tmp_path / name), usable=usable,
+        ))
+    db.add(SessionLogEntry(session_id=finished.id, event_type="import_complete", photo_count=0))
+    db.commit()
+
+    assert fail_interrupted_imports(TestSessionLocal) == 1
+    assert fail_interrupted_imports(TestSessionLocal) == 0  # reported once
+
+    db.expire_all()
+    assert (interrupted.photo_count, interrupted.usable_count) == (2, 1)
+    [entry] = _log_entries(db, interrupted.id, "import_error")
+    assert "Photos imported: 2" in entry.message
+    assert get_progress(interrupted.id)["status"] == "error"
+    assert _log_entries(db, finished.id, "import_error") == []
+
+
+def test_usable_edit_during_an_import_is_counted(tmp_path, setup_test_db):
+    from backend.db.models import Image as ImageModel
+    from backend.services import ingest_orchestrator
+    from tests.conftest import TestSessionLocal
+
+    db, session = _new_session("edited-midway", tmp_path)
+    for name in ("a.jpg", "b.jpg"):
+        _make_gps_jpg(tmp_path, name, lat=35.0, lon=-80.0)
+    real = ingest_orchestrator._unique_filename
+
+    def edit_before_second(path, *args):
+        if path.name == "b.jpg":
+            with TestSessionLocal() as other:
+                other.query(ImageModel).filter_by(session_id=session.id).update({"usable": True})
+                other.commit()
+        return real(path, *args)
+
+    with (
+        patch.object(ingest_orchestrator, "_unique_filename", edit_before_second),
+        patch.object(ingest_orchestrator, "flag_image", return_value="blurry"),
+    ):
+        _import_folder(session.id, tmp_path)
+
+    db.expire_all()
+    assert (session.photo_count, session.usable_count) == (2, 1)

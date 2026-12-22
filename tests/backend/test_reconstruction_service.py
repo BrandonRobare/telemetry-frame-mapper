@@ -3253,3 +3253,17 @@ def test_glb_metadata_failure_is_logged_and_keeps_the_sidecar(tmp_path, monkeypa
 
     assert _embed_glb_extras(glb, {}) is False
     assert "bad chunk header" in caplog.text and "Traceback" in caplog.text
+
+
+def test_reconstruction_says_which_photos_are_missing(tmp_path):
+    from backend.services.reconstruction import _write_colmap_workspace
+
+    present = tmp_path / "a.jpg"
+    present.write_bytes(b"x")
+    images = [
+        MagicMock(filename=path.name, filepath=str(path), session_id=1, width=1, height=1)
+        for path in (present, tmp_path / "card" / "b.jpg", tmp_path / "card" / "c.jpg")
+    ]
+    with pytest.raises(ValueError, match="2 of 3 original photos .*b.jpg") as error:
+        _write_colmap_workspace(tmp_path / "colmap", images)
+    assert str(tmp_path) not in str(error.value)
