@@ -66,7 +66,8 @@ ingest, analysis, planning, reconstruction, and export.
   10 m, and the KML and GPX files carry those points as metres **above sea level,
   not above takeoff**. Check how your flight app reads them before flying. If any
   sampled point has no elevation, no plan is made. The model describes the ground:
-  it does not necessarily include trees, wires or buildings.
+  it does not necessarily include trees, wires or buildings. Estimated distance
+  and batteries count horizontal distance only, not climbing.
 - **Gap coverage.** A re-fly plan lists each gap's area and the share of it under
   the planned lanes. A lane counts as a strip as wide as one photo on the ground
   at the set altitude, ending where the lane ends. Transits between lanes are not

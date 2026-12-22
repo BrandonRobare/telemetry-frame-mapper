@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import json
 
-from backend.services.mission_planner import evaluate_rth_terrain_safety
+import pytest
+
+from backend.services.mission_planner import evaluate_rth_terrain_safety, generate_lawnmower
 from backend.services.terrain import ElevationResult, NoopTerrainService, TerrainService
 
 # Simple two-lane plan: home at (35.0, -80.5); farthest waypoint at (35.0, -80.3)
@@ -309,3 +311,31 @@ def test_battery_reserve_uses_final_waypoint_even_if_already_sampled_as_a_bend()
         battery_range_m=124,
     )
     assert any("battery reserve" in w.lower() for w in result.warnings)
+
+
+@pytest.mark.parametrize("terrain_follow", [False, True])
+def test_cruise_below_terrain_warning_only_without_terrain_following(terrain_follow):
+    """A terrain-following plan has no single cruise altitude, so check 2 does not apply.
+    Return-to-home still flies straight, so the RTH violation must stay (#1011)."""
+
+    class _Ridge(TerrainService):
+        def elevation(self, lat, lon):
+            return ElevationResult(elevation_m=250.0 if lon > 0.0005 else 100.0, source="dem")
+
+        def elevation_batch(self, points):
+            return [self.elevation(lat, lon) for lat, lon in points]
+
+    area = (
+        '{"type":"Polygon","coordinates":'
+        "[[[0,0],[0.002,0],[0.002,0.002],[0,0.002],[0,0]]]}"
+    )
+    plan = generate_lawnmower(
+        area, 200, 0.7, 0.8, terrain_follow=terrain_follow, terrain_service=_Ridge()
+    )
+
+    result = evaluate_rth_terrain_safety(
+        plan["lanes_geojson"], 200, rth_altitude_ft=100, terrain_service=_Ridge()
+    )
+
+    assert any("RTH altitude" in v for v in result.violations)
+    assert any("fly below that terrain" in w for w in result.warnings) is not terrain_follow

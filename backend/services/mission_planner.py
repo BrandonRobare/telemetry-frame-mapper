@@ -741,9 +741,13 @@ def evaluate_rth_terrain_safety(
             f"consider raising the RTH height"
         )
 
-    # Check 2: home-point elevation vs. highest terrain in the survey area.
+    # Check 2: home-point elevation vs. highest terrain in the survey area. It assumes one
+    # cruise altitude, which a terrain-following plan does not have.
+    follows_terrain = _has_msl_altitudes(
+        [c for geom in geo["geometries"] for c in geom["coordinates"]]
+    )
     relief_m = max_survey_terrain_m - home_elev_m
-    if relief_m > 0:
+    if relief_m > 0 and not follows_terrain:
         cruise_msl_m = home_elev_m + altitude_ft * 0.3048
         cruise_clearance_m = cruise_msl_m - max_survey_terrain_m
         if cruise_clearance_m < 0:
