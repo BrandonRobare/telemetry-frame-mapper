@@ -29,6 +29,7 @@ from backend.services.splat_backends.base import (
     ProgressCallback,
     ReconstructionCancelled,
     TrainerConfig,
+    TrainerUnavailableError,
     TrainingResult,
 )
 
@@ -414,7 +415,7 @@ class MetalMsplatBackend:
         try:
             runtime = _load_msplat()
         except (ImportError, OSError, RuntimeError) as exc:
-            raise RuntimeError(
+            raise TrainerUnavailableError(
                 "The optional msplat Metal backend is unavailable. The reconstruction will "
                 "complete with COLMAP sparse cloud only."
             ) from exc

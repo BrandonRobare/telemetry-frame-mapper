@@ -1,4 +1,4 @@
-import { useState, useMemo, type ComponentProps } from 'react'
+import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { get, post } from '../../shared/api/client'
 import {
@@ -13,6 +13,7 @@ import { Badge } from '../../shared/components/Badge'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import TabHeader from '../../shared/components/TabHeader'
 import EmptyState from '../../shared/components/EmptyState'
+import { reconstructionStatusBadge } from '../../shared/jobStatus'
 import { formatEta } from '../../shared/time'
 import type {
   Job,
@@ -221,33 +222,13 @@ function formatDuration(start: string, end: string | null): string {
   return `${Math.floor(sec / 60)}m ${sec % 60}s`
 }
 
-const STATUS_BADGE: Record<string, { bg: string; text: string; label: string }> = {
-  pending:        { bg: 'var(--tan-soft)',     text: 'var(--tan-text)',      label: 'Pending' },
-  running_colmap: { bg: 'var(--warning-soft)', text: 'var(--warning)',       label: 'COLMAP' },
-  running_gsplat: { bg: 'var(--accent-soft)',  text: 'var(--accent-strong)', label: 'Gaussian' },
-  cancelling:     { bg: 'var(--warning-soft)', text: 'var(--warning)',       label: 'Cancelling' },
-  cancelled:      { bg: 'var(--surface-2)',    text: 'var(--text-muted)',    label: 'Cancelled' },
-  complete:       { bg: 'var(--success-soft)', text: 'var(--success)',       label: 'Complete' },
-  failed:         { bg: 'var(--danger-soft)',  text: 'var(--danger)',        label: 'Failed' },
-}
-
-function StatusBadge({ status }: { status: string }) {
-  const s = STATUS_BADGE[status] ?? { bg: 'var(--surface-2)', text: 'var(--text)', label: status }
+function StatusBadge({ status }: { status: Job['status'] }) {
+  const { label, color } = reconstructionStatusBadge(status)
   return (
-    <Badge color={jobStatusBadgeColor(status)} className="rounded" style={{ padding: '2px 8px', whiteSpace: 'nowrap' }}>
-      {s.label}
+    <Badge color={color} className="rounded" style={{ padding: '2px 8px', whiteSpace: 'nowrap' }}>
+      {label}
     </Badge>
   )
-}
-
-function jobStatusBadgeColor(status: string): ComponentProps<typeof Badge>['color'] {
-  if (status === 'complete') return 'sage'
-  if (status === 'failed') return 'red'
-  if (status === 'pending') return 'tan'
-  if (status === 'running_colmap') return 'amber'
-  if (status === 'running_gsplat') return 'terracotta'
-  if (status === 'cancelling') return 'amber'
-  return 'muted'
 }
 
 // ---- main component ----

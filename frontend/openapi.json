@@ -1855,6 +1855,27 @@
         "title": "EffectiveSplatSettings",
         "type": "object"
       },
+      "FinishedJobStatus": {
+        "description": "Finished queue entries. Their targets say 'complete' instead of 'completed'.",
+        "enum": [
+          "completed",
+          "failed",
+          "cancelled"
+        ],
+        "title": "FinishedJobStatus",
+        "type": "string"
+      },
+      "FinishedReconstructionStatus": {
+        "description": "A run nothing is working on; 'archived' means a storage policy moved its splat.",
+        "enum": [
+          "complete",
+          "failed",
+          "cancelled",
+          "archived"
+        ],
+        "title": "FinishedReconstructionStatus",
+        "type": "string"
+      },
       "FlightEntryIn": {
         "properties": {
           "battery_id": {
@@ -3285,18 +3306,15 @@
             "title": "Started At"
           },
           "status": {
-            "enum": [
-              "pending",
-              "running_colmap",
-              "running_gsplat",
-              "running_remote",
-              "cancelling",
-              "cancelled",
-              "complete",
-              "failed"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveReconstructionStatus"
+              },
+              {
+                "$ref": "#/components/schemas/FinishedReconstructionStatus"
+              }
             ],
-            "title": "Status",
-            "type": "string"
+            "title": "Status"
           },
           "step": {
             "title": "Step",
@@ -3325,6 +3343,27 @@
         ],
         "title": "Job",
         "type": "object"
+      },
+      "LiveJobStatus": {
+        "description": "Unfinished queue entries, comparisons, and mesh/flythrough/semantic/ortho outputs.",
+        "enum": [
+          "pending",
+          "running"
+        ],
+        "title": "LiveJobStatus",
+        "type": "string"
+      },
+      "LiveReconstructionStatus": {
+        "description": "A run still in flight: queued, training here or remotely, or stopping.",
+        "enum": [
+          "pending",
+          "running_colmap",
+          "running_gsplat",
+          "running_remote",
+          "cancelling"
+        ],
+        "title": "LiveReconstructionStatus",
+        "type": "string"
       },
       "LogEntryOut": {
         "properties": {
@@ -3949,9 +3988,10 @@
           "ortho_status": {
             "anyOf": [
               {
+                "$ref": "#/components/schemas/LiveJobStatus"
+              },
+              {
                 "enum": [
-                  "pending",
-                  "running",
                   "complete",
                   "failed"
                 ],
@@ -5242,6 +5282,116 @@
         "title": "QualityScorecardReprojectionError",
         "type": "object"
       },
+      "QueueEntry": {
+        "properties": {
+          "attempt": {
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "error_msg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Msg"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "job_type": {
+            "title": "Job Type",
+            "type": "string"
+          },
+          "max_attempts": {
+            "title": "Max Attempts",
+            "type": "integer"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "integer"
+          },
+          "remote_job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remote Job Id"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveJobStatus"
+              },
+              {
+                "$ref": "#/components/schemas/FinishedJobStatus"
+              }
+            ],
+            "title": "Status"
+          },
+          "target_id": {
+            "title": "Target Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "job_type",
+          "target_id",
+          "status",
+          "priority",
+          "error_msg",
+          "attempt",
+          "max_attempts",
+          "created_at",
+          "started_at",
+          "completed_at",
+          "remote_job_id"
+        ],
+        "title": "QueueEntry",
+        "type": "object"
+      },
       "QuickReportOut": {
         "properties": {
           "blur_pct": {
@@ -5626,18 +5776,15 @@
             "title": "Ssim"
           },
           "status": {
-            "enum": [
-              "pending",
-              "running_colmap",
-              "running_gsplat",
-              "running_remote",
-              "cancelling",
-              "cancelled",
-              "complete",
-              "failed"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveReconstructionStatus"
+              },
+              {
+                "$ref": "#/components/schemas/FinishedReconstructionStatus"
+              }
             ],
-            "title": "Status",
-            "type": "string"
+            "title": "Status"
           },
           "step": {
             "title": "Step",
@@ -11715,7 +11862,13 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QueueEntry"
+                  },
+                  "title": "Response 200 List Queue Entries Jobs Queue Get",
+                  "type": "array"
+                }
               }
             },
             "description": "Successful Response"
@@ -11756,7 +11909,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/QueueEntry"
+                }
               }
             },
             "description": "Successful Response"

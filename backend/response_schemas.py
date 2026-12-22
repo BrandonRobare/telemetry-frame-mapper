@@ -9,6 +9,13 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from backend.services.job_queue import (
+    FinishedJobStatus,
+    FinishedReconstructionStatus,
+    LiveJobStatus,
+    LiveReconstructionStatus,
+)
+
 
 class TrainingMetricPoint(BaseModel):
     iter: int
@@ -69,24 +76,12 @@ class SemanticSummary(BaseModel):
     meta: dict[str, Any]
 
 
-ReconstructionStatus = Literal[
-    "pending",
-    "running_colmap",
-    "running_gsplat",
-    "running_remote",
-    "cancelling",
-    "cancelled",
-    "complete",
-    "failed",
-]
-
-
 class Job(BaseModel):
     id: int
     type: Literal["reconstruction"]
     session_id: int
     source_session_ids: list[int] | None
-    status: ReconstructionStatus
+    status: LiveReconstructionStatus | FinishedReconstructionStatus
     preset: str
     progress_pct: float
     step: str
@@ -95,6 +90,21 @@ class Job(BaseModel):
     completed_at: str | None
     error_msg: str | None
     effective_splat_settings: EffectiveSplatSettings | None
+
+
+class QueueEntry(BaseModel):
+    id: int
+    job_type: str
+    target_id: int
+    status: LiveJobStatus | FinishedJobStatus
+    priority: int
+    error_msg: str | None
+    attempt: int
+    max_attempts: int
+    created_at: str | None
+    started_at: str | None
+    completed_at: str | None
+    remote_job_id: str | None
 
 
 class StorageSessionBreakdown(BaseModel):
@@ -194,7 +204,7 @@ class WorkflowStatus(BaseModel):
 
 class OrthoStatus(BaseModel):
     id: int
-    ortho_status: Literal["pending", "running", "complete", "failed"] | None
+    ortho_status: LiveJobStatus | Literal["complete", "failed"] | None
     ortho_error: str | None
     ortho_path: str | None
 

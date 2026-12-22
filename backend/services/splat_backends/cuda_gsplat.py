@@ -14,9 +14,9 @@ their absence degrades per the contracts below.
 
 Contracts honored for the reconstruction pipeline:
 
-- :func:`train_splats` without torch/gsplat raises ``RuntimeError`` whose
-  message contains ``"COLMAP sparse cloud only"`` (the pipeline's
-  graceful-degradation branch keys on that family).
+- :func:`train_splats` without torch/gsplat raises
+  :class:`TrainerUnavailableError` (the pipeline then completes with the COLMAP
+  sparse cloud only).
 - CUDA OOM is re-wrapped as ``RuntimeError`` containing the literal
   ``"CUDA out of memory"`` (mapped to a user-facing preset hint).
 - ``cancel`` (a ``threading.Event``) is polled every iteration; when set after
@@ -55,6 +55,7 @@ from backend.services.splat_backends.base import (
     ProgressCallback,
     ReconstructionCancelled,
     TrainerConfig,
+    TrainerUnavailableError,
     TrainingResult,
 )
 
@@ -124,7 +125,7 @@ def _import_training_deps():
         import gsplat  # noqa: F401
         import torch  # noqa: F401
     except ImportError as exc:
-        raise RuntimeError(
+        raise TrainerUnavailableError(
             "Gaussian-splat training dependencies (torch + gsplat) are not installed — "
             "see docs/SETUP.md for the GPU install. "
             "The reconstruction will complete with COLMAP sparse cloud only."

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { isLiveJobStatus } from '../../shared/jobStatus'
 import { apiUrl, get, post, del } from '../../shared/api/client'
 import { isLiveReconstructionStatus } from '../../shared/api/reconstructionStatusEvents'
 import { useMapStore } from '../../shared/stores/mapStore'
@@ -160,7 +161,7 @@ function useSemanticStatus(reconstructionId: number | null) {
     enabled: reconstructionId !== null,
     refetchInterval: (query) => {
       const status = query.state.data?.semantic_status
-      return status === 'pending' || status === 'running' ? 2000 : false
+      return isLiveJobStatus(status) ? 2000 : false
     },
   })
 }
@@ -205,7 +206,7 @@ function useFlythroughStatus(reconstructionId: number | null) {
     enabled: reconstructionId !== null,
     refetchInterval: (query) => {
       const status = query.state.data?.flythrough_status
-      return status === 'pending' || status === 'running' ? 2000 : false
+      return isLiveJobStatus(status) ? 2000 : false
     },
   })
 }
@@ -629,7 +630,7 @@ function FlythroughControls({
   onPresent,
 }: FlythroughControlsProps) {
   const canRun = keyframeCount >= 2 && !recording
-  const serverRunning = status?.flythrough_status === 'pending' || status?.flythrough_status === 'running'
+  const serverRunning = isLiveJobStatus(status?.flythrough_status)
   // This panel floats over the always-dark 3D canvas, so it uses an explicit
   // dark-warm surface with light text rather than the light theme tokens.
   const btnStyle = {
@@ -2089,7 +2090,7 @@ export default function SplatViewerTab() {
                   semanticMutation.mutate()
                 }
               }}
-              disabled={!semanticAvailable || semanticMutation.isPending || semanticStatus?.semantic_status === 'pending' || semanticStatus?.semantic_status === 'running'}
+              disabled={!semanticAvailable || semanticMutation.isPending || isLiveJobStatus(semanticStatus?.semantic_status)}
               title={semanticAvailable ? 'Compute or show semantic labels' : `Semantic labeling unavailable: ${(semanticWorkflow?.missing ?? []).join(', ')}`}
               style={{
                 width: '100%', padding: '4px 8px', borderRadius: 'var(--radius-sm)',
@@ -2100,7 +2101,7 @@ export default function SplatViewerTab() {
                 textAlign: 'left', opacity: semanticAvailable ? 1 : 0.55,
               }}
             >
-              {semanticStatus?.semantic_status === 'pending' || semanticStatus?.semantic_status === 'running'
+              {isLiveJobStatus(semanticStatus?.semantic_status)
                 ? '⟳ Semantic labels…'
                 : semanticStatus?.semantic_status === 'complete'
                   ? showSemanticOverlay ? '◉ Semantic Labels' : '○ Semantic Labels'

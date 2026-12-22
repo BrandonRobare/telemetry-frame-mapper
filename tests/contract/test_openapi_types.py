@@ -42,6 +42,8 @@ def test_public_dict_responses_have_documentation_without_runtime_filtering():
 
     paths = {
         "/jobs/",
+        "/jobs/queue",
+        "/jobs/queue/{job_id}",
         "/storage/files",
         "/storage/summary",
         "/storage/apply-policy",
@@ -89,6 +91,7 @@ def test_documented_models_preserve_real_json_responses_and_sparse_reports(
         Job,
         OrthoStatus,
         QualityScorecard,
+        QueueEntry,
         StorageFileList,
         StorageStats,
         SurveyReport,
@@ -97,6 +100,7 @@ def test_documented_models_preserve_real_json_responses_and_sparse_reports(
     )
     from backend.routers import settings
     from backend.routers.reconstruction import PreflightReportContract, ReconstructionContract
+    from backend.services.job_queue import ORTHOMOSAIC_EXPORT, enqueue
     from backend.services.survey_report import _coverage_section, _quality_section
 
     monkeypatch.setattr(settings, "CONFIG_PATH", str(tmp_path / "settings.yaml"))
@@ -116,9 +120,14 @@ def test_documented_models_preserve_real_json_responses_and_sparse_reports(
         training_metrics='[{"iter":1,"psnr":28,"ssim":0.8},{"iter":2,"psnr":29,"ssim":0.9}]',
     )
     db.add(rec)
+    # A storage policy archived this one: a real status the contract once left out.
+    db.add(Reconstruction(session_id=session.id, status="archived", step="done"))
     db.commit()
+    job_id = enqueue(ORTHOMOSAIC_EXPORT, rec.id).id
     documented = {
         "/jobs/": list[Job],
+        "/jobs/queue": list[QueueEntry],
+        f"/jobs/queue/{job_id}": QueueEntry,
         f"/reconstruction/{rec.id}/status": ReconstructionContract,
         f"/reconstruction/preflight/{session.id}": PreflightReportContract,
         f"/reconstruction/{rec.id}/quality-scorecard": QualityScorecard,
