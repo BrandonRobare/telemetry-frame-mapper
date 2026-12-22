@@ -8,6 +8,9 @@ Read the [upgrade steps](release-notes/v3.2.0.md#upgrading) before migrating fro
 
 ### Upgrade actions
 
+- Check `DATABASE_URL` before startup. Only SQLite is supported. Servers configured
+  with a different backend now stop before loading a driver ([#1074](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1074)).
+
 - Supply checkpoint easting and northing in the reconstruction's UTM zone. Checkpoints,
   target-area splat crops and Cesium ion uploads require a geo-transform (HTTP 422 if absent).
   Comparisons require georeferencing on both sides. Local-only share bundles omit `tileset.json` ([#1000](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1000)).
@@ -48,6 +51,13 @@ Read the [upgrade steps](release-notes/v3.2.0.md#upgrading) before migrating fro
   an unwanted comparison explicitly with `DELETE /comparisons/{id}` ([#994](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/994)).
 
 ### Maintenance
+
+- Browser uploads now report when the completed session is unavailable. The frontend
+  uses checked-in OpenAPI types and verifies CSV and GeoJSON export contracts ([#1076](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1076)).
+- Added migration coverage for shipped SQLite schemas ([#1074](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1074)), deterministic
+  worker tests ([#1075](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1075)) and updated the pinned workflow actions ([#1079](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1079)).
+- Developers can convert a single instant from an existing local Dashsplat release
+  and inspect it in a separate loopback build ([#1081](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1081), [#1082](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1082)).
 
 - Added a read-only inspector for local Dashsplat scene metadata and synthetic fixtures
   ([#1073](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1073)). The [release roadmap](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1078) describes the remaining TeslaCam work.
