@@ -30,6 +30,10 @@ Read the [upgrade steps](release-notes/v3.2.0.md#upgrading) before migrating fro
 
 ### Changed and fixed
 
+- Imported photos keep fractions of a second. Frames extracted at 2 fps or more no longer
+  trigger a false duplicate-timestamp warning. Import existing sessions again to update them.
+- The documented ffmpeg command now uses `round=up`. Plain `fps=N` picks each frame about half
+  an interval late, which put positions about 2 m off at 2 fps and 9 m/s.
 - Starting a second reconstruction for a busy session returns HTTP 409, including dense
   reruns and requests that arrive together ([#1007](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1007), [#1092](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1092)).
 - Orthomosaic exports run through the job queue, so they appear in Jobs, can be cancelled
