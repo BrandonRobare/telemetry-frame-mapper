@@ -4,7 +4,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session as DBSession
 
 from ..db.database import get_db
@@ -15,10 +15,10 @@ router = APIRouter(prefix="/reconstruction", tags=["annotations"])
 
 class AnnotationIn(BaseModel):
     label: str
-    lat: float
-    lon: float
-    alt_m: float
-    color: str = "#ff6b35"
+    lat: float = Field(ge=-90, le=90, allow_inf_nan=False)
+    lon: float = Field(ge=-180, le=180, allow_inf_nan=False)
+    alt_m: float = Field(allow_inf_nan=False)
+    color: str = Field(default="#ff6b35", pattern=r"^#[0-9a-fA-F]{6}$")
 
 
 class AnnotationOut(BaseModel):

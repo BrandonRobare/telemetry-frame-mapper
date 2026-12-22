@@ -724,3 +724,32 @@ def test_geotag_step_defaults_start_number_to_ffmpeg_first_frame(
     rows = _run_geotag_job(monkeypatch, _geotag_job(tmp_path, range(21, 24)))
 
     assert [row["seconds"] for row in rows] == ["20.000", "21.000", "22.000"]
+
+
+def _geotag_spec_file(tmp_path: Path, extra: str) -> Path:
+    path = tmp_path / "job.yml"
+    path.write_text(
+        "name: j\nsteps:\n  - kind: geotag\n    video: /v\n    frames: /f\n"
+        f"    takeoff_altitude: 1\n    {extra}\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+@pytest.mark.parametrize("value", ["1.5", "-1", "true", '"3"'])
+def test_geotag_start_number_is_rejected_not_coerced(tmp_path: Path, value: str) -> None:
+    with pytest.raises(ValueError, match=r"geotag\.start_number"):
+        parse_job_spec(_geotag_spec_file(tmp_path, f"start_number: {value}"))
+
+
+@pytest.mark.parametrize("value", [0, 7])
+def test_geotag_start_number_accepts_non_negative_integers(tmp_path: Path, value: int) -> None:
+    job = parse_job_spec(_geotag_spec_file(tmp_path, f"start_number: {value}"))
+    assert job.steps[0].geotag is not None
+    assert job.steps[0].geotag.start_number == value
+
+
+@pytest.mark.parametrize("value", ["0", "-4", ".nan", ".inf", "true"])
+def test_geotag_frame_rate_must_be_positive_and_finite(tmp_path: Path, value: str) -> None:
+    with pytest.raises(ValueError, match=r"geotag\.frame_rate"):
+        parse_job_spec(_geotag_spec_file(tmp_path, f"frame_rate: {value}"))
