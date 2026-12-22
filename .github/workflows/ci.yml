@@ -245,6 +245,10 @@ jobs:
           docker logs telemetry-frame-mapper-ci
           exit 1
 
+      - name: Run COLMAP inside the image
+        timeout-minutes: 5
+        run: docker run --rm --interactive telemetry-frame-mapper:ci python - < tools/docker_colmap_smoke.py
+
       - name: Set up Node for browser tests
         if: env.RUN_E2E == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7

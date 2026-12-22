@@ -12,9 +12,11 @@ safe even when COLMAP is not installed (everything reads as False/None).
 from __future__ import annotations
 
 import logging
+import os
 import re
 import shutil
 import subprocess
+import sys
 from functools import lru_cache
 
 logger = logging.getLogger(__name__)
@@ -176,6 +178,22 @@ def get_capabilities() -> dict[str, object]:
     if _CAPABILITIES is None:
         _CAPABILITIES = probe_colmap()
     return _CAPABILITIES
+
+
+def cpu_options(subcommand: str) -> list[str]:
+    """Options that make ``colmap <subcommand>`` use the CPU, or [] to keep its default.
+
+    COLMAP defaults to GPU SIFT. A build without CUDA falls back to OpenGL, which aborts
+    when there is no display, as in the Docker image. The option is read from the
+    binary's own help because newer versions renamed it.
+    """
+    if sys.platform != "linux" or os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"):
+        return []
+    banner = "\n".join(_run_colmap_help("-h") or ())
+    if not re.search(r"without (CUDA|GPU)", banner):
+        return []
+    option = re.search(r"--\w+\.use_gpu\b", "\n".join(_run_colmap_help(subcommand, "-h") or ()))
+    return [option.group(), "0"] if option else []
 
 
 def clear_capabilities_cache() -> None:

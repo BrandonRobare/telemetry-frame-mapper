@@ -607,6 +607,30 @@ def test_run_colmap_zero_registered_images_raises(tmp_path):
             _run_colmap(colmap_dir, lambda *_args: None, threading.Event())
 
 
+def test_run_colmap_passes_cpu_options_to_extraction_and_matching(tmp_path):
+    """The Docker image has no GPU, and COLMAP aborts there unless told to use the CPU."""
+    import threading
+    from unittest.mock import patch
+
+    from backend.services.reconstruction import _run_colmap
+
+    colmap_dir = tmp_path / "colmap"
+    colmap_dir.mkdir()
+    _write_fake_images_txt(colmap_dir, 1)
+
+    with patch("backend.services.colmap_capabilities.cpu_options",
+               side_effect=lambda subcommand: [f"--{subcommand}.use_gpu", "0"]), \
+         patch("backend.services.reconstruction.subprocess.Popen",
+               return_value=_fake_colmap_popen()) as run:
+        _run_colmap(colmap_dir, lambda *_args: None, threading.Event())
+
+    commands = [call.args[0] for call in run.call_args_list]
+    assert [c[1] for c in commands if c[-2:] == [f"--{c[1]}.use_gpu", "0"]] == [
+        commands[0][1], commands[1][1]
+    ]
+    assert commands[0][1] == "feature_extractor" and commands[1][1].endswith("_matcher")
+
+
 def test_run_colmap_supports_guided_matcher(tmp_path):
     """Guided matcher presets should enable COLMAP guided matching."""
     import threading

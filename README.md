@@ -181,7 +181,7 @@ them is not writable, the backend refuses to start and names the directory and t
 Open `http://localhost:8000`. `-p 127.0.0.1:8000:8000` is deliberate: when auth is disabled
 (and you have explicitly set `deployment.allow_unauthenticated_lan: true`), never publish the
 container with `-p 8000:8000`; keep it loopback-only. The image bundles `ffmpeg`, `exiftool`, and
-COLMAP. GPU training is out of scope for it — use the manual setup in [docs/SETUP.md](docs/SETUP.md).
+COLMAP, which runs on the CPU. GPU training is out of scope for it — use the manual setup in [docs/SETUP.md](docs/SETUP.md).
 
 ## Testing
 

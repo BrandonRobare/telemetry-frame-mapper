@@ -380,6 +380,7 @@ def test_docker_uses_locked_uv_runtime_environment_and_ci_smokes_health() -> Non
     assert "exports:/app/exports:ro" in ci
     assert "exports:/app/exports:rw" in ci
     assert "Runtime directory not writable" in ci
+    assert "telemetry-frame-mapper:ci python - < tools/docker_colmap_smoke.py" in ci
 
 
 def test_dockerfile_images_are_pinned_by_digest() -> None:

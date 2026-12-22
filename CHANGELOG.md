@@ -30,6 +30,8 @@ Read the [upgrade steps](release-notes/v3.2.0.md#upgrading) before migrating fro
 
 ### Changed and fixed
 
+- Reconstructions now run in the Docker image. COLMAP crashed at feature extraction because it
+  tried to use a GPU. Linux systems with no display and a COLMAP built without CUDA now use the CPU.
 - Imported photos keep fractions of a second. Frames extracted at 2 fps or more no longer
   trigger a false duplicate-timestamp warning. Import existing sessions again to update them.
 - The documented ffmpeg command now uses `round=up`. Plain `fps=N` picks each frame about half
