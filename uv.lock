@@ -371,7 +371,7 @@ reconstruction = [
 ]
 semantic = [
     { name = "safetensors" },
-    { name = "transformers", specifier = ">=4.48" },
+    { name = "transformers", specifier = ">=5.25.0" },
 ]
 splat-metal = [{ name = "msplat", marker = "python_full_version >= '3.12' and python_full_version < '3.14' and platform_machine == 'arm64' and sys_platform == 'darwin'", specifier = "==1.1.4" }]
 
