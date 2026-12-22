@@ -86,3 +86,23 @@ it('lists saved comparisons and deletes one only after confirmation', async () =
   expect(deletes().map(([url]) => url)).toEqual(['/comparisons/7'])
   expect(screen.getByRole('button', { name: 'Delete comparison 8' })).toBeTruthy()
 })
+
+it('polls a running comparison until it ends, then shows why it failed', async () => {
+  let polls = 0
+  mockApi((url, init) => {
+    if (url === '/sessions/') return jsonResponse([{ id: 1, name: 'Before' }, { id: 2, name: 'After' }])
+    if (url === '/jobs/') return jsonResponse(jobs)
+    if (url === '/comparisons' && init?.method === 'POST') return jsonResponse({ id: 7, status: 'pending' })
+    if (url === '/comparisons') return jsonResponse([])
+    if (url === '/comparisons/7') {
+      polls += 1
+      return jsonResponse(polls === 1 ? { id: 7, status: 'running' } : { id: 7, status: 'failed', error_msg: 'No shared area' })
+    }
+    throw new Error(`Unexpected request: ${url}`)
+  })
+  renderWithQuery(<CompareTab />)
+  await userEvent.selectOptions(await screen.findByLabelText('Updated'), '22')
+  await userEvent.click(screen.getByRole('button', { name: 'Compare' }))
+  expect(await screen.findByText('Comparison #7: running')).toBeTruthy()
+  expect(await screen.findByText('Comparison #7: failed · No shared area', {}, { timeout: 4000 })).toBeTruthy()
+})
