@@ -11,6 +11,7 @@ from backend.core.config import AppConfig
 from backend.core.paths import confine_path
 from backend.db.models import Reconstruction
 from backend.db.models import Session as SessionModel
+from backend.services.artifact_cleanup import owned_upload_dir, upload_is_referenced
 
 # Reconstruction columns holding a path to an artifact this policy may sweep.
 # Each candidate carries the column it came from so the execute pass can null it
@@ -282,6 +283,43 @@ def _write_archive_manifest(entries: list[dict], cfg: AppConfig) -> str:
         for entry in entries:
             fh.write(json.dumps({"archived_at": stamp, **entry}) + "\n")
     return str(manifest)
+
+
+# ---- Orphaned browser uploads ----------------------------------------------
+
+
+def _upload_still_in_flight(folder: Path) -> bool:
+    """True if the upload's manifest does not show a session yet, or cannot be read.
+
+    /complete moves the folder here before it commits the session row, and records
+    the session id in the manifest only afterwards.
+    """
+    try:
+        manifest = json.loads((folder / ".upload.json").read_text())
+        return manifest.get("session_id") is None
+    except FileNotFoundError:
+        return False  # the manifest moves with the folder, so none is coming
+    except (OSError, ValueError, AttributeError):
+        return True
+
+
+def list_orphaned_uploads(db: DBSession, cfg: AppConfig) -> list[Path]:
+    """Browser-upload folders no session or image references. Report only (#1008)."""
+    root = Path(cfg.imports_dir) / "browser_imports"
+    if not root.is_dir():
+        return []
+    orphans = []
+    for child in sorted(root.iterdir()):
+        owned = owned_upload_dir(child, cfg)
+        # Manifest first, database second: an upload finishing in between is then
+        # either still in flight here or already committed for the query.
+        if owned is None or _upload_still_in_flight(owned):
+            continue
+        # ponytail: two table scans per folder, behind the summary's 30s cache;
+        # collect the ids in one pass if libraries ever make that slow.
+        if not upload_is_referenced(owned.name, db):
+            orphans.append(owned)
+    return orphans
 
 
 # ---- Disk-pressure check ----------------------------------------------------

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -41,3 +43,52 @@ def test_backup_schedule_status_is_available_without_exposing_target_details(cli
     assert resp.status_code == 200
     assert resp.json()["enabled"] is False
     assert "local_destination" not in resp.text
+
+
+def test_summary_reports_only_unreferenced_browser_uploads(client, tmp_path):
+    from backend.db.models import Image
+    from backend.db.models import Session as SessionModel
+    from backend.services.storage_summary_cache import invalidate_storage_summary_cache
+
+    uploads = tmp_path / "imports" / "browser_imports"
+
+    def upload(name, manifest='{"session_id": 1}'):
+        folder = uploads / name
+        folder.mkdir(parents=True)
+        (folder / "a.jpg").write_bytes(b"x" * 100)
+        if manifest is not None:
+            (folder / ".upload.json").write_text(manifest)
+        return folder
+
+    by_session = upload("a" * 32)
+    orphan = upload("b" * 32)
+    upload("not-an-upload-id")
+    by_image = upload("c" * 32)
+    upload("d" * 32, '{"session_id": null}')  # /complete has not committed yet
+    upload("e" * 32, "{truncated")  # cannot tell, so leave it out
+    (tmp_path / "mine").mkdir()
+    (uploads / ("f" * 32)).symlink_to(tmp_path / "mine", target_is_directory=True)
+
+    db = app.state.test_db_session
+    session = SessionModel(name="s", folder_path=str(by_session))
+    db.add(session)
+    db.flush()
+    db.add(Image(session_id=session.id, filename="a.jpg", filepath=str(by_image / "a.jpg")))
+    db.commit()
+
+    cfg = type(
+        "Cfg",
+        (),
+        {
+            f"{name}_dir": str(tmp_path / name)
+            for name in ("exports", "imports", "processed", "data")
+        },
+    )()
+    invalidate_storage_summary_cache()
+    with patch("backend.routers.storage.get_config", return_value=cfg):
+        data = client.get("/storage/summary").json()
+    invalidate_storage_summary_cache()
+
+    expected = sum(f.stat().st_size for f in orphan.iterdir())
+    assert data["orphaned_uploads"] == {"count": 1, "bytes": expected}
+    assert orphan.is_dir()  # reported, never deleted
