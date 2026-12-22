@@ -67,3 +67,49 @@ def test_timeout_does_not_advertise_missing_features(binary):
     assert caps["available"] and caps["version"] is None
     assert not caps["is_v4"] and not any(caps["features"].values())
     assert binary.call_args.kwargs["timeout"] == 5
+
+
+_NO_CUDA_3_8 = "COLMAP 3.8 -- Structure-from-Motion\n   (Commit Unknown on Unknown without CUDA)"
+_NO_GPU_4 = "COLMAP 4.2.1 (Commit Unknown on Unknown without GPU support, std hash maps)"
+_CUDA_3_8 = "COLMAP 3.8 -- Structure-from-Motion\n   (Commit Unknown on Unknown with CUDA)"
+
+
+@pytest.mark.parametrize(
+    ("banner", "option", "platform", "display", "expected"),
+    [
+        # The Docker image: Debian's COLMAP with no display (OpenGL SIFT aborts).
+        (_NO_CUDA_3_8, "--SiftExtraction.use_gpu", "linux", {}, True),
+        (_NO_GPU_4, "--FeatureExtraction.use_gpu", "linux", {}, True),
+        (_CUDA_3_8, "--SiftExtraction.use_gpu", "linux", {}, False),
+        # OpenGL SIFT works with a display, so leave desktops alone.
+        (_NO_CUDA_3_8, "--SiftExtraction.use_gpu", "linux", {"DISPLAY": ":0"}, False),
+        (_NO_CUDA_3_8, "--SiftExtraction.use_gpu", "linux", {"WAYLAND_DISPLAY": "w"}, False),
+        (_NO_GPU_4, "--FeatureExtraction.use_gpu", "darwin", {}, False),
+        # An option this binary does not list would be rejected.
+        (_NO_CUDA_3_8, "--SiftExtraction.other", "linux", {}, False),
+    ],
+)
+def test_cpu_is_forced_only_without_a_usable_gpu(
+    binary, monkeypatch, banner, option, platform, display, expected
+):
+    monkeypatch.setattr(colmap.sys, "platform", platform)
+    for name in ("DISPLAY", "WAYLAND_DISPLAY"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in display.items():
+        monkeypatch.setenv(name, value)
+    binary.side_effect = lambda args, **kwargs: subprocess.CompletedProcess(
+        args, 0, banner if args[1:] == ["-h"] else f"  --help\n  {option} arg (=1)\n", ""
+    )
+
+    options = colmap.cpu_options("feature_extractor")
+
+    assert options == ([option, "0"] if expected else [])
+
+
+def test_cpu_is_not_forced_when_colmap_does_not_answer(binary, monkeypatch):
+    monkeypatch.setattr(colmap.sys, "platform", "linux")
+    monkeypatch.delenv("DISPLAY", raising=False)
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    binary.side_effect = subprocess.TimeoutExpired("colmap", 5)
+
+    assert colmap.cpu_options("feature_extractor") == []

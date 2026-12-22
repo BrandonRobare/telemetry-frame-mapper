@@ -265,6 +265,7 @@ def _run_colmap(
     ``mapper`` config key selects the mapper backend: ``incremental`` (default)
     or ``global`` (GLOMAP, gated on capability).
     """
+    from backend.services.colmap_capabilities import cpu_options
     from backend.services.colmap_capabilities import get_capabilities as _colmap_cap
 
     db_path = str(colmap_dir / "database.db")
@@ -309,6 +310,7 @@ def _run_colmap(
             "--SpatialMatching.max_num_neighbors", "50",
             "--SpatialMatching.max_distance", "100",
         ]
+    matcher_cmd += cpu_options(colmap_matcher)
 
     # Mapper selection: global vs incremental
     if mapper_key == "global" and features.get("global_mapper"):
@@ -357,7 +359,8 @@ def _run_colmap(
              "--image_path", image_path,
              f"--SiftExtraction.max_num_features={cfg['sift_max_features']}",
              "--ImageReader.camera_model", camera_model,
-             "--ImageReader.single_camera", single_camera],
+             "--ImageReader.single_camera", single_camera,
+             *cpu_options("feature_extractor")],
             "feature extraction",
             8.0,
         ),
