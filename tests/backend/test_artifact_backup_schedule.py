@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import subprocess
 import threading
 from datetime import datetime
 
 import pytest
 
 from backend.core.config import AppConfig, get_backup_schedule_config
+from backend.services.artifact_backup import BackupError
 from backend.services.artifact_backup_schedule import BackupScheduler, next_daily_run
 
 
@@ -117,3 +119,32 @@ def test_scheduler_records_success_and_failure_without_secrets():
     clock.value = datetime(2026, 7, 18, 2, 0)
     assert failing.run_due() is True
     assert failing.status()["result"] == {"status": "failed"}
+
+
+def test_failed_scheduled_backup_logs_its_cause_without_command_details(caplog):
+    clock = Clock(datetime(2026, 7, 17, 1, 0))
+
+    def backup(**kwargs):
+        try:
+            raise subprocess.CalledProcessError(1, ["rclone", "token=hidden"])
+        except subprocess.CalledProcessError as exc:
+            raise BackupError("rclone copy failed") from exc
+
+    scheduler = _scheduler(clock, backup)
+    clock.value = datetime(2026, 7, 17, 2, 0)
+    assert scheduler.run_due() is True
+    assert scheduler.status()["result"] == {"status": "failed"}
+    assert "rclone copy failed" in caplog.text
+    assert "CalledProcessError" in caplog.text
+    assert "hidden" not in caplog.text
+
+
+def test_failed_scheduled_backup_logs_only_the_type_of_an_unexpected_error(caplog):
+    clock = Clock(datetime(2026, 7, 17, 1, 0))
+    scheduler = _scheduler(
+        clock, lambda **kwargs: (_ for _ in ()).throw(RuntimeError("token=hidden"))
+    )
+    clock.value = datetime(2026, 7, 17, 2, 0)
+    assert scheduler.run_due() is True
+    assert "RuntimeError" in caplog.text
+    assert "hidden" not in caplog.text

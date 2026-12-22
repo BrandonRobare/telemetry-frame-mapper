@@ -36,7 +36,7 @@ def write_geopackage(
     try:
         import geopandas as gpd
     except ImportError as exc:
-        raise RuntimeError(
+        raise ImportError(
             "GeoPackage export requires geopandas; "
             "run uv sync --group backend from a source checkout"
         ) from exc

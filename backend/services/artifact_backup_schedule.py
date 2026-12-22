@@ -8,8 +8,17 @@ from datetime import datetime, time, timedelta
 from pathlib import Path
 
 from backend.core.config import AppConfig, get_backup_config, get_backup_schedule_config
+from backend.services.artifact_backup import BackupError
 
 _SECRET_KEY = re.compile(r"(?:password|secret|token|credential|api[_-]?key)", re.IGNORECASE)
+
+
+def _failure_reason(exc: Exception) -> str:
+    """Describe a failure without text that could carry a command line or credential."""
+    # BackupError and plain ValueError messages are written by the backup service.
+    authored = isinstance(exc, BackupError) or type(exc) is ValueError
+    reason = str(exc) if authored else type(exc).__name__
+    return f"{reason} ({type(exc.__cause__).__name__})" if exc.__cause__ else reason
 
 
 def next_daily_run(now: datetime, daily_at: str) -> datetime:
@@ -138,8 +147,10 @@ class BackupScheduler:
                     config_path=self._config_path,
                     backup_config=self._backup_config,
                 )
-            except Exception:
-                logging.getLogger("backend").warning("Scheduled artifact backup failed")
+            except Exception as exc:  # noqa: BLE001 - logged without its traceback
+                logging.getLogger("backend").warning(
+                    "Scheduled artifact backup failed: %s", _failure_reason(exc)
+                )
                 result = {"status": "failed"}
             else:
                 result = {

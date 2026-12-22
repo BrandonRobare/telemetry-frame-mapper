@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import io
 import json as _json
+import re
 import threading
 import zipfile
 from pathlib import Path
@@ -2242,3 +2243,106 @@ async def test_status_stream_frames_are_unchanged_across_keepalive_and_delete(cl
             assert await asyncio.wait_for(drain_until_deleted(), timeout=5)
     finally:
         await call.aclose()
+
+
+_LEAK = "/srv/private/project/file.bin"
+
+
+def _finished_reconstruction(client, tmp_path):
+    db = _get_db(client)
+    splat = tmp_path / "exports" / "1" / "splat.ply"
+    splat.parent.mkdir(parents=True)
+    splat.write_bytes(b"ply")
+    mesh = splat.with_name("mesh.glb")
+    mesh.write_bytes(b"glb")
+    rec = Reconstruction(
+        id=1, session_id=_make_session_with_images(db).id, status="complete", preset="quick",
+        splat_path=str(splat), mesh_glb_path=str(mesh), colmap_dir=str(tmp_path / "colmap"),
+        pointcloud_path=str(splat), semantic_labels_path=str(splat),
+    )
+    db.add(rec)
+    db.commit()
+    return rec
+
+
+@pytest.mark.parametrize(
+    ("method", "url", "target", "status"),
+    [
+        ("GET", "/reconstruction/1/pointcloud?format=laz", "_export_point_cloud", 422),
+        ("GET", "/reconstruction/1/download-bundle", "_write_mesh_georef", 422),
+        ("GET", "/reconstruction/1/semantic-labels", "semantic_summary", 422),
+        ("GET", "/reconstruction/1/semantic-labels/overlay", "semantic_overlay_bytes", 404),
+        ("POST", "/reconstruction/1/cleanup", "cleanup_ply_file", 422),
+        ("GET", "/reconstruction/1/coverage-gaps", "compute_coverage_gaps", 422),
+        ("POST", "/reconstruction/1/potree", "backend.services.potree_export.export_potree", 422),
+    ],
+)
+def test_unexpected_errors_hide_paths_and_log_the_cause(
+    client, tmp_path, monkeypatch, caplog, method, url, target, status
+):
+    from backend.routers import reconstruction as router
+
+    _finished_reconstruction(client, tmp_path)
+    monkeypatch.setattr(router, "_safe_owned_http_path", lambda path, **_kwargs: path)
+    monkeypatch.setattr(router, "_safe_export_http_path", lambda path: path)
+    monkeypatch.setattr(
+        router, "_reconstruction_artifact_path", lambda _id, name: tmp_path / "out" / name
+    )
+    monkeypatch.setattr(router, "is_sidecar_stale", lambda *_args: False)
+
+    def fail(*_args, **_kwargs):
+        raise OSError(28, "No space left on device", _LEAK)
+
+    name = target if "." in target else f"backend.routers.reconstruction.{target}"
+    monkeypatch.setattr(name, fail)
+
+    response = client.request(method, url)
+
+    assert response.status_code == status
+    assert _LEAK not in response.text and "No space" not in response.text
+    error_id = re.search(r"error id ([0-9a-f]{12})", response.json()["detail"]).group(1)
+    assert error_id in caplog.text
+    assert _LEAK in caplog.text and "Traceback" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("method", "url", "body"),
+    [
+        ("POST", "/reconstruction/frame-selection", {"session_id": 1, "image_ids": [1]}),
+        ("DELETE", "/reconstruction/frame-selection/1", None),
+    ],
+)
+def test_frame_selection_database_errors_are_not_returned(
+    client, monkeypatch, caplog, method, url, body
+):
+    def fail(_session):
+        raise RuntimeError(_LEAK)
+
+    monkeypatch.setattr("backend.routers.reconstruction.DBSession.commit", fail)
+
+    response = client.request(method, url, json=body)
+
+    assert response.status_code == 422
+    assert _LEAK not in response.text and "error id" in response.json()["detail"]
+    assert _LEAK in caplog.text
+
+
+def test_missing_labels_still_get_a_plain_message(client, tmp_path):
+    rec = _finished_reconstruction(client, tmp_path)
+    rec.semantic_labels_path = None
+    _get_db(client).commit()
+
+    response = client.get("/reconstruction/1/semantic-labels/overlay")
+
+    assert (response.status_code, response.json()["detail"]) == (404, "Semantic labels not found")
+
+
+def test_cleanup_does_not_name_the_missing_file(client, tmp_path):
+    rec = _finished_reconstruction(client, tmp_path)
+    Path(rec.splat_path).unlink()
+
+    response = client.post("/reconstruction/1/cleanup")
+
+    assert (response.status_code, response.json()["detail"]) == (
+        404, "Splat file not found on disk"
+    )

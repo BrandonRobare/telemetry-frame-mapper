@@ -213,7 +213,8 @@ def generate_thumbnail(src_path: str, dest_path: str, size: int = 200) -> None:
         from backend.core.config import get_ingest_config
 
         quality = int(get_ingest_config().get("thumbnail_jpeg_quality", 75))
-    except Exception:  # pragma: no cover
+    except Exception as exc:  # noqa: BLE001 - logged  # pragma: no cover
+        logger.warning("Ignoring the thumbnail quality setting: %s", exc)
         quality = 75
     os.makedirs(os.path.dirname(dest_path) or ".", exist_ok=True)
     try:

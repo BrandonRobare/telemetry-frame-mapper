@@ -111,7 +111,7 @@ def _kill_running_subprocess(reconstruction_id: int) -> None:
     except subprocess.TimeoutExpired:
         proc.kill()
     except Exception:
-        pass
+        logger.exception("Could not stop COLMAP for reconstruction %s", reconstruction_id)
 _mesh_jobs: set[int] = set()
 _mesh_jobs_lock = threading.Lock()
 _flythrough_jobs: set[int] = set()
@@ -895,7 +895,7 @@ def _compute_geo_transform(reconstruction_id: int, colmap_dir: Path, images: lis
         geo = georeferencing_solve.compute_geo_transform(colmap_dir, sparse_dir, images)
     except Exception as exc:  # best-effort: a solve failure must not fail the pipeline
         logger.warning("Georeferencing solve raised for reconstruction %s: %s",
-                       reconstruction_id, exc)
+                       reconstruction_id, exc, exc_info=True)
         _log_rec(reconstruction_id, f"Georeferencing failed: {exc}")
         return None
     if geo is None:
@@ -1563,18 +1563,18 @@ def semantic_overlay_bytes(rec: Reconstruction, lod: str = "preview") -> bytes:
     import numpy as np
 
     if not rec.splat_path:
-        raise RuntimeError("Splat file not found on disk")
+        raise NotFoundError("Splat file not found on disk")
     labels_path = (
         Path(rec.semantic_labels_path)
         if rec.semantic_labels_path
         else _semantic_sidecar_for_splat(Path(rec.splat_path))
     )
     if not labels_path.exists():
-        raise RuntimeError("Semantic labels not found")
+        raise NotFoundError("Semantic labels not found")
     cloud = ply_io.read_3dgs_ply(Path(rec.splat_path))
     # Stale sidecar (older schema / count mismatch) → treat as absent (#498).
     if is_sidecar_stale(labels_path, len(cloud.means)):
-        raise RuntimeError("Semantic labels not found")
+        raise NotFoundError("Semantic labels not found")
     data = read_sidecar(labels_path)
     render_cfg = get_render_config()
     if lod == "preview":
@@ -1646,6 +1646,9 @@ def _embed_glb_extras(glb_path: Path, metadata: dict) -> bool:
         gltf.asset.extras = extras
         gltf.save(str(glb_path))
     except Exception:
+        logger.warning(
+            "Could not embed georeferencing in %s; its sidecar has it", glb_path, exc_info=True
+        )
         return False
     return True
 
@@ -2787,7 +2790,8 @@ def _run_pipeline_legacy(
         )
         _run_pipeline(entry, db, cancel)
     except Exception:
-        pass  # Target entity already updated; legacy caller just needs the side effect
+        # Target entity already updated; legacy caller just needs the side effect
+        logger.exception("Pipeline step failed for reconstruction %s", reconstruction_id)
     finally:
         db.close()
 
@@ -2799,7 +2803,8 @@ def _run_mesh_export_job_legacy(reconstruction_id: int) -> None:
                           max_attempts=1, attempt=0)
         _run_mesh_export_job(entry, db, threading.Event())
     except Exception:
-        pass  # Target entity already updated; legacy caller just needs the side effect
+        # Target entity already updated; legacy caller just needs the side effect
+        logger.exception("Pipeline step failed for reconstruction %s", reconstruction_id)
     finally:
         db.close()
 
@@ -2821,6 +2826,7 @@ def _run_flythrough_job_legacy(
         )
         _run_flythrough_job(entry, db, threading.Event())
     except Exception:
-        pass  # Target entity already updated; legacy caller just needs the side effect
+        # Target entity already updated; legacy caller just needs the side effect
+        logger.exception("Pipeline step failed for reconstruction %s", reconstruction_id)
     finally:
         db.close()

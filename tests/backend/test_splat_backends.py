@@ -261,3 +261,20 @@ def test_cuda_renderer_preserves_expected_depth_gsplat_contract(monkeypatch) -> 
     assert kwargs["packed"] is True
     assert kwargs["width"] == 640
     assert kwargs["height"] == 480
+
+
+def test_thumbnail_render_failure_is_logged_and_returns_none(monkeypatch, tmp_path, caplog):
+    from backend.services import splat_backends
+    from backend.services.splat_backends import cuda_gsplat
+
+    monkeypatch.setattr(
+        splat_backends, "get_renderer_backend", lambda: SimpleNamespace(is_available=lambda: True)
+    )
+    monkeypatch.setattr(cuda_gsplat, "_import_training_deps", lambda: (MagicMock(), None))
+    monkeypatch.setattr(
+        cuda_gsplat.ply_io, "read_3dgs_ply", MagicMock(side_effect=RuntimeError("out of memory"))
+    )
+
+    assert cuda_gsplat.render_thumbnail(tmp_path / "a.ply", tmp_path / "a.jpg") is None
+    assert "out of memory" in caplog.text and "Traceback" in caplog.text
+    assert not cuda_gsplat._GPU_LOCK.locked()

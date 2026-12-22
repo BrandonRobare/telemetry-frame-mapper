@@ -526,6 +526,7 @@ def _execute_job(
         db.rollback()
         _mark_failed(job_id, str(exc)[:5000], db=db)
     except Exception as exc:
+        logger.warning("Job %s failed", job_id, exc_info=True)
         # The handler's session may hold an aborted transaction — roll it back
         # and close it before rebinding, or SQLite keeps the write lock and the
         # retry hits "database is locked".
@@ -566,7 +567,7 @@ def _execute_job(
         try:
             db.close()
         except Exception:
-            pass
+            logger.exception("Error closing the session of job %s", job_id)
         try:
             _settle_cancelled(job_id)
         except Exception:

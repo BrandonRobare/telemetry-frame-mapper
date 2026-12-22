@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from collections import Counter
 from datetime import datetime
 
@@ -10,6 +11,8 @@ from sqlalchemy.orm import Session as DBSession
 from backend.db.models import Footprint, Image, Session
 from backend.services.quality import BRIGHT_THRESHOLD, DARK_THRESHOLD, _ingest_thresholds
 from src.drone_video_geotagger.gps_quality import GpsSample, assess_gps_lock
+
+logger = logging.getLogger(__name__)
 
 _DUPLICATE_TIMESTAMP_EPSILON_S = 0.001
 _COVERAGE_MIN_FOOTPRINTS = 3
@@ -199,6 +202,7 @@ def _coverage_quality(db: DBSession, images: list[Image]) -> dict:
         try:
             geom = wkt.loads(footprint.geom_wkt)
         except Exception:
+            logger.warning("Skipping unreadable footprint %s", footprint.id, exc_info=True)
             continue
         if not geom.is_empty and geom.area > 0:
             geometries.append(geom)
@@ -291,6 +295,7 @@ def _match_density_diagnostics(images: list[Image]) -> dict | None:
             if len(matches) < _MATCH_LOW_DENSITY_THRESHOLD:
                 pairs_low += 1
         except Exception:
+            logger.warning("Could not match an image pair", exc_info=True)
             pairs_failed += 1
             continue
 

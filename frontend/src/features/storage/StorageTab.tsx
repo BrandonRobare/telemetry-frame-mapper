@@ -498,6 +498,16 @@ export default function StorageTab() {
             <p className="text-2xl font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
               {formatBytes(data.total_bytes)}
             </p>
+            {data.errors.length > 0 && (
+              <div role="status" className="text-xs" style={{ color: 'var(--warning)' }}>
+                Some files could not be read, so these totals are too low:
+                <ul style={{ margin: '4px 0 0', paddingLeft: 16 }}>
+                  {data.errors.map(({ location, error }) => (
+                    <li key={location}>{location}: {error}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {/* Stacked bar */}
             <div style={{ display: 'flex', height: 10, borderRadius: 5, overflow: 'hidden', gap: 1 }}>

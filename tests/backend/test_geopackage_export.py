@@ -291,3 +291,13 @@ def test_failed_geopackage_keeps_the_previous_file(tmp_path, monkeypatch):
         export._write_mapped_products_geopackage(SimpleNamespace(id=7), None, None)
     assert output.read_bytes() == b"previous"
     assert [path.name for path in output.parent.iterdir()] == ["mapped_products.gpkg"]
+
+
+def test_missing_geopandas_says_how_to_install_it(tmp_path, monkeypatch):
+    import sys
+
+    from backend.services.geopackage_export import write_geopackage
+
+    monkeypatch.setitem(sys.modules, "geopandas", None)
+    with pytest.raises(ImportError, match="uv sync --group backend"):
+        write_geopackage(tmp_path / "out.gpkg", [], "EPSG:4326", [])

@@ -319,3 +319,57 @@ def test_gpu_workflows_still_report_missing_without_cuda():
     assert workflows["gaussian_splat_training"]["available"] is False
     assert workflows["gaussian_splat_training"]["missing"] == ["splat_backend"]
     assert "accelerator_cuda" in workflows["semantic_labeling"]["missing"]
+
+
+def test_failing_tool_probe_reports_a_short_error_and_logs_the_cause(monkeypatch, caplog):
+    from backend.routers import system
+
+    system._warn_once.cache_clear()
+    monkeypatch.setattr(system.shutil, "which", lambda _name: "/opt/private/ffmpeg")
+    monkeypatch.setattr(
+        system.subprocess, "run", MagicMock(side_effect=OSError("/opt/private/ffmpeg is broken"))
+    )
+
+    first = system._binary_status(system.BINARY_CHECKS[0])
+    system._binary_status(system.BINARY_CHECKS[0])
+
+    assert first["error"] == "FFmpeg version check failed"
+    # The Jobs tab polls this route, so a lasting failure is logged only once.
+    assert caplog.text.count("Traceback") == 1
+    assert "/opt/private/ffmpeg is broken" in caplog.text
+
+
+def test_failing_torch_import_reports_a_short_error(monkeypatch, caplog):
+    import builtins
+
+    from backend.routers import system
+
+    system._warn_once.cache_clear()
+    real_import = builtins.__import__
+
+    def broken(name, *args, **kwargs):
+        if name == "torch":
+            raise OSError("cannot load /opt/private/libtorch.so")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(system, "_module_available", lambda *names: names == ("torch",))
+    monkeypatch.setattr(builtins, "__import__", broken)
+    status = system._python_dependency_statuses("cpu")["torch"]
+
+    assert (status["available"], status["error"]) == (False, "torch import failed")
+    assert "/opt/private/libtorch.so" in caplog.text
+
+
+def test_gpu_query_failure_is_logged_once(monkeypatch, caplog):
+    from backend.routers import system
+
+    system._warn_once.cache_clear()
+    nvml = MagicMock()
+    nvml.nvmlDeviceGetHandleByIndex.side_effect = RuntimeError("driver mismatch")
+    monkeypatch.setattr(system, "pynvml", nvml)
+    monkeypatch.setattr(system, "_NVML_AVAILABLE", True)
+
+    assert system._gpu_status()["available"] is False
+    assert system._gpu_status()["available"] is False
+    assert caplog.text.count("Traceback") == 1
+    assert "driver mismatch" in caplog.text

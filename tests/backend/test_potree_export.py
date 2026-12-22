@@ -150,3 +150,14 @@ def test_potree_path_check_preserves_filesystem_root():
 
     assert _directory_prefix(root) == root
     assert os.path.normcase(os.path.join(root, "exports")).startswith(_directory_prefix(root))
+
+
+def test_potree_export_reports_a_missing_source_without_its_path(tmp_path, monkeypatch):
+    from backend.services.potree_export import export_potree
+
+    monkeypatch.setattr(
+        "backend.services.potree_export.get_config",
+        lambda: SimpleNamespace(exports_dir=str(tmp_path)),
+    )
+    with pytest.raises(ValueError, match="^LAS point cloud file not found on disk$"):
+        export_potree(tmp_path / "gone.las", tmp_path / "potree")

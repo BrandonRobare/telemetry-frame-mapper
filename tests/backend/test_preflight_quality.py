@@ -189,3 +189,34 @@ def test_preflight_report_clean_track_has_no_gps_lock_warnings(client):
     assert report["gps_lock"]["warnings"] == []
     assert report["gps_lock"]["jump_count"] == 0
     assert report["gps_lock"]["longest_frozen_run"] < 10
+
+
+def test_unreadable_footprint_is_logged_and_left_out(client, caplog):
+    from backend.main import app
+    from backend.services.preflight_quality import _coverage_quality
+
+    db = app.state.test_db_session
+    session = _make_session(db)
+    image = Image(session_id=session.id, filename="a.jpg", filepath="/tmp/a.jpg", usable=True)
+    db.add(image)
+    db.flush()
+    db.add(Footprint(image_id=image.id, geom_wkt="POLYGON((broken"))
+    db.commit()
+
+    assert _coverage_quality(db, [image])["footprint_count"] == 0
+    assert "Skipping unreadable footprint" in caplog.text and "Traceback" in caplog.text
+
+
+def test_failed_image_match_is_logged_and_does_not_stop_the_report(monkeypatch, caplog):
+    import cv2
+
+    from backend.services.preflight_quality import _match_density_diagnostics
+
+    def fail(*_args):
+        raise cv2.error("bad pixels")
+
+    monkeypatch.setattr(cv2, "imread", fail)
+    images = [Image(filename=n, filepath=f"/tmp/{n}", usable=True) for n in ("a.jpg", "b.jpg")]
+
+    assert _match_density_diagnostics(images) is None
+    assert "bad pixels" in caplog.text

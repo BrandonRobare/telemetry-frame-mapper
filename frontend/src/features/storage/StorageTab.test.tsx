@@ -28,6 +28,7 @@ const storageSummary = {
   total_bytes: 0,
   by_type: { imports: 0, processed: 0, exports: 0, data: 0 },
   by_session: [],
+  errors: [],
 }
 
 const dryRunResult = {
@@ -65,5 +66,31 @@ describe('StorageTab lifecycle policy', () => {
     await userEvent.type(ageInput, '1')
 
     expect(execute.disabled).toBe(true)
+  })
+})
+
+describe('StorageTab unreadable folders', () => {
+  function stubSummary(errors: { location: string; error: string }[]) {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/storage/summary') return jsonResponse({ ...storageSummary, errors })
+      if (url === '/storage/backup-schedule') return jsonResponse({ enabled: false })
+      if (url === '/storage/files?directory=imports') return jsonResponse({ directory: 'imports', files: [] })
+      throw new Error(`Unexpected request: ${url}`)
+    }))
+  }
+
+  it('says which folders are missing from the totals', async () => {
+    stubSummary([{ location: 'processed/3', error: 'Permission denied' }])
+    renderStorageTab()
+    const notice = await screen.findByRole('status')
+    expect(notice.textContent).toContain('totals are too low')
+    expect(notice.textContent).toContain('processed/3: Permission denied')
+  })
+
+  it('shows no notice when everything was read', async () => {
+    stubSummary([])
+    renderStorageTab()
+    await screen.findByText('Disk Usage')
+    expect(screen.queryByText(/totals are too low/)).toBeNull()
   })
 })
