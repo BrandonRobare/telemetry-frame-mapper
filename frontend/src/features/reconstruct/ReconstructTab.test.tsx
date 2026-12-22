@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import ReconstructTab from './ReconstructTab'
 import { useMapStore } from '../../shared/stores/mapStore'
@@ -75,5 +76,41 @@ describe('ReconstructTab with a remote-worker reconstruction', () => {
     const start = screen.getByRole('button', { name: 'Reconstruction already in progress' })
     expect((start as HTMLButtonElement).disabled).toBe(true)
     expect(screen.queryByRole('button', { name: 'Start Reconstruction' })).toBeNull()
+  })
+})
+
+describe('ReconstructTab cancel confirmation', () => {
+  async function openCancelDialog() {
+    useMapStore.setState({ selectedProjectId: null, selectedSessionId: 42 })
+    const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async (url) => {
+      if (url === '/jobs/') return jsonResponse([remoteJob])
+      if (url === '/sessions') return jsonResponse([{ id: 42, name: 'Site A' }])
+      if (url === '/target-areas/') return jsonResponse([])
+      if (url.startsWith('/reconstruction/frame-selection/')) return jsonResponse({ image_ids: [1, 2] })
+      if (url === '/reconstruction/900/cancel') return jsonResponse({})
+      return new Response('nope', { status: 404 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderReconstructTab()
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('alertdialog', { name: 'Cancel this reconstruction?' })).toBeTruthy()
+    const cancelCalls = () => fetchMock.mock.calls.filter(([url]) => url === '/reconstruction/900/cancel')
+    expect(cancelCalls()).toHaveLength(0)
+    return cancelCalls
+  }
+
+  it('keeps the job running when the operator backs out', async () => {
+    const cancelCalls = await openCancelDialog()
+    await userEvent.click(screen.getByRole('button', { name: 'Keep running' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(cancelCalls()).toHaveLength(0)
+  })
+
+  it('sends POST /cancel only after confirmation', async () => {
+    const cancelCalls = await openCancelDialog()
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel reconstruction' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    await waitFor(() => expect(cancelCalls()).toHaveLength(1))
+    expect(cancelCalls()[0][1]).toMatchObject({ method: 'POST' })
   })
 })

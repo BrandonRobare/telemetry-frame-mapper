@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useEffectEvent, useRef, useCallback } from 'react'
 import { useImportSession } from '../../shared/api/mutations'
 import {
   browserUploadDisplayPath,
@@ -120,36 +120,24 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
   // Select the session as soon as it's created (server-path mode) — well before
   // ingest finishes — so the Map tab can render footprints accumulating live
   // and make coverage gaps visible during the import, not just after (#361).
+  const importedSessionId = importedSession?.id
   useEffect(() => {
-    if (importedSession) {
-      setSession(importedSession.id)
+    if (importedSessionId !== undefined) {
+      setSession(importedSessionId)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [importedSession?.id])
+  }, [importedSessionId, setSession])
 
   // When the background import finishes successfully, show the post-import QA card.
   useEffect(() => {
-    if (!isImporting && importedSession && progress?.status === 'done') {
+    if (!isImporting && importedSessionId !== undefined && progress?.status === 'done') {
       // If a new import completed (different session), reset dismiss state
-      if (lastDoneSessionRef.current !== importedSession.id) {
-        lastDoneSessionRef.current = importedSession.id
+      if (lastDoneSessionRef.current !== importedSessionId) {
+        lastDoneSessionRef.current = importedSessionId
         setPostImportDismissed(false)
       }
       // Don't auto-close — let the user see the QA card and dismiss
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isImporting, progress?.status])
-
-  // ESC key closes modal (unless import is in progress)
-  useEffect(() => {
-    if (!open) return
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !isBusy) handleClose()
-    }
-    window.addEventListener('keydown', handler)
-    return () => window.removeEventListener('keydown', handler)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, isBrowserUploading, isImporting, isPending])
+  }, [isImporting, progress?.status, importedSessionId])
 
   const summary = summarizeBrowserUpload(browserFiles)
   const uploadPct = browserProgress && browserProgress.totalBytes > 0
@@ -195,6 +183,18 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
     onClose()
     prevFocusRef.current?.focus?.()
   }
+
+  // ESC key closes modal (unless import is in progress). An effect event sees the
+  // current isBusy, which also depends on the polled progress status.
+  const onEscape = useEffectEvent((e: KeyboardEvent) => {
+    if (e.key === 'Escape') handleClose()
+  })
+  useEffect(() => {
+    if (!open) return
+    const handler = (e: KeyboardEvent) => onEscape(e)
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [open])
 
   function handleFilesSelected(fileList: FileList | File[]) {
     const plans = filesToPlans(fileList).filter((item) => /\.jpe?g$/i.test(item.path))

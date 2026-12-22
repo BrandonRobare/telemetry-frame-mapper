@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { downloadBlob } from '../../shared/utils/downloadBlob'
 import type { ProfileSample } from './measurementMath'
 
 // ---------------------------------------------------------------------------
@@ -68,12 +69,7 @@ export default function ProfilePanel({ samples, onClear }: ProfilePanelProps) {
 
   function triggerCsvDownload() {
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'elevation_profile.csv'
-    a.click()
-    URL.revokeObjectURL(url)
+    downloadBlob(blob, 'elevation_profile.csv')
   }
 
   // SVG data URL export (browser-native, no external lib needed)
