@@ -338,6 +338,14 @@ def _camera_intrinsics(camera, width: int, height: int) -> np.ndarray:
     )
 
 
+# Public names for the held-out evaluator in scripts/benchmark_heldout_parity.py.
+import_training_deps = _import_training_deps
+camera_intrinsics = _camera_intrinsics
+rasterize_cloud = _rasterize_cloud
+psnr = _psnr
+ssim = _ssim
+
+
 def _load_dataset(
     torch,
     colmap_dir: Path,

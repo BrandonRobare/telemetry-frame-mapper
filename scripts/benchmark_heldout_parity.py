@@ -13,7 +13,6 @@ import importlib.metadata
 import json
 import os
 import platform
-import resource
 import shutil
 import subprocess
 import sys
@@ -25,6 +24,15 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+
+if __package__:
+    from scripts import _evidence
+else:  # `python scripts/x.py`: only this directory is on sys.path
+    import _evidence
+
+_sha256 = _evidence.sha256
+_tree_sha256 = _evidence.tree_sha256
+_maximum_rss_bytes = _evidence.maximum_rss_bytes
 
 FIXTURE_ID = "aukerman-colmap-v1"
 SCHEMA_VERSION = 1
@@ -52,22 +60,6 @@ SSIM_DELTA_MIN = -0.030
 
 def _canonical(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
-
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def _tree_sha256(root: Path) -> str:
-    digest = hashlib.sha256()
-    for path in sorted(item for item in root.rglob("*") if item.is_file()):
-        digest.update(path.relative_to(root).as_posix().encode("utf-8"))
-        digest.update(bytes.fromhex(_sha256(path)))
-    return digest.hexdigest()
 
 
 def policy_fingerprint() -> str:
@@ -123,7 +115,7 @@ def _registered_names(model: Any) -> list[str]:
 def validate_fixture(
     fixture_dir: Path | None,
     source_images: Path,
-    staged_root: Path | None = None,
+    staged_root: Path,
 ) -> tuple[dict[str, Any], Path]:
     """Check committed sparse/image identities and safely prepare a COLMAP workspace."""
     from backend.services import colmap_io
@@ -142,13 +134,12 @@ def validate_fixture(
         path = source_images / name
         if not path.is_file() or _sha256(path) != expected:
             raise RuntimeError(f"fixture image checksum mismatch: {name}")
-    stage = staged_root or Path(tempfile.mkdtemp(prefix="heldout-parity-"))
-    safe_extract(archive, stage)
-    sparse = stage / "sparse"
-    sparse_model = colmap_io._pick_best_submodel(sparse)
+    safe_extract(archive, staged_root)
+    sparse = staged_root / "sparse"
+    sparse_model = colmap_io.pick_best_submodel(sparse)
     if _tree_sha256(sparse_model) != fixture["sparse_model_sha256"]:
         raise RuntimeError("fixture sparse model tree checksum mismatch")
-    images = stage / "images"
+    images = staged_root / "images"
     images.mkdir(parents=True, exist_ok=True)
     for name in manifest:
         target = images / name
@@ -170,7 +161,7 @@ def validate_fixture(
         or len(names) - len(heldout) != split["train_view_count"]
     ):
         raise RuntimeError("fixture registered-view split/count mismatch")
-    return fixture, stage
+    return fixture, staged_root
 
 
 def _git_commit(repository: Path) -> str:
@@ -291,11 +282,6 @@ def _command_output(command: list[str]) -> str | None:
     except OSError:
         return None
     return result.stdout.strip() or None
-
-
-def _maximum_rss_bytes() -> int:
-    value = int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
-    return value if sys.platform == "darwin" else value * 1024
 
 
 def validate_exported_splat(path: Path, expected_count: int) -> int:
@@ -467,8 +453,8 @@ def run(kind: str, source: Path, output: Path, fixture_dir: Path | None = None) 
     return output
 
 
-def _read_bundle(bundle: Path) -> tuple[dict[str, Any], Path]:
-    extracted = Path(tempfile.mkdtemp(prefix="heldout-bundle-"))
+def _read_bundle(bundle: Path, extracted: Path) -> tuple[dict[str, Any], Path]:
+    """Verify a run bundle inside ``extracted``, a new directory the caller removes."""
     safe_extract(bundle, extracted)
     required = {"run.json", "splat.ply", "environment.txt", "backend.log", "SHA256SUMS"}
     names = {item.name for item in extracted.iterdir()}
@@ -532,10 +518,10 @@ def _render_bundle(
     from backend.services import accelerator, colmap_io, ply_io
     from backend.services.splat_backends import cuda_gsplat
 
-    torch_runtime, gsplat = cuda_gsplat._import_training_deps()
+    torch_runtime, gsplat = cuda_gsplat.import_training_deps()
     device = accelerator.device_str(torch_runtime, allow_metal=False)
     cloud = ply_io.read_3dgs_ply(ply)
-    model = colmap_io.read_model(colmap_io._pick_best_submodel(colmap_dir / "sparse"))
+    model = colmap_io.read_model(colmap_io.pick_best_submodel(colmap_dir / "sparse"))
     images = {image.name: image for image in model.images}
     rows: list[dict[str, Any]] = []
     for name in heldout:
@@ -546,9 +532,9 @@ def _render_bundle(
             size = (max(1, round(target_image.width / 4)), max(1, round(target_image.height / 4)))
             target_image = target_image.resize(size, Image.LANCZOS)
             target_np = np.asarray(target_image, dtype=np.uint8)
-        intrinsics = cuda_gsplat._camera_intrinsics(camera, size[0], size[1])
+        intrinsics = cuda_gsplat.camera_intrinsics(camera, size[0], size[1])
         with torch.no_grad():
-            render = cuda_gsplat._rasterize_cloud(
+            render = cuda_gsplat.rasterize_cloud(
                 torch_runtime,
                 gsplat,
                 cloud,
@@ -560,9 +546,9 @@ def _render_bundle(
                 background_color=EVALUATOR_BACKGROUND,
             )
             target = torch_runtime.from_numpy(target_np).to(device).float() / 255.0
-            psnr = cuda_gsplat._psnr(torch_runtime, render, target)
+            psnr = cuda_gsplat.psnr(torch_runtime, render, target)
             ssim = float(
-                cuda_gsplat._ssim(
+                cuda_gsplat.ssim(
                     torch_runtime, render.permute(2, 0, 1)[None], target.permute(2, 0, 1)[None]
                 ).item()
             )
@@ -625,8 +611,8 @@ def compare(
     with tempfile.TemporaryDirectory(prefix="heldout-compare-") as temporary:
         workspace = Path(temporary)
         _, staged = validate_fixture(root, images, workspace / "colmap")
-        cuda_run, cuda_dir = _read_bundle(cuda_bundle)
-        metal_run, metal_dir = _read_bundle(metal_bundle)
+        cuda_run, cuda_dir = _read_bundle(cuda_bundle, workspace / "cuda")
+        metal_run, metal_dir = _read_bundle(metal_bundle, workspace / "metal")
         commit = _git_commit(Path(__file__).parents[1])
         validate_run_metadata(cuda_run, "cuda", fixture, commit)
         validate_run_metadata(metal_run, "metal", fixture, commit)
