@@ -15,6 +15,7 @@ from ..db.models import CoverageRun, MissionPlan, TargetArea
 from ..services.mission_planner import (
     estimate_batteries,
     evaluate_rth_terrain_safety,
+    gap_coverage,
     generate_lawnmower,
     generate_lawnmower_from_gaps,
     segment_plan,
@@ -44,6 +45,16 @@ def _exports_dir() -> Path:
 def _plan_generation_or_422(generator, **kwargs):
     try:
         result = generator(**kwargs)
+        if result is not None and result["terrain_missing_points"]:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "No plan was made: terrain following needs ground elevation along the "
+                    f"whole route, and {result['terrain_missing_points']} points have none. "
+                    "Set TERRAIN_DEM_PATH to a terrain model that covers the area, or turn "
+                    "terrain following off."
+                ),
+            )
         if result is not None:
             result["batteries_estimated"] = estimate_batteries(
                 result["total_distance_m"], battery_range_m=get_config().battery_range_m
@@ -63,6 +74,7 @@ class PlanIn(BaseModel):
     altitude_ft: float = Field(gt=0)
     side_overlap_pct: Overlap
     forward_overlap_pct: Overlap
+    terrain_follow: bool = False
 
 
 class PlanOut(BaseModel):
@@ -86,12 +98,33 @@ class PlanOut(BaseModel):
         """Zero-based departure lanes whose transit to the next lane leaves the survey area."""
         return json.loads(self.lanes_geojson or "{}").get("outside_transits", [])
 
+    @computed_field
+    @property
+    def terrain_follow(self) -> bool:
+        """Whether the waypoints carry terrain-following altitudes above sea level."""
+        geometries = json.loads(self.lanes_geojson or "{}").get("geometries", [])
+        return bool(geometries) and len(geometries[0]["coordinates"][0]) == 3
+
 
 class PlanGenerateFromGapsIn(BaseModel):
     coverage_run_id: int
     altitude_ft: float = Field(gt=0)
     side_overlap_pct: Overlap
     forward_overlap_pct: Overlap
+    terrain_follow: bool = False
+
+
+class GapCoverageOut(BaseModel):
+    gap_index: int
+    center: list[float]
+    """Longitude and latitude of the middle of the gap."""
+    area_m2: float
+    covered_fraction: float
+    """Share of the gap, from 0 to 1, under the planned lanes' swaths."""
+
+
+class GapPlanOut(PlanOut):
+    gaps: list[GapCoverageOut] = []
 
 
 class ValidationOut(BaseModel):
@@ -131,6 +164,7 @@ def generate_plan(body: PlanIn, db: DBSession = Depends(get_db)):
         altitude_ft=body.altitude_ft,
         side_overlap=body.side_overlap_pct,
         forward_overlap=body.forward_overlap_pct,
+        terrain_follow=body.terrain_follow,
     )
 
     plan = MissionPlan(
@@ -265,7 +299,7 @@ def _get_plan_segment(plan_id: int, segment_index: int, db: DBSession):
 # ---------------------------------------------------------------------------
 
 
-@router.post("/generate-from-gaps", response_model=PlanOut)
+@router.post("/generate-from-gaps", response_model=GapPlanOut)
 def generate_plan_from_gaps(body: PlanGenerateFromGapsIn, db: DBSession = Depends(get_db)):
     cov_run = db.query(CoverageRun).filter(CoverageRun.id == body.coverage_run_id).first()
     if not cov_run:
@@ -279,6 +313,7 @@ def generate_plan_from_gaps(body: PlanGenerateFromGapsIn, db: DBSession = Depend
         altitude_ft=body.altitude_ft,
         side_overlap=body.side_overlap_pct,
         forward_overlap=body.forward_overlap_pct,
+        terrain_follow=body.terrain_follow,
     )
 
     if result is None:
@@ -308,7 +343,12 @@ def generate_plan_from_gaps(body: PlanGenerateFromGapsIn, db: DBSession = Depend
     db.commit()
     db.refresh(plan)
 
-    return plan
+    out = GapPlanOut.model_validate(plan)
+    out.gaps = [
+        GapCoverageOut(**gap)
+        for gap in gap_coverage(cov_run.gap_geojson, plan.lanes_geojson, body.altitude_ft)
+    ]
+    return out
 
 
 # ---------------------------------------------------------------------------
