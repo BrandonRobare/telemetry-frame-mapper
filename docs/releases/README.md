@@ -1,8 +1,8 @@
 # Release roadmap
 
-**Status on 2026-12-21** · [GitHub milestones](https://github.com/BrandonRobare/telemetry-frame-mapper/milestones) · [Release checklist](PLAYBOOK.md) · [Tesla design](../tesla/README.md) · [Research](../tesla/RESEARCH.md)
+**Status on 2026-12-22** · [GitHub milestones](https://github.com/BrandonRobare/telemetry-frame-mapper/milestones) · [Release checklist](PLAYBOOK.md) · [Tesla design](../tesla/README.md) · [Research](../tesla/RESEARCH.md)
 
-[**v3.0.0**](https://github.com/BrandonRobare/telemetry-frame-mapper/releases/tag/v3.0.0) is the latest published release. The [v3.2.0 candidate](v3.2.md) has an [upgrade guide](../../release-notes/v3.2.0.md) and [passing CI](https://github.com/BrandonRobare/telemetry-frame-mapper/actions/runs/50804608054) at [`523ce4e`](https://github.com/BrandonRobare/telemetry-frame-mapper/commit/523ce4ed6210734038c8e7733469a9df866327e1). Confirm the physical M5 runner is available before tagging.
+[**v3.0.0**](https://github.com/BrandonRobare/telemetry-frame-mapper/releases/tag/v3.0.0) is the latest published release. The [v3.2.0 candidate](v3.2.md) has an [upgrade guide](../../release-notes/v3.2.0.md) and now includes eight v3.4 fixes. Its checks must be repeated on the final commit once Pillow publishes a fix. Confirm the physical M5 runner is available before tagging.
 
 The [TeslaCam developer preview](../tesla/INSPECT.md) takes an existing scene. Footage import and generation remain scheduled for v3.8 and v3.9.
 
@@ -16,7 +16,7 @@ See the linked GitHub issues for ownership and progress.
 | [v3.1 · CUDA parity](v3.1.md) | [23](https://github.com/BrandonRobare/telemetry-frame-mapper/milestone/23) | #853 and existing Metal evidence review, then #784. Use the same hardware window for #794. | Paired, checksummed comparison or a documented valid miss, four real-device checks and #850 disposition. |
 | [v3.2 · Correctness](v3.2.md) | [24](https://github.com/BrandonRobare/telemetry-frame-mapper/milestone/24) | Review the upgrade evidence for #1015 and #1067. Check the hardware gate before publication. | Combined dependency checks, an upgrade walkthrough and notes for the chosen tag. |
 | [v3.3 · Test strategy](v3.3.md) | [25](https://github.com/BrandonRobare/telemetry-frame-mapper/milestone/25) | Migration, worker and API contracts merged. Verify #959 and #961, then wire #957. | Contracts, coverage, browser smoke, selective PR checks and full release verification. |
-| [v3.4 · Reliability](v3.4.md) | [26](https://github.com/BrandonRobare/telemetry-frame-mapper/milestone/26) | #1003 closed. Review the remaining #1005 transit limits. Prioritize durable jobs, single-start and atomic outputs. | Nine audit items and eleven follow-ups exercised with failure cases. |
+| [v3.4 · Reliability](v3.4.md) | [26](https://github.com/BrandonRobare/telemetry-frame-mapper/milestone/26) | Eight fixes ship in v3.2.0. Next are #965 with #1004, #1093 and the rest of #967. | Nine audit items and eleven follow-ups exercised with failure cases. |
 | [v3.5 · Performance](v3.5.md) | [27](https://github.com/BrandonRobare/telemetry-frame-mapper/milestone/27) | Record baselines for #974–976, then divide work by subsystem. | Reproducible performance deltas with identical results and published budgets. |
 | [v3.6 · Maintainability](v3.6.md) | [28](https://github.com/BrandonRobare/telemetry-frame-mapper/milestone/28) | Separate service, CLI and typed viewer tracks. | Stable APIs, PLY and workflow contracts plus passing complexity and type checks. |
 | [v3.7 · Scene compatibility](v3.7.md) | [29](https://github.com/BrandonRobare/telemetry-frame-mapper/milestone/29) | Use the merged converter and viewer to compare a private scene with Live at the same time (#1050). | A verified static instant from an existing, privately held scene. |

@@ -20,8 +20,33 @@ Read the [upgrade steps](release-notes/v3.2.0.md#upgrading) before migrating fro
 - Geotagging uses ffmpeg's original numbering. Pass `--start-number 0` for zero-based frames
   and `--frame-rate` for trimmed sets so gaps preserve elapsed time ([#987](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/987)).
 
+- Let remote reconstructions finish or cancel them before upgrading. A session can now have
+  only one live run. Migration 0019 keeps the newest and marks older ones failed, but it
+  cannot stop a job on a remote worker ([#1007](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1007), [#1092](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1092)).
+- `rclone` backup copies now stop after one hour. Set `backup.rclone_timeout_seconds` higher
+  if yours take longer ([#968](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/968), [#1094](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1094)).
+- Deleting the last session that uses a browser upload now deletes the app's copy of those
+  photos. Folders imported in place are kept ([#1008](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1008), [#1094](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1094)).
+
 ### Changed and fixed
 
+- Starting a second reconstruction for a busy session returns HTTP 409, including dense
+  reruns and requests that arrive together ([#1007](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1007), [#1092](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1092)).
+- Orthomosaic exports run through the job queue, so they appear in Jobs, can be cancelled
+  and survive a restart while queued. A duplicate start returns 409 instead of 422
+  ([#967](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/967), [#1092](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1092)).
+- The Compare tab lists saved comparisons and can delete them. Blocked deletes point there.
+  Cancelling or interrupting a comparison no longer leaves it running forever ([#1010](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1010),
+  [#1094](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1094), [#1092](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1092)).
+- Session archives, GeoPackages and plan KML/GPX files are replaced only when complete.
+  WebODM uploads open one image at a time, and reading plan segments no longer writes files
+  ([#968](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/968), [#1094](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1094)).
+- Cancelling a reconstruction asks for confirmation. Quick measurement clicks keep both points,
+  and Escape closes the import window when progress is unavailable ([#971](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/971), [#1094](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1094)).
+- `NaN` and `Infinity` in a JSON body return 422 instead of 500 ([#1006](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1006)). Annotations check
+  coordinates and color, and a defect saves together with its image links ([#970](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/970)). Pipeline
+  job specs reject invalid geotag start numbers and frame rates ([#1012](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1012), [#1094](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1094)).
+- The storage summary API reports browser uploads that no session uses ([#1008](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1008), [#1094](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1094)).
 - The optional semantic labeling group now requires Transformers 5.25.0 or newer ([#1088](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1088)). Frontend tests use parse5 8.1.1.
 - The macOS/Linux and Windows source launchers point the web app at the running API ([#985](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/985)).
 - Upload cleanup and cancellation protect imports in progress and files already imported
@@ -49,10 +74,11 @@ Read the [upgrade steps](release-notes/v3.2.0.md#upgrading) before migrating fro
   less internal detail ([#998](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/998)).
 - Migration 0005 handles databases from before projects existed ([#993](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/993)). Failed deletes
   preserve artifact files. A comparison reference blocks deletion with HTTP 409. Remove
-  an unwanted comparison explicitly with `DELETE /comparisons/{id}` ([#994](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/994)).
+  an unwanted comparison explicitly before retrying ([#994](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/994)).
 
 ### Maintenance
 
+- CI runs the dependency audits after the tests, so an advisory no longer hides test results ([#1091](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1091)).
 - Browser uploads now report when the completed session is unavailable. The frontend
   uses checked-in OpenAPI types and verifies CSV and GeoJSON export contracts ([#1076](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1076)).
 - Added migration coverage for shipped SQLite schemas ([#1074](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1074)), deterministic
