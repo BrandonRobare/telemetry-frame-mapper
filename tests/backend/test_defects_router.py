@@ -324,3 +324,22 @@ def test_delete_defect_wrong_session(client):
 
     resp = client.delete(f"/sessions/{s2.id}/defects/{defect_id}")
     assert resp.status_code == 404
+
+
+def test_failed_image_link_leaves_no_orphan_defect(client, monkeypatch):
+    from backend.db.models import Defect
+    from backend.routers import defects
+
+    db = _get_db(client)
+    s, images = _make_session_with_images(db, 1)
+
+    def broken_link(**_kwargs):
+        raise RuntimeError("link failed")
+
+    monkeypatch.setattr(defects, "DefectImage", broken_link)
+    with pytest.raises(RuntimeError, match="link failed"):
+        client.post(
+            f"/sessions/{s.id}/defects", json={"category": "crack", "image_ids": [images[0].id]}
+        )
+    db.rollback()
+    assert db.query(Defect).count() == 0

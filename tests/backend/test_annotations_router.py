@@ -179,3 +179,13 @@ def test_export_geojson_with_annotations(client):
 def test_export_geojson_reconstruction_not_found(client):
     resp = client.get("/reconstruction/999999/annotations.geojson")
     assert resp.status_code == 404
+
+
+@pytest.mark.parametrize(
+    "bad", [{"lat": 91}, {"lon": 181}, {"color": "red;"}, {"color": "#ff6b35;x"}]
+)
+def test_create_annotation_rejects_out_of_range_input(client, bad):
+    rec = _make_reconstruction(_get_db(client))
+    resp = client.post(f"/reconstruction/{rec.id}/annotations", json=_ANN_BODY | bad)
+    assert resp.status_code == 422
+    assert client.get(f"/reconstruction/{rec.id}/annotations").json() == []
