@@ -382,3 +382,22 @@ def test_upload_files_are_opened_one_at_a_time(tmp_path, monkeypatch):
     assert webodm.create_task(config, 1, "task", paths, []) == 5
     assert most_open == 1
     assert len(handles) == 3 and all(handle.closed for handle in handles)
+
+
+def test_webodm_download_hides_the_path_when_the_asset_cannot_be_saved(
+    tmp_path, monkeypatch, caplog
+):
+    monkeypatch.setenv("WEBODM_TEST_JWT", "test-secret")
+    error = OSError(28, "No space left on device", "/srv/private/orthophoto.tif")
+
+    with (
+        patch(
+            "backend.services.webodm.httpx.stream",
+            _fake_stream(_StreamedResponse([b"geo"], error=error), []),
+        ),
+        pytest.raises(WebODMError, match="^Unable to save WebODM asset$"),
+    ):
+        download_asset(_config(), 17, 23, "orthophoto.tif", tmp_path / "exports")
+
+    assert "/srv/private/orthophoto.tif" in caplog.text
+    assert not list((tmp_path / "exports").glob("*"))

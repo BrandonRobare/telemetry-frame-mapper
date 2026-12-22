@@ -854,3 +854,20 @@ def test_run_logs_thumbnail_failure(tmp_path, setup_test_db):
     assert warning is not None
     assert "frame.jpg" in warning.args
     assert warning.kwargs.get("exc_info") is True
+
+
+def test_failed_import_is_logged_even_when_the_rollback_fails(tmp_path, caplog):
+    from unittest.mock import MagicMock
+
+    from backend.services import ingest_orchestrator
+
+    (tmp_path / "a.jpg").write_bytes(b"x")
+    db = MagicMock()
+    db.rollback.side_effect = RuntimeError("connection lost")
+
+    with patch("backend.core.config.load_config", side_effect=RuntimeError("bad config")):
+        ingest_orchestrator._run(987, tmp_path, lambda: db)
+
+    assert ingest_orchestrator.get_progress(987)["status"] == "error"
+    assert "bad config" in caplog.text and "connection lost" in caplog.text
+    db.close.assert_called_once_with()
