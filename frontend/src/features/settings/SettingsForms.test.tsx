@@ -14,7 +14,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 it.each([
   { name: 'General', Component: GeneralSettings, current: 'EPSG:32617', invalid: 'invalid', error: 'Target CRS must look like EPSG:32617', advanced: false },
-  { name: 'Mission', Component: MissionPlanningSettings, current: '0.7', invalid: '2', error: 'Side overlap must be at most 1', advanced: false },
+  { name: 'Mission', Component: MissionPlanningSettings, current: '0.7', invalid: '2', error: 'Side overlap must be less than 1', advanced: false },
   { name: 'Reconstruction', Component: ReconstructionSettings, current: '8', invalid: '0', error: 'COLMAP threads must be greater than 0', advanced: true },
   { name: 'Render', Component: RenderExportSettings, current: '30', invalid: '100', error: 'Flythrough FPS must be at most 60', advanced: false },
   { name: 'Splat', Component: SplatSettings, current: '1250', invalid: '0', error: 'Iterations must be greater than 0', advanced: false },
