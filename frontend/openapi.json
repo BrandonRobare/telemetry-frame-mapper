@@ -9,6 +9,7 @@
           },
           "color": {
             "default": "#ff6b35",
+            "pattern": "^#[0-9a-fA-F]{6}$",
             "title": "Color",
             "type": "string"
           },
@@ -17,10 +18,14 @@
             "type": "string"
           },
           "lat": {
+            "maximum": 90.0,
+            "minimum": -90.0,
             "title": "Lat",
             "type": "number"
           },
           "lon": {
+            "maximum": 180.0,
+            "minimum": -180.0,
             "title": "Lon",
             "type": "number"
           }
@@ -7725,6 +7730,24 @@
         "title": "StorageFileList",
         "type": "object"
       },
+      "StorageOrphanedUploads": {
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "bytes"
+        ],
+        "title": "StorageOrphanedUploads",
+        "type": "object"
+      },
       "StorageSessionBreakdown": {
         "properties": {
           "bytes": {
@@ -7755,6 +7778,9 @@
           "by_type": {
             "$ref": "#/components/schemas/StorageStatsByType"
           },
+          "orphaned_uploads": {
+            "$ref": "#/components/schemas/StorageOrphanedUploads"
+          },
           "total_bytes": {
             "title": "Total Bytes",
             "type": "integer"
@@ -7763,7 +7789,8 @@
         "required": [
           "total_bytes",
           "by_type",
-          "by_session"
+          "by_session",
+          "orphaned_uploads"
         ],
         "title": "StorageStats",
         "type": "object"
@@ -9229,6 +9256,29 @@
       }
     },
     "/comparisons": {
+      "get": {
+        "operationId": "list_comparisons_comparisons_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ComparisonOut"
+                  },
+                  "title": "Response List Comparisons Comparisons Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Comparisons",
+        "tags": [
+          "comparisons"
+        ]
+      },
       "post": {
         "operationId": "create_comparison_comparisons_post",
         "requestBody": {
