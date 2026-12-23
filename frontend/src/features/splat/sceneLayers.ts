@@ -1,5 +1,6 @@
-import { useEffect } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import type { RefObject } from 'react'
+import { useToast } from '../../shared/hooks/useToast'
 import { SEMANTIC_CLASS_COLORS } from '../../types/api'
 import type { Annotation, CoverageGapCell, GeoTransform } from '../../types/api'
 import { addOverlay } from './plyViewer'
@@ -7,6 +8,17 @@ import type { SplatViewerHandle } from './plyViewer'
 import { SEMANTIC_CLASS_NAMES } from './types'
 import type { MeasurePoint, SemanticOverlay } from './types'
 import { gpsToWorld } from './useViewerCoords'
+
+/** One report per viewer: all four layers fail together when three.js cannot be loaded. */
+export function useLayerLoadFailure() {
+  const { addToast } = useToast()
+  const reported = useRef(false)
+  return useCallback(() => {
+    if (reported.current) return
+    reported.current = true
+    addToast('Could not load the 3D drawing library, so overlays are not shown. Reload the page to try again.', 'error')
+  }, [addToast])
+}
 
 function makeLabelTexture(text: string): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
@@ -24,9 +36,10 @@ function makeLabelTexture(text: string): HTMLCanvasElement {
   return canvas
 }
 
-export function useMeasurementLayer({ viewerRef, viewerReady, points, mode }: {
+export function useMeasurementLayer({ viewerRef, viewerReady, onLoadError, points, mode }: {
   viewerRef: React.RefObject<SplatViewerHandle | null>
   viewerReady: boolean
+  onLoadError: () => void
   points: MeasurePoint[]
   mode: 'measure-dist' | 'measure-area' | 'measure-profile' | 'measure-volume' | null
 }) {
@@ -132,13 +145,13 @@ export function useMeasurementLayer({ viewerRef, viewerReady, points, mode }: {
       const removeGroup = addOverlay(viewer, group)
       if (cancelled) removeGroup()
       else remove = removeGroup
-    })
+    }, () => { if (!cancelled) onLoadError() })
 
     return () => {
       cancelled = true
       remove?.()
     }
-  }, [viewerRef, points, mode, viewerReady])
+  }, [viewerRef, points, mode, viewerReady, onLoadError])
 }
 
 // ---------------------------------------------------------------------------
@@ -157,9 +170,10 @@ const GAP_OPACITY: Record<string, number> = {
   very_sparse: 0.40,
 }
 
-export function useCoverageGapLayer({ viewerRef, viewerReady, coverageGaps, showCoverageGaps }: {
+export function useCoverageGapLayer({ viewerRef, viewerReady, onLoadError, coverageGaps, showCoverageGaps }: {
   viewerRef: RefObject<SplatViewerHandle | null>
   viewerReady: boolean
+  onLoadError: () => void
   coverageGaps: CoverageGapCell[] | null
   showCoverageGaps: boolean
 }) {
@@ -192,18 +206,19 @@ export function useCoverageGapLayer({ viewerRef, viewerReady, coverageGaps, show
         group.add(mesh)
       }
       remove = addOverlay(viewer, group)
-    })
+    }, () => { if (!cancelled) onLoadError() })
 
     return () => {
       cancelled = true
       remove?.()
     }
-  }, [viewerRef, coverageGaps, showCoverageGaps, viewerReady])
+  }, [viewerRef, coverageGaps, showCoverageGaps, viewerReady, onLoadError])
 }
 
-export function useSemanticLayer({ viewerRef, viewerReady, semanticOverlay, showSemanticOverlay, visibleSemanticClasses }: {
+export function useSemanticLayer({ viewerRef, viewerReady, onLoadError, semanticOverlay, showSemanticOverlay, visibleSemanticClasses }: {
   viewerRef: RefObject<SplatViewerHandle | null>
   viewerReady: boolean
+  onLoadError: () => void
   semanticOverlay: SemanticOverlay | null
   showSemanticOverlay: boolean
   visibleSemanticClasses: Set<number>
@@ -241,17 +256,18 @@ export function useSemanticLayer({ viewerRef, viewerReady, semanticOverlay, show
         group.add(cloud)
       }
       remove = addOverlay(viewer, group)
-    })
+    }, () => { if (!cancelled) onLoadError() })
     return () => {
       cancelled = true
       remove?.()
     }
-  }, [viewerRef, semanticOverlay, showSemanticOverlay, visibleSemanticClasses, viewerReady])
+  }, [viewerRef, semanticOverlay, showSemanticOverlay, visibleSemanticClasses, viewerReady, onLoadError])
 }
 
-export function useAnnotationLayer({ viewerRef, viewerReady, annotations, geoTransform }: {
+export function useAnnotationLayer({ viewerRef, viewerReady, onLoadError, annotations, geoTransform }: {
   viewerRef: RefObject<SplatViewerHandle | null>
   viewerReady: boolean
+  onLoadError: () => void
   annotations: Annotation[]
   geoTransform: GeoTransform | undefined
 }) {
@@ -294,11 +310,11 @@ export function useAnnotationLayer({ viewerRef, viewerReady, annotations, geoTra
       }
 
       remove = addOverlay(viewer, group)
-    })
+    }, () => { if (!cancelled) onLoadError() })
 
     return () => {
       cancelled = true
       remove?.()
     }
-  }, [viewerRef, annotations, geoTransform, viewerReady])
+  }, [viewerRef, annotations, geoTransform, viewerReady, onLoadError])
 }

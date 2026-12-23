@@ -15,7 +15,10 @@ import type { ActiveTool, MeasurePoint, SemanticOverlay } from './types'
 import LabelPopover from './LabelPopover'
 import FlythroughControls from './FlythroughControls'
 import PresentationOverlay from './PresentationOverlay'
-import { useAnnotationLayer, useCoverageGapLayer, useMeasurementLayer, useSemanticLayer } from './sceneLayers'
+import {
+  useAnnotationLayer, useCoverageGapLayer, useLayerLoadFailure, useMeasurementLayer,
+  useSemanticLayer,
+} from './sceneLayers'
 import { useCanvasTools } from './useCanvasTools'
 import { useFlythrough } from './useFlythrough'
 import { usePresentation } from './usePresentation'
@@ -79,8 +82,10 @@ export default function SplatCanvas({
     renderVideo, captureCurrentKeyframe, previewFlythrough, recordFlythrough, stopFlythrough,
   } = useFlythrough(reconstructionId, viewerRef, containerRef)
 
+  const onLoadError = useLayerLoadFailure()
+
   // The layer and tool hooks are called in the order their effects must run.
-  useMeasurementLayer({ viewerRef, viewerReady, points: measurePoints, mode: measureMode })
+  useMeasurementLayer({ viewerRef, viewerReady, onLoadError, points: measurePoints, mode: measureMode })
 
   const createAnnotation = useMutation({
     mutationFn: (body: { label: string; lat: number; lon: number; alt_m: number; color: string }) =>
@@ -175,9 +180,9 @@ export default function SplatCanvas({
     viewerRef, containerRef, viewerReady, activeTool, geoTransform, onMeasurePoint, onMeasureClose,
     drawing, locateClick,
   })
-  useCoverageGapLayer({ viewerRef, viewerReady, coverageGaps, showCoverageGaps })
-  useSemanticLayer({ viewerRef, viewerReady, semanticOverlay, showSemanticOverlay, visibleSemanticClasses })
-  useAnnotationLayer({ viewerRef, viewerReady, annotations, geoTransform })
+  useCoverageGapLayer({ viewerRef, viewerReady, onLoadError, coverageGaps, showCoverageGaps })
+  useSemanticLayer({ viewerRef, viewerReady, onLoadError, semanticOverlay, showSemanticOverlay, visibleSemanticClasses })
+  useAnnotationLayer({ viewerRef, viewerReady, onLoadError, annotations, geoTransform })
 
   if (error) {
     return (
