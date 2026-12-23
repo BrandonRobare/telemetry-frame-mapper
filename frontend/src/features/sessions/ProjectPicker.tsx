@@ -149,7 +149,7 @@ export default function ProjectPicker() {
           Cancel
         </button>
         {error && (
-          <span className="text-xs" style={{ color: 'var(--danger, #b3261e)' }} role="alert">
+          <span className="text-xs" style={{ color: 'var(--danger)' }} role="alert">
             {error}
           </span>
         )}

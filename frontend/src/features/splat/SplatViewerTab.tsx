@@ -317,27 +317,27 @@ function TrainingMetricsPanel({ metrics }: { metrics: TrainingMetricPoint[] }) {
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 2 }}>
-            <span style={{ color: 'var(--text-muted)', fontSize: 8 }}>PSNR</span>
-            <span style={{ color: '#4F6349', fontSize: 9, fontWeight: 700 }}>
+            <span style={{ color: 'var(--text-muted)', fontSize: 10 }}>PSNR</span>
+            <span style={{ color: 'var(--success)', fontSize: 10, fontWeight: 700 }}>
               {finalPsnr.toFixed(1)} dB
             </span>
           </div>
           <svg viewBox="0 0 72 28" style={{ width: '100%', height: 28, display: 'block' }}>
-            {toPolyline(psnrVals, '#4F6349')}
+            {toPolyline(psnrVals, 'var(--success)')}
           </svg>
-          <div style={{ color: 'var(--text-muted)', fontSize: 7, textAlign: 'center' }}>pixel accuracy</div>
+          <div style={{ color: 'var(--text-muted)', fontSize: 10, textAlign: 'center' }}>pixel accuracy</div>
         </div>
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 2 }}>
-            <span style={{ color: 'var(--text-muted)', fontSize: 8 }}>SSIM</span>
-            <span style={{ color: '#9A5E32', fontSize: 9, fontWeight: 700 }}>
+            <span style={{ color: 'var(--text-muted)', fontSize: 10 }}>SSIM</span>
+            <span style={{ color: 'var(--accent-strong)', fontSize: 10, fontWeight: 700 }}>
               {finalSsim.toFixed(2)}
             </span>
           </div>
           <svg viewBox="0 0 72 28" style={{ width: '100%', height: 28, display: 'block' }}>
-            {toPolyline(ssimVals, '#9A5E32')}
+            {toPolyline(ssimVals, 'var(--accent-strong)')}
           </svg>
-          <div style={{ color: 'var(--text-muted)', fontSize: 7, textAlign: 'center' }}>looks-like score</div>
+          <div style={{ color: 'var(--text-muted)', fontSize: 10, textAlign: 'center' }}>looks-like score</div>
         </div>
       </div>
     </div>
@@ -609,14 +609,14 @@ function FlythroughControls({
 }: FlythroughControlsProps) {
   const canRun = keyframeCount >= 2 && !recording
   const serverRunning = isLiveJobStatus(status?.flythrough_status)
-  // This panel floats over the always-dark 3D canvas, so it uses an explicit
-  // dark-warm surface with light text rather than the light theme tokens.
+  // This panel floats over the always-dark 3D canvas, so it uses the scene
+  // tokens, which do not change with the theme.
   const btnStyle = {
     padding: '4px 8px',
     borderRadius: 2,
-    border: '1px solid rgba(255,255,255,0.18)',
-    background: 'rgba(255,255,255,0.06)',
-    color: '#D8D2C7',
+    border: '1px solid var(--scene-border)',
+    background: 'var(--scene-btn-bg)',
+    color: 'var(--scene-text-soft)',
     cursor: 'pointer',
     fontSize: 11,
     fontFamily: 'inherit',
@@ -632,16 +632,16 @@ function FlythroughControls({
         width: 220,
         padding: 10,
         borderRadius: 'var(--radius-md)',
-        background: 'rgba(28,27,25,0.9)',
-        border: '1px solid rgba(255,255,255,0.14)',
+        background: 'var(--scene-panel)',
+        border: '1px solid var(--scene-border)',
         display: 'flex',
         flexDirection: 'column',
         gap: 8,
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <span style={{ color: '#F2ECE0', fontSize: 11, fontWeight: 700 }}>Flythrough</span>
-        <span style={{ color: '#B9B2A6', fontSize: 10 }}>{keyframeCount} keyframes</span>
+        <span style={{ color: 'var(--scene-text)', fontSize: 11, fontWeight: 700 }}>Flythrough</span>
+        <span style={{ color: 'var(--scene-text-muted)', fontSize: 10 }}>{keyframeCount} keyframes</span>
       </div>
       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
         <button type="button" onClick={onAddKeyframe} style={btnStyle}>Add Keyframe</button>
@@ -667,9 +667,9 @@ function FlythroughControls({
           style={{
             ...btnStyle,
             opacity: canRun ? 1 : 0.5,
-            border: '1px solid rgba(226,168,119,0.5)',
-            background: 'rgba(226,168,119,0.14)',
-            color: '#E2A877',
+            border: '1px solid var(--scene-accent)',
+            background: 'var(--scene-accent-soft)',
+            color: 'var(--scene-accent)',
             fontWeight: 600,
           }}
         >
@@ -677,10 +677,10 @@ function FlythroughControls({
         </button>
       </div>
       {message && (
-        <p style={{ margin: 0, color: '#B9B2A6', fontSize: 10 }}>{message}</p>
+        <p style={{ margin: 0, color: 'var(--scene-text-muted)', fontSize: 10 }}>{message}</p>
       )}
       {status?.flythrough_status === 'failed' && status.flythrough_error && (
-        <p style={{ margin: 0, color: '#F0A18C', fontSize: 10 }}>
+        <p style={{ margin: 0, color: 'var(--scene-danger)', fontSize: 10 }}>
           {status.flythrough_error}
         </p>
       )}
@@ -688,7 +688,7 @@ function FlythroughControls({
         <a
           href={apiUrl(`/reconstruction/${reconstructionId}/flythrough`)}
           download={`flythrough_${reconstructionId}.mp4`}
-          style={{ color: '#E2A877', fontSize: 11, textDecoration: 'none' }}
+          style={{ color: 'var(--scene-accent)', fontSize: 11, textDecoration: 'none' }}
         >
           Download server MP4
         </a>
@@ -735,9 +735,9 @@ function PresentationOverlay({
   const btnStyle = {
     padding: '4px 8px',
     borderRadius: 2,
-    border: '1px solid rgba(255,255,255,0.18)',
-    background: 'rgba(255,255,255,0.06)',
-    color: '#D8D2C7',
+    border: '1px solid var(--scene-border)',
+    background: 'var(--scene-btn-bg)',
+    color: 'var(--scene-text-soft)',
     cursor: 'pointer',
     fontSize: 11,
     fontFamily: 'inherit',
@@ -753,16 +753,16 @@ function PresentationOverlay({
           zIndex: 20,
           padding: 10,
           borderRadius: 'var(--radius-md)',
-          background: 'rgba(28,27,25,0.9)',
-          border: '1px solid rgba(255,255,255,0.14)',
+          background: 'var(--scene-panel)',
+          border: '1px solid var(--scene-border)',
           display: 'flex',
           flexDirection: 'column',
           gap: 8,
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
-          <span style={{ color: '#F2ECE0', fontSize: 11, fontWeight: 700 }}>Presenting</span>
-          <span style={{ color: '#B9B2A6', fontSize: 10 }}>
+          <span style={{ color: 'var(--scene-text)', fontSize: 11, fontWeight: 700 }}>Presenting</span>
+          <span style={{ color: 'var(--scene-text-muted)', fontSize: 10 }}>
             {Math.min(keyframeIndex + 1, keyframeCount)} / {keyframeCount}
           </span>
         </div>
@@ -802,7 +802,7 @@ function PresentationOverlay({
               maxWidth: 420,
               padding: '10px 18px',
               borderRadius: 'var(--radius-md)',
-              background: 'rgba(28,27,25,0.92)',
+              background: 'var(--scene-panel)',
               border: `1px solid ${callout.color}`,
               display: 'flex',
               alignItems: 'center',
@@ -810,7 +810,7 @@ function PresentationOverlay({
             }}
           >
             <span style={{ width: 10, height: 10, borderRadius: 2, background: callout.color, flexShrink: 0 }} />
-            <span style={{ color: '#F2ECE0', fontSize: 13, fontWeight: 600 }}>{callout.label}</span>
+            <span style={{ color: 'var(--scene-text)', fontSize: 13, fontWeight: 600 }}>{callout.label}</span>
           </motion.div>
         )}
       </AnimatePresence>
@@ -1508,11 +1508,11 @@ function SplatCanvas({
   if (error) {
     return (
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-        <p style={{ color: 'var(--danger, #f85149)', fontSize: 13 }}>Viewer error: {error}</p>
+        <p style={{ color: 'var(--scene-danger)', fontSize: 13 }}>Viewer error: {error}</p>
         <a
           href={apiUrl(`/reconstruction/${reconstructionId}/splat?lod=full`)}
           download={`splat_${reconstructionId}.ply`}
-          style={{ color: 'var(--accent-strong)', fontSize: 13 }}
+          style={{ color: 'var(--scene-accent)', fontSize: 13 }}
         >
           Download .ply instead
         </a>
@@ -1547,8 +1547,8 @@ function SplatCanvas({
           style={{
             position: 'absolute', left: 12, top: 12, zIndex: 20, margin: 0, maxWidth: 320,
             padding: '6px 10px', borderRadius: 'var(--radius-md)', pointerEvents: 'none',
-            background: 'rgba(28,27,25,0.9)', border: '1px solid rgba(255,255,255,0.14)',
-            color: clickNote.kind === 'error' ? '#F0A18C' : '#D8D2C7', fontSize: 11,
+            background: 'var(--scene-panel)', border: '1px solid var(--scene-border)',
+            color: clickNote.kind === 'error' ? 'var(--scene-danger)' : 'var(--scene-text-soft)', fontSize: 11,
           }}
         >
           {clickNote.text}
@@ -1683,7 +1683,7 @@ export function ViewerToolbar({
         </button>
       )}
       {surfaceToolsUnavailableReason && (
-        <p style={{ flexBasis: '100%', margin: '2px 0 0', fontSize: 9, color: 'var(--text-muted)' }}>
+        <p style={{ flexBasis: '100%', margin: '2px 0 0', fontSize: 10, color: 'var(--text-muted)' }}>
           {surfaceToolsUnavailableReason}
         </p>
       )}
@@ -1691,7 +1691,7 @@ export function ViewerToolbar({
         <p
           role={surfaceStatus.kind === 'error' ? 'alert' : 'status'}
           style={{
-            flexBasis: '100%', margin: '2px 0 0', fontSize: 9,
+            flexBasis: '100%', margin: '2px 0 0', fontSize: 10,
             color: surfaceStatus.kind === 'error' ? 'var(--danger)' : 'var(--text-muted)',
           }}
         >
@@ -2178,12 +2178,12 @@ export default function SplatViewerTab() {
             {showCoverageGaps && !gapsFetching && coverageGaps && coverageGaps.length > 0 && (
               <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 4, flexWrap: 'wrap' }}>
                 {[
-                  { color: '#eab308', label: 'sparse' },
-                  { color: '#f97316', label: 'thin' },
-                  { color: '#ef4444', label: 'very sparse' },
-                ].map(({ color, label }) => (
-                  <span key={label} style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: 9, color: 'var(--text-muted)' }}>
-                    <span style={{ width: 8, height: 8, background: color, borderRadius: 1, display: 'inline-block', opacity: 0.7 }} />
+                  { level: 'sparse', label: 'sparse' },
+                  { level: 'thin', label: 'thin' },
+                  { level: 'very_sparse', label: 'very sparse' },
+                ].map(({ level, label }) => (
+                  <span key={label} style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: 10, color: 'var(--text-muted)' }}>
+                    <span style={{ width: 8, height: 8, background: `#${GAP_COLORS[level].toString(16).padStart(6, '0')}`, borderRadius: 1, display: 'inline-block', opacity: 0.7 }} />
                     {label}
                   </span>
                 ))}
@@ -2220,7 +2220,7 @@ export default function SplatViewerTab() {
                   : 'Compute semantic labels'}
             </button>
             {semanticStatus?.semantic_error && (
-              <p style={{ color: 'var(--danger)', fontSize: 9, margin: '4px 0 0' }}>{semanticStatus.semantic_error}</p>
+              <p style={{ color: 'var(--danger)', fontSize: 10, margin: '4px 0 0' }}>{semanticStatus.semantic_error}</p>
             )}
             {showSemanticOverlay && semanticSummary && (
               <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
@@ -2233,7 +2233,7 @@ export default function SplatViewerTab() {
                       return next
                     })}
                     style={{
-                      display: 'flex', alignItems: 'center', gap: 3, fontSize: 9,
+                      display: 'flex', alignItems: 'center', gap: 3, fontSize: 10,
                       border: '1px solid var(--border)', borderRadius: 2, padding: '2px 4px',
                       background: visibleSemanticClasses.has(idx) ? 'var(--surface-2)' : 'transparent',
                       color: 'var(--text-muted)', cursor: 'pointer', fontFamily: 'inherit',
@@ -2266,7 +2266,7 @@ export default function SplatViewerTab() {
       )}
 
       {/* Viewer */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'row', background: '#0a0a0a', overflow: 'hidden' }}>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'row', background: 'var(--scene-bg)', overflow: 'hidden' }}>
         {splitPaneActive && !presenting && activeId !== null && (
           <MiniLeafletPane center={splitPaneCenter} />
         )}
@@ -2295,7 +2295,7 @@ export default function SplatViewerTab() {
               onExitPresentation={exitPresentationMode}
             />
           ) : (
-            <div className="flex-1 flex items-center justify-center" style={{ color: 'var(--text-muted)' }}>
+            <div className="flex-1 flex items-center justify-center" style={{ color: 'var(--scene-text-muted)' }}>
               {running.length > 0 ? 'Reconstruction in progress…' : 'Select a reconstruction'}
             </div>
           )}

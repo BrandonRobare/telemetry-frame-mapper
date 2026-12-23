@@ -8,7 +8,7 @@ import { ToastStack } from '../../shared/components/ToastStack'
 import { useToast } from '../../shared/hooks/useToast'
 import type { Session, CoverageResult } from '../../types/api'
 
-// framer-motion (via the glass panels + toast stack) reads matchMedia on mount.
+// framer-motion (via the toast stack) reads matchMedia on mount.
 beforeEach(() => {
   window.matchMedia ??= ((query: string) => ({
     matches: false, media: query, onchange: null,

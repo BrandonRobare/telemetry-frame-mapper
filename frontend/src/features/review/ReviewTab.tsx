@@ -131,7 +131,7 @@ function StatsBar({ images, activeFlag, onFlagClick, visibleCount, selectedCount
 
   const items: { label: string; flag: Image['flag']; count: number; color: string }[] = [
     { label: 'Good',   flag: 'good',   count: counts.good,   color: 'var(--success)' },
-    { label: 'Blurry', flag: 'blurry', count: counts.blurry, color: 'var(--warning-accent)' },
+    { label: 'Blurry', flag: 'blurry', count: counts.blurry, color: 'var(--warning)' },
     { label: 'No GPS', flag: 'no_gps', count: counts.no_gps, color: 'var(--tan-text)' },
     { label: 'Dark',   flag: 'dark',   count: counts.dark,   color: 'var(--text-faint)' },
     { label: 'Bright', flag: 'bright', count: counts.bright, color: 'var(--text-faint)' },

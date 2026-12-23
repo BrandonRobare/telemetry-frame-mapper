@@ -102,7 +102,7 @@ export default function ShutterIntervalPanel({ altitudeFt, forwardOverlapPct }: 
               </div>
             ))}
             {result.belowDjiMinInterval && (
-              <div className="text-xs" style={{ color: 'var(--warning, #d97706)', marginTop: 4 }}>
+              <div className="text-xs" style={{ color: 'var(--warning)', marginTop: 4 }}>
                 Below the ~{DJI_MIN_INTERVAL_S} s DJI timed-shot minimum — slow down, fly
                 higher, or reduce overlap.
               </div>

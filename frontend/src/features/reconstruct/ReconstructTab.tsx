@@ -728,7 +728,7 @@ export default function ReconstructTab() {
                       </a>
                     )}
                     {job.status === 'failed' && job.error_msg && (
-                      <span className="text-xs" style={{ color: 'var(--danger, #f85149)', marginLeft: 'auto' }}>
+                      <span className="text-xs" style={{ color: 'var(--danger)', marginLeft: 'auto' }}>
                         {job.error_msg}
                       </span>
                     )}

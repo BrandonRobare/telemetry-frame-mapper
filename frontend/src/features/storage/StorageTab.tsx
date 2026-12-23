@@ -246,7 +246,7 @@ function LifecyclePolicy() {
                     <td style={{ padding: '3px 6px', color: 'var(--text)', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                       {formatBytes(c.bytes)}
                     </td>
-                    <td style={{ padding: '3px 6px', color: c.action === 'delete' ? 'var(--danger)' : 'var(--warning-accent)' }}>
+                    <td style={{ padding: '3px 6px', color: c.action === 'delete' ? 'var(--danger)' : 'var(--warning)' }}>
                       {c.action}
                     </td>
                   </tr>
@@ -320,7 +320,7 @@ function BackupSchedule() {
             {data.enabled ? `Daily at ${data.daily_at} (server local time).` : 'Disabled in config.yaml.'}
           </p>
         </div>
-        {data.running && <span className="text-xs" style={{ color: 'var(--warning-accent)' }}>Running…</span>}
+        {data.running && <span className="text-xs" style={{ color: 'var(--warning)' }}>Running…</span>}
       </div>
       {data.enabled && (
         <>

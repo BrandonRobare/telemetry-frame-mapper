@@ -8,9 +8,9 @@ interface Props {
 }
 
 const VERDICT_COLOR: Record<WeatherVerdict, string> = {
-  go: 'var(--success, #16a34a)',
-  caution: 'var(--warning, #d97706)',
-  'no-go': 'var(--error, #dc2626)',
+  go: 'var(--success)',
+  caution: 'var(--warning)',
+  'no-go': 'var(--danger)',
 }
 
 const VERDICT_LABEL: Record<WeatherVerdict, string> = {
