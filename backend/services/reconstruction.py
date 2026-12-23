@@ -114,12 +114,6 @@ def _kill_running_subprocess(reconstruction_id: int) -> None:
         proc.kill()
     except Exception:
         logger.exception("Could not stop COLMAP for reconstruction %s", reconstruction_id)
-_mesh_jobs: set[int] = set()
-_mesh_jobs_lock = threading.Lock()
-_flythrough_jobs: set[int] = set()
-_flythrough_jobs_lock = threading.Lock()
-_comparison_jobs: set[int] = set()
-_comparison_jobs_lock = threading.Lock()
 _rec_status_lock = threading.Lock()
 _rec_status_versions: dict[int, int] = {}
 
