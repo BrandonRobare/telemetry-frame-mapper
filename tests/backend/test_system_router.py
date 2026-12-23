@@ -1,7 +1,19 @@
 from __future__ import annotations
 
+import subprocess
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
+
+import pytest
+
+from backend.routers import system
+
+
+@pytest.fixture(autouse=True)
+def _forget_tool_versions():
+    system._versions.clear()
 
 
 def _missing_tools(*names: str):
@@ -322,8 +334,6 @@ def test_gpu_workflows_still_report_missing_without_cuda():
 
 
 def test_failing_tool_probe_reports_a_short_error_and_logs_the_cause(monkeypatch, caplog):
-    from backend.routers import system
-
     system._warn_once.cache_clear()
     monkeypatch.setattr(system.shutil, "which", lambda _name: "/opt/private/ffmpeg")
     monkeypatch.setattr(
@@ -342,8 +352,6 @@ def test_failing_tool_probe_reports_a_short_error_and_logs_the_cause(monkeypatch
 def test_failing_torch_import_reports_a_short_error(monkeypatch, caplog):
     import builtins
 
-    from backend.routers import system
-
     system._warn_once.cache_clear()
     real_import = builtins.__import__
 
@@ -361,8 +369,6 @@ def test_failing_torch_import_reports_a_short_error(monkeypatch, caplog):
 
 
 def test_gpu_query_failure_is_logged_once(monkeypatch, caplog):
-    from backend.routers import system
-
     system._warn_once.cache_clear()
     nvml = MagicMock()
     nvml.nvmlDeviceGetHandleByIndex.side_effect = RuntimeError("driver mismatch")
@@ -373,3 +379,106 @@ def test_gpu_query_failure_is_logged_once(monkeypatch, caplog):
     assert system._gpu_status()["available"] is False
     assert caplog.text.count("Traceback") == 1
     assert "driver mismatch" in caplog.text
+
+
+@pytest.fixture
+def probes(monkeypatch):
+    """A fake clock, a subprocess spy and a switchable set of installed tools."""
+    env = SimpleNamespace(now=1000.0, installed={"ffmpeg", "exiftool", "colmap"})
+    env.run = MagicMock(return_value=MagicMock(stdout="tool 1.0", stderr=""))
+    monkeypatch.setattr(system.time, "monotonic", lambda: env.now)
+    monkeypatch.setattr(system.subprocess, "run", env.run)
+    monkeypatch.setattr(
+        system.shutil,
+        "which",
+        lambda name: f"/usr/bin/{name}" if name in env.installed else None,
+    )
+    return env
+
+
+def _versions() -> list[object]:
+    return [system._binary_status(check)["version"] for check in system.BINARY_CHECKS]
+
+
+def test_repeated_polls_start_no_subprocess_until_expiry(client, probes):
+    assert client.get("/system/resources").status_code == 200
+    probes.run.reset_mock()
+
+    for _ in range(3):
+        probes.now += 3
+        assert client.get("/system/resources").status_code == 200
+    probes.run.assert_not_called()
+
+    probes.now += system.VERSION_TTL_S
+    probes.run.return_value = MagicMock(stdout="tool 2.0", stderr="")
+    tools = {t["key"]: t for t in client.get("/system/resources").json()["tools"]}
+    assert probes.run.call_count == len(system.BINARY_CHECKS)
+    assert tools["ffmpeg"]["version"] == "tool 2.0"
+
+
+def test_live_usage_is_sampled_on_every_poll(client, probes):
+    with patch("backend.routers.system.psutil") as mock_psutil:
+        mock_psutil.virtual_memory.return_value = MagicMock(used=4e9, total=16e9)
+        mock_psutil.disk_usage.return_value = MagicMock(used=1e9, total=2e9)
+        mock_psutil.disk_io_counters.return_value = None
+        mock_psutil.cpu_percent.side_effect = [10.0, 90.0]
+        first, second = (client.get("/system/resources").json() for _ in range(2))
+
+    assert (first["cpu_pct"], second["cpu_pct"]) == (10.0, 90.0)
+
+
+def test_installed_and_removed_tools_are_noticed_at_once(probes):
+    probes.installed = set()
+    assert _versions() == [None, None, None]
+
+    probes.installed = {"ffmpeg"}
+    assert _versions() == ["tool 1.0", None, None]
+
+    probes.installed = set()
+    assert system._binary_status(system.BINARY_CHECKS[0])["available"] is False
+
+
+@pytest.mark.parametrize(
+    "failure", [OSError("broken"), subprocess.TimeoutExpired("ffmpeg", 2)]
+)
+def test_failed_or_hung_probe_is_retried_after_expiry(probes, failure):
+    check = system.BINARY_CHECKS[0]
+    probes.run.side_effect = failure
+    for _ in range(3):
+        assert system._binary_status(check)["error"] == "FFmpeg version check failed"
+    assert probes.run.call_count == 1
+
+    probes.run.side_effect = None
+    probes.now += system.VERSION_TTL_S
+    status = system._binary_status(check)
+    assert (status["version"], status["error"]) == ("tool 1.0", None)
+
+
+@pytest.mark.parametrize("cached", [False, True])
+def test_polls_arriving_together_probe_once(probes, cached):
+    check = system.BINARY_CHECKS[0]
+    if cached:
+        system._binary_status(check)
+        probes.now += system.VERSION_TTL_S
+        probes.run.reset_mock()
+    entered, release = threading.Event(), threading.Event()
+
+    def slow_probe(*_args, **_kwargs):
+        entered.set()
+        release.wait(timeout=5)
+        return MagicMock(stdout="tool 2.0", stderr="")
+
+    probes.run.side_effect = slow_probe
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        first = pool.submit(system._binary_status, check)
+        assert entered.wait(timeout=5)
+        others = [pool.submit(system._binary_status, check) for _ in range(3)]
+        if cached:
+            # The previous answer is served while one poll refreshes it.
+            assert [f.result(timeout=2)["version"] for f in others] == ["tool 1.0"] * 3
+        release.set()
+        assert first.result(timeout=5)["version"] == "tool 2.0"
+        if not cached:
+            assert [f.result(timeout=5)["version"] for f in others] == ["tool 2.0"] * 3
+
+    assert probes.run.call_count == 1
