@@ -4,13 +4,8 @@ import csv
 from datetime import UTC
 from pathlib import Path
 
+from drone_video_geotagger.csv_safe import csv_safe
 from drone_video_geotagger.frames import FrameTag
-
-
-def _csv_safe(value: object) -> str:
-    """Neutralize spreadsheet formula prefixes in CSV cells (#863)."""
-    text = "" if value is None else str(value)
-    return ("'" + text) if text and text[0] in ("=", "+", "-", "@", "\t", "\r") else text
 
 
 def write_audit_csv(tags: list[FrameTag], csv_path: Path) -> None:
@@ -32,7 +27,7 @@ def write_audit_csv(tags: list[FrameTag], csv_path: Path) -> None:
         for tag in tags:
             writer.writerow(
                 [
-                    _csv_safe(str(tag.target)),
+                    csv_safe(tag.target),
                     tag.frame_index,
                     f"{tag.seconds:.3f}",
                     f"{tag.lat:.8f}",
