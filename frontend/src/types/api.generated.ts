@@ -1880,6 +1880,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reconstruction/{reconstruction_id}/surface-point": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Query Surface Point
+         * @description Where a line of sight first meets the surface, in scene coordinates.
+         *
+         *     Uses the same solid Gaussians as ``surface-heights``, so floaters are passed over, but
+         *     also finds walls and what is visible under an overhang. Changes nothing; it is a POST
+         *     to match ``surface-heights``.
+         */
+        post: operations["query_surface_point_reconstruction__reconstruction_id__surface_point_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reconstruction/{reconstruction_id}/validate-checkpoints": {
         parameters: {
             query?: never;
@@ -5318,6 +5342,36 @@ export interface components {
             heights_m: (number | null)[];
             /** Median Height M */
             median_height_m: number;
+        };
+        /**
+         * SurfacePointIn
+         * @description A line of sight in the splat's own frame.
+         */
+        SurfacePointIn: {
+            /** Direction */
+            direction: [
+                number,
+                number,
+                number
+            ];
+            /** Origin */
+            origin: [
+                number,
+                number,
+                number
+            ];
+        };
+        /**
+         * SurfacePointOut
+         * @description ``point`` is in the splat's own frame; null means the line meets no surface data.
+         */
+        SurfacePointOut: {
+            /** Point */
+            point: [
+                number,
+                number,
+                number
+            ] | null;
         };
         /**
          * SurveyedGcpIn
@@ -9196,6 +9250,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SurfaceHeightsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    query_surface_point_reconstruction__reconstruction_id__surface_point_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reconstruction_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SurfacePointIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurfacePointOut"];
                 };
             };
             /** @description Validation Error */

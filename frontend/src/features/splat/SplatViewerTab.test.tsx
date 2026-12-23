@@ -8,7 +8,7 @@ import type { PlyViewer } from './plyViewer'
 import SplatViewerTab from './SplatViewerTab'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import { worldToGps } from './useViewerCoords'
-import type { GroundPlane } from './useViewerCoords'
+import type { LocatePoint } from './useViewerCoords'
 import type { GeoTransform } from '../../types/api'
 import { useMapStore } from '../../shared/stores/mapStore'
 
@@ -24,7 +24,9 @@ let canvas: HTMLElement
 type Point = { x: number; y: number; z: number }
 const nextClicks: Point[] = []
 let castDelay = 0
-const clickPlanes: GroundPlane[] = []
+let locateClick: LocatePoint | null = null
+// While set, each cast waits here to be answered by the test.
+let heldCasts: ((answer: Point | Error) => void)[] | null = null
 vi.mock('./plyViewer', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./plyViewer')>()),
   mountPlyViewer: (container: HTMLElement, _url: string, { onReady }: { onReady: (viewer: PlyViewer) => void }) => {
@@ -36,14 +38,20 @@ vi.mock('./plyViewer', async (importOriginal) => ({
 vi.mock('./useViewerCoords', async (importOriginal) => {
   let x = 0
   const castRay = async () => {
+    if (heldCasts) {
+      const held = heldCasts
+      const answer = await new Promise<Point | Error>((resolve) => { held.push(resolve) })
+      if (answer instanceof Error) throw answer
+      return { worldPos: answer, screenPos: { x: 0, y: 0 } }
+    }
     const worldPos = nextClicks.shift() ?? { x: ++x, y: 0, z: 0 }
     if (castDelay) await new Promise((resolve) => setTimeout(resolve, castDelay))
     return { worldPos, screenPos: { x: 0, y: 0 } }
   }
-  return { ...(await importOriginal<typeof import('./useViewerCoords')>()), useRayCast: (_viewer: unknown, _container: unknown, plane: GroundPlane) => { clickPlanes.push(plane); return { castRay } } }
+  return { ...(await importOriginal<typeof import('./useViewerCoords')>()), useRayCast: (_viewer: unknown, _container: unknown, locate: LocatePoint | null) => { locateClick = locate; return { castRay } } }
 })
 
-afterEach(() => { cleanup(); nextClicks.length = 0; castDelay = 0; viewer.threeScene.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); useMapStore.setState({ selectedSessionId: null, requestedTab: null }) })
+afterEach(() => { cleanup(); nextClicks.length = 0; castDelay = 0; heldCasts = null; viewer.threeScene.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); useMapStore.setState({ selectedSessionId: null, requestedTab: null }) })
 
 it('guides an operator with no selected session to Overview', async () => {
   mockApi(() => jsonResponse({ workflows: [] }))
@@ -133,6 +141,7 @@ describe('profile and volume', () => {
       }
       const more = Object.entries(extra).find(([path]) => url.endsWith(path))
       if (more) return jsonResponse(more[1])
+      if (url.endsWith('/surface-point')) return jsonResponse({ point: [0, -6, 0] })
       if (url.endsWith('/surface-heights')) return heights(JSON.parse(String(init?.body)).points)
       return new Response('nope', { status: 404 })
     })
@@ -180,13 +189,141 @@ describe('profile and volume', () => {
     expect(screen.queryByText('Cut / Fill Volume')).toBeNull()
   })
 
-  it('puts the click plane at the surface height for every tool', async () => {
+  it('puts clicks on the surface for every tool', async () => {
     await open(block)
+    const ray = { origin: { x: 0, y: -20, z: 0 }, direction: { x: 0, y: 1, z: 0 } }
     for (const tool of [/Annotate/, /Distance/, /Area/, /Profile/, /Volume/]) {
       await start(tool)
-      // 10 m at 2 m per scene unit.
-      expect(clickPlanes.at(-1)).toEqual({ normal: [0, -1, 0], constant: -5 })
+      expect(await locateClick!(ray)).toEqual({ x: 0, y: -6, z: 0 })
     }
+  })
+
+  it('says that clicks land on a flat plane when there is no geo-transform', async () => {
+    await open(block, null)
+    await start(/Distance/)
+    expect((await screen.findByRole('alert')).textContent).toMatch(/flat plane at scene Y = 0/)
+    expect(await locateClick!({ origin: { x: 1, y: -3, z: 2 }, direction: { x: 0, y: 1, z: 0 } }))
+      .toEqual({ x: 1, y: 0, z: 2 })
+  })
+
+  it('saves no annotation at a made-up height when the surface cannot be read', async () => {
+    await open(() => jsonResponse({ detail: 'The splat has no solid Gaussians' }, 422))
+    await waitFor(() => expect((screen.getByRole('button', { name: /Annotate/ }) as HTMLButtonElement).disabled).toBe(false))
+    await userEvent.click(screen.getByRole('button', { name: /Annotate/ }))
+    expect((await screen.findByRole('alert')).textContent).toBe('The splat has no solid Gaussians')
+    expect(canvas.style.cursor).toBe('')
+    expect(locateClick).toBeNull()
+  })
+
+  it('stores an annotation at the height of the clicked surface', async () => {
+    await open(block)
+    await start(/Annotate/)
+    nextClicks.push({ x: 0.5, y: -6, z: 0.5 })
+    fireEvent.click(canvas)
+    await userEvent.type(await screen.findByPlaceholderText('Label…'), 'Roof')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => {
+      const sent = vi.mocked(fetch).mock.calls.find(([url, init]) => (
+        String(url).endsWith('/annotations') && init?.method === 'POST'
+      ))
+      expect(JSON.parse(String(sent?.[1]?.body)).alt_m).toBeCloseTo(12, 9)
+    })
+  })
+
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 20))
+  const corners = () => {
+    const dots = drawn().find((o) => o.type === 'Points') as Points | undefined
+    return dots ? Array.from(dots.geometry.attributes.position.array) : []
+  }
+  const at = (x: number) => ({ x, y: -5, z: 0 })
+
+  it('keeps click order when a later click is placed first, and shows what is pending', async () => {
+    await open(block)
+    await start(/Area/)
+    heldCasts = []
+    fireEvent.click(canvas)
+    expect(screen.getByText('Placing the point…')).toBeTruthy()
+    fireEvent.click(canvas)
+    expect(screen.getByText('Placing 2 points…')).toBeTruthy()
+    heldCasts[1](at(2))
+    await settled()
+    expect(corners()).toEqual([])
+    heldCasts[0](at(1))
+    await waitFor(() => expect(corners()).toEqual([1, -5, 0, 2, -5, 0]))
+    expect(screen.getByText('Point placed at a height of 10.0 m.')).toBeTruthy()
+  })
+
+  it('drops the clicks after one that failed, and does not close the outline', async () => {
+    await open(block)
+    await start(/Volume/)
+    heldCasts = []
+    for (let i = 0; i < 4; i++) fireEvent.click(canvas, { detail: 1 })
+    fireEvent.doubleClick(canvas)
+    heldCasts[0](at(1))
+    heldCasts[1](new Error('No point placed: nothing there.'))
+    heldCasts[2](at(3))
+    heldCasts[3](at(4))
+    expect((await screen.findByRole('alert')).textContent)
+      .toBe('No point placed: nothing there. The clicks after it were dropped too.')
+    await settled()
+    expect(corners()).toEqual([1, -5, 0])
+    expect(canvas.style.cursor).toBe('crosshair')
+
+    // A double-click whose own corner failed must not close either.
+    fireEvent.click(canvas, { detail: 1 })
+    heldCasts[4](new Error('No point placed: nothing there.'))
+    expect(await screen.findByText('No point placed: nothing there.')).toBeTruthy()
+    fireEvent.click(canvas, { detail: 2 })
+    fireEvent.doubleClick(canvas)
+    await settled()
+    expect(canvas.style.cursor).toBe('crosshair')
+
+    fireEvent.click(canvas, { detail: 1 })
+    expect(screen.queryByRole('alert')).toBeNull()
+    heldCasts[5](at(6))
+    await waitFor(() => expect(corners()).toEqual([1, -5, 0, 6, -5, 0]))
+  })
+
+  it.each([
+    ['the drawing is cleared', /Clear/],
+    ['another tool is started', /Distance/],
+    ['another reconstruction is opened', /#9/],
+  ])('drops a point that is placed after %s', async (_case, button) => {
+    await open(block)
+    await start(/Area/)
+    fireEvent.click(canvas)
+    await screen.findByRole('button', { name: /Clear/ })
+    heldCasts = []
+    fireEvent.click(canvas)
+    await userEvent.click(screen.getByRole('button', { name: button }))
+    await waitFor(() => expect(corners()).toEqual([]))
+    heldCasts[0](at(7))
+    await settled()
+    expect(corners()).toEqual([])
+    expect(screen.queryByRole('button', { name: /Clear/ })).toBeNull()
+    expect(screen.queryByText(/Placing/)).toBeNull()
+  })
+
+  it('labels distance as horizontal and slope, and area as horizontal', async () => {
+    await open(block)
+    const fillText = vi.fn()
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue({ roundRect() {}, fill() {}, fillText } as never)
+    await start(/Distance/)
+    // 30 m apart on the ground and 40 m in height.
+    nextClicks.push({ x: 0, y: 0, z: 0 }, { x: 15, y: -20, z: 0 })
+    fireEvent.click(canvas)
+    fireEvent.click(canvas)
+    await waitFor(() => expect(fillText).toHaveBeenCalled())
+    const [, horizontal, slope] = /^([\d.]+) m horizontal, ([\d.]+) m slope$/.exec(fillText.mock.lastCall![0])!
+    expect(Number(horizontal)).toBeCloseTo(30, 0)
+    expect(Number(slope)).toBeCloseTo(50, 0)
+
+    fillText.mockClear()
+    await start(/Area/)
+    // A 20 m × 20 m square on the ground whose corners differ in height.
+    nextClicks.push({ x: 0, y: 0, z: 0 }, { x: 10, y: -9, z: 0 }, { x: 10, y: 0, z: 10 }, { x: 0, y: -4, z: 10 })
+    for (let i = 0; i < 4; i++) fireEvent.click(canvas)
+    await waitFor(() => expect(fillText.mock.lastCall?.[0]).toMatch(/^(39[89]|40[0-2]) m² horizontal$/))
   })
 
   it('says so when distance and area cannot use the surface height', async () => {
