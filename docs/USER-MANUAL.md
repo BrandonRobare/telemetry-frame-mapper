@@ -50,14 +50,28 @@ ingest, analysis, planning, reconstruction, and export.
   altitude + heading); coverage analysis against drawn target areas with gap and
   overlap detection.
 - **Mission planning.** The Plan map shows the connections between survey lanes.
-  The route can follow the polygon boundary, including edges around holes. It
-  provides no additional clearance. If a connection crosses between disconnected
+  The route can follow the polygon boundary, including edges around holes,
+  unless you set a distance from the edge (below). If a connection crosses between disconnected
   areas, review the lane numbers in the Plan warning and the corresponding KML
   line or GPX departure point. The API lists the zero-based departure lanes in
   `outside_transits`. Regenerate older plans and replace old exports before use.
   Battery estimates include the horizontal route distance and use the configured
   range. Each segment keeps its survey lanes intact, even when one lane alone
   exceeds that range. Check the return path and reserve separately.
+- **Distance from edge.** Set this in the Plan tab, in metres (`edge_distance_m`
+  in the API), to keep lanes and connections at least that far inside the area you
+  drew and away from its holes. It is 0 by default, which lets the route run along
+  the edge. It is measured on the ground along the planned line, so allow for GPS
+  drift and wind when you choose it. It is not the mission buffer in Settings,
+  which is spare battery. Ground near the edge gets fewer photos, or none, and an
+  arm narrower than twice the distance gets no lanes. If the distance splits the
+  area, the pieces are planned separately and each crossing between them is
+  flagged: **only flagged crossings may come closer to the edge**, so review them
+  before flight. Parts left with no lanes are listed. If nothing is left to fly, no
+  plan is made. Flights to the first lane, between batteries and back home are not
+  part of the plan and are not checked. A re-fly plan measures the distance from the
+  drawn area, not from each gap, so a small gap in the middle is still flown and a
+  gap beside the edge may stay partly uncovered.
 - **Follow terrain.** Tick this in the Plan tab (`terrain_follow` in the API) to
   keep the set height above the ground. It is off by default. It needs a GeoTIFF
   terrain model, named in the `TERRAIN_DEM_PATH` environment variable, with

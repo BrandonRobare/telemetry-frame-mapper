@@ -13,6 +13,7 @@ from ..core.config import get_config
 from ..db.database import get_db
 from ..db.models import CoverageRun, MissionPlan, TargetArea
 from ..services.mission_planner import (
+    edge_warnings,
     estimate_batteries,
     evaluate_rth_terrain_safety,
     gap_coverage,
@@ -68,6 +69,9 @@ def _plan_generation_or_422(generator, **kwargs):
 # lane/waypoint spacing. Negative values space lanes wider than the camera footprint.
 Overlap = Annotated[float, Field(ge=0, lt=1)]
 
+# Metres on the ground between the route and the drawn edge. Not the battery margin.
+EdgeDistance = Annotated[float, Field(ge=0, allow_inf_nan=False)]
+
 
 class PlanIn(BaseModel):
     target_area_id: int
@@ -75,6 +79,7 @@ class PlanIn(BaseModel):
     side_overlap_pct: Overlap
     forward_overlap_pct: Overlap
     terrain_follow: bool = False
+    edge_distance_m: EdgeDistance = 0.0
 
 
 class PlanOut(BaseModel):
@@ -105,6 +110,18 @@ class PlanOut(BaseModel):
         geometries = json.loads(self.lanes_geojson or "{}").get("geometries", [])
         return bool(geometries) and len(geometries[0]["coordinates"][0]) == 3
 
+    @computed_field
+    @property
+    def edge_distance_m(self) -> float:
+        """Metres the route keeps from the drawn edge, except on ``outside_transits``."""
+        return json.loads(self.lanes_geojson or "{}").get("edge_distance_m", 0.0)
+
+    @computed_field
+    @property
+    def edge_warnings(self) -> list[str]:
+        """Parts the edge distance left without lanes, or cut into pieces."""
+        return edge_warnings(json.loads(self.lanes_geojson or "{}"))
+
 
 class PlanGenerateFromGapsIn(BaseModel):
     coverage_run_id: int
@@ -112,6 +129,7 @@ class PlanGenerateFromGapsIn(BaseModel):
     side_overlap_pct: Overlap
     forward_overlap_pct: Overlap
     terrain_follow: bool = False
+    edge_distance_m: EdgeDistance = 0.0
 
 
 class GapCoverageOut(BaseModel):
@@ -165,6 +183,7 @@ def generate_plan(body: PlanIn, db: DBSession = Depends(get_db)):
         side_overlap=body.side_overlap_pct,
         forward_overlap=body.forward_overlap_pct,
         terrain_follow=body.terrain_follow,
+        edge_distance_m=body.edge_distance_m,
     )
 
     plan = MissionPlan(
@@ -314,6 +333,8 @@ def generate_plan_from_gaps(body: PlanGenerateFromGapsIn, db: DBSession = Depend
         side_overlap=body.side_overlap_pct,
         forward_overlap=body.forward_overlap_pct,
         terrain_follow=body.terrain_follow,
+        edge_distance_m=body.edge_distance_m,
+        edge_geojson=cov_run.target_area.geom_geojson if cov_run.target_area else None,
     )
 
     if result is None:

@@ -3525,6 +3525,16 @@ export interface components {
             altitude_ft: number | null;
             /** Batteries Estimated */
             batteries_estimated: number | null;
+            /**
+             * Edge Distance M
+             * @description Metres the route keeps from the drawn edge, except on ``outside_transits``.
+             */
+            readonly edge_distance_m: number;
+            /**
+             * Edge Warnings
+             * @description Parts the edge distance left without lanes, or cut into pieces.
+             */
+            readonly edge_warnings: string[];
             /** Forward Overlap Pct */
             forward_overlap_pct: number | null;
             /**
@@ -4038,6 +4048,11 @@ export interface components {
             altitude_ft: number;
             /** Coverage Run Id */
             coverage_run_id: number;
+            /**
+             * Edge Distance M
+             * @default 0
+             */
+            edge_distance_m?: number;
             /** Forward Overlap Pct */
             forward_overlap_pct: number;
             /** Side Overlap Pct */
@@ -4052,6 +4067,11 @@ export interface components {
         PlanIn: {
             /** Altitude Ft */
             altitude_ft: number;
+            /**
+             * Edge Distance M
+             * @default 0
+             */
+            edge_distance_m?: number;
             /** Forward Overlap Pct */
             forward_overlap_pct: number;
             /** Side Overlap Pct */
@@ -4070,6 +4090,16 @@ export interface components {
             altitude_ft: number | null;
             /** Batteries Estimated */
             batteries_estimated: number | null;
+            /**
+             * Edge Distance M
+             * @description Metres the route keeps from the drawn edge, except on ``outside_transits``.
+             */
+            readonly edge_distance_m: number;
+            /**
+             * Edge Warnings
+             * @description Parts the edge distance left without lanes, or cut into pieces.
+             */
+            readonly edge_warnings: string[];
             /** Forward Overlap Pct */
             forward_overlap_pct: number | null;
             /** Gpx Path */
