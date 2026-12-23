@@ -257,3 +257,26 @@ def test_cli_start_number_defaults_to_one_and_reaches_frame_timing(
     assert cli.build_parser().parse_args(required).start_number == 1
     assert seconds_for() == ["20.000", "21.000"]
     assert seconds_for("--start-number", "0") == ["21.000", "22.000"]
+
+
+@pytest.mark.parametrize("count", [29, 15])  # one frame per 5 s and per 10 s
+def test_infer_frame_rate_accepts_sparse_sets_covering_the_video(count: int) -> None:
+    """The last frame sits up to about an interval before the end of the video (#972)."""
+    frames = [(Path(f"frame_{index:05d}.jpg"), index) for index in range(1, count + 1)]
+
+    rate = infer_frame_rate(frames, telemetry_end_s=146.0, video_duration_s=146.0)
+
+    assert rate == pytest.approx(count / 146.0)
+
+
+@pytest.mark.parametrize(
+    ("count", "telemetry_end_s", "video_duration_s"),
+    [(12, 12.0, 60.0), (29, 146.0, 300.0), (15, 146.0, 100.0)],
+)
+def test_infer_frame_rate_still_rejects_a_mismatched_duration(
+    count: int, telemetry_end_s: float, video_duration_s: float
+) -> None:
+    frames = [(Path(f"frame_{index:05d}.jpg"), index) for index in range(1, count + 1)]
+
+    with pytest.raises(ValueError, match="disagrees with the video duration"):
+        infer_frame_rate(frames, telemetry_end_s, video_duration_s)

@@ -90,7 +90,7 @@ export default function MissionPlanningSettings() {
           gap: 16,
         }}
       >
-        <Field label="Default Altitude (ft)">
+        <Field label="Default Altitude (ft)" error={validationErrors.altitude_ft}>
           <input
             type="number"
             step={1}
@@ -101,7 +101,7 @@ export default function MissionPlanningSettings() {
           />
         </Field>
 
-        <Field label="FOV Horizontal (°)">
+        <Field label="FOV Horizontal (°)" error={validationErrors.fov_horizontal_deg}>
           <input
             type="number"
             step={0.1}
@@ -113,7 +113,7 @@ export default function MissionPlanningSettings() {
           />
         </Field>
 
-        <Field label="FOV Vertical (°)">
+        <Field label="FOV Vertical (°)" error={validationErrors.fov_vertical_deg}>
           <input
             type="number"
             step={0.1}
@@ -125,7 +125,7 @@ export default function MissionPlanningSettings() {
           />
         </Field>
 
-        <Field label="Image Width (px)">
+        <Field label="Image Width (px)" error={validationErrors.image_width_px}>
           <input
             type="number"
             step={1}
@@ -136,7 +136,7 @@ export default function MissionPlanningSettings() {
           />
         </Field>
 
-        <Field label="Image Height (px)">
+        <Field label="Image Height (px)" error={validationErrors.image_height_px}>
           <input
             type="number"
             step={1}
@@ -171,7 +171,7 @@ export default function MissionPlanningSettings() {
           />
         </Field>
 
-        <Field label="Lane Spacing (ft)">
+        <Field label="Lane Spacing (ft)" error={validationErrors.lane_spacing_ft}>
           <input
             type="number"
             step={1}
@@ -193,7 +193,7 @@ export default function MissionPlanningSettings() {
           />
         </Field>
 
-        <Field label="Battery Range (m)" hint="Max flight distance per battery">
+        <Field label="Battery Range (m)" hint="Max flight distance per battery" error={validationErrors.battery_range_m}>
           <input
             type="number"
             step={100}
@@ -216,7 +216,7 @@ export default function MissionPlanningSettings() {
           />
         </Field>
 
-        <Field label="Flight Log Tolerance (s)" hint="Match window between video timestamp and flight log">
+        <Field label="Flight Log Tolerance (s)" hint="Match window between video timestamp and flight log" error={validationErrors.flight_log_match_tolerance_sec}>
           <input
             type="number"
             step={0.5}

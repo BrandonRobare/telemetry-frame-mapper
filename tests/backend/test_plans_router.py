@@ -1,14 +1,19 @@
 from __future__ import annotations
 
 import json
+import math
+import xml.etree.ElementTree as ET
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
-from shapely.geometry import MultiPolygon, box, mapping
+from shapely.geometry import MultiPolygon, Polygon, box, mapping
 
 from backend.core.config import get_config
 from backend.db.models import CoverageRun, MissionPlan, TargetArea
 from backend.main import app
+from backend.services import mission_planner
+from backend.services.terrain import ElevationResult, NoopTerrainService, TerrainService
 
 
 def _make_target_area(client, name="Plan Area"):
@@ -525,3 +530,163 @@ def test_listing_segments_writes_no_files(client, tmp_path, monkeypatch):
     # The Plan tab shows its download buttons only when these are set.
     assert all(seg["kml_path"] and seg["gpx_path"] for seg in segments)
     assert client.get(f"/plans/{plan['id']}/segments/0/kml").status_code == 200
+
+
+# ---------------------------------------------------------------------------
+# Terrain following and per-gap coverage (#1011)
+# ---------------------------------------------------------------------------
+
+_PARAMS = {"altitude_ft": 200, "side_overlap_pct": 0.7, "forward_overlap_pct": 0.8}
+_AGL_M = 200 * 0.3048
+
+
+class _Ridge(TerrainService):
+    """100 m ground with a 50 m ridge across the middle of every lane; optionally a hole."""
+
+    def __init__(self, hole_above_lat: float | None = None):
+        self.hole_above_lat = hole_above_lat
+
+    def elevation(self, lat, lon):
+        if self.hole_above_lat is not None and lat > self.hole_above_lat:
+            return ElevationResult(elevation_m=0.0, source="dem", out_of_bounds=True)
+        return ElevationResult(elevation_m=_ground(lat), source="dem")
+
+    def elevation_batch(self, points):
+        return [self.elevation(lat, lon) for lat, lon in points]
+
+
+def _ground(lat: float) -> float:
+    return 150.0 if 0.004 < lat < 0.006 else 100.0
+
+
+def _use_terrain(monkeypatch, service):
+    monkeypatch.setattr(mission_planner, "get_terrain_service", lambda: service)
+
+
+def _plan_request(client, from_gaps: bool, geometry, **extra):
+    geo = json.dumps(mapping(geometry))
+    body = {**_PARAMS, **extra}
+    if from_gaps:
+        run = _make_coverage_run()
+        run.gap_geojson = geo
+        app.state.test_db_session.commit()
+        return client.post("/plans/generate-from-gaps", json={**body, "coverage_run_id": run.id})
+    target = client.post("/target-areas/", json={"name": "T", "geom_geojson": geo})
+    return client.post("/plans/generate", json={**body, "target_area_id": target.json()["id"]})
+
+
+def _export_points(client, url: str) -> list[tuple[float, float]]:
+    """(lat, altitude) of every exported vertex, checking the KML and GPX agree."""
+    kml = client.get(f"{url}/kml").text
+    assert kml.count("<altitudeMode>absolute</altitudeMode>") == kml.count("<LineString>")
+    gpx = client.get(f"{url}/gpx").content
+    points = [
+        (float(pt.attrib["lat"]), float(pt.findtext("{*}ele")))
+        for pt in ET.fromstring(gpx).iterfind(".//{*}trkpt")
+    ]
+    for _, altitude in points:
+        assert f",{altitude} " in kml or f",{altitude}<" in kml
+    return points
+
+
+@pytest.mark.parametrize("from_gaps", [False, True])
+def test_terrain_follow_exports_absolute_altitudes_that_clear_a_mid_lane_ridge(
+    client, from_gaps, monkeypatch
+):
+    monkeypatch.setattr(get_config(), "battery_range_m", 1500)
+    _use_terrain(monkeypatch, _Ridge())
+    resp = _plan_request(client, from_gaps, box(0, 0, 0.001, 0.01), terrain_follow=True)
+
+    assert resp.status_code == 200
+    plan = resp.json()
+    assert plan["terrain_follow"] is True
+    url = f"/plans/{plan['id']}"
+    segments = client.get(f"{url}/segments").json()
+    assert len(segments) > 1
+    for export in [url, *(f"{url}/segments/{s['index']}" for s in segments)]:
+        points = _export_points(client, export)
+        assert any(altitude == pytest.approx(150 + _AGL_M, abs=0.01) for _, altitude in points)
+        for lat, altitude in points:
+            assert altitude == pytest.approx(_ground(lat) + _AGL_M, abs=0.01)
+        steps = [abs(b[0] - a[0]) * 111_320 for a, b in pairwise(points)]
+        assert max(steps) <= 10.01
+
+
+@pytest.mark.parametrize("from_gaps", [False, True])
+@pytest.mark.parametrize("service", [NoopTerrainService(), _Ridge(hole_above_lat=0.008)])
+def test_terrain_follow_refuses_missing_or_partial_terrain(
+    client, from_gaps, service, monkeypatch
+):
+    _use_terrain(monkeypatch, service)
+    before = app.state.test_db_session.query(MissionPlan).count()
+
+    resp = _plan_request(client, from_gaps, box(0, 0, 0.001, 0.01), terrain_follow=True)
+
+    assert resp.status_code == 422
+    assert "elevation" in resp.json()["detail"]
+    assert app.state.test_db_session.query(MissionPlan).count() == before
+
+
+@pytest.mark.parametrize("extra", [{}, {"terrain_follow": False}])
+def test_without_terrain_follow_the_output_is_unchanged(client, extra, monkeypatch):
+    """Golden copy of the lanes, KML and GPX as written before terrain_follow existed."""
+    _use_terrain(monkeypatch, _Ridge())
+    plan = _plan_request(client, False, box(0, 0, 0.0005, 0.001), **extra).json()
+
+    assert plan["terrain_follow"] is False
+    x0, x1 = "0.00014792121058880613", "0.0004437636317664184"
+    assert plan["lanes_geojson"] == (
+        '{"type": "GeometryCollection", "geometries": [{"type": "LineString", "coordinates": '
+        f'[[{x0}, 0.0], [{x0}, 0.001]]}}, {{"type": "LineString", "coordinates": '
+        f'[[{x1}, 0.001], [{x1}, 0.0]]}}], "outside_transits": [], '
+        '"meters_per_deg_lon": 111319.99999576125}'
+    )
+    assert client.get(f"/plans/{plan['id']}/kml").text == (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<kml xmlns="http://www.opengis.net/kml/2.2">\n'
+        f"<Document><Placemark><LineString><coordinates>{x0},0.0,0 {x0},0.001,0 "
+        f"{x1},0.001,0 {x1},0.0,0</coordinates></LineString></Placemark>\n</Document>\n</kml>"
+    )
+    assert client.get(f"/plans/{plan['id']}/gpx").text == (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<gpx version="1.1" creator="Telemetry Frame Mapper" '
+        'xmlns="http://www.topografix.com/GPX/1/1">\n'
+        f'<trk><trkseg><trkpt lat="0.0" lon="{x0}"></trkpt>\n'
+        f'<trkpt lat="0.001" lon="{x0}"></trkpt>\n'
+        f'<trkpt lat="0.001" lon="{x1}"></trkpt>\n'
+        f'<trkpt lat="0.0" lon="{x1}"></trkpt>\n'
+        "</trkseg></trk>\n</gpx>"
+    )
+
+
+def test_gap_plan_reports_each_gap_area_and_covered_fraction(client):
+    # A rectangle wholly under one swath, and a triangle whose slanted side the lane
+    # ends cannot follow, so part of it stays uncovered.
+    gaps = MultiPolygon([
+        box(0, 0, 0.0002, 0.001),
+        Polygon([(0.01, 0), (0.012, 0), (0.01, 0.002)]),
+    ])
+    resp = _plan_request(client, True, gaps)
+
+    assert resp.status_code == 200
+    rectangle, triangle = resp.json()["gaps"]
+    assert (rectangle["gap_index"], triangle["gap_index"]) == (0, 1)
+    # 0.0002 by 0.001 degrees at the equator is about 22.3 m by 110.6 m.
+    assert rectangle["area_m2"] == pytest.approx(2462, rel=0.01)
+    assert triangle["area_m2"] == pytest.approx(24620, rel=0.01)
+    assert rectangle["covered_fraction"] == pytest.approx(1.0, abs=0.001)
+    assert 0.9 < triangle["covered_fraction"] <= 1.0
+    assert rectangle["center"] == pytest.approx([0.0001, 0.0005], abs=1e-6)
+
+
+def test_gap_coverage_counts_only_the_swaths_of_the_lanes_given():
+    """One north-south lane along the western edge of a 100 m wide gap covers only the
+    half swath that falls inside it: 200 ft gives a swath about 109.8 m wide."""
+    gap = json.dumps(mapping(box(0, 0, 0.0009, 0.001)))
+    lane = {"type": "LineString", "coordinates": [[0, 0], [0, 0.001]]}
+    lanes = json.dumps({"type": "GeometryCollection", "geometries": [lane]})
+
+    [result] = mission_planner.gap_coverage(gap, lanes, 200)
+
+    half_swath_m = 200 * 0.3048 * math.tan(math.radians(42))
+    assert result["covered_fraction"] == pytest.approx(half_swath_m / (0.0009 * 111_319), rel=0.01)

@@ -370,6 +370,9 @@ def _pick_best_submodel(sparse_dir: Path) -> Path:
     )
 
 
+pick_best_submodel = _pick_best_submodel  # public name for scripts/
+
+
 def _registered_image_count(model_dir: Path) -> int:
     """Count registered images, preferring COLMAP's authoritative BIN model."""
     images_bin = model_dir / "images.bin"

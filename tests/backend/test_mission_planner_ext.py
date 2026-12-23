@@ -444,8 +444,17 @@ def test_kml_and_gpx_carry_the_terrain_following_altitudes(tmp_path):
         terrain_follow=True,
         terrain_service=_SlopedTerrain(),
     )
-    expected = [coord[2] for lane in _lanes(result) for coord in lane]
+    # The exported line is the sampled one: every waypoint plus the ground in between.
+    flown = [
+        point
+        for g in json.loads(result["lanes_geojson"])["geometries"]
+        for point in g["track"] + g["join"]
+    ]
+    expected = [msl for _, _, msl in flown]
     assert len(set(expected)) > 2
+    for lon, lat, msl in flown:
+        ground = _SlopedTerrain().elevation(lat, lon).elevation_m
+        assert msl == pytest.approx(ground + 200 * 0.3048, abs=0.01)
 
     kml_altitudes = []
     for line in _kml_linestrings(write_kml(1, result["lanes_geojson"], tmp_path)):

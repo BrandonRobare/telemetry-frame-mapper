@@ -3,7 +3,10 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import subprocess
+import sys
 import tarfile
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -12,7 +15,11 @@ import pytest
 from PIL import Image
 
 from backend.services.splat_backends.base import TrainerConfig
+from scripts import _evidence, benchmark_metal_presets, metal_release_gate
 from scripts import benchmark_heldout_parity as parity
+
+ROOT = Path(__file__).parents[1]
+SCRIPTS = ("benchmark_heldout_parity", "benchmark_metal_presets", "metal_release_gate")
 
 
 def _bundle(path: Path, run: dict, *, corrupt: bool = False) -> None:
@@ -128,7 +135,7 @@ def test_bundle_validation_rejects_checksum_tampering(tmp_path: Path) -> None:
     _bundle(bundle, {"schema_version": 1}, corrupt=True)
 
     with pytest.raises(RuntimeError, match="bundle checksum mismatch"):
-        parity._read_bundle(bundle)
+        parity._read_bundle(bundle, tmp_path / "extracted")
 
 
 def test_bundle_validation_rejects_absolute_path_metadata(tmp_path: Path) -> None:
@@ -136,7 +143,7 @@ def test_bundle_validation_rejects_absolute_path_metadata(tmp_path: Path) -> Non
     _bundle(bundle, {"schema_version": 1, "bad": "/private/location"})
 
     with pytest.raises(RuntimeError, match="absolute path"):
-        parity._read_bundle(bundle)
+        parity._read_bundle(bundle, tmp_path / "extracted")
 
 
 def test_bundle_validation_rejects_run_json_ply_identity_drift(tmp_path: Path) -> None:
@@ -144,7 +151,7 @@ def test_bundle_validation_rejects_run_json_ply_identity_drift(tmp_path: Path) -
     _bundle(bundle, {"schema_version": 1, "splat_sha256": "0" * 64})
 
     with pytest.raises(RuntimeError, match="run.json splat checksum mismatch"):
-        parity._read_bundle(bundle)
+        parity._read_bundle(bundle, tmp_path / "extracted")
 
 
 def test_failed_run_checksums_retained_ply(monkeypatch, tmp_path: Path) -> None:
@@ -270,6 +277,9 @@ def test_compare_verdict_and_count_alert(monkeypatch, tmp_path: Path) -> None:
 
     evidence_dir = tmp_path / "evidence"
     evidence_bundle = tmp_path / "comparison-evidence.tar.gz"
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
     result = parity.compare(
         cuda,
         metal,
@@ -279,6 +289,7 @@ def test_compare_verdict_and_count_alert(monkeypatch, tmp_path: Path) -> None:
         evidence_bundle,
     )
 
+    assert list(scratch.iterdir()) == [], "extraction directories must be removed"
     assert result["verdict"] == "PASS"
     assert result["count_alert"] is True
     assert result["deltas"] == pytest.approx({"psnr": -0.9, "ssim": -0.02})
@@ -378,3 +389,101 @@ def test_hardware_workflow_is_manual_branch_gated_and_version_pinned() -> None:
     assert "gsplat==1.5.3" in workflow
     assert 'version("msplat") == "1.1.4"' in workflow
     assert "gsplat.rasterization(**kwargs)" in workflow
+
+
+def test_all_three_scripts_share_one_copy_of_the_evidence_helpers() -> None:
+    assert parity._sha256 is _evidence.sha256
+    assert benchmark_metal_presets._sha256 is _evidence.sha256
+    assert metal_release_gate._sha256 is _evidence.sha256
+    assert parity._tree_sha256 is _evidence.tree_sha256
+    assert benchmark_metal_presets._tree_sha256 is _evidence.tree_sha256
+    assert parity._maximum_rss_bytes is _evidence.maximum_rss_bytes
+    assert benchmark_metal_presets._maximum_rss_bytes is _evidence.maximum_rss_bytes
+
+
+def test_shared_hashes_match_the_form_stored_in_committed_evidence(tmp_path: Path) -> None:
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "b").write_bytes(b"two" * 600_000)  # more than one read chunk
+    (tmp_path / "a").write_bytes(b"one")
+    expected = hashlib.sha256()
+    for name in ("a", "sub/b"):
+        expected.update(name.encode() + hashlib.sha256((tmp_path / name).read_bytes()).digest())
+
+    assert _evidence.sha256(tmp_path / "a") == hashlib.sha256(b"one").hexdigest()
+    assert _evidence.tree_sha256(tmp_path) == expected.hexdigest()
+
+
+@pytest.mark.parametrize(("platform", "expected"), [("darwin", 7), ("linux", 7 * 1024)])
+def test_maximum_rss_is_reported_in_bytes(monkeypatch, platform: str, expected: int) -> None:
+    fake = SimpleNamespace(RUSAGE_SELF=0, getrusage=lambda who: SimpleNamespace(ru_maxrss=7))
+    monkeypatch.setitem(sys.modules, "resource", fake)
+    monkeypatch.setattr(_evidence.sys, "platform", platform)
+
+    assert _evidence.maximum_rss_bytes() == expected
+
+
+@pytest.mark.parametrize("script", SCRIPTS)
+def test_script_imports_when_resource_is_unavailable(script: str) -> None:
+    code = f"import sys; sys.modules['resource'] = None; import scripts.{script}"
+
+    subprocess.run([sys.executable, "-c", code], cwd=ROOT, check=True)
+
+
+@pytest.mark.parametrize("script", SCRIPTS)
+def test_script_still_starts_when_run_by_path(script: str) -> None:
+    command = [sys.executable, str(ROOT / "scripts" / f"{script}.py"), "--help"]
+
+    subprocess.run(command, cwd=ROOT, check=True, capture_output=True)
+
+
+def test_evaluator_renders_through_public_backend_names(monkeypatch, tmp_path: Path) -> None:
+    from contextlib import nullcontext
+
+    from backend.services import accelerator, colmap_io, ply_io
+    from backend.services.splat_backends import cuda_gsplat
+
+    class Tensor:
+        def __init__(self, data):
+            self.data = data
+
+        def to(self, device):
+            return self
+
+        def float(self):
+            return self
+
+        def __truediv__(self, value):
+            return self
+
+        def permute(self, *axes):
+            return {None: self}
+
+        def cpu(self):
+            return self
+
+        def numpy(self):
+            return self.data
+
+    (tmp_path / "images").mkdir()
+    Image.new("RGB", (8, 8)).save(tmp_path / "images" / "a.png")
+    model = SimpleNamespace(
+        images=[SimpleNamespace(name="a.png", camera_id=1)], cameras={1: object()}
+    )
+    torch = SimpleNamespace(no_grad=nullcontext, from_numpy=Tensor)
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    monkeypatch.setattr(accelerator, "device_str", lambda *args, **kwargs: "cuda")
+    monkeypatch.setattr(ply_io, "read_3dgs_ply", lambda path: None)
+    monkeypatch.setattr(colmap_io, "pick_best_submodel", lambda path: path)
+    monkeypatch.setattr(colmap_io, "read_model", lambda path: model)
+    monkeypatch.setattr(colmap_io, "world_to_cam_matrix", lambda image: np.eye(4))
+    monkeypatch.setattr(cuda_gsplat, "import_training_deps", lambda: (torch, None))
+    monkeypatch.setattr(cuda_gsplat, "camera_intrinsics", lambda *args: np.eye(3))
+    monkeypatch.setattr(
+        cuda_gsplat, "rasterize_cloud", lambda *args, **kwargs: Tensor(np.zeros((2, 2, 3)))
+    )
+    monkeypatch.setattr(cuda_gsplat, "psnr", lambda *args: 20.0)
+    monkeypatch.setattr(cuda_gsplat, "ssim", lambda *args: SimpleNamespace(item=lambda: 0.5))
+
+    [row] = parity._render_bundle("cuda", tmp_path / "x.ply", tmp_path, ["a.png"], None)
+
+    assert (row["psnr"], row["ssim"]) == (20.0, 0.5)

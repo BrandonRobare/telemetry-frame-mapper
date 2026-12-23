@@ -1,16 +1,26 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import importlib.metadata
 import json
+import multiprocessing
 import platform
 import subprocess
-import sys
 import threading
 import time
+from collections.abc import Callable
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any, cast
+
+if __package__:
+    from scripts import _evidence
+else:  # `python scripts/x.py`: only this directory is on sys.path
+    import _evidence
+
+_sha256 = _evidence.sha256
+_tree_sha256 = _evidence.tree_sha256
+_maximum_rss_bytes = _evidence.maximum_rss_bytes
 
 DEFAULT_CANDIDATES = (1250, 1500, 2000, 2500, 3000)
 DEFAULT_MINIMUM_GROWTH_RATIO = 1.25
@@ -47,33 +57,6 @@ def select_quick_cap(
     return probe_cap if enough_detail and enough_memory else base_cap
 
 
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def _tree_sha256(root: Path) -> str:
-    digest = hashlib.sha256()
-    for path in sorted(item for item in root.rglob("*") if item.is_file()):
-        digest.update(path.relative_to(root).as_posix().encode())
-        digest.update(bytes.fromhex(_sha256(path)))
-    return digest.hexdigest()
-
-
-def _maximum_rss_bytes() -> int:
-    # ru_maxrss is Unix-only; importing resource at module top broke the
-    # benchmark entirely on Windows (#878). Report 0 (unknown) there.
-    if sys.platform == "win32":
-        return 0
-    import resource
-
-    value = int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
-    return value if sys.platform == "darwin" else value * 1024
-
-
 def _sysctl(name: str) -> str | None:
     try:
         return subprocess.check_output(["sysctl", "-n", name], text=True).strip()
@@ -86,6 +69,51 @@ def _parse_candidates(value: str) -> tuple[int, ...]:
     if not candidates or candidates[0] <= 0:
         raise argparse.ArgumentTypeError("candidates must be positive comma-separated integers")
     return candidates
+
+
+def _train_candidate(
+    colmap_dir: Path,
+    output_path: Path,
+    iterations: int,
+    max_gaussians: int,
+    label: str,
+) -> dict[str, Any]:
+    """Train one candidate and report its count, time, peak memory and export hash."""
+    from backend.services.splat_backends import TrainerConfig
+    from backend.services.splat_backends.metal_msplat import METAL_MSPLAT_BACKEND
+
+    # Also imports msplat, so that import stays outside the timed region.
+    if not METAL_MSPLAT_BACKEND.is_available():
+        raise RuntimeError("native Metal msplat backend is unavailable")
+    config = TrainerConfig.from_preset(
+        {
+            "iterations": iterations,
+            "max_gaussians": max_gaussians,
+            "sh_degree": 1,
+            "downscale_factor": 4,
+        }
+    )
+    started = time.perf_counter()
+    result = METAL_MSPLAT_BACKEND.train(
+        colmap_dir,
+        output_path,
+        config,
+        lambda message, pct: print(f"{label} progress={pct:.1f} message={message}", flush=True),
+        threading.Event(),
+    )
+    return {
+        "gaussian_count": cast(int, result["gaussian_count"]),
+        "wall_seconds": time.perf_counter() - started,
+        "maximum_rss_bytes": _maximum_rss_bytes(),
+        "output_sha256": _sha256(output_path),
+    }
+
+
+def _in_fresh_process(function: Callable[..., Any], *args: Any) -> Any:
+    """Run one call in a new interpreter, so its peak memory is its own."""
+    context = multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(max_workers=1, mp_context=context) as pool:
+        return pool.submit(function, *args).result()
 
 
 def main() -> int:
@@ -111,12 +139,11 @@ def main() -> int:
     args = parser.parse_args()
 
     from backend.services import colmap_io
-    from backend.services.splat_backends import TrainerConfig
     from backend.services.splat_backends.metal_msplat import METAL_MSPLAT_BACKEND
 
     if not METAL_MSPLAT_BACKEND.is_available():
         raise RuntimeError("native Metal msplat backend is unavailable")
-    sparse_model = colmap_io._pick_best_submodel(args.colmap_dir / "sparse")
+    sparse_model = colmap_io.pick_best_submodel(args.colmap_dir / "sparse")
     model = colmap_io.read_model(sparse_model)
     initial_count = int(model.points_xyz.shape[0])
     if initial_count <= 0:
@@ -126,35 +153,19 @@ def main() -> int:
     run_root.mkdir(parents=True, exist_ok=True)
     runs: list[dict[str, Any]] = []
     for iterations in args.candidates:
-        output_path = run_root / str(iterations) / "splat.ply"
-        config = TrainerConfig.from_preset(
-            {
-                "iterations": iterations,
-                "max_gaussians": args.max_gaussians,
-                "sh_degree": 1,
-                "downscale_factor": 4,
-            }
-        )
-        started = time.perf_counter()
-        result = METAL_MSPLAT_BACKEND.train(
+        run = _in_fresh_process(
+            _train_candidate,
             args.colmap_dir,
-            output_path,
-            config,
-            lambda message, pct, candidate=iterations: print(
-                f"candidate={candidate} progress={pct:.1f} message={message}", flush=True
-            ),
-            threading.Event(),
+            run_root / str(iterations) / "splat.ply",
+            iterations,
+            args.max_gaussians,
+            f"candidate={iterations}",
         )
-        elapsed = time.perf_counter() - started
-        gaussian_count = cast(int, result["gaussian_count"])
         runs.append(
             {
                 "iterations": iterations,
-                "gaussian_count": gaussian_count,
-                "growth_ratio": gaussian_count / initial_count,
-                "wall_seconds": elapsed,
-                "maximum_rss_bytes": _maximum_rss_bytes(),
-                "output_sha256": _sha256(output_path),
+                "growth_ratio": run["gaussian_count"] / initial_count,
+                **run,
             }
         )
 
@@ -171,41 +182,24 @@ def main() -> int:
     cap_probe: dict[str, Any] | None = None
     selected_max_gaussians = args.max_gaussians
     if selected is not None:
-        output_path = run_root / f"{selected}-cap-{args.probe_max_gaussians}" / "splat.ply"
-        probe_config = TrainerConfig.from_preset(
-            {
-                "iterations": selected,
-                "max_gaussians": args.probe_max_gaussians,
-                "sh_degree": 1,
-                "downscale_factor": 4,
-            }
-        )
-        started = time.perf_counter()
-        probe_result = METAL_MSPLAT_BACKEND.train(
-            args.colmap_dir,
-            output_path,
-            probe_config,
-            lambda message, pct: print(
-                f"cap_probe={args.probe_max_gaussians} progress={pct:.1f} message={message}",
-                flush=True,
-            ),
-            threading.Event(),
-        )
-        probe_count = cast(int, probe_result["gaussian_count"])
         cap_probe = {
             "iterations": selected,
             "max_gaussians": args.probe_max_gaussians,
-            "gaussian_count": probe_count,
-            "wall_seconds": time.perf_counter() - started,
-            "maximum_rss_bytes": _maximum_rss_bytes(),
-            "output_sha256": _sha256(output_path),
+            **_in_fresh_process(
+                _train_candidate,
+                args.colmap_dir,
+                run_root / f"{selected}-cap-{args.probe_max_gaussians}" / "splat.ply",
+                selected,
+                args.probe_max_gaussians,
+                f"cap_probe={args.probe_max_gaussians}",
+            ),
         }
         base_run = next(run for run in runs if run["iterations"] == selected)
         selected_max_gaussians = select_quick_cap(
             base_cap=args.max_gaussians,
             base_count=int(base_run["gaussian_count"]),
             probe_cap=args.probe_max_gaussians,
-            probe_count=probe_count,
+            probe_count=int(cap_probe["gaussian_count"]),
             probe_rss_bytes=int(cap_probe["maximum_rss_bytes"]),
             memory_bytes=memory_bytes,
             minimum_count_gain=args.minimum_cap_count_gain,

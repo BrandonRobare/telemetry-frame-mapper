@@ -2,6 +2,7 @@ export interface FlightSettings {
   altitudeFt: number
   sideOverlapPct: number
   forwardOverlapPct: number
+  terrainFollow: boolean
 }
 
 interface Props {
@@ -30,6 +31,7 @@ function SliderRow({ label, value, min, max, step, format, onChange, disabled }:
       </div>
       <input
         type="range"
+        aria-label={label}
         min={min}
         max={max}
         step={step}
@@ -74,6 +76,20 @@ export default function FlightSettingsPanel({ settings, onChange, disabled }: Pr
         onChange={(v) => set({ forwardOverlapPct: v })}
         disabled={disabled}
       />
+      <div className="text-xs" style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
+        <label className="flex gap-2" style={{ color: 'var(--text)', marginBottom: 4 }}>
+          <input
+            type="checkbox"
+            checked={settings.terrainFollow}
+            disabled={disabled}
+            onChange={(e) => set({ terrainFollow: e.target.checked })}
+            style={{ accentColor: 'var(--accent)' }}
+          />
+          Follow terrain
+        </label>
+        Keeps the set height above the ground along the route. Needs a terrain model
+        that covers the whole area.
+      </div>
     </div>
   )
 }

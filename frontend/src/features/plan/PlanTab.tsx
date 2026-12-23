@@ -1,4 +1,5 @@
 import type { TargetAreaOut, PlanOut, ValidationOut, SegmentOut } from '../../types/api'
+import type { components } from '../../types/api.generated'
 import { useMemo, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { apiUrl, post, get } from '../../shared/api/client'
@@ -16,6 +17,7 @@ const DEFAULT_SETTINGS: FlightSettings = {
   altitudeFt: 200,
   sideOverlapPct: 75,
   forwardOverlapPct: 80,
+  terrainFollow: false,
 }
 
 function fmt(n: number | null | undefined, unit: string, decimals = 0) {
@@ -62,6 +64,8 @@ export default function PlanTab() {
   const [settings, setSettings] = useState<FlightSettings>(DEFAULT_SETTINGS)
   const [targetAreaId, setTargetAreaId] = useState<number | null>(null)
   const [plan, setPlan] = useState<PlanOut | null>(null)
+  const [planError, setPlanError] = useState<string | null>(null)
+  const [gaps, setGaps] = useState<components['schemas']['GapCoverageOut'][]>([])
   const [validation, setValidation] = useState<ValidationOut | null>(null)
   const [segments, setSegments] = useState<SegmentOut[] | null>(null)
   const [coverageRunId, setCoverageRunId] = useState<number | null>(null)  // re-fly source
@@ -77,12 +81,25 @@ export default function PlanTab() {
     onSuccess: (area) => {
       setTargetAreaId(area.id)
       setPlan(null)
+      setPlanError(null)
+      setGaps([])
       setValidation(null)
       setSegments(null)
       addToast('Target area saved', 'success')
     },
     onError: () => addToast('Failed to save target area', 'error'),
   })
+
+  // The previous plan goes too: its files must not be taken for the one just asked for.
+  function planFailed(e: Error, fallback: string) {
+    const message = e.message || fallback
+    setPlan(null)
+    setValidation(null)
+    setSegments(null)
+    setGaps([])
+    setPlanError(message)
+    addToast(message, 'error')
+  }
 
   // Step 2: generate mission plan
   const generatePlan = useMutation({
@@ -93,15 +110,18 @@ export default function PlanTab() {
         altitude_ft: settings.altitudeFt,
         side_overlap_pct: settings.sideOverlapPct / 100,
         forward_overlap_pct: settings.forwardOverlapPct / 100,
+        terrain_follow: settings.terrainFollow,
       })
     },
     onSuccess: (result) => {
       setPlan(result)
+      setPlanError(null)
+      setGaps([])
       setValidation(null)
       setSegments(null)
       addToast('Mission plan generated', 'success')
     },
-    onError: (e: Error) => addToast(e.message || 'Plan generation failed', 'error'),
+    onError: (e: Error) => planFailed(e, 'Plan generation failed'),
   })
 
   // Validate plan
@@ -139,19 +159,22 @@ export default function PlanTab() {
   // Re-fly from coverage gaps
   const generateRefly = useMutation({
     mutationFn: (covRunId: number) =>
-      post<PlanOut>('/plans/generate-from-gaps', {
+      post<components['schemas']['GapPlanOut']>('/plans/generate-from-gaps', {
         coverage_run_id: covRunId,
         altitude_ft: settings.altitudeFt,
         side_overlap_pct: settings.sideOverlapPct / 100,
         forward_overlap_pct: settings.forwardOverlapPct / 100,
+        terrain_follow: settings.terrainFollow,
       }),
     onSuccess: (result) => {
       setPlan(result)
+      setPlanError(null)
+      setGaps(result.gaps ?? [])
       setValidation(null)
       setSegments(null)
       addToast('Re-fly plan generated from gaps', 'success')
     },
-    onError: (e: Error) => addToast(e.message || 'Re-fly generation failed', 'error'),
+    onError: (e: Error) => planFailed(e, 'Re-fly generation failed'),
   })
 
   const lanesGeoJSON = useMemo(() => routeGeoJSON(plan), [plan])
@@ -223,6 +246,7 @@ export default function PlanTab() {
           <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
             <input
               type="number"
+              aria-label="Coverage run ID"
               placeholder="Coverage run ID"
               className="text-xs"
               style={{
@@ -257,6 +281,16 @@ export default function PlanTab() {
             {generatePlan.isPending ? 'Generating…' : 'Generate Plan'}
           </Button>
         </div>
+
+        {planError && (
+          <div
+            role="alert"
+            className="text-xs"
+            style={{ marginTop: 12, padding: 8, border: '1px solid var(--warning)', color: 'var(--text)' }}
+          >
+            {planError}
+          </div>
+        )}
 
         {/* Plan summary */}
         {plan && (
@@ -293,6 +327,28 @@ export default function PlanTab() {
                 <span style={{ color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>{String(value)}</span>
               </div>
             ))}
+
+            {plan.terrain_follow && (
+              <p className="text-xs" style={{ color: 'var(--text)', marginBottom: 6 }}>
+                <strong>Follows terrain.</strong> Altitudes in the KML and GPX files are metres
+                above sea level, not above takeoff. Check how your flight app reads them before
+                flying.
+              </p>
+            )}
+
+            {gaps.length > 0 && (
+              <div className="text-xs" style={{ color: 'var(--text)', marginBottom: 6 }}>
+                <strong>Gap coverage by the planned lanes</strong>
+                <ul>
+                  {gaps.map(gap => (
+                    <li key={gap.gap_index}>
+                      Gap {gap.gap_index + 1} ({gap.center[1].toFixed(5)}, {gap.center[0].toFixed(5)}):{' '}
+                      {gap.area_m2.toFixed(0)} m², {Math.floor(gap.covered_fraction * 100)}% covered
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {plan.outside_transits?.length > 0 && (
               <div

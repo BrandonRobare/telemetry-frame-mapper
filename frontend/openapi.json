@@ -2192,6 +2192,188 @@
         "title": "FrameSelectionIn",
         "type": "object"
       },
+      "GapCoverageOut": {
+        "properties": {
+          "area_m2": {
+            "title": "Area M2",
+            "type": "number"
+          },
+          "center": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Center",
+            "type": "array"
+          },
+          "covered_fraction": {
+            "title": "Covered Fraction",
+            "type": "number"
+          },
+          "gap_index": {
+            "title": "Gap Index",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "gap_index",
+          "center",
+          "area_m2",
+          "covered_fraction"
+        ],
+        "title": "GapCoverageOut",
+        "type": "object"
+      },
+      "GapPlanOut": {
+        "properties": {
+          "altitude_ft": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altitude Ft"
+          },
+          "batteries_estimated": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batteries Estimated"
+          },
+          "forward_overlap_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forward Overlap Pct"
+          },
+          "gaps": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/GapCoverageOut"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "gpx_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpx Path"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kml_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kml Path"
+          },
+          "lane_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lane Count"
+          },
+          "lanes_geojson": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lanes Geojson"
+          },
+          "outside_transits": {
+            "description": "Zero-based departure lanes whose transit to the next lane leaves the survey area.",
+            "items": {
+              "type": "integer"
+            },
+            "readOnly": true,
+            "title": "Outside Transits",
+            "type": "array"
+          },
+          "side_overlap_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Side Overlap Pct"
+          },
+          "target_area_id": {
+            "title": "Target Area Id",
+            "type": "integer"
+          },
+          "terrain_follow": {
+            "description": "Whether the waypoints carry terrain-following altitudes above sea level.",
+            "readOnly": true,
+            "title": "Terrain Follow",
+            "type": "boolean"
+          },
+          "total_distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Distance M"
+          }
+        },
+        "required": [
+          "id",
+          "target_area_id",
+          "altitude_ft",
+          "side_overlap_pct",
+          "forward_overlap_pct",
+          "lane_count",
+          "total_distance_m",
+          "batteries_estimated",
+          "lanes_geojson",
+          "kml_path",
+          "gpx_path",
+          "outside_transits",
+          "terrain_follow"
+        ],
+        "title": "GapPlanOut",
+        "type": "object"
+      },
       "GcpAccuracyReport": {
         "properties": {
           "geo_transform": {
@@ -4035,6 +4217,11 @@
             "minimum": 0.0,
             "title": "Side Overlap Pct",
             "type": "number"
+          },
+          "terrain_follow": {
+            "default": false,
+            "title": "Terrain Follow",
+            "type": "boolean"
           }
         },
         "required": [
@@ -4068,6 +4255,11 @@
           "target_area_id": {
             "title": "Target Area Id",
             "type": "integer"
+          },
+          "terrain_follow": {
+            "default": false,
+            "title": "Terrain Follow",
+            "type": "boolean"
           }
         },
         "required": [
@@ -4186,6 +4378,12 @@
             "title": "Target Area Id",
             "type": "integer"
           },
+          "terrain_follow": {
+            "description": "Whether the waypoints carry terrain-following altitudes above sea level.",
+            "readOnly": true,
+            "title": "Terrain Follow",
+            "type": "boolean"
+          },
           "total_distance_m": {
             "anyOf": [
               {
@@ -4210,7 +4408,8 @@
           "lanes_geojson",
           "kml_path",
           "gpx_path",
-          "outside_transits"
+          "outside_transits",
+          "terrain_follow"
         ],
         "title": "PlanOut",
         "type": "object"
@@ -12086,7 +12285,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PlanOut"
+                  "$ref": "#/components/schemas/GapPlanOut"
                 }
               }
             },

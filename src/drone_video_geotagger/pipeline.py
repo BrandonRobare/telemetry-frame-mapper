@@ -9,6 +9,9 @@ from __future__ import annotations
 import json
 import logging
 import math
+import re
+from collections.abc import Iterator
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -17,16 +20,8 @@ from typing import Any
 
 import yaml
 
-from drone_video_geotagger.audit import write_audit_csv
-from drone_video_geotagger.exiftool import write_exif
-from drone_video_geotagger.frames import (
-    DEFAULT_START_NUMBER,
-    build_frame_tags,
-    collect_frames,
-    infer_frame_rate,
-)
-from drone_video_geotagger.telemetry import parse_srt
-from drone_video_geotagger.video import extract_srt, read_video_start
+from drone_video_geotagger.cli import default_output_dir, geotag, resolve_srt_path
+from drone_video_geotagger.frames import DEFAULT_START_NUMBER, collect_frames
 
 logger = logging.getLogger("dvg-pipeline")
 
@@ -142,24 +137,10 @@ class JobSpec:
 # ── Step runners ────────────────────────────────────────────────────────────
 
 
-def _default_output_dir(frames_dir: Path) -> Path:
-    return frames_dir.with_name(f"{frames_dir.name}_geotagged")
-
-
-def _resolve_srt_path(video: Path, output_dir: Path, requested_srt: Path | None) -> Path:
-    if requested_srt:
-        return requested_srt
-    return output_dir / f"{video.stem}.srt"
-
-
 def _run_geotag(spec: GeotagSpec, dry_run: bool) -> str:
     """Execute the geotag step. Returns the output directory path."""
-    import shutil as _shutil
-
-    output_dir = (
-        spec.frames if spec.in_place else spec.output or _default_output_dir(spec.frames)
-    )
-    srt_path = _resolve_srt_path(spec.video, output_dir, spec.srt)
+    output_dir = spec.frames if spec.in_place else spec.output or default_output_dir(spec.frames)
+    srt_path = resolve_srt_path(spec.video, output_dir, spec.srt)
 
     # Collect frames (handle missing/empty dir gracefully)
     try:
@@ -184,39 +165,7 @@ def _run_geotag(spec: GeotagSpec, dry_run: bool) -> str:
         )
         return "\n".join(steps)
 
-    if not srt_path.exists():
-        extract_srt(spec.ffmpeg, spec.video, srt_path)
-
-    telemetry = parse_srt(srt_path)
-    frames = collect_frames(spec.frames)
-    frame_rate = spec.frame_rate or infer_frame_rate(
-        frames, telemetry[-1].end_s, start_number=spec.start_number
-    )
-    video_start = read_video_start(spec.ffmpeg, spec.video)
-
-    tags = build_frame_tags(
-        frames=frames,
-        telemetry=telemetry,
-        output_dir=output_dir,
-        frame_rate=frame_rate,
-        takeoff_altitude_m=spec.takeoff_altitude,
-        video_start=video_start,
-        in_place=spec.in_place,
-        start_number=spec.start_number,
-    )
-
-    output_dir.mkdir(parents=True, exist_ok=True)
-    for tag in tags:
-        tag.target.parent.mkdir(parents=True, exist_ok=True)
-        if tag.source != tag.target:
-            _shutil.copy2(tag.source, tag.target)
-
-    audit_csv = output_dir / "frame_geotags.csv"
-    exif_args = output_dir / "exiftool_geotags.args"
-    write_audit_csv(tags, audit_csv)
-    write_exif(spec.exiftool, tags, exif_args)
-
-    return str(output_dir)
+    return str(geotag(spec, warn=logger.warning).output_dir)
 
 
 _INGEST_HEADER = "  validation only (no images imported)"
@@ -265,7 +214,8 @@ def _run_ingest(spec: IngestSpec, dry_run: bool, *, output_root: Path) -> str:
             continue
 
         gps = exif_dict.get("GPS", {})
-        if gps:
+        # An IFD holding only a version or altitude tag is not a fix.
+        if 2 in gps and 4 in gps:  # GPSLatitude, GPSLongitude
             valid += 1
         else:
             no_gps += 1
@@ -538,29 +488,47 @@ class PipelineRunner:
     def __init__(self, job: JobSpec) -> None:
         self.job = job
 
-    def _ensure_output_dirs(self) -> None:
+    @contextmanager
+    def _log_file(self) -> Iterator[None]:
+        """Write this run's log to ``<log_dir>/<job name>-<timestamp>.log``."""
         self.job.output_root.mkdir(parents=True, exist_ok=True)
         log_dir = self.job.log_dir or (self.job.output_root / "logs")
         log_dir.mkdir(parents=True, exist_ok=True)
+        # The job name comes from YAML and must not choose the directory.
+        name = re.sub(r"[^\w.-]+", "_", str(self.job.name))
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+        handler = logging.FileHandler(log_dir / f"{name}-{stamp}.log", encoding="utf-8")
+        handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(message)s"))
+        previous_level = logger.level
+        logger.setLevel(min(logger.getEffectiveLevel(), logging.INFO))
+        logger.addHandler(handler)
+        try:
+            yield
+        finally:
+            logger.removeHandler(handler)
+            logger.setLevel(previous_level)
+            handler.close()
 
     def run(self, dry_run: bool = False) -> PipelineResult:
         started_at = datetime.now(UTC)
         results: list[StepResult] = []
 
-        if not dry_run:
-            # A dry run must leave the filesystem exactly as it found it.
-            self._ensure_output_dirs()
-
-        for i, step in enumerate(self.job.steps):
-            try:
-                output = _run_step(step, dry_run, self.job.output_root)
-                results.append(StepResult(i, step.kind, True, output))
-            except Exception as exc:
-                if not isinstance(exc, NotImplementedError):
-                    # A step that cannot run headlessly is an expected outcome, not a
-                    # crash: it gets the same failed StepResult, but no traceback.
-                    logger.exception("Step %d (%s) failed", i, step.kind.value)
-                results.append(StepResult(i, step.kind, False, "", str(exc)))
+        # A dry run must leave the filesystem exactly as it found it.
+        with nullcontext() if dry_run else self._log_file():
+            logger.info("Pipeline %s started", self.job.name)
+            for i, step in enumerate(self.job.steps):
+                try:
+                    output = _run_step(step, dry_run, self.job.output_root)
+                    results.append(StepResult(i, step.kind, True, output))
+                    logger.info("Step %d (%s) succeeded: %s", i, step.kind.value, output)
+                except Exception as exc:
+                    if isinstance(exc, NotImplementedError):
+                        # A step that cannot run headlessly is an expected outcome, not a
+                        # crash: it gets the same failed StepResult, but no traceback.
+                        logger.info("Step %d (%s) failed: %s", i, step.kind.value, exc)
+                    else:
+                        logger.exception("Step %d (%s) failed", i, step.kind.value)
+                    results.append(StepResult(i, step.kind, False, "", str(exc)))
 
         finished_at = datetime.now(UTC)
         return PipelineResult(

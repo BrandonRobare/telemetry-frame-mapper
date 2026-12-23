@@ -3508,6 +3508,57 @@ export interface components {
             /** Session Id */
             session_id: number;
         };
+        /** GapCoverageOut */
+        GapCoverageOut: {
+            /** Area M2 */
+            area_m2: number;
+            /** Center */
+            center: number[];
+            /** Covered Fraction */
+            covered_fraction: number;
+            /** Gap Index */
+            gap_index: number;
+        };
+        /** GapPlanOut */
+        GapPlanOut: {
+            /** Altitude Ft */
+            altitude_ft: number | null;
+            /** Batteries Estimated */
+            batteries_estimated: number | null;
+            /** Forward Overlap Pct */
+            forward_overlap_pct: number | null;
+            /**
+             * Gaps
+             * @default []
+             */
+            gaps?: components["schemas"]["GapCoverageOut"][];
+            /** Gpx Path */
+            gpx_path: string | null;
+            /** Id */
+            id: number;
+            /** Kml Path */
+            kml_path: string | null;
+            /** Lane Count */
+            lane_count: number | null;
+            /** Lanes Geojson */
+            lanes_geojson: string | null;
+            /**
+             * Outside Transits
+             * @description Zero-based departure lanes whose transit to the next lane leaves the survey area.
+             */
+            readonly outside_transits: number[];
+            /** Side Overlap Pct */
+            side_overlap_pct: number | null;
+            /** Target Area Id */
+            target_area_id: number;
+            /**
+             * Terrain Follow
+             * @description Whether the waypoints carry terrain-following altitudes above sea level.
+             */
+            readonly terrain_follow: boolean;
+            /** Total Distance M */
+            total_distance_m: number | null;
+        };
         /** GcpAccuracyReport */
         GcpAccuracyReport: {
             geo_transform: components["schemas"]["GeoTransform"];
@@ -3991,6 +4042,11 @@ export interface components {
             forward_overlap_pct: number;
             /** Side Overlap Pct */
             side_overlap_pct: number;
+            /**
+             * Terrain Follow
+             * @default false
+             */
+            terrain_follow?: boolean;
         };
         /** PlanIn */
         PlanIn: {
@@ -4002,6 +4058,11 @@ export interface components {
             side_overlap_pct: number;
             /** Target Area Id */
             target_area_id: number;
+            /**
+             * Terrain Follow
+             * @default false
+             */
+            terrain_follow?: boolean;
         };
         /** PlanOut */
         PlanOut: {
@@ -4030,6 +4091,11 @@ export interface components {
             side_overlap_pct: number | null;
             /** Target Area Id */
             target_area_id: number;
+            /**
+             * Terrain Follow
+             * @description Whether the waypoints carry terrain-following altitudes above sea level.
+             */
+            readonly terrain_follow: boolean;
             /** Total Distance M */
             total_distance_m: number | null;
         };
@@ -7552,7 +7618,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PlanOut"];
+                    "application/json": components["schemas"]["GapPlanOut"];
                 };
             };
             /** @description Validation Error */

@@ -2,10 +2,12 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
+import numpy as np
 import pytest
 
 from backend.services.terrain import (
     ElevationResult,
+    GeoTiffTerrainService,
     NoopTerrainService,
     get_terrain_service,
     reset_terrain_service,
@@ -266,3 +268,19 @@ def _make_mock_dataset(width=100, height=100, constant_value=0.0):
             pass
 
     return _MockDataset(width, height, constant_value)
+
+
+def test_nan_cells_are_missing_terrain_not_an_altitude(tmp_path):
+    """NaN never equals a NaN nodata value, so it used to pass as a real elevation."""
+    rasterio = pytest.importorskip("rasterio")
+    dem = tmp_path / "dem.tif"
+    with rasterio.open(
+        dem, "w", driver="GTiff", width=1, height=1, count=1, dtype="float32",
+        crs="EPSG:4326", transform=rasterio.transform.from_origin(0, 1, 1, 1),
+        nodata=float("nan"),
+    ) as ds:
+        ds.write(np.full((1, 1, 1), np.nan, dtype="float32"))
+    service = GeoTiffTerrainService(dem)
+
+    assert service.elevation(0.5, 0.5).out_of_bounds is True
+    service.close()

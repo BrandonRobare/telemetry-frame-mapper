@@ -118,7 +118,11 @@ def infer_frame_rate(
 
     if video_duration_s and video_duration_s > 0:
         implied_span_s = (frames[-1][1] - frames[0][1]) / frame_rate
-        if not math.isclose(implied_span_s, video_duration_s, rel_tol=0.03, abs_tol=0.05):
+        # The last frame sits up to an interval before the end, and ffmpeg's fps filter can
+        # round another half away, which matters for sparse sets.
+        if not math.isclose(
+            implied_span_s, video_duration_s, rel_tol=0.03, abs_tol=1.5 / frame_rate
+        ):
             raise ValueError(
                 "Cannot safely infer frame rate: the frame-number span "
                 f"({implied_span_s:g} s) disagrees with the video duration "

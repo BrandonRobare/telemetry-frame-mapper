@@ -90,12 +90,37 @@ describe('settings validation', () => {
   it('flags constrained values before save', () => {
     expect(validateGeneralSettings({ ...general, target_crs: '32617' }).target_crs).toMatch(/EPSG/)
     expect(validateGeneralSettings({ ...general, imports_dir: '' }).imports_dir).toMatch(/required/)
-    expect(validateMissionSettings({ ...mission, desired_side_overlap: 1.2 }).desired_side_overlap).toMatch(/at most 1/)
+    expect(validateMissionSettings({ ...mission, desired_side_overlap: 1.2 }).desired_side_overlap).toMatch(/less than 1/)
     expect(validateMissionSettings({ ...mission, default_video_fps: 0 }).default_video_fps).toMatch(/at least 1/)
     expect(validateIngestSettings({ ...ingest, thumbnail_jpeg_quality: 101 }).thumbnail_jpeg_quality).toMatch(/at most 100/)
     expect(validateIngestSettings({ ...ingest, accepted_extensions: ['jpg'] }).accepted_extensions).toMatch(/start with a dot/)
     expect(validateReconstructionSettings({ ...reconstruction, matcher: 'spatial' }).matcher).toMatch(/exhaustive/)
     expect(validatePresetConfig({ ...preset, sh_degree: 0 }).sh_degree).toMatch(/at least 1/)
     expect(validateRenderSettings({ ...render, flythrough_fps: 120 }).flythrough_fps).toMatch(/at most 60/)
+  })
+})
+
+// Mirrors the MissionSettings bounds in backend/routers/settings.py.
+describe('mission bounds match the backend', () => {
+  it.each([
+    ['altitude_ft', [0, -1, Infinity, NaN], [0.1, 500]],
+    ['fov_horizontal_deg', [0.9, 179.1, Infinity, NaN], [1, 179]],
+    ['fov_vertical_deg', [0.9, 179.1, Infinity, NaN], [1, 179]],
+    ['image_width_px', [0, -1, 1.5, Infinity], [1]],
+    ['image_height_px', [0, -1, 1.5, Infinity], [1]],
+    ['desired_side_overlap', [-0.01, 1, NaN], [0, 0.99]],
+    ['desired_forward_overlap', [-0.01, 1, NaN], [0, 0.99]],
+    ['lane_spacing_ft', [0, -1, Infinity], [0.1]],
+    ['default_video_fps', [0.9, 60.1, NaN], [1, 60]],
+    ['battery_range_m', [0, -1, Infinity], [0.1]],
+    ['mission_buffer_pct', [-0.01, 1, NaN], [0, 0.99]],
+    ['flight_log_match_tolerance_sec', [-0.1, Infinity, NaN], [0]],
+  ] as const)('%s', (field, rejected, accepted) => {
+    for (const value of rejected) {
+      expect(validateMissionSettings({ ...mission, [field]: value })[field], `${value}`).toBeTruthy()
+    }
+    for (const value of accepted) {
+      expect(validateMissionSettings({ ...mission, [field]: value })[field], `${value}`).toBeUndefined()
+    }
   })
 })
