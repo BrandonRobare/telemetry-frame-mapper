@@ -1147,7 +1147,7 @@ def _nearest_gaussian_indices(points_xyz, gaussian_xyz):
     """
     import numpy as np
 
-    # ponytail: still a brute-force O(points x gaussians) scan, ~1.6 s per billion
+    # Still a brute-force O(points x gaussians) scan, ~1.6 s per billion
     # pairs, so a full-preset export (1M Gaussians) remains minutes of CPU. Only a
     # spatial index fixes that, and none is in the lock file — add scipy's cKDTree
     # if the export becomes slow enough to matter.

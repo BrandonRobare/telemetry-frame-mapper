@@ -114,7 +114,7 @@ def build_webodm_package(
         # No surveyed GCPs are persisted anywhere yet, so include_gcp can only
         # ship a header-only template for the operator to fill in — and the
         # manifest must not tell them to pass --gcp for it (#629).
-        # ponytail: pass real points here once GCPs are stored.
+        # Pass real points here once GCPs are stored.
         gcp_points: list = []
         if options.include_gcp:
             zf.writestr("gcp_list.txt", render_gcp_list(gcp_points))

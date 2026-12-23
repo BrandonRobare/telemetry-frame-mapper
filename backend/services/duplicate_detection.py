@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session as DBSession
 from ..db.models import Image
 from ..db.models import Session as SessionModel
 
-# ponytail: tunable heuristic, not a cryptographic guarantee. Raise if real
+# Tunable heuristic, not a cryptographic guarantee. Raise if real
 # flights legitimately share >70% of filenames (e.g. camera resets its counter
 # each battery); lower if near-miss duplicates keep sneaking through.
 FILENAME_OVERLAP_THRESHOLD = 0.7

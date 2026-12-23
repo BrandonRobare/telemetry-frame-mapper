@@ -227,7 +227,7 @@ def write_splat(cloud: GaussianCloud, dst: Path, output_root: Path) -> Path:
     :func:`prune_order` with ``keep_ratio=1.0``) — web viewers expect
     front-to-back-ish ordering.
 
-    ponytail: rotation bytes are packed in GaussianCloud's native w,x,y,z
+    Rotation bytes are packed in GaussianCloud's native w,x,y,z
     quaternion order. Some web viewers (e.g. antimatter15's original loader)
     expect x,y,z,w instead — if a target viewer renders garbled orientation,
     swap the ``quats[:, [1, 2, 3, 0]]`` reindex here.

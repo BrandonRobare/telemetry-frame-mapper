@@ -331,7 +331,7 @@ def start_worker() -> bool:
     startup reaper); others keep serving requests while the lock holder
     executes jobs.
     """
-    # ponytail: single drain-worker via OS file lock — revisit if true
+    # Single drain-worker via OS file lock — revisit if true
     # multi-worker job execution is ever needed
     global _worker
     if _worker is not None and _worker.is_alive():
