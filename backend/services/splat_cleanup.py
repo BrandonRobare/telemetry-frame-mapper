@@ -94,9 +94,10 @@ def cleanup_cloud(
 
     # ---- 2. huge-scale floaters ---------------------------------------------
     scale_mag = np.linalg.norm(result.scales, axis=1)
-    scale_mean = float(np.mean(scale_mag))
-    scale_std = float(np.std(scale_mag))
-    keep_scale = scale_mag <= scale_mean + scale_std_threshold * scale_std
+    # As with positions below, one unusable value must not decide for every other row.
+    usable = scale_mag[np.isfinite(scale_mag)]
+    scale_limit = usable.mean() + scale_std_threshold * usable.std() if usable.size else 0.0
+    keep_scale = scale_mag <= scale_limit
     if not keep_scale.all():
         result = _slice_cloud(result, np.flatnonzero(keep_scale))
         stats["scale_clipped"] = int((~keep_scale).sum())

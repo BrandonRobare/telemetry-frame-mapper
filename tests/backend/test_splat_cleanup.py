@@ -480,3 +480,15 @@ def test_outlier_filter_handles_a_cloud_with_no_usable_position():
         _cloud_at(np.full((5, 3), np.nan)), opacity_keep_ratio=1.0
     )
     assert (cleaned.means.shape[0], stats["outlier_clipped"]) == (0, 5)
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf])
+def test_scale_filter_drops_only_the_unusable_scales(bad):
+    cloud = _make_cloud(200)
+    cloud.scales[7] = bad
+
+    cleaned, stats = cleanup_cloud(cloud, opacity_keep_ratio=1.0, outlier_k=0)
+
+    assert stats["scale_clipped"] == 1
+    assert cleaned.means.shape[0] == 199
+    assert np.isfinite(cleaned.scales).all()
