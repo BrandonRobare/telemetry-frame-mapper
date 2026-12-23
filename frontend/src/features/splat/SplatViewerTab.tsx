@@ -25,18 +25,16 @@ import type {
   SemanticClassName,
 } from '../../types/api'
 import { SEMANTIC_CLASS_COLORS } from '../../types/api'
-import { deriveGroundPlaneY, geoOriginLatLon, gpsToWorld, worldToGps, useRayCast } from './useViewerCoords'
-import { mountPlyViewer } from './plyViewer'
+import { geoOriginLatLon, gpsToWorld, groundPlane, worldToGps, useRayCast } from './useViewerCoords'
+import type { RayCastResult } from './useViewerCoords'
+import { addOverlay, mountPlyViewer, setClickToFocus } from './plyViewer'
+import type { PlyViewer } from './plyViewer'
 import { smoothstep } from './smoothstep'
 import { cleanupFlythroughRecording } from './flythroughRecording'
 import MiniLeafletPane from './MiniLeafletPane'
 import { resolveActiveJobId } from './activeJob'
-import {
-  boundaryReferenceElevation,
-  computeVolume,
-  sampleProfile,
-  surfaceMeasurementGate,
-} from './measurementMath'
+import { surfaceMeasurementGate } from './measurementMath'
+import { fetchSurfaceHeights, measureProfile, measureVolume, prefetchedSampler } from './surfaceHeights'
 import type { ProfileSample } from './measurementMath'
 import type { VolumeResult } from './measurementMath'
 import ProfilePanel from './ProfilePanel'
@@ -54,6 +52,9 @@ import {
 // Radius (world units, ~meters) within which a flown-through camera position
 // triggers an annotation's narration callout during presentation mode.
 const NARRATION_ENTER_RADIUS_M = 6
+
+// Pointer travel between press and release that still counts as a click.
+const CLICK_SLOP_PX = 4
 
 const SEMANTIC_CLASS_NAMES: SemanticClassName[] = ['ground', 'vegetation', 'structure', 'vehicle', 'water', 'other']
 
@@ -451,68 +452,51 @@ function makeLabelTexture(text: string): HTMLCanvasElement {
   return canvas
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function disposeGroup(group: any) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  group.traverse((obj: any) => {
-    obj.geometry?.dispose()
-    if (obj.material?.map) obj.material.map.dispose()
-    obj.material?.dispose()
-  })
-}
-
 function useMeasurementLayer({ viewerRef, viewerReady, points, mode }: {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  viewerRef: React.RefObject<any>
+  viewerRef: React.RefObject<PlyViewer | null>
   viewerReady: boolean
   points: MeasurePoint[]
   mode: 'measure-dist' | 'measure-area' | 'measure-profile' | 'measure-volume' | null
 }) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const groupRef = useRef<any>(null)
-
   useEffect(() => {
     const viewer = viewerRef.current
-    if (!viewer?.scene) return
-    const scene = viewer.scene
+    if (!viewer?.threeScene || points.length === 0) return
 
-    if (groupRef.current) {
-      scene.remove(groupRef.current)
-      disposeGroup(groupRef.current)
-      groupRef.current = null
-    }
-
-    if (points.length < 2) return
-
+    let remove: (() => void) | null = null
     let cancelled = false
     import('three').then(async (THREE) => {
       if (cancelled) return
 
       const group = new THREE.Group()
 
-      // Line through all points
       const positions = points.map((p) => new THREE.Vector3(p.worldPos.x, p.worldPos.y, p.worldPos.z))
-      if (mode === 'measure-area' && positions.length >= 3) {
-        positions.push(positions[0]) // close the polygon
-      }
-      const geom = new THREE.BufferGeometry().setFromPoints(positions)
-      const mat = new THREE.LineDashedMaterial({ color: 0xfacc15, dashSize: 0.1, gapSize: 0.05, linewidth: 1 })
-      const line = new THREE.Line(geom, mat)
-      line.computeLineDistances()
-      group.add(line)
+      const corners = new THREE.BufferGeometry().setFromPoints(positions)
+      const isPolygon = (mode === 'measure-area' || mode === 'measure-volume') && positions.length >= 3
 
-      // Polygon fill for area mode
-      if (mode === 'measure-area' && points.length >= 3) {
-        const shape = new THREE.Shape(points.map((p) => new THREE.Vector2(p.worldPos.x, p.worldPos.z)))
-        const fillGeo = new THREE.ShapeGeometry(shape)
-        // Rotate to lie in the XZ plane (Y up)
-        const pos = fillGeo.attributes.position
-        for (let i = 0; i < pos.count; i++) {
-          const x = pos.getX(i)
-          const z = pos.getY(i)
-          pos.setXYZ(i, x, points[0].worldPos.y, z)
-        }
-        pos.needsUpdate = true
+      // Line through all points
+      if (positions.length >= 2) {
+        if (isPolygon) positions.push(positions[0]) // close the polygon
+        const geom = new THREE.BufferGeometry().setFromPoints(positions)
+        const mat = new THREE.LineDashedMaterial({ color: 0xfacc15, dashSize: 0.1, gapSize: 0.05, linewidth: 1 })
+        const line = new THREE.Line(geom, mat)
+        line.computeLineDistances()
+        group.add(line)
+      }
+
+      // A dot on each point, so the first click shows before there is a line.
+      group.add(new THREE.Points(
+        corners, new THREE.PointsMaterial({ color: 0xfacc15, size: 7, sizeAttenuation: false }),
+      ))
+
+      // Polygon fill
+      if (isPolygon) {
+        // Triangulate on the ground (lon/lat, or scene XZ without a geo-transform),
+        // then place the corners where they were clicked.
+        const outline = points.map((p) => p.gps
+          ? new THREE.Vector2(p.gps.lon - points[0].gps!.lon, p.gps.lat - points[0].gps!.lat)
+          : new THREE.Vector2(p.worldPos.x, p.worldPos.z))
+        const fillGeo = corners.clone()
+        fillGeo.setIndex(THREE.ShapeUtils.triangulateShape(outline, []).flat())
         const fillMat = new THREE.MeshBasicMaterial({
           color: 0xfacc15, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false,
         })
@@ -569,21 +553,14 @@ function useMeasurementLayer({ viewerRef, viewerReady, points, mode }: {
         group.add(sprite)
       }
 
-      if (cancelled) {
-        disposeGroup(group)
-      } else {
-        scene.add(group)
-        groupRef.current = group
-      }
+      const removeGroup = addOverlay(viewer, group)
+      if (cancelled) removeGroup()
+      else remove = removeGroup
     })
 
     return () => {
       cancelled = true
-      if (groupRef.current) {
-        scene.remove(groupRef.current)
-        disposeGroup(groupRef.current)
-        groupRef.current = null
-      }
+      remove?.()
     }
   }, [viewerRef, points, mode, viewerReady])
 }
@@ -864,6 +841,8 @@ interface SplatCanvasProps {
   measureMode: 'measure-dist' | 'measure-area' | 'measure-profile' | 'measure-volume' | null
   onMeasurePoint: (pt: MeasurePoint) => void
   onMeasureClose: () => void
+  /** Height (m) of the level plane clicks land on; null while it is not known yet. */
+  clickHeightM: number | null
   presenting: boolean
   onEnterPresentation: () => void
   onExitPresentation: () => void
@@ -884,18 +863,13 @@ function SplatCanvas({
   measureMode,
   onMeasurePoint,
   onMeasureClose,
+  clickHeightM,
   presenting,
   onEnterPresentation,
   onExitPresentation,
 }: SplatCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const viewerRef = useRef<unknown>(null)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const gapGroupRef = useRef<any>(null)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const semanticGroupRef = useRef<any>(null)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const annotationGroupRef = useRef<any>(null)
+  const viewerRef = useRef<PlyViewer | null>(null)
   const recorderRef = useRef<MediaRecorder | null>(null)
   const rafRef = useRef<number | null>(null)
   const presentationRafRef = useRef<number | null>(null)
@@ -918,7 +892,10 @@ function SplatCanvas({
   const queryClient = useQueryClient()
   const { addToast } = useToast()
   const { data: flythroughStatus } = useFlythroughStatus(reconstructionId)
-  const groundY = useMemo(() => deriveGroundPlaneY(geoTransform), [geoTransform])
+  const clickPlane = useMemo(
+    () => groundPlane(geoTransform, clickHeightM ?? 0),
+    [geoTransform, clickHeightM],
+  )
   const calloutPoints = useMemo<(NarrationPoint & PresentationCallout)[]>(() => {
     if (!geoTransform) return []
     const points: (NarrationPoint & PresentationCallout)[] = []
@@ -930,13 +907,13 @@ function SplatCanvas({
     return points
   }, [annotations, geoTransform])
   const { castRay } = useRayCast(
-    viewerRef as React.RefObject<unknown>,
+    viewerRef,
     containerRef,
-    groundY,
+    clickPlane,
   )
   const splitPaneActive = useMapStore((s) => s.splitPaneActive)
 
-  useMeasurementLayer({ viewerRef: viewerRef as React.RefObject<unknown>, viewerReady, points: measurePoints, mode: measureMode })
+  useMeasurementLayer({ viewerRef, viewerReady, points: measurePoints, mode: measureMode })
 
   const createAnnotation = useMutation({
     mutationFn: (body: { label: string; lat: number; lon: number; alt_m: number; color: string }) =>
@@ -959,14 +936,13 @@ function SplatCanvas({
   })
 
   function captureCurrentKeyframe() {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const viewer = viewerRef.current as any
+    const viewer = viewerRef.current
     const camera = viewer?.camera
     if (!camera) {
       setFlythroughMessage('Camera is not ready.')
       return
     }
-    const controls = viewer.orbitControls ?? viewer.controls ?? null
+    const controls = viewer.controls ?? null
     const target = controls?.target ?? { x: 0, y: 0, z: 0 }
     setFlythroughKeyframes((prev) => [
       ...prev,
@@ -980,14 +956,12 @@ function SplatCanvas({
   }
 
   function previewFlythrough(): Promise<void> {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const viewer = viewerRef.current as any
-    const camera = viewer?.camera
-    const controls = viewer?.orbitControls ?? viewer?.controls ?? null
-    if (!camera || flythroughKeyframes.length < 2) {
+    const viewer = viewerRef.current
+    if (!viewer || flythroughKeyframes.length < 2) {
       setFlythroughMessage('Add at least two keyframes.')
       return Promise.resolve()
     }
+    const { camera, controls } = viewer
 
     return new Promise((resolve) => {
       let segment = 0
@@ -1094,14 +1068,12 @@ function SplatCanvas({
   // restarting this effect.
   useEffect(() => {
     if (!presenting) return
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const viewer = viewerRef.current as any
-    const camera = viewer?.camera
-    const controls = viewer?.orbitControls ?? viewer?.controls ?? null
-    if (!camera || flythroughKeyframes.length < 2) {
+    const viewer = viewerRef.current
+    if (!viewer || flythroughKeyframes.length < 2) {
       onExitPresentation()
       return
     }
+    const { camera, controls } = viewer
 
     let lastFrameTime: number | null = null
 
@@ -1228,19 +1200,17 @@ function SplatCanvas({
   // otherwise, and OrbitControls fires `change` at pointer-move rate (#664).
   useEffect(() => {
     if (!splitPaneActive || !viewerReady || !geoTransform) return
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const viewer = viewerRef.current as any
+    const viewer = viewerRef.current
     if (!viewer) return
 
-    const controls = viewer.orbitControls ?? viewer.controls ?? null
+    const controls = viewer.controls ?? null
     if (!controls) return
 
     let frame: number | null = null
 
     function publish() {
       frame = null
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const v = viewerRef.current as any
+      const v = viewerRef.current
       if (!v?.camera || !geoTransform) return
       const cam = v.camera
       const gps = worldToGps({ x: cam.position.x, y: cam.position.y, z: cam.position.z }, geoTransform)
@@ -1263,6 +1233,51 @@ function SplatCanvas({
     }
   }, [splitPaneActive, viewerReady, geoTransform])
 
+  // While a tool is active a click places a point, so it must not also move the camera:
+  // every corner would be placed in a different view.
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (!viewer || !viewerReady || activeTool === 'none') return
+    setClickToFocus(viewer, false)
+    return () => setClickToFocus(viewer, true)
+  }, [activeTool, viewerReady])
+
+  // Points are stored in click order after an async ray cast. Closing waits for them,
+  // and a cast that outlives its tool is dropped.
+  const pendingCasts = useRef<Promise<void>>(Promise.resolve())
+  const toolRun = useRef(0)
+  useEffect(() => {
+    toolRun.current += 1
+  }, [activeTool])
+
+  // The browser also fires `click` after a drag that orbits the view.
+  const dragged = useRef(false)
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    let down: { x: number; y: number } | null = null
+    function onDown(e: PointerEvent) {
+      down = { x: e.clientX, y: e.clientY }
+      dragged.current = false
+    }
+    function onMove(e: PointerEvent) {
+      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > CLICK_SLOP_PX) {
+        dragged.current = true
+      }
+    }
+    function onUp() {
+      down = null
+    }
+    container.addEventListener('pointerdown', onDown)
+    container.addEventListener('pointermove', onMove)
+    container.addEventListener('pointerup', onUp)
+    return () => {
+      container.removeEventListener('pointerdown', onDown)
+      container.removeEventListener('pointermove', onMove)
+      container.removeEventListener('pointerup', onUp)
+    }
+  }, [])
+
   // Canvas click handler for all tools
   useEffect(() => {
     const container = containerRef.current
@@ -1272,31 +1287,46 @@ function SplatCanvas({
     const isMeasure = measureTools.includes(activeTool)
     const isAnnotate = activeTool === 'annotate'
 
-    if (!isAnnotate && !isMeasure) {
+    if ((!isAnnotate && !isMeasure) || clickHeightM === null) {
       container.style.cursor = ''
       return
     }
 
     container.style.cursor = 'crosshair'
 
+    function whenCast(action: () => void) {
+      const run = toolRun.current
+      pendingCasts.current = pendingCasts.current.then(() => {
+        if (run === toolRun.current) action()
+      })
+    }
+
     function handleClick(e: MouseEvent) {
-      if (isAnnotate) {
-        castRay(e).then((result) => {
-          if (result) setPendingAnnotation(result)
-        })
-      } else if (isMeasure) {
-        castRay(e).then((result) => {
-          if (!result) return
-          const gps = geoTransform ? worldToGps(result.worldPos, geoTransform) : null
-          onMeasurePoint({ worldPos: result.worldPos, gps })
-        })
-      }
+      if (dragged.current) return
+      // The second click of a double-click would repeat the point the first one placed.
+      if (isMeasure && e.detail > 1) return
+      let result: RayCastResult | null = null
+      const cast = castRay(e).then(
+        (hit) => { result = hit },
+        (error: unknown) => console.error('Could not place the clicked point', error),
+      )
+      pendingCasts.current = pendingCasts.current.then(() => cast)
+      whenCast(() => {
+        if (!result) return
+        if (isAnnotate) {
+          setPendingAnnotation(result)
+          return
+        }
+        const gps = geoTransform ? worldToGps(result.worldPos, geoTransform) : null
+        onMeasurePoint({ worldPos: result.worldPos, gps })
+      })
     }
 
     function handleDblClick(e: MouseEvent) {
       e.preventDefault()
+      if (dragged.current) return
       if (activeTool === 'measure-area' || activeTool === 'measure-profile' || activeTool === 'measure-volume') {
-        onMeasureClose()
+        whenCast(onMeasureClose)
       }
     }
 
@@ -1307,26 +1337,15 @@ function SplatCanvas({
       container.removeEventListener('dblclick', handleDblClick)
       container.style.cursor = ''
     }
-  }, [activeTool, viewerReady, castRay, geoTransform, onMeasurePoint, onMeasureClose])
+  }, [activeTool, viewerReady, castRay, geoTransform, onMeasurePoint, onMeasureClose, clickHeightM])
 
   // Coverage gap meshes
   useEffect(() => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const viewer = viewerRef.current as any
-    if (!viewer?.scene) return
-
-    const scene = viewer.scene
-    if (gapGroupRef.current) {
-      scene.remove(gapGroupRef.current)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      gapGroupRef.current.traverse((obj: any) => {
-        if (obj.isMesh) { obj.geometry.dispose(); obj.material.dispose() }
-      })
-      gapGroupRef.current = null
-    }
-
+    const viewer = viewerRef.current
+    if (!viewer?.threeScene) return
     if (!coverageGaps || !showCoverageGaps || coverageGaps.length === 0) return
 
+    let remove: (() => void) | null = null
     let cancelled = false
     import('three').then((THREE) => {
       if (cancelled) return
@@ -1340,42 +1359,26 @@ function SplatCanvas({
           depthWrite: false,
         })
         const mesh = new THREE.Mesh(geo, mat)
-        mesh.position.set(cell.x, cell.y, cell.z)
+        // The cell's x, y, z are its lowest corner; a box is placed by its centre.
+        mesh.position.set(cell.x + cell.size / 2, cell.y + cell.size / 2, cell.z + cell.size / 2)
         group.add(mesh)
       }
-      scene.add(group)
-      gapGroupRef.current = group
+      remove = addOverlay(viewer, group)
     })
 
     return () => {
       cancelled = true
-      if (gapGroupRef.current) {
-        scene.remove(gapGroupRef.current)
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        gapGroupRef.current.traverse((obj: any) => {
-          if (obj.isMesh) { obj.geometry.dispose(); obj.material.dispose() }
-        })
-        gapGroupRef.current = null
-      }
+      remove?.()
     }
   }, [coverageGaps, showCoverageGaps, viewerReady])
 
 
   // Semantic overlay point groups
   useEffect(() => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const viewer = viewerRef.current as any
-    if (!viewer?.scene) return
-    const scene = viewer.scene
-    if (semanticGroupRef.current) {
-      scene.remove(semanticGroupRef.current)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      semanticGroupRef.current.traverse((obj: any) => {
-        if (obj.isPoints) { obj.geometry.dispose(); obj.material.dispose() }
-      })
-      semanticGroupRef.current = null
-    }
+    const viewer = viewerRef.current
+    if (!viewer?.threeScene) return
     if (!semanticOverlay || !showSemanticOverlay || semanticOverlay.points.length === 0) return
+    let remove: (() => void) | null = null
     let cancelled = false
     import('three').then((THREE) => {
       if (cancelled) return
@@ -1402,40 +1405,21 @@ function SplatCanvas({
         const cloud = new THREE.Points(geo, mat)
         group.add(cloud)
       }
-      scene.add(group)
-      semanticGroupRef.current = group
+      remove = addOverlay(viewer, group)
     })
     return () => {
       cancelled = true
-      if (semanticGroupRef.current) {
-        scene.remove(semanticGroupRef.current)
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        semanticGroupRef.current.traverse((obj: any) => {
-          if (obj.isPoints) { obj.geometry.dispose(); obj.material.dispose() }
-        })
-        semanticGroupRef.current = null
-      }
+      remove?.()
     }
   }, [semanticOverlay, showSemanticOverlay, visibleSemanticClasses, viewerReady])
 
   // Annotation sprites
   useEffect(() => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const viewer = viewerRef.current as any
-    if (!viewer?.scene) return
-
-    const scene = viewer.scene
-    if (annotationGroupRef.current) {
-      scene.remove(annotationGroupRef.current)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      annotationGroupRef.current.traverse((obj: any) => {
-        if (obj.isSprite) { obj.material.map?.dispose(); obj.material.dispose() }
-      })
-      annotationGroupRef.current = null
-    }
-
+    const viewer = viewerRef.current
+    if (!viewer?.threeScene) return
     if (!annotations.length || !geoTransform) return
 
+    let remove: (() => void) | null = null
     let cancelled = false
     import('three').then(async (THREE) => {
       if (cancelled) return
@@ -1467,20 +1451,12 @@ function SplatCanvas({
         group.add(sprite)
       }
 
-      scene.add(group)
-      annotationGroupRef.current = group
+      remove = addOverlay(viewer, group)
     })
 
     return () => {
       cancelled = true
-      if (annotationGroupRef.current) {
-        scene.remove(annotationGroupRef.current)
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        annotationGroupRef.current.traverse((obj: any) => {
-          if (obj.isSprite) { obj.material.map?.dispose(); obj.material.dispose() }
-        })
-        annotationGroupRef.current = null
-      }
+      remove?.()
     }
   }, [annotations, geoTransform, viewerReady])
 
@@ -1584,6 +1560,8 @@ interface ViewerToolbarProps {
   onClearMeasure: () => void
   /** Why profile and volume can't run (no real surface sampler, or not georeferenced); null when they can. */
   surfaceToolsUnavailableReason: string | null
+  /** Progress or failure of the current profile or volume. */
+  surfaceStatus?: { kind: 'loading' | 'error' | 'ready'; text: string } | null
 }
 
 export function ViewerToolbar({
@@ -1593,6 +1571,7 @@ export function ViewerToolbar({
   hasMeasurePoints,
   onClearMeasure,
   surfaceToolsUnavailableReason,
+  surfaceStatus = null,
 }: ViewerToolbarProps) {
   function toolBtn(
     tool: ActiveTool,
@@ -1648,6 +1627,17 @@ export function ViewerToolbar({
       {surfaceToolsUnavailableReason && (
         <p style={{ flexBasis: '100%', margin: '2px 0 0', fontSize: 9, color: 'var(--text-muted)' }}>
           {surfaceToolsUnavailableReason}
+        </p>
+      )}
+      {surfaceStatus && (
+        <p
+          role={surfaceStatus.kind === 'error' ? 'alert' : 'status'}
+          style={{
+            flexBasis: '100%', margin: '2px 0 0', fontSize: 9,
+            color: surfaceStatus.kind === 'error' ? 'var(--danger)' : 'var(--text-muted)',
+          }}
+        >
+          {surfaceStatus.text}
         </p>
       )}
     </div>
@@ -1761,6 +1751,10 @@ export default function SplatViewerTab() {
   const [measureMode, setMeasureMode] = useState<'measure-dist' | 'measure-area' | 'measure-profile' | 'measure-volume' | null>(null)
   const [profileSamples, setProfileSamples] = useState<ProfileSample[]>([])
   const [volumeResult, setVolumeResult] = useState<VolumeResult | null>(null)
+  const [surfaceRun, setSurfaceRun] = useState<{ kind: 'loading' | 'error'; text: string } | null>(null)
+  // Bumped whenever the drawing or reconstruction changes; a measurement that comes
+  // back under an older number is dropped.
+  const surfaceRunId = useRef(0)
   const [presenting, setPresenting] = useState(false)
 
   const jobs = allJobs ?? []
@@ -1796,10 +1790,41 @@ export default function SplatViewerTab() {
   })
 
   const geoAvailable = !!geoTransform && geoTransform.utm_zone !== 'unknown'
-  // No real surface-height source (DSM or point-cloud height query) is wired into
-  // the viewer yet, so profile and cut/fill volume stay disabled instead of
-  // sampling a flat plane (#953). Pass the sampler here once one exists.
-  const surfaceGate = surfaceMeasurementGate(null, geoTransform)
+  // Heights are fetched per drawing, so until then the sampler holds no points.
+  const surfaceGate = surfaceMeasurementGate(
+    reconstructionDetails?.splat_path ? prefetchedSampler([], []) : null,
+    geoTransform,
+  )
+  const surfaceToolActive = activeTool === 'measure-profile' || activeTool === 'measure-volume'
+  // Clicks land on a level plane at the site's median surface height. A plane far above or
+  // below the ground would stretch every distance and area seen from an angle or above.
+  const needsSurface = activeTool !== 'none' && surfaceGate.available
+  const surfaceBase = useQuery({
+    queryKey: ['surface-heights', activeId, 'median'],
+    queryFn: () => fetchSurfaceHeights(activeId!, []),
+    enabled: activeId !== null && needsSurface,
+    retry: false,
+  })
+  const clickHeightM = !needsSurface
+    ? 0
+    : surfaceBase.data?.median_height_m ?? (surfaceBase.isError && !surfaceToolActive ? 0 : null)
+  const surfaceStatus = surfaceRun ?? (!needsSurface
+    ? null
+    : surfaceBase.isError
+      ? {
+          kind: 'error' as const,
+          text: surfaceToolActive
+            ? surfaceBase.error.message
+            : `${surfaceBase.error.message}. Clicks land at height 0 m instead of on the ground, ` +
+              'so positions, distances and areas can be wrong.',
+        }
+      : clickHeightM === null
+        ? { kind: 'loading' as const, text: 'Reading surface heights…' }
+        : {
+            kind: 'ready' as const,
+            text: 'Clicks land on a level plane at the median surface height, not on the splat ' +
+              'itself. On slopes or raised objects, look straight down for the right position.',
+          })
 
   useEffect(() => {
     if (targetReconstructionId == null) return
@@ -1828,7 +1853,9 @@ export default function SplatViewerTab() {
 
   // Reset tool and measurements when switching reconstructions
   useEffect(() => {
+    surfaceRunId.current += 1
     queueMicrotask(() => {
+      setSurfaceRun(null)
       setActiveTool('none')
       setMeasurePoints([])
       setMeasureMode(null)
@@ -1845,8 +1872,7 @@ export default function SplatViewerTab() {
     // out of any editing tool first so annotate/measure clicks don't fire
     // underneath it.
     setActiveTool('none')
-    setMeasurePoints([])
-    setMeasureMode(null)
+    handleClearMeasure()
     setPresenting(true)
   }
 
@@ -1875,30 +1901,48 @@ export default function SplatViewerTab() {
     if (activeTool === 'measure-volume') setMeasureMode('measure-volume')
   }
 
-  function handleMeasureClose() {
-    // Profile and volume only ever read real surface heights; without a surface
-    // sampler the toolbar keeps them disabled and nothing is computed here.
-    if (surfaceGate.available) {
-      const outline = measurePoints.map((p) => p.worldPos)
-      if (measureMode === 'measure-profile' && outline.length >= 2) {
-        setProfileSamples(sampleProfile(outline, surfaceGate.sampler, surfaceGate.geo, 0.5))
-      }
-      if (measureMode === 'measure-volume' && outline.length >= 3) {
-        const reference = boundaryReferenceElevation(outline, surfaceGate.sampler)
-        if (reference !== null) {
-          setVolumeResult(
-            computeVolume(outline, surfaceGate.sampler, reference, surfaceGate.geo, 0.5),
-          )
-        }
-      }
+  async function runSurfaceMeasurement(measure: () => Promise<() => void>) {
+    const run = ++surfaceRunId.current
+    setSurfaceRun({ kind: 'loading', text: 'Reading surface heights…' })
+    try {
+      const show = await measure()
+      if (run !== surfaceRunId.current) return
+      show()
+      setSurfaceRun(null)
+    } catch (error) {
+      if (run !== surfaceRunId.current) return
+      setSurfaceRun({
+        kind: 'error',
+        text: error instanceof Error ? error.message : 'Could not read surface heights.',
+      })
     }
-    if (measureMode === 'measure-area') {
-      setMeasureMode('measure-area')
+  }
+
+  function handleMeasureClose() {
+    // Without a surface the toolbar keeps profile and volume disabled.
+    if (surfaceGate.available && activeId !== null) {
+      const { geo } = surfaceGate
+      const outline = measurePointsRef.current.map((p) => p.worldPos)
+      if (activeTool === 'measure-profile' && outline.length >= 2) {
+        void runSurfaceMeasurement(async () => {
+          const samples = await measureProfile(activeId, outline, geo)
+          return () => setProfileSamples(samples)
+        })
+      }
+      if (activeTool === 'measure-volume') {
+        void runSurfaceMeasurement(async () => {
+          const volume = await measureVolume(activeId, outline, geo)
+          return () => setVolumeResult(volume)
+        })
+      }
     }
     setActiveTool('none')
   }
 
   function handleClearMeasure() {
+    surfaceRunId.current += 1
+    setSurfaceRun(null)
+    measurePointsRef.current = []
     setMeasurePoints([])
     setMeasureMode(null)
     setProfileSamples([])
@@ -1996,16 +2040,15 @@ export default function SplatViewerTab() {
             <ViewerToolbar
               activeTool={activeTool}
               onToolChange={(tool) => {
+                // Every tool starts a new drawing; points must not carry over between them.
+                handleClearMeasure()
                 setActiveTool(tool)
-                const isMeasure = tool === 'measure-dist' || tool === 'measure-area' || tool === 'measure-profile' || tool === 'measure-volume'
-                if (!isMeasure) {
-                  setMeasurePoints([]); setMeasureMode(null); setProfileSamples([]); setVolumeResult(null)
-                }
               }}
               geoTransformAvailable={geoAvailable}
               hasMeasurePoints={measurePoints.length > 0}
               onClearMeasure={handleClearMeasure}
               surfaceToolsUnavailableReason={surfaceGate.available ? null : surfaceGate.reason}
+              surfaceStatus={surfaceStatus}
             />
             <button
               onClick={toggleSplitPane}
@@ -2176,6 +2219,7 @@ export default function SplatViewerTab() {
               measureMode={measureMode}
               onMeasurePoint={handleMeasurePoint}
               onMeasureClose={handleMeasureClose}
+              clickHeightM={clickHeightM}
               presenting={presenting}
               onEnterPresentation={enterPresentationMode}
               onExitPresentation={exitPresentationMode}

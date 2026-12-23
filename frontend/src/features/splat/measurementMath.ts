@@ -1,5 +1,5 @@
 import type { GeoTransform } from '../../types/api'
-import { metresPerSceneUnit, worldToGps } from './useViewerCoords'
+import { metresPerSceneUnit, metresToScene, sceneToMetres, worldToGps } from './useViewerCoords'
 
 // ---------------------------------------------------------------------------
 // Shared measurement math — pure functions for profile sampling & volume.
@@ -10,6 +10,8 @@ import { metresPerSceneUnit, worldToGps } from './useViewerCoords'
 //     (a DSM or point-cloud height query), never a constant ground plane; and
 //   * a georeferenced reconstruction — scene units only become metres once
 //     scaled by geo_transform.scale.
+// Scene axes are tilted arbitrarily, so lengths and areas are measured after
+// mapping to metres east and north; scene X and Z are not the ground plane.
 // surfaceMeasurementGate() says whether both are present; sampleProfile() and
 // computeVolume() throw SurfaceMeasurementUnavailableError when they are not.
 // ---------------------------------------------------------------------------
@@ -21,15 +23,15 @@ export interface WorldPoint3 {
 }
 
 /**
- * Surface elevation in metres at a scene-space (x, z) position, or null where
- * the surface has no data. It must read the reconstructed surface: a constant
- * or ground-plane function is not a surface sampler.
+ * Surface elevation in metres above or below a scene point (its own height is
+ * ignored), or null where the surface has no data. It must read the reconstructed
+ * surface: a constant or ground-plane function is not a surface sampler.
  */
-export type SurfaceSampler = (x: number, z: number) => number | null
+export type SurfaceSampler = (point: WorldPoint3) => number | null
 
 export const NO_SURFACE_SAMPLER_REASON =
-  'Profile and volume are off: the viewer has no surface-height source (DSM or point cloud) ' +
-  'to sample yet.'
+  'Profile and volume are off: this reconstruction has no trained splat to read surface ' +
+  'heights from.'
 
 export const NOT_GEOREFERENCED_REASON =
   'Profile and volume are off: this reconstruction is not georeferenced, so heights and ' +
@@ -78,7 +80,7 @@ function requirePositive(name: string, value: number): void {
 // ---------------------------------------------------------------------------
 
 export interface ProfileSample {
-  /** Cumulative distance along the polyline in metres (scene distance × geo scale) */
+  /** Cumulative horizontal distance along the polyline in metres */
   distance_m: number
   /** World X */
   x: number
@@ -111,20 +113,21 @@ export function sampleProfile(
     const dx = b.x - a.x
     const dy = b.y - a.y
     const dz = b.z - a.z
-    const segLenM = Math.sqrt(dx * dx + dz * dz) * surface.metresPerUnit
+    const from = sceneToMetres(a, surface.geo)
+    const to = sceneToMetres(b, surface.geo)
+    const segLenM = Math.hypot(to.east - from.east, to.north - from.north)
     const steps = Math.max(1, Math.round(segLenM / sampleSpacingM))
 
     for (let s = i === 0 ? 0 : 1; s <= steps; s++) {
       const t = s / steps
-      const wx = a.x + dx * t
-      const wz = a.z + dz * t
-      const gps = worldToGps({ x: wx, y: a.y + dy * t, z: wz }, surface.geo)
+      const point = { x: a.x + dx * t, y: a.y + dy * t, z: a.z + dz * t }
+      const gps = worldToGps(point, surface.geo)
 
       samples.push({
         distance_m: cumulativeDistanceM + segLenM * t,
-        x: wx,
-        z: wz,
-        elevation: surface.sampler(wx, wz),
+        x: point.x,
+        z: point.z,
+        elevation: surface.sampler(point),
         lat: gps?.lat ?? null,
         lon: gps?.lon ?? null,
       })
@@ -155,6 +158,8 @@ export interface VolumeResult {
   net_yd3: number
   /** Number of grid cells with valid surface samples */
   sampleCount: number
+  /** Number of grid cells inside the polygon, with or without a surface sample */
+  cellCount: number
   /** Grid spacing used (m) */
   gridSpacingM: number
   /** Base elevation the cut and fill are measured from (m) */
@@ -166,13 +171,14 @@ const M3_TO_YD3 = 1.3079506193
 /**
  * Compute cut/fill volume by sampling a grid within the polygon.
  *
- * The polygon is defined by its vertices (world-space XZ). Each grid cell is
+ * The polygon is defined by its vertices, seen from straight above. Each grid cell is
  * tested for polygon containment; if contained, the sampler is queried at the
  * cell center.  Height difference = surface elevation − referenceElevationM.
  * Positive → cut (above reference), negative → fill (below reference).
+ * Cells without a surface height add nothing; compare sampleCount with cellCount.
  *
- * @param polygon    polygon vertices, assumed planar in XZ
- * @param sampler    real surface sampler: (x, z) → elevation (m) or null
+ * @param polygon    polygon vertices in scene coordinates
+ * @param sampler    real surface sampler: scene point → elevation (m) or null
  * @param referenceElevationM  flat base elevation (m); extension point for
  *                            second surface via a different sampler
  * @param geo        geo-transform; its scale converts scene units to metres
@@ -193,56 +199,43 @@ export function computeVolume(
   if (polygon.length < 3) {
     return {
       cut_m3: 0, fill_m3: 0, net_m3: 0, cut_yd3: 0, fill_yd3: 0, net_yd3: 0,
-      sampleCount: 0, gridSpacingM, referenceElevationM,
+      sampleCount: 0, cellCount: 0, gridSpacingM, referenceElevationM,
     }
   }
 
-  // Bounding box
-  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity
-  for (const p of polygon) {
-    if (p.x < minX) minX = p.x
-    if (p.x > maxX) maxX = p.x
-    if (p.z < minZ) minZ = p.z
-    if (p.z > maxZ) maxZ = p.z
-  }
+  const corners = polygon.map((p) => sceneToMetres(p, surface.geo))
+  const minE = Math.min(...corners.map((c) => c.east))
+  const maxE = Math.max(...corners.map((c) => c.east))
+  const minN = Math.min(...corners.map((c) => c.north))
+  const maxN = Math.max(...corners.map((c) => c.north))
 
-  // Precompute polygon edges for even-odd ray casting
-  type Edge = { x1: number; z1: number; x2: number; z2: number }
-  const edges: Edge[] = []
-  for (let i = 0; i < polygon.length; i++) {
-    const a = polygon[i]
-    const b = polygon[(i + 1) % polygon.length]
-    edges.push({ x1: a.x, z1: a.z, x2: b.x, z2: b.z })
-  }
-
-  function pointInPolygon(px: number, pz: number): boolean {
+  // Even-odd ray casting
+  function pointInPolygon(east: number, north: number): boolean {
     let inside = false
-    for (const e of edges) {
-      // Ray cast: horizontal ray to the right
-      if ((e.z1 > pz) !== (e.z2 > pz)) {
-        const xIntersect = e.x1 + ((pz - e.z1) * (e.x2 - e.x1)) / (e.z2 - e.z1)
-        if (px < xIntersect) inside = !inside
+    corners.forEach((a, i) => {
+      const b = corners[(i + 1) % corners.length]
+      if ((a.north > north) !== (b.north > north)) {
+        const crossing = a.east + ((north - a.north) * (b.east - a.east)) / (b.north - a.north)
+        if (east < crossing) inside = !inside
       }
-    }
+    })
     return inside
   }
 
   let cut = 0
   let fill = 0
   let sampleCount = 0
+  let cellCount = 0
   const cellArea = gridSpacingM * gridSpacingM
-  // The polygon is in scene units; step the grid in scene units that span
-  // gridSpacingM metres so each cell covers cellArea square metres.
-  const step = gridSpacingM / surface.metresPerUnit
 
-  // Iterate grid cells using center-point sampling
   // Offset by half grid spacing so samples are cell centers
-  for (let gx = minX + step / 2; gx <= maxX; gx += step) {
-    for (let gz = minZ + step / 2; gz <= maxZ; gz += step) {
-      if (!pointInPolygon(gx, gz)) continue
-      const sy = surface.sampler(gx, gz)
-      if (sy === null) continue
-      const diff = sy - referenceElevationM
+  for (let east = minE + gridSpacingM / 2; east <= maxE; east += gridSpacingM) {
+    for (let north = minN + gridSpacingM / 2; north <= maxN; north += gridSpacingM) {
+      if (!pointInPolygon(east, north)) continue
+      cellCount++
+      const elevation = surface.sampler(metresToScene({ east, north, height: 0 }, surface.geo))
+      if (elevation === null) continue
+      const diff = elevation - referenceElevationM
       if (diff > 0) cut += diff * cellArea
       else fill += -diff * cellArea
       sampleCount++
@@ -257,22 +250,30 @@ export function computeVolume(
     fill_yd3: fill * M3_TO_YD3,
     net_yd3: (cut - fill) * M3_TO_YD3,
     sampleCount,
+    cellCount,
     gridSpacingM,
     referenceElevationM,
   }
 }
 
+/** Share of the outline, and of the area inside it, that must have surface data. */
+export const MIN_SURFACE_COVERAGE = 0.8
+
 /**
- * Mean surface elevation (m) at the polygon's vertices — the base plane cut and
- * fill are measured from — or null when the surface has no height at any vertex.
+ * The level base cut and fill are measured from: the mean surface elevation (m)
+ * along the whole outline. Null when too much of the outline has no surface data,
+ * because a base from the remaining part would shift every m³ by the same error.
  */
 export function boundaryReferenceElevation(
   polygon: readonly WorldPoint3[],
   sampler: SurfaceSampler,
+  geo: GeoTransform,
+  spacingM = 0.5,
 ): number | null {
-  const heights = polygon
-    .map((p) => sampler(p.x, p.z))
-    .filter((h): h is number => h !== null)
-  if (heights.length === 0) return null
+  if (polygon.length < 3) return null
+  // The closing sample repeats the first one.
+  const outline = sampleProfile([...polygon, polygon[0]], sampler, geo, spacingM).slice(0, -1)
+  const heights = outline.map((s) => s.elevation).filter((h): h is number => h !== null)
+  if (heights.length < MIN_SURFACE_COVERAGE * outline.length) return null
   return heights.reduce((sum, h) => sum + h, 0) / heights.length
 }

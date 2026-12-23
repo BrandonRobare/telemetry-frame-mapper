@@ -1,4 +1,7 @@
-import type { Camera, InstancedBufferGeometry, Mesh, Scene, ShaderMaterial, Vector3, Vector3Tuple } from 'three'
+import type {
+  Camera, InstancedBufferGeometry, Material, Mesh, Object3D, Scene, ShaderMaterial, Texture, Vector3,
+  Vector3Tuple, WebGLRenderer,
+} from 'three'
 
 export interface PlyCamera {
   initialCameraPosition: Vector3Tuple
@@ -6,10 +9,25 @@ export interface PlyCamera {
   cameraUp: Vector3Tuple
 }
 
+/** The parts of the splat library's Viewer the app uses. plyViewer.test.ts checks them. */
 export interface PlyViewer {
   camera: Camera
+  /** Drawn by the library with the splat; there is no `scene`. */
+  threeScene: Scene
+  renderer: WebGLRenderer
   splatMesh: Mesh<InstancedBufferGeometry, ShaderMaterial>
-  controls: { target: Vector3; update(): void }
+  controls: {
+    target: Vector3
+    update(): void
+    addEventListener(type: 'change', listener: () => void): void
+    removeEventListener(type: 'change', listener: () => void): void
+  }
+  /** Swings the camera to the clicked splat. An own property here hides the library's method. */
+  onMouseClick?: () => void
+  transitioningCameraTarget: boolean
+  render(): void
+  /** Otherwise the library only repaints when the camera moves. */
+  forceRenderNextFrame(): void
   addSplatScene(url: string, options: { streamView: boolean; format: number }): Promise<void>
   start(): void
   dispose(): Promise<void>
@@ -21,6 +39,54 @@ interface PlyOptions {
   revealImmediately?: boolean
   onReady(viewer: PlyViewer): void
   onError(message: string): void
+}
+
+/** Turn the library's click-to-focus off while clicks place points, and on again after. */
+export function setClickToFocus(viewer: PlyViewer, enabled: boolean) {
+  if (enabled) {
+    delete viewer.onMouseClick
+  } else {
+    viewer.onMouseClick = () => {}
+    viewer.transitioningCameraTarget = false
+  }
+}
+
+/** Show *overlay* over the splat; returns a function that removes and disposes it. */
+export function addOverlay(viewer: PlyViewer, overlay: Object3D): () => void {
+  // The library drops its reference to the scene when it is disposed.
+  const scene = viewer.threeScene
+  scene.add(overlay)
+  viewer.forceRenderNextFrame()
+  return () => {
+    scene.remove(overlay)
+    overlay.traverse((object) => {
+      const { geometry, material } = object as Partial<Mesh>
+      geometry?.dispose()
+      const drawn = material as (Material & { map?: Texture | null }) | undefined
+      drawn?.map?.dispose()
+      drawn?.dispose()
+    })
+    viewer.forceRenderNextFrame()
+  }
+}
+
+/**
+ * The library draws threeScene first and blends the splat over it, which hides anything
+ * on or under the ground. Draw it last instead.
+ */
+export function drawOverlaysOnTop(viewer: PlyViewer) {
+  const renderSplat = viewer.render
+  viewer.render = () => {
+    const { threeScene, renderer, camera } = viewer
+    if (!threeScene || !renderer) return
+    threeScene.visible = false
+    renderSplat.call(viewer)
+    threeScene.visible = true
+    const { autoClear } = renderer
+    renderer.autoClear = false
+    renderer.render(threeScene, camera)
+    renderer.autoClear = autoClear
+  }
 }
 
 export function mountPlyViewer(rootElement: HTMLElement, url: string, options: PlyOptions) {
@@ -51,6 +117,7 @@ export function mountPlyViewer(rootElement: HTMLElement, url: string, options: P
       sharedMemoryForWorkers: false,
     })
     viewer = instance
+    if (!options.threeScene) drawOverlaysOnTop(instance)
     await instance.addSplatScene(url, { streamView: true, format: SceneFormat.Ply })
     if (cancelled) return
     instance.start()

@@ -64,3 +64,20 @@ describe('ProfilePanel SVG export', () => {
     expect(liveSvg?.innerHTML).toContain('var(--accent-strong)')
   })
 })
+
+describe('ProfilePanel missing surface data', () => {
+  const at = (distance_m: number, elevation: number | null): ProfileSample =>
+    ({ distance_m, x: distance_m, z: 0, elevation, lat: 40, lon: -105 })
+
+  it('breaks the line where the surface has no data and says how much is missing', () => {
+    render(<ProfilePanel samples={[at(0, 5), at(1, 6), at(2, null), at(3, 7)]} onClear={() => {}} />)
+    expect(document.querySelectorAll('#elevation-profile-svg polyline')).toHaveLength(2)
+    expect(screen.getByText(/1 of 4 samples have no surface data/)).toBeTruthy()
+  })
+
+  it('draws no chart at all when nothing was found', () => {
+    render(<ProfilePanel samples={[at(0, null), at(1, null)]} onClear={() => {}} />)
+    expect(document.getElementById('elevation-profile-svg')).toBeNull()
+    expect(screen.getByText(/No surface data along this line/)).toBeTruthy()
+  })
+})

@@ -47,7 +47,7 @@ BACKEND = {
         splat_trainer splat_transform job_queue remote_worker georeferencing_solve
         georeferencing_workflows semantic_labels semantic_segmenter accelerator ply_io
         camera_calibration cesium_tiles artifact_cleanup jobs comparisons georeferencing
-        measurements annotations errors""",
+        measurements annotations errors surface_heights""",
     "export-share": """export share_links share_bundle survey_report webodm webodm_package
         cesium_ion gis_project_files reproducibility_manifest quality_report geometry_exports""",
     "platform-ops": """system settings storage metrics projects defects session_log

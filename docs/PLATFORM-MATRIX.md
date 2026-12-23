@@ -19,7 +19,8 @@ One-table capabilities across distribution and hardware boundaries, per #791/#81
 
 ## Boundary notes
 
-- Profile and Volume stay disabled until the viewer can sample surface heights.
+- Profile and Volume need a georeferenced reconstruction with a trained splat. They have been
+  tested on synthetic splats only.
 - The [local Dashsplat preview](tesla/INSPECT.md) requires a separate developer
   build and an existing scene. The app has no TeslaCam import or scene generation.
 

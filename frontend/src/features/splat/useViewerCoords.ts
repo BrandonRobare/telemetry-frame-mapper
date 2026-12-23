@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import type { RefObject } from 'react'
 import proj4 from 'proj4'
 import type { GeoTransform } from '../../types/api'
+import type { PlyViewer } from './plyViewer'
 
 // ---------------------------------------------------------------------------
 // Coordinate math: COLMAP world space ↔ GPS (WGS-84)
@@ -96,18 +97,41 @@ export function metresPerSceneUnit(geo: GeoTransform | null | undefined): number
   return Number.isFinite(geo.scale) && geo.scale > 0 ? geo.scale : null
 }
 
+/** A position in metres: east and north from the geo-transform's UTM origin, and height. */
+export interface MetricPoint {
+  east: number
+  north: number
+  height: number
+}
+
+/** Scene point → metres. Scene axes are tilted, so only here are "level" and "up" defined. */
+export function sceneToMetres(p: WorldPoint, geo: GeoTransform): MetricPoint {
+  const [e, n, h] = matMulVec3(geo.rotation, [p.x, p.y, p.z])
+  return {
+    east: geo.scale * e + geo.translation[0],
+    north: geo.scale * n + geo.translation[1],
+    height: geo.scale * h + geo.translation[2],
+  }
+}
+
+export function metresToScene(p: MetricPoint, geo: GeoTransform): WorldPoint {
+  const [x, y, z] = matMulVec3(matTranspose(geo.rotation), [
+    (p.east - geo.translation[0]) / geo.scale,
+    (p.north - geo.translation[1]) / geo.scale,
+    (p.height - geo.translation[2]) / geo.scale,
+  ])
+  return { x, y, z }
+}
+
 export function worldToGps(world: WorldPoint, geo: GeoTransform): GpsPoint | null {
   const parsed = parseUtmZone(geo.utm_zone)
   if (!parsed) return null
 
-  const rot = geo.rotation
-  const scaled = matMulVec3(rot, [world.x, world.y, world.z])
-  const utmE = geo.scale * scaled[0] + geo.translation[0] + geo.utm_origin[0]
-  const utmN = geo.scale * scaled[1] + geo.translation[1] + geo.utm_origin[1]
-  const alt = geo.scale * scaled[2] + geo.translation[2]
-
-  const { lat, lon } = utmToLatLon(utmE, utmN, parsed.zone, parsed.north)
-  return { lat, lon, alt }
+  const { east, north, height } = sceneToMetres(world, geo)
+  const { lat, lon } = utmToLatLon(
+    east + geo.utm_origin[0], north + geo.utm_origin[1], parsed.zone, parsed.north,
+  )
+  return { lat, lon, alt: height }
 }
 
 export function gpsToWorld(gps: GpsPoint, geo: GeoTransform): WorldPoint | null {
@@ -116,14 +140,10 @@ export function gpsToWorld(gps: GpsPoint, geo: GeoTransform): WorldPoint | null 
 
   const { easting, northing } = latLonToUtm(gps.lat, gps.lon, parsed.zone, parsed.north)
 
-  // Invert: P_world = R^T * ((P_utm - origin - translation) / scale)
-  const utmX = (easting - geo.utm_origin[0] - geo.translation[0]) / geo.scale
-  const utmY = (northing - geo.utm_origin[1] - geo.translation[1]) / geo.scale
-  const utmZ = (gps.alt - geo.translation[2]) / geo.scale
-
-  const rotT = matTranspose(geo.rotation)
-  const [x, y, z] = matMulVec3(rotT, [utmX, utmY, utmZ])
-  return { x, y, z }
+  return metresToScene(
+    { east: easting - geo.utm_origin[0], north: northing - geo.utm_origin[1], height: gps.alt },
+    geo,
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -135,16 +155,28 @@ export interface RayCastResult {
   screenPos: { x: number; y: number }
 }
 
-export function deriveGroundPlaneY(geo: GeoTransform | null | undefined): number {
-  if (geo?.translation?.[2] == null) return 0
-  return -geo.translation[2] / (geo.scale || 1)
+/** The plane normal · p + constant = 0 in scene coordinates, as THREE.Plane takes it. */
+export interface GroundPlane {
+  normal: [number, number, number]
+  constant: number
+}
+
+/**
+ * The level plane at `heightM` metres that clicks land on.
+ *
+ * A scene's axes are tilted arbitrarily (for a straight-down flight the scene's Y axis
+ * is horizontal), so the plane's normal comes from the geo-transform's up direction.
+ * Without a geo-transform nothing says which way is up, and Y = 0 is used.
+ */
+export function groundPlane(geo: GeoTransform | null | undefined, heightM = 0): GroundPlane {
+  if (!geo || metresPerSceneUnit(geo) === null) return { normal: [0, 1, 0], constant: 0 }
+  return { normal: geo.rotation[2], constant: (geo.translation[2] - heightM) / geo.scale }
 }
 
 export function useRayCast(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  viewerRef: RefObject<any>,
+  viewerRef: RefObject<Pick<PlyViewer, 'camera'> | null>,
   containerRef: RefObject<HTMLDivElement | null>,
-  groundY = 0,
+  plane: GroundPlane,
 ) {
   // Memoized: consumers keep `castRay` in effect dep arrays, so a fresh
   // identity every render re-attached the canvas listeners on every render (#664).
@@ -164,18 +196,17 @@ export function useRayCast(
     const raycaster = new THREE.Raycaster()
     raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera)
 
-    // Intersect with a ground plane derived from reconstruction metadata.
-    // Falling back to 0 preserves the old behavior when no transform exists.
-    const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -groundY)
     const target = new THREE.Vector3()
-    const hit = raycaster.ray.intersectPlane(groundPlane, target)
+    const hit = raycaster.ray.intersectPlane(
+      new THREE.Plane(new THREE.Vector3(...plane.normal), plane.constant), target,
+    )
     if (!hit) return null
 
     return {
       worldPos: { x: target.x, y: target.y, z: target.z },
       screenPos: { x: e.clientX - rect.left, y: e.clientY - rect.top },
     }
-  }, [viewerRef, containerRef, groundY])
+  }, [viewerRef, containerRef, plane])
 
   return { castRay }
 }

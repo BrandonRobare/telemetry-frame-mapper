@@ -40,11 +40,14 @@ export default function ProfilePanel({ samples, onClear }: ProfilePanelProps) {
     return pad.top + plotH - ((y - minY) / rangeY) * plotH
   }
 
-  const validPoints = samples
-    .map((s) => ({ x: toSvgX(s.distance_m), y: toSvgY(s.elevation) }))
-    .filter((p): p is { x: number; y: number } => p.y !== null)
-
-  const polylinePoints = validPoints.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
+  // One line per unbroken run of heights, so missing surface data shows as a gap.
+  const runs: string[][] = [[]]
+  for (const s of samples) {
+    const y = toSvgY(s.elevation)
+    if (y === null) runs.push([])
+    else runs[runs.length - 1].push(`${toSvgX(s.distance_m).toFixed(1)},${y.toFixed(1)}`)
+  }
+  const missing = samples.length - elevations.length
 
   // Axis ticks
   const yTickCount = 4
@@ -122,7 +125,16 @@ export default function ProfilePanel({ samples, onClear }: ProfilePanelProps) {
         </button>
       </div>
 
-      <svg
+      <div style={{ fontSize: 9, color: 'var(--text-muted)' }}>
+        {elevations.length === 0
+          ? 'No surface data along this line.'
+          : missing > 0
+            ? `Gaps: ${missing} of ${samples.length} samples have no surface data.`
+            : null}
+        {' '}Heights in metres on the photos&apos; altitude scale (DJI: above take-off).
+      </div>
+
+      {elevations.length > 0 && <svg
         id="elevation-profile-svg"
         viewBox={`0 0 ${svgWidth} ${svgHeight}`}
         style={{ width: '100%', height: 'auto', background: 'var(--bg)', borderRadius: 2 }}
@@ -162,16 +174,18 @@ export default function ProfilePanel({ samples, onClear }: ProfilePanelProps) {
           </text>
         ))}
         {/* Profile polyline */}
-        {polylinePoints && (
+        {runs.filter((run) => run.length > 0).map((run, i) => (
           <polyline
-            points={polylinePoints}
+            key={i}
+            // A lone sample is drawn as a dot: a zero-length line with round caps.
+            points={(run.length === 1 ? [run[0], run[0]] : run).join(' ')}
             fill="none"
             stroke="var(--accent-strong)"
             strokeWidth="1.5"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-        )}
+        ))}
         {/* Axis lines */}
         <line
           x1={pad.left} y1={pad.top} x2={pad.left} y2={pad.top + plotH}
@@ -181,7 +195,7 @@ export default function ProfilePanel({ samples, onClear }: ProfilePanelProps) {
           x1={pad.left} y1={pad.top + plotH} x2={svgWidth - pad.right} y2={pad.top + plotH}
           stroke="var(--text-muted)" strokeWidth="0.5"
         />
-      </svg>
+      </svg>}
 
       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'space-between' }}>
         <span style={{ fontSize: 9, color: 'var(--text-muted)' }}>
@@ -201,6 +215,7 @@ export default function ProfilePanel({ samples, onClear }: ProfilePanelProps) {
           </button>
           <button
             onClick={triggerSvgDownload}
+            disabled={elevations.length === 0}
             style={{
               padding: '2px 6px', borderRadius: 2, fontSize: 9,
               border: '1px solid var(--border)', background: 'var(--surface-2)',
