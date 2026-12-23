@@ -106,6 +106,89 @@ def _gps_utc_offset(gps: dict, local: datetime) -> timezone | None:
     return timezone(timedelta(seconds=offset))
 
 
+def _read_image(filepath: str) -> tuple[tuple[int, int], bytes | None]:
+    """The pixel size and raw EXIF block, from the header alone."""
+    try:
+        with Image.open(filepath) as img:
+            return img.size, img.info.get("exif")
+    except Exception as exc:
+        raise UnreadableImageError(f"cannot open image: {exc}") from exc
+
+
+def _capture_time(exif: dict, name: str) -> datetime | None:
+    dt_str = exif.get("Exif", {}).get(piexif.ExifIFD.DateTimeOriginal)
+    if not dt_str:
+        return None
+    try:
+        timestamp = datetime.strptime(dt_str.decode(), "%Y:%m:%d %H:%M:%S")
+        # Decimal digits of a second. Without them, frames extracted at 2 fps or more
+        # share timestamps and look like duplicates.
+        subsec = exif["Exif"].get(piexif.ExifIFD.SubSecTimeOriginal) or b""
+        subsec = subsec.strip(b" \x00")
+        if subsec.isdigit():
+            timestamp = timestamp.replace(microsecond=int(subsec[:6].ljust(6, b"0")))
+        zone = _exif_utc_offset(exif["Exif"]) or _gps_utc_offset(exif.get("GPS", {}), timestamp)
+        # Converted to UTC when the zone is known; otherwise left naive, in local time.
+        return timestamp.replace(tzinfo=zone).astimezone(UTC) if zone else timestamp
+    except (AttributeError, UnicodeDecodeError, ValueError):
+        logger.warning("Unparseable DateTimeOriginal %r in %s", dt_str, name)
+        return None
+
+
+def _camera_metadata(exif: dict) -> dict:
+    """Focal lengths and the camera and lens names, for whichever tags are present."""
+    result: dict = {}
+    zeroth = exif.get("0th", {})
+    exif_ifd = exif.get("Exif", {})
+    fl = exif_ifd.get(piexif.ExifIFD.FocalLength)
+    if fl:
+        result["focal_length_mm"] = _rational_to_float(fl)
+    fl35 = exif_ifd.get(piexif.ExifIFD.FocalLengthIn35mmFilm)
+    if fl35:
+        result["focal_length_35mm"] = float(fl35)
+
+    for out_key, ifd, tag in (
+        ("camera_make", zeroth, piexif.ImageIFD.Make),
+        ("camera_model", zeroth, piexif.ImageIFD.Model),
+        ("lens_model", exif_ifd, piexif.ExifIFD.LensModel),
+    ):
+        raw = ifd.get(tag)
+        if isinstance(raw, bytes):
+            result[out_key] = raw.decode(errors="ignore").strip(" \x00") or None
+        elif raw is not None:
+            result[out_key] = str(raw).strip() or None
+    return result
+
+
+def _gps_position(gps: dict) -> dict:
+    """Signed latitude and longitude, or nothing when either is missing or degenerate."""
+    lat_raw = gps.get(piexif.GPSIFD.GPSLatitude)
+    lon_raw = gps.get(piexif.GPSIFD.GPSLongitude)
+    if not (lat_raw and lon_raw):
+        return {}
+    lat = _rational_to_float(lat_raw)
+    lon = _rational_to_float(lon_raw)
+    if lat is None or lon is None:
+        return {}
+    if gps.get(piexif.GPSIFD.GPSLatitudeRef, b"N") == b"S":
+        lat = -lat
+    if gps.get(piexif.GPSIFD.GPSLongitudeRef, b"E") == b"W":
+        lon = -lon
+    return {"latitude": lat, "longitude": lon, "gps_source": "exif"}
+
+
+def _gps_altitude(gps: dict) -> dict:
+    alt_raw = gps.get(piexif.GPSIFD.GPSAltitude)
+    if not alt_raw:
+        return {}
+    altitude_m = _rational_to_float(alt_raw)
+    if altitude_m is None:
+        return {}
+    if gps.get(piexif.GPSIFD.GPSAltitudeRef, 0) in (1, b"\x01"):
+        altitude_m = -altitude_m
+    return {"altitude_m": altitude_m}
+
+
 def extract_exif(filepath: str) -> dict:
     """Extract metadata from a JPEG file.
 
@@ -141,12 +224,7 @@ def extract_exif(filepath: str) -> dict:
         "digital_zoom_ratio": None,
     }
 
-    try:
-        with Image.open(filepath) as img:
-            result["width"], result["height"] = img.size
-            exif_bytes = img.info.get("exif")
-    except Exception as exc:
-        raise UnreadableImageError(f"cannot open image: {exc}") from exc
+    (result["width"], result["height"]), exif_bytes = _read_image(filepath)
 
     if not exif_bytes:
         return result
@@ -157,83 +235,13 @@ def extract_exif(filepath: str) -> dict:
         logger.warning("Unparseable EXIF block in %s; continuing without it", name, exc_info=True)
         return result
 
-    dt_str = exif.get("Exif", {}).get(piexif.ExifIFD.DateTimeOriginal)
-    if dt_str:
-        try:
-            timestamp = datetime.strptime(dt_str.decode(), "%Y:%m:%d %H:%M:%S")
-            # Decimal digits of a second. Without them, frames extracted at 2 fps or more
-            # share timestamps and look like duplicates.
-            subsec = exif["Exif"].get(piexif.ExifIFD.SubSecTimeOriginal) or b""
-            subsec = subsec.strip(b" \x00")
-            if subsec.isdigit():
-                timestamp = timestamp.replace(microsecond=int(subsec[:6].ljust(6, b"0")))
-            zone = _exif_utc_offset(exif["Exif"]) or _gps_utc_offset(exif.get("GPS", {}), timestamp)
-            # Converted to UTC when the zone is known; otherwise left naive, in local time.
-            result["timestamp"] = (
-                timestamp.replace(tzinfo=zone).astimezone(UTC) if zone else timestamp
-            )
-        except (AttributeError, UnicodeDecodeError, ValueError):
-            logger.warning("Unparseable DateTimeOriginal %r in %s", dt_str, name)
-
-    fl = exif.get("Exif", {}).get(piexif.ExifIFD.FocalLength)
-    if fl:
-        result["focal_length_mm"] = _rational_to_float(fl)
-    fl35 = exif.get("Exif", {}).get(piexif.ExifIFD.FocalLengthIn35mmFilm)
-    if fl35:
-        result["focal_length_35mm"] = float(fl35)
-
-    zeroth = exif.get("0th", {})
-    exif_ifd = exif.get("Exif", {})
-    for out_key, ifd, tag in (
-        ("camera_make", zeroth, piexif.ImageIFD.Make),
-        ("camera_model", zeroth, piexif.ImageIFD.Model),
-        ("lens_model", exif_ifd, piexif.ExifIFD.LensModel),
-    ):
-        raw = ifd.get(tag)
-        if isinstance(raw, bytes):
-            result[out_key] = raw.decode(errors="ignore").strip(" \x00") or None
-        elif raw is not None:
-            result[out_key] = str(raw).strip() or None
-
+    result["timestamp"] = _capture_time(exif, name)
+    result.update(_camera_metadata(exif))
     gps = exif.get("GPS", {})
-    if gps:
-        lat_ref = gps.get(piexif.GPSIFD.GPSLatitudeRef, b"N")
-        lon_ref = gps.get(piexif.GPSIFD.GPSLongitudeRef, b"E")
-        lat_raw = gps.get(piexif.GPSIFD.GPSLatitude)
-        lon_raw = gps.get(piexif.GPSIFD.GPSLongitude)
-        alt_raw = gps.get(piexif.GPSIFD.GPSAltitude)
-        alt_ref = gps.get(piexif.GPSIFD.GPSAltitudeRef, 0)
-
-        if lat_raw and lon_raw:
-            lat = _rational_to_float(lat_raw)
-            lon = _rational_to_float(lon_raw)
-            if lat is not None and lon is not None:
-                if lat_ref == b"S":
-                    lat = -lat
-                if lon_ref == b"W":
-                    lon = -lon
-                result["latitude"] = lat
-                result["longitude"] = lon
-                result["gps_source"] = "exif"
-
-        if alt_raw:
-            altitude_m = _rational_to_float(alt_raw)
-            if altitude_m is not None:
-                if alt_ref in (1, b"\x01"):
-                    altitude_m = -altitude_m
-                result["altitude_m"] = altitude_m
-
-    xmp = _extract_xmp_dji(filepath)
-    if "altitude_m" in xmp:
-        result["altitude_m"] = xmp["altitude_m"]
-    if "yaw" in xmp:
-        result["yaw"] = xmp["yaw"]
-    if "gimbal_pitch" in xmp:
-        result["gimbal_pitch"] = xmp["gimbal_pitch"]
-    if "focal_length_35mm" in xmp:
-        result["focal_length_35mm"] = xmp["focal_length_35mm"]
-    if "digital_zoom_ratio" in xmp:
-        result["digital_zoom_ratio"] = xmp["digital_zoom_ratio"]
+    result.update(_gps_position(gps))
+    result.update(_gps_altitude(gps))
+    # DJI's XMP values are more precise than the EXIF ones, so they win.
+    result.update(_extract_xmp_dji(filepath))
 
     return result
 
