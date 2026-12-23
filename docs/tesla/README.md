@@ -6,10 +6,11 @@
 
 | Milestone | What a user should be able to do | What must remain unavailable |
 |---|---|---|
-| [v3.7](../releases/v3.7.md) | A developer opens a validated snapshot from an existing scene. | Importing video, launching training or treating a cache as a standard splat. |
-| [v3.8](../releases/v3.8.md) | Inspect local clips, telemetry, gaps and window eligibility. | Starting an unsupported solver or inventing missing telemetry. |
-| [v3.9](../releases/v3.9.md) | Run a supported calibrated six-camera window, recover from interruption and open the result. | Automatic downloads, no-GPS claims, remote workers and publishing unverified scenes. |
-| [v3.10](../releases/v3.10.md) | Scrub an offline route where available and generate from a separately qualified visual rig without GPS. | Uploads to providers, extrapolation through GPS gaps and unsupported measurements. |
+| [v4.0](../releases/v4.0.md) | Use one interface built around the capture session. | Any Tesla feature or source choice. |
+| [v4.1](../releases/v4.1.md) | A developer opens a validated snapshot from an existing scene. | Importing video, launching training or treating a cache as a standard splat. |
+| [v4.2](../releases/v4.2.md) | Inspect local clips, telemetry, gaps and window eligibility. | Starting an unsupported solver or inventing missing telemetry. |
+| [v4.3](../releases/v4.3.md) | Run a supported calibrated six-camera window, recover from interruption and open the result. | Automatic downloads, no-GPS claims, remote workers and publishing unverified scenes. |
+| [v4.4](../releases/v4.4.md) | Scrub an offline route where available and generate from a separately qualified visual rig without GPS. | Uploads to providers, extrapolation through GPS gaps and unsupported measurements. |
 
 ## System boundaries
 
