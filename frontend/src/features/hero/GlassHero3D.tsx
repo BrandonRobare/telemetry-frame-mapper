@@ -1,4 +1,3 @@
-import GlassSurface from '../../shared/components/GlassSurface'
 import Button from '../../shared/components/Button'
 import LogoMark from '../../shared/components/LogoMark'
 import ReconstructionLogo3D from './ReconstructionLogo3D'
@@ -21,7 +20,7 @@ export default function GlassHero3D({ onImport }: Props) {
       <ReconstructionLogo3D stageStates={states} className="absolute inset-0 w-full h-full" />
 
       <div className="relative z-10 w-full flex justify-start" style={{ paddingLeft: '5%', paddingRight: '5%' }}>
-        <GlassSurface intensity={0.8} radius={0} className="p-7" style={{ maxWidth: 500, width: '100%', border: '1px solid var(--glass-border)' }}>
+        <div className="p-7" style={{ maxWidth: 500, width: '100%', background: 'var(--surface)', border: '1px solid var(--border)' }}>
           <div className="flex items-center gap-2 mb-3">
             <LogoMark size={24} />
             <span style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 20, color: 'var(--text)' }}>
@@ -35,7 +34,7 @@ export default function GlassHero3D({ onImport }: Props) {
               .jpg frames in a folder
             </span>
           </div>
-        </GlassSurface>
+        </div>
       </div>
     </div>
   )

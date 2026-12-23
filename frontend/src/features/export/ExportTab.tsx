@@ -1,6 +1,6 @@
 import { useRef, useState, type CSSProperties } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { isLiveJobStatus } from '../../shared/jobStatus'
+import { isLiveJobStatus } from '../../shared/jobs/status'
 import { apiUrl, get, post, shareUrl } from '../../shared/api/client'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { useToast } from '../../shared/hooks/useToast'
@@ -166,7 +166,7 @@ function MeshExportCard({ job }: { job: Job }) {
       )}
 
       {status === 'failed' && mesh?.mesh_error && (
-        <p className="text-xs" style={{ color: 'var(--danger, #f85149)', margin: 0 }}>
+        <p className="text-xs" style={{ color: 'var(--danger)', margin: 0 }}>
           {mesh.mesh_error}
         </p>
       )}
@@ -313,7 +313,7 @@ function OrthoExportCard({ job }: { job: Job }) {
       )}
 
       {status === 'failed' && ortho?.ortho_error && (
-        <p className="text-xs" style={{ color: 'var(--danger, #f85149)', margin: 0 }}>
+        <p className="text-xs" style={{ color: 'var(--danger)', margin: 0 }}>
           {ortho.ortho_error}
         </p>
       )}

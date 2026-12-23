@@ -5,7 +5,6 @@ import { useMapStore } from '../../shared/stores/mapStore'
 import { apiUrl, get } from '../../shared/api/client'
 import { useRunCoverage } from '../../shared/api/mutations'
 import { Skeleton } from '../../shared/components/Skeleton'
-import GlassSurface from '../../shared/components/GlassSurface'
 import SessionTagsNotes from '../sessions/SessionTagsNotes'
 
 interface TargetAreaOption { id: number; name: string }
@@ -20,13 +19,7 @@ interface Props {
 
 function StatCard({ label, value, color }: { label: string; value: React.ReactNode; color?: string }) {
   return (
-    <GlassSurface
-      refraction={false}
-      intensity={0.7}
-      radius={0}
-      className="p-2"
-      style={{ background: 'color-mix(in srgb, var(--surface-2) 80%, transparent)' }}
-    >
+    <div className="p-2" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
       <div className="text-xs" style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-display)' }}>{label}</div>
       <div
         className="text-base font-semibold mt-0.5"
@@ -34,7 +27,7 @@ function StatCard({ label, value, color }: { label: string; value: React.ReactNo
       >
         {value}
       </div>
-    </GlassSurface>
+    </div>
   )
 }
 
@@ -255,7 +248,7 @@ export default function SessionSidebar({ session, coverage, frameCount, isLoadin
               style={{
                 padding: '8px',
                 background: disabled ? 'var(--border-strong)' : 'var(--accent-strong)',
-                color: 'var(--on-accent)',
+                color: disabled ? 'var(--text)' : 'var(--on-accent)',
                 fontFamily: 'inherit',
                 opacity: disabled ? 0.7 : 1,
               }}

@@ -1,5 +1,4 @@
 import { useMapStore } from '../../shared/stores/mapStore'
-import { glassBackdrop } from '../../shared/motion/glassSupport'
 
 // Checkbox accent colors mirror the warm-light map layer colors.
 const LAYERS = [
@@ -19,10 +18,8 @@ export default function LayerControls({ slopeError }: Props) {
     <div
       className="fm-layer-controls absolute top-3 left-3 z-[1000]"
       style={{
-        background: 'color-mix(in srgb, var(--surface) 62%, transparent)',
-        border: '1px solid var(--glass-border)',
-        backdropFilter: glassBackdrop(true),
-        WebkitBackdropFilter: 'blur(var(--glass-blur)) saturate(1.35)',
+        background: 'var(--surface)',
+        border: '1px solid var(--border-strong)',
         boxShadow: 'var(--shadow-1)',
         padding: '10px 12px',
         minWidth: 140,

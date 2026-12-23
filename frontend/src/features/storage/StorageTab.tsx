@@ -246,7 +246,7 @@ function LifecyclePolicy() {
                     <td style={{ padding: '3px 6px', color: 'var(--text)', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                       {formatBytes(c.bytes)}
                     </td>
-                    <td style={{ padding: '3px 6px', color: c.action === 'delete' ? 'var(--danger)' : 'var(--warning-accent)' }}>
+                    <td style={{ padding: '3px 6px', color: c.action === 'delete' ? 'var(--danger)' : 'var(--warning)' }}>
                       {c.action}
                     </td>
                   </tr>
@@ -301,13 +301,12 @@ function BackupSchedule() {
   if (!data) return null
 
   const result = data.result?.status
-  const resultCopy = result === 'success'
-    ? `Last backup succeeded${data.result?.snapshot_id ? ` (${data.result.snapshot_id})` : ''}.`
-    : result === 'failed'
-      ? 'Last backup failed. Check the server log and backup configuration.'
-      : result === 'configuration_error'
-        ? 'Scheduled backup configuration needs attention.'
-        : 'No backup has run since this server started.'
+  const resultCopies: Record<string, string> = {
+    success: `Last backup succeeded${data.result?.snapshot_id ? ` (${data.result.snapshot_id})` : ''}.`,
+    failed: 'Last backup failed. Check the server log and backup configuration.',
+    configuration_error: 'Scheduled backup configuration needs attention.',
+  }
+  const resultCopy = resultCopies[result ?? ''] ?? 'No backup has run since this server started.'
 
   return (
     <section
@@ -321,7 +320,7 @@ function BackupSchedule() {
             {data.enabled ? `Daily at ${data.daily_at} (server local time).` : 'Disabled in config.yaml.'}
           </p>
         </div>
-        {data.running && <span className="text-xs" style={{ color: 'var(--warning-accent)' }}>Running…</span>}
+        {data.running && <span className="text-xs" style={{ color: 'var(--warning)' }}>Running…</span>}
       </div>
       {data.enabled && (
         <>

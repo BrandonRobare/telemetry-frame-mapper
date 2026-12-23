@@ -774,8 +774,8 @@ def _fake_video_tools(monkeypatch: pytest.MonkeyPatch, duration_s: float | None)
     from drone_video_geotagger import cli
 
     written: list = []
-    monkeypatch.setattr(cli, "read_video_start", lambda *_: None)
-    monkeypatch.setattr(cli, "read_video_duration", lambda *_: duration_s)
+    monkeypatch.setattr(cli, "probe_video", lambda *_: "")
+    monkeypatch.setattr(cli, "parse_video_duration", lambda *_: duration_s)
     monkeypatch.setattr(cli, "write_exif", lambda exiftool, tags, args_path: written.append(tags))
     return written
 

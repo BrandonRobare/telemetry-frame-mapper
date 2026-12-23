@@ -44,7 +44,7 @@ export default function MapTab({ onImport }: Props) {
 
   const sidebarWidth = sidebarOpen ? 200 : 20
 
-  // No session yet → the 3D glass landing hero instead of an empty map.
+  // No session yet → the 3D landing hero instead of an empty map.
   if (!selectedSessionId) {
     return (
       <Suspense fallback={<div className="tg-topo-backdrop flex-1" />}>

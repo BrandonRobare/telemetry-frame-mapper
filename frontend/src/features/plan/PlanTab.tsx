@@ -431,8 +431,8 @@ export default function PlanTab() {
             style={{
               marginTop: 12,
               padding: '12px 14px',
-              background: validation.valid ? 'var(--surface-2)' : 'var(--error-soft, #fef2f2)',
-              border: `1px solid ${validation.valid ? 'var(--border)' : 'var(--error, #dc2626)'}`,
+              background: validation.valid ? 'var(--surface-2)' : 'var(--danger-soft)',
+              border: `1px solid ${validation.valid ? 'var(--border)' : 'var(--danger-accent)'}`,
             }}
           >
             <h4 className="text-xs font-semibold" style={{ color: 'var(--text)', marginBottom: 10 }}>
@@ -440,7 +440,7 @@ export default function PlanTab() {
             </h4>
             {validation.violations.length > 0 && (
               <div style={{ marginBottom: 8 }}>
-                <span className="text-xs" style={{ color: 'var(--error, #dc2626)', fontWeight: 600 }}>
+                <span className="text-xs" style={{ color: 'var(--danger)', fontWeight: 600 }}>
                   Violations:
                 </span>
                 {validation.violations.map((v, i) => (
@@ -452,7 +452,7 @@ export default function PlanTab() {
             )}
             {validation.warnings.length > 0 && (
               <div style={{ marginBottom: (validation.info ?? []).length > 0 ? 8 : 0 }}>
-                <span className="text-xs" style={{ color: 'var(--warning, #d97706)', fontWeight: 600 }}>
+                <span className="text-xs" style={{ color: 'var(--warning)', fontWeight: 600 }}>
                   Warnings:
                 </span>
                 {validation.warnings.map((w, i) => (
@@ -555,7 +555,7 @@ export default function PlanTab() {
             className="absolute inset-0 flex items-center justify-center"
             style={{ background: 'rgba(0,0,0,0.3)', zIndex: 999 }}
           >
-            <span className="text-sm" style={{ color: 'var(--on-accent)' }}>Working…</span>
+            <span className="text-sm px-3 py-1" style={{ color: 'var(--text)', background: 'var(--surface)' }}>Working…</span>
           </div>
         )}
       </div>

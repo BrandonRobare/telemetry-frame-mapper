@@ -7,7 +7,7 @@ import { Button } from '../../shared/components/Button'
 import TabHeader from '../../shared/components/TabHeader'
 import EmptyState from '../../shared/components/EmptyState'
 import InfoHint from '../../shared/components/InfoHint'
-import { apiUrl, get } from '../../shared/api/client'
+import { ApiError, get, postForm } from '../../shared/api/client'
 
 interface MatchPreviewRow {
   image_id: number
@@ -161,29 +161,7 @@ export default function GpsSyncTab() {
     if (startTime) formData.append('start_time', startTime)
 
     try {
-      const res = await fetch(apiUrl('/flight-logs/upload'), {
-        method: 'POST',
-        body: formData,
-        credentials: 'include',
-      })
-      if (!res.ok) {
-        const text = await res.text()
-        let message = text
-        try {
-          const body = JSON.parse(text) as { detail?: unknown }
-          if (typeof body.detail === 'string') message = body.detail
-        } catch {
-          // Keep the text response as the fallback error message.
-        }
-        // The backend names start_time when the log's clock counts from takeoff
-        // (or the value sent is unusable): show it at the field that fixes it.
-        if (res.status === 422 && message.includes('start_time')) {
-          setFlightStartError(message)
-          addToast(message, 'error')
-          return
-        }
-        throw new Error(message || `Upload failed (${res.status})`)
-      }
+      await postForm('/flight-logs/upload', formData, { timeoutMs: null })
       setUploadSuccess(true)
       setPreviewEnabled(true)
       matchPreviewQuery.refetch()
@@ -191,6 +169,13 @@ export default function GpsSyncTab() {
       addToast('Flight log uploaded', 'success')
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Upload failed'
+      // The backend names start_time when the log's clock counts from takeoff
+      // (or the value sent is unusable): show it at the field that fixes it.
+      if (err instanceof ApiError && err.status === 422 && msg.includes('start_time')) {
+        setFlightStartError(msg)
+        addToast(msg, 'error')
+        return
+      }
       setUploadError(msg)
       addToast(msg, 'error')
     } finally {
