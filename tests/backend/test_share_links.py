@@ -344,6 +344,40 @@ class TestPersistedShareLinks:
         assert response.status_code == 201
         return response.json()
 
+    @pytest.mark.parametrize(
+        ("url", "column"),
+        [
+            ("pointcloud", "pointcloud_path"),
+            ("splat?lod=medium", "splat_medium_path"),
+            ("mesh?format=obj", "mesh_obj_path"),
+        ],
+    )
+    def test_missing_artifact_is_a_404_without_its_path(
+        self, client, tmp_path, monkeypatch, url, column
+    ):
+        import backend.routers.share_links as share_router
+
+        config = type("Cfg", (), {"exports_dir": str(tmp_path), "processed_dir": str(tmp_path)})
+        monkeypatch.setattr(share_router, "get_config", lambda: config())
+        rec = self._completed_reconstruction(client)
+        token = self._create(client, rec)["share_token"]
+        assert client.get(f"/share/token/{token}").status_code == 200
+
+        never_made = client.get(f"/share/{rec.id}/{url}")
+        assert never_made.status_code == 404
+        assert "not available" in never_made.json()["detail"]
+
+        artifact = tmp_path / "artifact.bin"
+        setattr(rec, column, str(artifact))
+        _db(client).commit()
+        deleted = client.get(f"/share/{rec.id}/{url}")
+        assert deleted.status_code == 404
+        assert "not found on disk" in deleted.json()["detail"]
+        assert str(tmp_path) not in deleted.text
+
+        artifact.write_bytes(b"data")
+        assert client.get(f"/share/{rec.id}/{url}").content == b"data"
+
     def test_password_failure_success_and_scoped_cookie(self, client):
         rec = self._completed_reconstruction(client)
         created = self._create(client, rec, password="correct horse battery staple")

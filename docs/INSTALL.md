@@ -43,7 +43,7 @@ uv sync --frozen --group backend --group reconstruction --group splat-metal
 
 The group pins `msplat==1.1.4`; its marker prevents installation on non-arm64 macOS, Linux, Windows, and unsupported Python versions. If the young, single-maintainer project becomes unavailable or incompatible, omit `splat-metal`: the application remains usable and reconstruction completes as `colmap_only`. CUDA users continue to follow the separate manual torch/gsplat procedure above.
 
-**Metal support in v3.2.** Native Metal splat training is experimental. Finite output is gated on a physical Apple M5 only, and the CUDA–Metal held-out comparison has not run, so CUDA-quality parity is not established. Use the supported `colmap_only` result for production work until [#784](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/784) records a valid comparison.
+**Metal support in v3.5.** Native Metal splat training is experimental. Finite output is gated on a physical Apple M5 only, and the CUDA–Metal held-out comparison has not run, so CUDA-quality parity is not established. Use the supported `colmap_only` result for production work until [#784](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/784) records a valid comparison.
 
 ## 2. External binaries
 
@@ -84,7 +84,7 @@ colmap -h
 
 #### Supported macOS floor
 
-The v3.2 macOS bundle runs on **Apple Silicon (arm64) Macs running
+The v3.5 macOS bundle runs on **Apple Silicon (arm64) Macs running
 macOS 14 or later with Python 3.12 or 3.13** (#818). This is the single authoritative statement;
 `docs/MACOS-BUNDLE.md` references it instead of restating a version.
 

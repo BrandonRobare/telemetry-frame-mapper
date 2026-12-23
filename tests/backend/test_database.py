@@ -13,6 +13,7 @@ import pytest
 import sqlalchemy as sa
 from alembic import command
 from alembic.autogenerate import compare_metadata
+from alembic.operations import Operations
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
 
@@ -1067,3 +1068,39 @@ def test_photo_zone_migration_keeps_existing_times_and_replays_cleanly(isolated_
 
     command.downgrade(cfg, "0019")
     assert _all_rows(db_path)["images"] == before
+
+
+@pytest.mark.parametrize(
+    ("revision", "table"),
+    [
+        ("0002_flight_log_sync_gps_columns", "images"),
+        ("0003_semantic_labels", "reconstructions"),
+        ("0004_dji_flight_log_columns", "flight_logs"),
+        ("0004_dji_flight_log_columns", "flight_log_points"),
+    ],
+)
+def test_early_column_migrations_fill_in_an_old_database(tmp_path, revision, table):
+    """A database from before the column has the table without it, or lacks the table."""
+    versions = database_module.REPO_ROOT / "backend/db/migrations/versions"
+    migration = runpy.run_path(str(versions / f"{revision}.py"))
+    engine = sa.create_engine(f"sqlite:///{tmp_path / 'old.db'}")
+
+    def columns(connection):
+        return {column["name"] for column in sa.inspect(connection).get_columns(table)}
+
+    with engine.begin() as connection, Operations.context(MigrationContext.configure(connection)):
+        migration["upgrade"]()
+        assert sa.inspect(connection).get_table_names() == []
+
+        connection.execute(sa.text(f"CREATE TABLE {table} (id INTEGER PRIMARY KEY, name TEXT)"))
+        connection.execute(sa.text(f"INSERT INTO {table} VALUES (1, 'kept')"))
+        migration["upgrade"]()
+        added = columns(connection) - {"id", "name"}
+        assert added
+        migration["upgrade"]()
+        assert columns(connection) == {"id", "name"} | added
+
+        migration["downgrade"]()
+        assert columns(connection) == {"id", "name"}
+        assert connection.execute(sa.text(f"SELECT * FROM {table}")).all() == [(1, "kept")]
+    engine.dispose()
