@@ -20,9 +20,10 @@ from backend.db.models import (
     SessionComparison,
 )
 from backend.db.models import Session as SessionModel
-from backend.routers.reconstruction import _status_sse_payload
+from backend.routers.reconstruction.lifecycle import _status_sse_payload
 from backend.services.errors import AlreadyRunningError, NotFoundError
 from backend.services.job_queue import RECONSTRUCTION, claim_stale_jobs, enqueue
+from tests.conftest import patch_router_config
 
 
 def _make_session_with_images(db, count=3):
@@ -54,7 +55,7 @@ def test_start_reconstruction(client):
     db = _get_db(client)
     s = _make_session_with_images(db)
 
-    with patch("backend.routers.reconstruction.start_reconstruction") as mock_start:
+    with patch("backend.routers.reconstruction.runs.start_reconstruction") as mock_start:
         rec = Reconstruction(
             id=1, session_id=s.id, status="pending", preset="quick",
             progress_pct=0.0, frames_used=3, step="",
@@ -77,7 +78,7 @@ def test_start_reconstruction_already_running(client):
     db = _get_db(client)
     s = _make_session_with_images(db)
 
-    with patch("backend.routers.reconstruction.start_reconstruction") as mock_start:
+    with patch("backend.routers.reconstruction.runs.start_reconstruction") as mock_start:
         mock_start.side_effect = AlreadyRunningError("already in progress")
         resp = client.post("/reconstruction/start", json={"session_id": s.id, "preset": "quick"})
 
@@ -93,10 +94,10 @@ def test_dense_rerun_with_a_live_session_run_returns_409(client):
 
     with (
         patch(
-            "backend.routers.reconstruction._dense_rerun_plan_or_http_error",
+            "backend.routers.reconstruction.lifecycle._dense_rerun_plan_or_http_error",
             return_value={"preset": "quick", "rerun_image_ids": []},
         ),
-        patch("backend.routers.reconstruction.start_reconstruction") as mock_start,
+        patch("backend.routers.reconstruction.lifecycle.start_reconstruction") as mock_start,
     ):
         mock_start.side_effect = AlreadyRunningError(
             f"Reconstruction 1 already in progress for session {s.id}"
@@ -234,7 +235,7 @@ def test_cancel_reconstruction_requests_stop_without_deleting_record(client):
     db.commit()
     db.refresh(rec)
 
-    with patch("backend.routers.reconstruction.cancel_reconstruction") as mock_cancel:
+    with patch("backend.routers.reconstruction.lifecycle.cancel_reconstruction") as mock_cancel:
         resp = client.post(f"/reconstruction/{rec.id}/cancel")
     assert resp.status_code == 200
     mock_cancel.assert_called_once_with(rec.id)
@@ -257,7 +258,7 @@ def test_cancel_reconstruction_rejects_stopped_jobs(client):
     db.commit()
     db.refresh(rec)
 
-    with patch("backend.routers.reconstruction.cancel_reconstruction") as mock_cancel:
+    with patch("backend.routers.reconstruction.lifecycle.cancel_reconstruction") as mock_cancel:
         resp = client.post(f"/reconstruction/{rec.id}/cancel")
     assert resp.status_code == 409
     mock_cancel.assert_not_called()
@@ -314,7 +315,7 @@ def test_delete_reconstruction_rejects_running_jobs_without_cleanup(client, tmp_
     db.commit()
     db.refresh(rec)
 
-    with patch("backend.routers.reconstruction.remove_artifacts") as cleanup:
+    with patch("backend.routers.reconstruction.lifecycle.remove_artifacts") as cleanup:
         resp = client.delete(f"/reconstruction/{rec.id}")
     assert resp.status_code == 409
     cleanup.assert_not_called()
@@ -362,7 +363,7 @@ def test_delete_reconstruction_removes_artifacts(client, tmp_path):
         "exports_dir": str(exports_dir),
         "data_dir": str(data_dir),
     })()
-    with patch("backend.routers.reconstruction.get_config", return_value=cfg):
+    with patch_router_config(return_value=cfg):
         resp = client.delete(f"/reconstruction/{rec.id}")
 
     assert resp.status_code == 200
@@ -412,7 +413,7 @@ def test_deleting_a_compared_reconstruction_returns_409_and_keeps_its_files(clie
     db.add(comparison)
     db.commit()
 
-    with patch("backend.routers.reconstruction.get_config", return_value=_storage(tmp_path)):
+    with patch_router_config(return_value=_storage(tmp_path)):
         resp = client.delete(f"/reconstruction/{rec.id}")
 
     assert resp.status_code == 409
@@ -436,7 +437,7 @@ def test_deleting_a_rerun_parent_keeps_the_child_and_its_files(client, tmp_path)
     )
     parent_id, child_id = parent.id, child.id
 
-    with patch("backend.routers.reconstruction.get_config", return_value=_storage(tmp_path)):
+    with patch_router_config(return_value=_storage(tmp_path)):
         resp = client.delete(f"/reconstruction/{parent_id}")
 
     assert resp.status_code == 200
@@ -457,7 +458,7 @@ def test_reconstruction_delete_keeps_files_when_the_commit_fails(client, tmp_pat
     rec, splat, pointcloud = _reconstruction_with_files(db, tmp_path, s.id)
     refused = IntegrityError("DELETE", {}, Exception("FOREIGN KEY constraint failed"))
 
-    with patch("backend.routers.reconstruction.get_config", return_value=_storage(tmp_path)), \
+    with patch_router_config(return_value=_storage(tmp_path)), \
          patch.object(OrmSession, "commit", side_effect=refused):
         resp = client.delete(f"/reconstruction/{rec.id}")
 
@@ -485,7 +486,7 @@ def test_start_reconstruction_with_target_area(client):
     db.commit()
     db.refresh(ta)
 
-    with patch("backend.routers.reconstruction.start_reconstruction") as mock_start:
+    with patch("backend.routers.reconstruction.runs.start_reconstruction") as mock_start:
         rec = Reconstruction(
             id=1, session_id=s.id, status="pending", preset="quick",
             progress_pct=0.0, frames_used=3, step="",
@@ -604,7 +605,7 @@ def test_download_splat_complete(client, tmp_path):
     db.refresh(rec)
 
     cfg = type("Cfg", (), {"exports_dir": str(exports_dir), "processed_dir": str(tmp_path)})()
-    with patch("backend.routers.reconstruction.get_config", return_value=cfg):
+    with patch_router_config(return_value=cfg):
         resp = client.get(f"/reconstruction/{rec.id}/splat?lod=full")
     assert resp.status_code == 200
     assert resp.content == b"ply data"
@@ -631,7 +632,7 @@ def test_download_splat_rejects_path_outside_exports(client, tmp_path):
     exports_dir = tmp_path / "exports"
     exports_dir.mkdir()
     cfg = type("Cfg", (), {"exports_dir": str(exports_dir), "processed_dir": str(tmp_path)})()
-    with patch("backend.routers.reconstruction.get_config", return_value=cfg):
+    with patch_router_config(return_value=cfg):
         resp = client.get(f"/reconstruction/{rec.id}/splat?lod=full")
 
     assert resp.status_code == 403
@@ -680,7 +681,7 @@ def test_download_pointcloud_returns_cached_file(client, tmp_path):
     pointcloud_file.parent.mkdir(parents=True)
     pointcloud_file.write_bytes(b"las data")
 
-    with patch("backend.routers.reconstruction.get_config") as mock_cfg:
+    with patch_router_config() as mock_cfg:
         mock_cfg.return_value.exports_dir = str(exports_dir)
         resp = client.get(f"/reconstruction/{rec.id}/pointcloud")
 
@@ -714,8 +715,10 @@ def test_download_pointcloud_computes_on_first_call(client, tmp_path):
         output_path.write_bytes(b"generated las")
         return output_path
 
-    with patch("backend.routers.reconstruction.get_config") as mock_cfg, \
-         patch("backend.routers.reconstruction._export_point_cloud", side_effect=fake_export):
+    with patch_router_config() as mock_cfg, \
+         patch(
+             "backend.routers.reconstruction.downloads._export_point_cloud", side_effect=fake_export
+         ):
         mock_cfg.return_value.exports_dir = str(tmp_path)
         resp = client.get(f"/reconstruction/{rec.id}/pointcloud")
 
@@ -738,7 +741,9 @@ def test_generate_mesh_starts_job(client):
     db.commit()
     db.refresh(rec)
 
-    with patch("backend.routers.reconstruction.start_mesh_export", return_value=rec) as mock_start:
+    with patch(
+             "backend.routers.reconstruction.mesh.start_mesh_export", return_value=rec
+         ) as mock_start:
         resp = client.post(f"/reconstruction/{rec.id}/mesh")
 
     assert resp.status_code == 202
@@ -747,7 +752,7 @@ def test_generate_mesh_starts_job(client):
 
 
 def test_generate_mesh_conflict(client):
-    with patch("backend.routers.reconstruction.start_mesh_export") as mock_start:
+    with patch("backend.routers.reconstruction.mesh.start_mesh_export") as mock_start:
         mock_start.side_effect = AlreadyRunningError(
             "Mesh export already running for reconstruction 1"
         )
@@ -791,7 +796,7 @@ def test_download_mesh_returns_cached_glb(client, tmp_path):
     rec.mesh_glb_path = str(glb)
     db.commit()
 
-    with patch("backend.routers.reconstruction.get_config") as mock_cfg:
+    with patch_router_config() as mock_cfg:
         mock_cfg.return_value.exports_dir = str(exports_dir)
         resp = client.get(f"/reconstruction/{rec.id}/mesh?format=glb")
 
@@ -819,7 +824,7 @@ def test_download_mesh_rejects_path_outside_exports(client, tmp_path):
     rec.mesh_glb_path = str(outside)
     db.commit()
 
-    with patch("backend.routers.reconstruction.get_config") as mock_cfg:
+    with patch_router_config() as mock_cfg:
         mock_cfg.return_value.exports_dir = str(exports_dir)
         resp = client.get(f"/reconstruction/{rec.id}/mesh?format=glb")
 
@@ -873,7 +878,7 @@ def test_download_bundle_returns_zip_with_mesh_thumbnail_georef_and_metadata(cli
     db.add(rec)
     db.commit()
 
-    with patch("backend.routers.reconstruction.get_config") as mock_cfg:
+    with patch_router_config() as mock_cfg:
         mock_cfg.return_value.exports_dir = str(exports_dir)
         mock_cfg.return_value.processed_dir = str(processed_dir)
         resp = client.get("/reconstruction/1/download-bundle")
@@ -930,7 +935,7 @@ def test_download_bundle_regenerates_georef_when_missing(client, tmp_path):
     db.add(rec)
     db.commit()
 
-    with patch("backend.routers.reconstruction.get_config") as mock_cfg:
+    with patch_router_config() as mock_cfg:
         mock_cfg.return_value.exports_dir = str(exports_dir)
         mock_cfg.return_value.processed_dir = str(processed_dir)
         resp = client.get("/reconstruction/1/download-bundle")
@@ -1002,7 +1007,7 @@ def test_download_bundle_rejects_glb_path_outside_exports(client, tmp_path):
     db.commit()
     db.refresh(rec)
 
-    with patch("backend.routers.reconstruction.get_config") as mock_cfg:
+    with patch_router_config() as mock_cfg:
         mock_cfg.return_value.exports_dir = str(tmp_path / "exports")
         mock_cfg.return_value.processed_dir = str(tmp_path / "processed")
         resp = client.get(f"/reconstruction/{rec.id}/download-bundle")
@@ -1062,8 +1067,8 @@ def test_download_bundle_concurrent_downloads_do_not_share_a_file(client, tmp_pa
             results[tag] = exc
 
     with (
-        patch("backend.routers.reconstruction.get_config", lambda: cfg),
-        patch("backend.routers.reconstruction.zipfile.ZipFile", barriered_zipfile),
+        patch_router_config(lambda: cfg),
+        patch("backend.routers.reconstruction.mesh.zipfile.ZipFile", barriered_zipfile),
     ):
         threads = [threading.Thread(target=download, args=(tag,)) for tag in (0, 1)]
         for thread in threads:
@@ -1099,8 +1104,8 @@ def test_download_bundle_failed_build_leaves_no_zip_behind(client, tmp_path):
         raise RuntimeError("boom")
 
     with (
-        patch("backend.routers.reconstruction.get_config", lambda: cfg),
-        patch("backend.routers.reconstruction.zipfile.ZipFile", exploding_zipfile),
+        patch_router_config(lambda: cfg),
+        patch("backend.routers.reconstruction.mesh.zipfile.ZipFile", exploding_zipfile),
         pytest.raises(RuntimeError, match="boom"),
     ):
         client.get("/reconstruction/1/download-bundle")
@@ -1143,7 +1148,9 @@ def test_render_video_starts_fallback_job(client):
             {"position": [3, 0, 0], "target": [0, 0, 0], "duration_s": 1},
         ]
     }
-    with patch("backend.routers.reconstruction.start_flythrough_render", return_value=rec):
+    with patch(
+             "backend.routers.reconstruction.flythrough.start_flythrough_render", return_value=rec
+         ):
         resp = client.post(f"/reconstruction/{rec.id}/render-video", json=payload)
 
     assert resp.status_code == 202
@@ -1167,7 +1174,7 @@ def test_download_flythrough_returns_cached_mp4(client, tmp_path):
     video.parent.mkdir(parents=True)
     video.write_bytes(b"mp4")
 
-    with patch("backend.routers.reconstruction.get_config") as mock_cfg:
+    with patch_router_config() as mock_cfg:
         mock_cfg.return_value.exports_dir = str(exports_dir)
         resp = client.get(f"/reconstruction/{rec.id}/flythrough")
 
@@ -1375,7 +1382,7 @@ def test_coverage_gaps_returns_cached_json(client, tmp_path):
     db.refresh(rec)
 
     cfg = type("Cfg", (), {"exports_dir": str(exports_dir), "processed_dir": str(tmp_path)})()
-    with patch("backend.routers.reconstruction.get_config", return_value=cfg):
+    with patch_router_config(return_value=cfg):
         resp = client.get(f"/reconstruction/{rec.id}/coverage-gaps")
     assert resp.status_code == 200
     data = resp.json()
@@ -1404,7 +1411,7 @@ def test_coverage_gaps_rejects_cache_path_outside_exports(client, tmp_path):
     db.refresh(rec)
 
     cfg = type("Cfg", (), {"exports_dir": str(exports_dir), "processed_dir": str(tmp_path)})()
-    with patch("backend.routers.reconstruction.get_config", return_value=cfg):
+    with patch_router_config(return_value=cfg):
         resp = client.get(f"/reconstruction/{rec.id}/coverage-gaps")
 
     assert resp.status_code == 403
@@ -1439,7 +1446,7 @@ def test_coverage_gaps_computes_on_first_call(client, tmp_path):
     db.refresh(rec)
 
     cfg = type("Cfg", (), {"exports_dir": str(exports_dir), "processed_dir": str(tmp_path)})()
-    with patch("backend.routers.reconstruction.get_config", return_value=cfg):
+    with patch_router_config(return_value=cfg):
         resp = client.get(f"/reconstruction/{rec.id}/coverage-gaps")
 
     assert resp.status_code == 200
@@ -1483,7 +1490,7 @@ def test_coverage_gaps_returns_cells_when_cache_path_commit_fails(client, tmp_pa
 
     cfg = type("Cfg", (), {"exports_dir": str(exports_dir), "processed_dir": str(tmp_path)})()
     with (
-        patch("backend.routers.reconstruction.get_config", return_value=cfg),
+        patch_router_config(return_value=cfg),
         patch.object(db, "commit", side_effect=RuntimeError("commit failed")),
     ):
         resp = client.get(f"/reconstruction/{rec.id}/coverage-gaps")
@@ -1586,7 +1593,7 @@ def test_cleanup_succeeds(client, tmp_path):
     db.commit()
     db.refresh(rec)
 
-    with patch("backend.routers.reconstruction.get_config") as mock_cfg:
+    with patch_router_config() as mock_cfg:
         mock_cfg.return_value.exports_dir = str(exports_dir)
         resp = client.post(f"/reconstruction/{rec.id}/cleanup")
 
@@ -1672,7 +1679,7 @@ def test_cleanup_with_target_area_crops_splat(client, tmp_path):
     db.commit()
     db.refresh(rec)
 
-    with patch("backend.routers.reconstruction.get_config") as mock_cfg:
+    with patch_router_config() as mock_cfg:
         mock_cfg.return_value.exports_dir = str(exports_dir)
         resp = client.post(
             f"/reconstruction/{rec.id}/cleanup",
@@ -1725,7 +1732,7 @@ def test_cleanup_target_area_refuses_reconstruction_without_geo_transform(client
     db.commit()
     db.refresh(rec)
 
-    with patch("backend.routers.reconstruction.get_config") as mock_cfg:
+    with patch_router_config() as mock_cfg:
         mock_cfg.return_value.exports_dir = str(exports_dir)
         resp = client.post(
             f"/reconstruction/{rec.id}/cleanup", json={"target_area_id": target.id}
@@ -1792,8 +1799,10 @@ def test_download_pointcloud_laz_format_requested(client, tmp_path):
         output_path.write_bytes(b"compressed laz data")
         return output_path
 
-    with patch("backend.routers.reconstruction.get_config") as mock_cfg, \
-         patch("backend.routers.reconstruction._export_point_cloud", side_effect=fake_export):
+    with patch_router_config() as mock_cfg, \
+         patch(
+             "backend.routers.reconstruction.downloads._export_point_cloud", side_effect=fake_export
+         ):
         mock_cfg.return_value.exports_dir = str(tmp_path)
         resp = client.get(f"/reconstruction/{rec.id}/pointcloud?format=laz")
 
@@ -1865,7 +1874,10 @@ def test_semantic_label_routes_lifecycle_and_overlay(client, tmp_path):
         db_arg.refresh(started)
         return started
 
-    with patch("backend.routers.reconstruction.start_semantic_labeling", side_effect=fake_start):
+    with patch(
+             "backend.routers.reconstruction.semantic.start_semantic_labeling",
+             side_effect=fake_start
+         ):
         start = client.post(f"/reconstruction/{rec.id}/semantic-labels")
     assert start.status_code == 202
     assert start.json()["semantic_status"] == "complete"
@@ -1899,7 +1911,7 @@ def test_semantic_label_start_error_matrix(client, tmp_path):
     db.commit()
     db.refresh(rec)
 
-    with patch("backend.routers.reconstruction.start_semantic_labeling") as mock_start:
+    with patch("backend.routers.reconstruction.semantic.start_semantic_labeling") as mock_start:
         mock_start.side_effect = AlreadyRunningError(
             "Semantic labeling already running for reconstruction 1"
         )
@@ -1942,7 +1954,7 @@ def test_start_reconstruction_multi_session(client):
     s1 = _make_session_named(db, "Flight A")
     s2 = _make_session_named(db, "Flight B")
 
-    with patch("backend.routers.reconstruction.start_reconstruction") as mock_start:
+    with patch("backend.routers.reconstruction.runs.start_reconstruction") as mock_start:
         rec_mock = Reconstruction(
             id=100, session_id=s1.id, preset="quick", status="pending",
             progress_pct=0.0, step="", frames_used=6,
@@ -1987,7 +1999,7 @@ def test_start_reconstruction_both_session_id_and_session_ids(client):
     s1 = _make_session_named(db, "Flight A")
     s2 = _make_session_named(db, "Flight B")
 
-    with patch("backend.routers.reconstruction.start_reconstruction") as mock_start:
+    with patch("backend.routers.reconstruction.runs.start_reconstruction") as mock_start:
         rec_mock = Reconstruction(
             id=101, session_id=s1.id, preset="full", status="pending",
             progress_pct=0.0, step="", frames_used=6,
@@ -2019,7 +2031,7 @@ def test_start_reconstruction_multi_session_with_target_area(client):
     db.commit()
     db.refresh(ta)
 
-    with patch("backend.routers.reconstruction.start_reconstruction") as mock_start:
+    with patch("backend.routers.reconstruction.runs.start_reconstruction") as mock_start:
         rec_mock = Reconstruction(
             id=102, session_id=s1.id, preset="quick", status="pending",
             progress_pct=0.0, step="", frames_used=4,
@@ -2082,7 +2094,7 @@ def test_splat_transform_cleanup_failed_subprocess_is_not_201(client, tmp_path):
     probe = {"available": True, "node_path": "/usr/bin/node", "npx_path": "/usr/bin/npx"}
     failed = SimpleNamespace(returncode=1, stdout="", stderr="npm ERR! network unreachable")
     with (
-        patch("backend.routers.reconstruction.get_config") as mock_cfg,
+        patch_router_config() as mock_cfg,
         patch("backend.services.splat_transform.splat_transform_available", return_value=probe),
         patch("backend.services.splat_transform.subprocess.run", return_value=failed),
     ):
@@ -2186,7 +2198,7 @@ async def test_concurrent_status_streams_leave_sync_endpoints_responsive(client)
 
 @pytest.mark.asyncio
 async def test_status_stream_change_wait_polls_without_blocking_a_thread():
-    from backend.routers.reconstruction import _await_status_change
+    from backend.routers.reconstruction.lifecycle import _await_status_change
     from backend.services.reconstruction.state import (
         current_reconstruction_status_version,
         notify_reconstruction_status_changed,
@@ -2224,7 +2236,7 @@ async def test_status_stream_frames_are_unchanged_across_keepalive_and_delete(cl
 
     call = _AsgiCall(app, f"/reconstruction/{rec.id}/status/events")
     try:
-        with patch("backend.routers.reconstruction._await_status_change", _no_change):
+        with patch("backend.routers.reconstruction.lifecycle._await_status_change", _no_change):
             assert (await call.start())["status"] == 200
             assert await call.body_chunk() == status_frame
             assert await call.body_chunk() == b": keepalive\n\n"
@@ -2268,32 +2280,40 @@ def _finished_reconstruction(client, tmp_path):
 @pytest.mark.parametrize(
     ("method", "url", "target", "status"),
     [
-        ("GET", "/reconstruction/1/pointcloud?format=laz", "_export_point_cloud", 422),
-        ("GET", "/reconstruction/1/download-bundle", "_write_mesh_georef", 422),
-        ("GET", "/reconstruction/1/semantic-labels", "semantic_summary", 422),
-        ("GET", "/reconstruction/1/semantic-labels/overlay", "semantic_overlay_bytes", 404),
-        ("POST", "/reconstruction/1/cleanup", "cleanup_ply_file", 422),
-        ("GET", "/reconstruction/1/coverage-gaps", "compute_coverage_gaps", 422),
+        ("GET", "/reconstruction/1/pointcloud?format=laz", "downloads._export_point_cloud", 422),
+        ("GET", "/reconstruction/1/download-bundle", "mesh._write_mesh_georef", 422),
+        ("GET", "/reconstruction/1/semantic-labels", "semantic.semantic_summary", 422),
+        (
+            "GET",
+            "/reconstruction/1/semantic-labels/overlay",
+            "semantic.semantic_overlay_bytes",
+            404,
+        ),
+        ("POST", "/reconstruction/1/cleanup", "cleanup.cleanup_ply_file", 422),
+        ("GET", "/reconstruction/1/coverage-gaps", "quality.compute_coverage_gaps", 422),
         ("POST", "/reconstruction/1/potree", "backend.services.potree_export.export_potree", 422),
     ],
 )
 def test_unexpected_errors_hide_paths_and_log_the_cause(
     client, tmp_path, monkeypatch, caplog, method, url, target, status
 ):
-    from backend.routers import reconstruction as router
+    from backend.routers.reconstruction import cleanup, downloads, mesh, quality, semantic
 
     _finished_reconstruction(client, tmp_path)
-    monkeypatch.setattr(router, "_safe_owned_http_path", lambda path, **_kwargs: path)
-    monkeypatch.setattr(router, "_safe_export_http_path", lambda path: path)
-    monkeypatch.setattr(
-        router, "_reconstruction_artifact_path", lambda _id, name: tmp_path / "out" / name
-    )
-    monkeypatch.setattr(router, "is_sidecar_stale", lambda *_args: False)
+    for module in (downloads, mesh, quality):
+        monkeypatch.setattr(module, "_safe_owned_http_path", lambda path, **_kwargs: path)
+    for module in (downloads, mesh):
+        monkeypatch.setattr(module, "_safe_export_http_path", lambda path: path)
+    for module in (cleanup, downloads, mesh):
+        monkeypatch.setattr(
+            module, "_reconstruction_artifact_path", lambda _id, name: tmp_path / "out" / name
+        )
+    monkeypatch.setattr(semantic, "is_sidecar_stale", lambda *_args: False)
 
     def fail(*_args, **_kwargs):
         raise OSError(28, "No space left on device", _LEAK)
 
-    name = target if "." in target else f"backend.routers.reconstruction.{target}"
+    name = target if target.startswith("backend.") else f"backend.routers.reconstruction.{target}"
     monkeypatch.setattr(name, fail)
 
     response = client.request(method, url)
@@ -2318,7 +2338,7 @@ def test_frame_selection_database_errors_are_not_returned(
     def fail(_session):
         raise RuntimeError(_LEAK)
 
-    monkeypatch.setattr("backend.routers.reconstruction.DBSession.commit", fail)
+    monkeypatch.setattr("backend.routers.reconstruction.frame_selection.DBSession.commit", fail)
 
     response = client.request(method, url, json=body)
 

@@ -8,6 +8,7 @@ import pytest
 
 from backend.db.models import Reconstruction, SessionComparison
 from backend.db.models import Session as SessionModel
+from tests.conftest import patch_router_config
 
 
 def _get_db(client):
@@ -314,7 +315,7 @@ def test_delete_comparison_removes_the_row_then_its_diff_and_unblocks_its_recons
     db = _get_db(client)
     comparison, rec_a, diff = _complete_comparison(db, tmp_path)
 
-    with patch("backend.routers.reconstruction.get_config", return_value=_storage(tmp_path)):
+    with patch_router_config(return_value=_storage(tmp_path)):
         assert client.delete(f"/reconstruction/{rec_a.id}").status_code == 409
     with patch("backend.routers.comparisons.get_config", return_value=_storage(tmp_path)):
         resp = client.delete(f"/comparisons/{comparison.id}")
@@ -322,7 +323,7 @@ def test_delete_comparison_removes_the_row_then_its_diff_and_unblocks_its_recons
     assert resp.status_code == 200
     assert not diff.parent.exists()
     assert client.get(f"/comparisons/{comparison.id}").status_code == 404
-    with patch("backend.routers.reconstruction.get_config", return_value=_storage(tmp_path)):
+    with patch_router_config(return_value=_storage(tmp_path)):
         assert client.delete(f"/reconstruction/{rec_a.id}").status_code == 200
 
 

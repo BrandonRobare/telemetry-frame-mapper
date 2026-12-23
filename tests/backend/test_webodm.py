@@ -7,7 +7,7 @@ from unittest.mock import patch
 import httpx
 import pytest
 
-import backend.routers.reconstruction as reconstruction_router
+import backend.routers.reconstruction.runs as runs_router
 import backend.routers.webodm as webodm_router
 from backend.core.config import get_webodm_config
 from backend.db.models import Image
@@ -199,7 +199,7 @@ def test_webodm_client_rejects_disabled_missing_token_and_unsafe_url(monkeypatch
 
 
 def test_reconstruction_backends_make_webodm_opt_in_and_secret_free(client, monkeypatch):
-    monkeypatch.setattr(reconstruction_router, "get_webodm_config", lambda: _config(enabled=False))
+    monkeypatch.setattr(runs_router, "get_webodm_config", lambda: _config(enabled=False))
     unavailable = client.get("/reconstruction/backends").json()["backends"]
     assert unavailable[0]["id"] == "colmap"
     assert unavailable[0]["available"] is True
@@ -210,7 +210,7 @@ def test_reconstruction_backends_make_webodm_opt_in_and_secret_free(client, monk
     }
 
     monkeypatch.setenv("WEBODM_TEST_JWT", "test-secret")
-    monkeypatch.setattr(reconstruction_router, "get_webodm_config", _config)
+    monkeypatch.setattr(runs_router, "get_webodm_config", _config)
     available = client.get("/reconstruction/backends").json()["backends"]
     assert available[1]["id"] == "webodm"
     assert available[1]["available"] is True
@@ -280,11 +280,11 @@ def test_reconstruction_start_can_submit_the_webodm_backend(client, tmp_path, mo
         ]
     )
     db.commit()
-    monkeypatch.setattr(reconstruction_router, "get_webodm_config", _config)
+    monkeypatch.setattr(runs_router, "get_webodm_config", _config)
     with (
-        patch.object(reconstruction_router, "validate_connection_config"),
-        patch.object(reconstruction_router, "create_project", return_value=17),
-        patch.object(reconstruction_router, "create_task", return_value=23) as create,
+        patch.object(runs_router, "validate_connection_config"),
+        patch.object(runs_router, "create_project", return_value=17),
+        patch.object(runs_router, "create_task", return_value=23) as create,
     ):
         response = client.post(
             "/reconstruction/start",
@@ -308,7 +308,7 @@ def test_reconstruction_start_can_submit_the_webodm_backend(client, tmp_path, mo
 
 
 def test_reconstruction_start_webodm_fails_clearly_when_not_configured(client, monkeypatch):
-    monkeypatch.setattr(reconstruction_router, "get_webodm_config", lambda: _config(enabled=False))
+    monkeypatch.setattr(runs_router, "get_webodm_config", lambda: _config(enabled=False))
     response = client.post("/reconstruction/start", json={"session_id": 1, "backend": "webodm"})
     assert response.status_code == 422
     assert response.json()["detail"] == "WebODM integration is disabled in config.yaml"

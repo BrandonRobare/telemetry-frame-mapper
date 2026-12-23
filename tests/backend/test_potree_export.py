@@ -8,6 +8,7 @@ import pytest
 
 from backend.db.models import Reconstruction
 from backend.db.models import Session as SessionModel
+from tests.conftest import set_router_config
 
 
 def _db(client):
@@ -44,9 +45,7 @@ def test_potree_export_runs_converter_and_returns_metadata(client, tmp_path, mon
     source = exports_dir / "1" / "pointcloud.las"
     source.parent.mkdir(parents=True)
     source.write_bytes(b"LAS")
-    monkeypatch.setattr(
-        "backend.routers.reconstruction.get_config",
-        lambda: type("Cfg", (), {"exports_dir": str(exports_dir)})(),
+    set_router_config(monkeypatch, lambda: type("Cfg", (), {"exports_dir": str(exports_dir)})(),
     )
     monkeypatch.setattr(
         "backend.services.potree_export.get_config",
@@ -79,9 +78,7 @@ def test_potree_export_reports_missing_converter(client, tmp_path, monkeypatch):
     source = exports_dir / "1" / "pointcloud.las"
     source.parent.mkdir(parents=True)
     source.write_bytes(b"LAS")
-    monkeypatch.setattr(
-        "backend.routers.reconstruction.get_config",
-        lambda: type("Cfg", (), {"exports_dir": str(exports_dir)})(),
+    set_router_config(monkeypatch, lambda: type("Cfg", (), {"exports_dir": str(exports_dir)})(),
     )
     monkeypatch.setattr(
         "backend.services.potree_export.get_config",
@@ -98,7 +95,7 @@ def test_potree_export_reports_missing_converter(client, tmp_path, monkeypatch):
 
 
 def test_potree_route_derives_output_from_persisted_id(tmp_path, monkeypatch):
-    from backend.routers.reconstruction import generate_potree_export
+    from backend.routers.reconstruction.downloads import generate_potree_export
 
     source = tmp_path / "pointcloud.las"
     source.write_bytes(b"LAS")
@@ -107,11 +104,11 @@ def test_potree_route_derives_output_from_persisted_id(tmp_path, monkeypatch):
     db.query.return_value.filter.return_value.first.return_value = rec
     artifact_path = MagicMock(return_value=tmp_path)
     monkeypatch.setattr(
-        "backend.routers.reconstruction._reconstruction_artifact_path",
+        "backend.routers.reconstruction.downloads._reconstruction_artifact_path",
         artifact_path,
     )
     monkeypatch.setattr(
-        "backend.routers.reconstruction._safe_export_http_path", lambda path: path
+        "backend.routers.reconstruction.downloads._safe_export_http_path", lambda path: path
     )
     monkeypatch.setattr(
         "backend.services.potree_export.export_potree",

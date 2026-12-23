@@ -8,10 +8,10 @@ import os
 import numpy as np
 import pytest
 
-import backend.routers.reconstruction as reconstruction_router
 from backend.db.models import Reconstruction
 from backend.db.models import Session as SessionModel
 from backend.main import app
+from backend.routers.reconstruction import _common
 from backend.services import surface_heights
 from backend.services.ply_io import GaussianCloud, write_3dgs_ply
 from backend.services.reconstruction.georef import _world_points_to_utm
@@ -325,7 +325,7 @@ def make_reconstruction(tmp_path, monkeypatch):
     exports = tmp_path / "exports"
     exports.mkdir()
     monkeypatch.setattr(
-        reconstruction_router,
+        _common,
         "get_config",
         lambda: type("Cfg", (), {"exports_dir": str(exports)})(),
     )

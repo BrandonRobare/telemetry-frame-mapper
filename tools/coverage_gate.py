@@ -74,6 +74,7 @@ def area(path: str) -> str:
     if path.startswith(
         (
             "scripts/",
+            "backend/routers/reconstruction/",
             "backend/services/reconstruction/",
             "backend/services/splat_backends/",
             "backend/services/tesla/",

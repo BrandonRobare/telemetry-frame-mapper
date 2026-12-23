@@ -1,0 +1,121 @@
+"""Splat, point-cloud and Potree outputs."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi import Depends, HTTPException, Query
+from fastapi.responses import FileResponse
+from sqlalchemy.orm import Session as DBSession
+
+from ...db.database import get_db
+from ...db.models import Reconstruction
+from ...services.reconstruction.pointcloud import _export_point_cloud
+from .._errors import unexpected_error
+from ._common import (
+    _reconstruction_artifact_path,
+    _safe_export_http_path,
+    _safe_owned_http_path,
+    subrouter,
+)
+
+router = subrouter()
+
+
+@router.get("/{reconstruction_id}/splat")
+def download_splat(
+    reconstruction_id: int,
+    lod: str = Query("full", pattern="^(full|medium|preview)$"),
+    db: DBSession = Depends(get_db),
+):
+    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
+    if not rec:
+        raise HTTPException(status_code=404, detail="Reconstruction not found")
+    if rec.status != "complete":
+        raise HTTPException(status_code=202, detail="Reconstruction still in progress")
+
+    path_map = {
+        "full": rec.splat_path,
+        "medium": rec.splat_medium_path,
+        "preview": rec.splat_preview_path,
+    }
+    if not path_map[lod]:
+        raise HTTPException(status_code=404, detail=f"Splat file ({lod}) not found on disk")
+    splat_path = _safe_owned_http_path(Path(path_map[lod]))
+    if not splat_path.exists():
+        raise HTTPException(status_code=404, detail=f"Splat file ({lod}) not found on disk")
+
+    return FileResponse(
+        splat_path,
+        media_type="application/octet-stream",
+        filename=f"splat_{reconstruction_id}_{lod}.ply",
+    )
+
+
+@router.get("/{reconstruction_id}/pointcloud")
+def download_pointcloud(
+    reconstruction_id: int,
+    format: str = Query("las", pattern="^(las|laz)$"),
+    db: DBSession = Depends(get_db),
+):
+    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
+    if not rec:
+        raise HTTPException(status_code=404, detail="Reconstruction not found")
+    if rec.status != "complete":
+        raise HTTPException(status_code=202, detail="Reconstruction still in progress")
+
+    ext = "laz" if format == "laz" else "las"
+    canonical = _reconstruction_artifact_path(rec.id, f"pointcloud.{ext}")
+
+    if not canonical.exists():
+        if not rec.colmap_dir:
+            raise HTTPException(status_code=404, detail="COLMAP workspace not found")
+        if not rec.splat_path or not Path(rec.splat_path).exists():
+            raise HTTPException(status_code=404, detail="Splat file not found on disk")
+        try:
+            _export_point_cloud(
+                Path(rec.colmap_dir),
+                Path(rec.splat_path),
+                canonical,
+                laz_backend=(format == "laz"),
+            )
+        except Exception as exc:
+            raise unexpected_error(422, "Failed to export point cloud") from exc
+        # Cache the pointcloud path: track both so the reconstruct-out model
+        # can surface which formats are available.
+        if ext == "las":
+            rec.pointcloud_path = str(canonical)
+        db.commit()
+
+    media_type = "application/vnd.las" if ext == "las" else "application/octet-stream"
+    filename = f"pointcloud_{reconstruction_id}.{ext}"
+    return FileResponse(
+        canonical,
+        media_type=media_type,
+        filename=filename,
+    )
+
+
+@router.post("/{reconstruction_id}/potree")
+def generate_potree_export(reconstruction_id: int, db: DBSession = Depends(get_db)):
+    """Convert an already-generated LAS/LAZ point cloud for Potree hosting."""
+    from ...services.potree_export import export_potree
+
+    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
+    if not rec:
+        raise HTTPException(status_code=404, detail="Reconstruction not found")
+    if not rec.pointcloud_path:
+        raise HTTPException(
+            status_code=422,
+            detail="LAS point cloud is unavailable; download the reconstruction point cloud first",
+        )
+    try:
+        source_path = _safe_export_http_path(Path(rec.pointcloud_path))
+        metadata_path = export_potree(
+            source_path, _reconstruction_artifact_path(rec.id, "potree")
+        )
+    except (RuntimeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except OSError as exc:
+        raise unexpected_error(422, "Potree export failed") from exc
+    return {"output_dir": str(metadata_path.parent), "metadata_path": str(metadata_path)}

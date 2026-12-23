@@ -329,7 +329,7 @@ def test_calibration_drift_report_uses_largest_fragmented_sparse_model(
             },
         )()
 
-    monkeypatch.setattr("backend.routers.reconstruction.read_model", fake_read_model)
+    monkeypatch.setattr("backend.routers.reconstruction.quality.read_model", fake_read_model)
 
     resp = client.get(f"/reconstruction/{rec.id}/calibration-drift-report")
 
