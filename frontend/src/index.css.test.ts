@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 // Read from disk: vitest hands back an empty string for CSS imports.
@@ -95,16 +95,18 @@ describe.each(Object.entries(themes))('%s theme contrast', (_, tokens) => {
   })
 })
 
-const sources = import.meta.glob<string>(['./**/*.{ts,tsx,css}', '!./**/*.test.*'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-})
+// Read as text, not imported: raw imports blank these files in the coverage report.
+const root = new URL('./', import.meta.url)
+const sources = Object.fromEntries(
+  readdirSync(root, { recursive: true, encoding: 'utf8' })
+    .filter((file) => /\.(tsx?|css)$/.test(file) && !file.includes('.test.'))
+    .map((file) => [file, readFileSync(new URL(file, root), 'utf8')]),
+)
 
 it('defines every CSS variable the app reads', () => {
-  const all = [css, ...Object.values(sources)].join('\n')
+  const all = Object.values(sources).join('\n')
   const defined = new Set([...all.matchAll(/(--[\w-]+)['"]?\s*:|setProperty\('(--[\w-]+)'/g)].map((m) => m[1] ?? m[2]))
-  const missing = Object.entries({ ...sources, './index.css': css }).flatMap(([file, source]) =>
+  const missing = Object.entries(sources).flatMap(([file, source]) =>
     [...source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').matchAll(/var\((--[\w-]+)/g)]
       .filter((m) => !defined.has(m[1]))
       .map((m) => `${file}: ${m[1]}`),
