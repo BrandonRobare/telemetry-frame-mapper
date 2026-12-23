@@ -100,8 +100,6 @@ def test_potree_route_derives_output_from_persisted_id(tmp_path, monkeypatch):
     source = tmp_path / "pointcloud.las"
     source.write_bytes(b"LAS")
     rec = SimpleNamespace(id=7, pointcloud_path=str(source))
-    db = MagicMock()
-    db.query.return_value.filter.return_value.first.return_value = rec
     artifact_path = MagicMock(return_value=tmp_path)
     monkeypatch.setattr(
         "backend.routers.reconstruction.downloads._reconstruction_artifact_path",
@@ -115,7 +113,7 @@ def test_potree_route_derives_output_from_persisted_id(tmp_path, monkeypatch):
         lambda _source, output: output / "metadata.json",
     )
 
-    generate_potree_export(999, db)
+    generate_potree_export(rec)
 
     artifact_path.assert_called_once_with(rec.id, "potree")
 

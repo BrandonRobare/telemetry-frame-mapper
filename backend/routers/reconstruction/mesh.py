@@ -24,6 +24,7 @@ from ._common import (
     _reconstruction_artifact_path,
     _safe_export_http_path,
     _safe_owned_http_path,
+    get_reconstruction_or_404,
     subrouter,
 )
 
@@ -67,10 +68,7 @@ def generate_mesh(reconstruction_id: int, db: DBSession = Depends(get_db)):
 
 
 @router.get("/{reconstruction_id}/mesh/status", response_model=MeshStatusOut)
-def get_mesh_status(reconstruction_id: int, db: DBSession = Depends(get_db)):
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+def get_mesh_status(rec: Reconstruction = Depends(get_reconstruction_or_404)):
     return rec
 
 
@@ -80,9 +78,7 @@ def download_mesh(
     format: str = Query("glb", pattern="^(glb|obj|mtl)$"),
     db: DBSession = Depends(get_db),
 ):
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+    rec = get_reconstruction_or_404(reconstruction_id, db)
     if rec.mesh_status != "complete":
         raise HTTPException(status_code=202, detail="Mesh export still in progress")
 
@@ -111,10 +107,7 @@ def download_mesh(
 
 
 @router.get("/{reconstruction_id}/download-bundle")
-def download_reconstruction_bundle(reconstruction_id: int, db: DBSession = Depends(get_db)):
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+def download_reconstruction_bundle(rec: Reconstruction = Depends(get_reconstruction_or_404)):
     if rec.status != "complete":
         raise HTTPException(status_code=202, detail="Reconstruction still in progress")
     if rec.mesh_status in LIVE_JOB_STATUSES:
@@ -175,6 +168,6 @@ def download_reconstruction_bundle(reconstruction_id: int, db: DBSession = Depen
     return FileResponse(
         bundle_path,
         media_type="application/zip",
-        filename=f"reconstruction_{reconstruction_id}_bundle.zip",
+        filename=f"reconstruction_{rec.id}_bundle.zip",
         background=BackgroundTask(bundle_path.unlink, missing_ok=True),
     )

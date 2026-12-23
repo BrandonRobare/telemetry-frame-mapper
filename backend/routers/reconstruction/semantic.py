@@ -17,7 +17,7 @@ from ...services.job_queue import LIVE_JOB_STATUSES
 from ...services.reconstruction.semantic import semantic_overlay_bytes, start_semantic_labeling
 from ...services.semantic_labels import is_sidecar_stale, semantic_summary
 from .._errors import unexpected_error
-from ._common import _raise_start_error, subrouter
+from ._common import _raise_start_error, get_reconstruction_or_404, subrouter
 
 router = subrouter()
 
@@ -44,10 +44,7 @@ def generate_semantic_labels(reconstruction_id: int, db: DBSession = Depends(get
 
 
 @router.get("/{reconstruction_id}/semantic-labels/status", response_model=SemanticStatusOut)
-def get_semantic_status(reconstruction_id: int, db: DBSession = Depends(get_db)):
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+def get_semantic_status(rec: Reconstruction = Depends(get_reconstruction_or_404)):
     return rec
 
 
@@ -57,9 +54,7 @@ def get_semantic_labels_summary(
     lod: str = Query("full", pattern="^(full|medium|preview)$"),
     db: DBSession = Depends(get_db),
 ):
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+    rec = get_reconstruction_or_404(reconstruction_id, db)
     if rec.semantic_status in LIVE_JOB_STATUSES:
         raise HTTPException(status_code=202, detail="Semantic labeling still in progress")
     labels_path = Path(rec.semantic_labels_path) if rec.semantic_labels_path else None
@@ -83,9 +78,7 @@ def get_semantic_overlay(
     lod: str = Query("preview", pattern="^(preview|medium)$"),
     db: DBSession = Depends(get_db),
 ):
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+    rec = get_reconstruction_or_404(reconstruction_id, db)
     if rec.semantic_status in LIVE_JOB_STATUSES:
         raise HTTPException(status_code=202, detail="Semantic labeling still in progress")
     try:

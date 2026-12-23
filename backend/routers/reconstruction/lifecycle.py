@@ -25,7 +25,7 @@ from ...services.reconstruction.diagnostics import (
 )
 from ...services.reconstruction.pipeline import cancel_reconstruction, start_reconstruction
 from ...services.reconstruction.state import current_reconstruction_status_version, get_rec_log
-from ._common import _raise_start_error, subrouter
+from ._common import _raise_start_error, get_reconstruction_or_404, subrouter
 from .schemas import ReconstructionContract, ReconstructionOut
 
 router = subrouter()
@@ -86,18 +86,14 @@ class ReconstructionDiagnosticsOut(BaseModel):
     "/{reconstruction_id}/status", response_model=ReconstructionOut,
     responses={200: {"model": ReconstructionContract}}
 )
-def get_status(reconstruction_id: int, db: DBSession = Depends(get_db)):
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+def get_status(rec: Reconstruction = Depends(get_reconstruction_or_404)):
     return rec
 
 
 @router.get("/{reconstruction_id}/diagnostics", response_model=ReconstructionDiagnosticsOut)
-def get_diagnostics(reconstruction_id: int, db: DBSession = Depends(get_db)):
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+def get_diagnostics(
+    rec: Reconstruction = Depends(get_reconstruction_or_404), db: DBSession = Depends(get_db)
+):
     return build_reconstruction_diagnostics(db, rec)
 
 
@@ -109,11 +105,10 @@ def _dense_rerun_plan_or_http_error(rec: Reconstruction, db: DBSession) -> dict:
 
 
 @router.get("/{reconstruction_id}/dense-rerun-plan")
-def get_dense_rerun_plan(reconstruction_id: int, db: DBSession = Depends(get_db)):
+def get_dense_rerun_plan(
+    rec: Reconstruction = Depends(get_reconstruction_or_404), db: DBSession = Depends(get_db)
+):
     """Preview the explicit child rerun; this endpoint never starts work."""
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
     return _dense_rerun_plan_or_http_error(rec, db)
 
 
@@ -124,9 +119,7 @@ def start_dense_rerun(
     """Queue a denser child reconstruction only after an explicit confirmation."""
     if not body.confirm:
         raise HTTPException(status_code=422, detail="Set confirm=true to queue the dense rerun")
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+    rec = get_reconstruction_or_404(reconstruction_id, db)
     active_child = db.query(Reconstruction).filter(
         Reconstruction.parent_reconstruction_id == rec.id,
         Reconstruction.status.in_(LIVE_RECONSTRUCTION_STATUSES),
@@ -161,10 +154,7 @@ def _ancestor_chain(rec: Reconstruction) -> list[int]:
 
 
 @router.get("/{reconstruction_id}/lineage")
-def get_lineage(reconstruction_id: int, db: DBSession = Depends(get_db)):
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+def get_lineage(rec: Reconstruction = Depends(get_reconstruction_or_404)):
     return {
         "id": rec.id,
         "parent_reconstruction_id": rec.parent_reconstruction_id,
@@ -176,6 +166,7 @@ def get_lineage(reconstruction_id: int, db: DBSession = Depends(get_db)):
 def _status_sse_payload(rec: Reconstruction) -> str:
     body = ReconstructionOut.model_validate(rec).model_dump(mode="json")
     return f"event: status\ndata: {json.dumps(body, separators=(',', ':'))}\n\n"
+
 
 # Waiting on a threading.Condition here would pin an anyio worker thread for the
 # life of every open SSE connection.  Polling the (cheap, in-memory) version
@@ -201,16 +192,14 @@ async def _await_status_change(
 
 
 @router.get("/{reconstruction_id}/status/events")
-async def stream_status_events(reconstruction_id: int, db: DBSession = Depends(get_db)):
-    rec = await run_in_threadpool(
-        lambda: db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    )
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+async def stream_status_events(
+    rec: Reconstruction = Depends(get_reconstruction_or_404), db: DBSession = Depends(get_db)
+):
     # Release the FastAPI request-scoped session immediately — we create
     # short-lived sessions per poll iteration inside the generator so that
     # long-running SSE connections don't hold pooled connections open for
     # the duration of the reconstruction run.
+    reconstruction_id = rec.id
     db.close()
 
     from backend.db.database import SessionLocal as _SessionLocal
@@ -255,10 +244,9 @@ async def stream_status_events(reconstruction_id: int, db: DBSession = Depends(g
     "/{reconstruction_id}/cancel", response_model=ReconstructionOut,
     responses={200: {"model": ReconstructionContract}}
 )
-def request_cancel(reconstruction_id: int, db: DBSession = Depends(get_db)):
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+def request_cancel(
+    rec: Reconstruction = Depends(get_reconstruction_or_404), db: DBSession = Depends(get_db)
+):
     if rec.status not in LIVE_RECONSTRUCTION_STATUSES:
         raise HTTPException(status_code=409, detail="Reconstruction is not running")
 
@@ -273,16 +261,15 @@ def request_cancel(reconstruction_id: int, db: DBSession = Depends(get_db)):
     db.commit()
     if not cancelling:
         raise HTTPException(status_code=409, detail="Reconstruction is not running")
-    cancel_reconstruction(reconstruction_id)
+    cancel_reconstruction(rec.id)
     db.refresh(rec)
     return rec
 
 
 @router.delete("/{reconstruction_id}")
-def delete_reconstruction(reconstruction_id: int, db: DBSession = Depends(get_db)):
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+def delete_reconstruction(
+    rec: Reconstruction = Depends(get_reconstruction_or_404), db: DBSession = Depends(get_db)
+):
     if rec.status in LIVE_RECONSTRUCTION_STATUSES:
         raise HTTPException(
             status_code=409,
@@ -292,7 +279,7 @@ def delete_reconstruction(reconstruction_id: int, db: DBSession = Depends(get_db
             ),
         )
     try:
-        refuse_if_compared(db, f"Reconstruction {reconstruction_id}", reconstruction_ids=[rec.id])
+        refuse_if_compared(db, f"Reconstruction {rec.id}", reconstruction_ids=[rec.id])
     except DeleteBlocked as blocked:
         return blocked.response()
     cfg = get_config()
@@ -300,7 +287,7 @@ def delete_reconstruction(reconstruction_id: int, db: DBSession = Depends(get_db
     # Dense re-run children keep their own artifacts; ON DELETE SET NULL detaches them.
     db.delete(rec)
     # Rows first, files second (#945): a refused commit leaves every file in place.
-    commit_delete(db, f"Reconstruction {reconstruction_id}")
+    commit_delete(db, f"Reconstruction {rec.id}")
     remove_artifacts(paths, cfg)
     return {"ok": True}
 
@@ -311,8 +298,6 @@ def get_log(
     limit: int = Query(100, ge=1, le=500),
     db: DBSession = Depends(get_db),
 ):
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+    get_reconstruction_or_404(reconstruction_id, db)
     lines = get_rec_log(reconstruction_id)
     return {"lines": lines[-limit:]}

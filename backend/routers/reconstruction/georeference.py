@@ -24,16 +24,18 @@ from ...services.surface_heights import (
     load_surface,
 )
 from .._errors import unexpected_error
-from ._common import _safe_export_http_path, _safe_owned_http_path, subrouter
+from ._common import (
+    _safe_export_http_path,
+    _safe_owned_http_path,
+    get_reconstruction_or_404,
+    subrouter,
+)
 
 router = subrouter()
 
 
 @router.get("/{reconstruction_id}/geo-transform", responses={200: {"model": GeoTransform}})
-def get_geo_transform(reconstruction_id: int, db: DBSession = Depends(get_db)):
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+def get_geo_transform(rec: Reconstruction = Depends(get_reconstruction_or_404)):
     if not rec.geo_transform:
         raise HTTPException(status_code=404, detail="Geo-transform not yet available")
     try:
@@ -82,9 +84,7 @@ class SurfacePointOut(BaseModel):
 
 
 def _surface_and_transform(reconstruction_id: int, db: DBSession) -> tuple[SplatSurface, dict]:
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+    rec = get_reconstruction_or_404(reconstruction_id, db)
     if rec.status != "complete":
         raise HTTPException(status_code=422, detail="Reconstruction is not complete")
     try:
@@ -139,10 +139,7 @@ def query_surface_point(
 
 
 @router.get("/{reconstruction_id}/ortho/status", responses={200: {"model": OrthoStatus}})
-def get_ortho_status(reconstruction_id: int, db: DBSession = Depends(get_db)):
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+def get_ortho_status(rec: Reconstruction = Depends(get_reconstruction_or_404)):
     return {
         "id": rec.id,
         "ortho_status": getattr(rec, "ortho_status", None),
@@ -152,11 +149,7 @@ def get_ortho_status(reconstruction_id: int, db: DBSession = Depends(get_db)):
 
 
 @router.get("/{reconstruction_id}/ortho")
-def download_ortho(reconstruction_id: int, db: DBSession = Depends(get_db)):
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
-
+def download_ortho(rec: Reconstruction = Depends(get_reconstruction_or_404)):
     ortho_status = getattr(rec, "ortho_status", None)
     if ortho_status != "complete":
         raise HTTPException(status_code=202, detail="Orthomosaic export still in progress")
@@ -172,5 +165,5 @@ def download_ortho(reconstruction_id: int, db: DBSession = Depends(get_db)):
     return FileResponse(
         canonical,
         media_type="image/tiff",
-        filename=f"orthomosaic_{reconstruction_id}.tif",
+        filename=f"orthomosaic_{rec.id}.tif",
     )

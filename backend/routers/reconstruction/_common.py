@@ -4,16 +4,33 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session as DBSession
 
 from ...core.config import get_config
 from ...core.paths import confine_path
+from ...db.database import get_db
+from ...db.models import Reconstruction
 from ...services.errors import AlreadyRunningError, NotFoundError
 
 
 def subrouter() -> APIRouter:
     """A router for one subresource; each carries the full prefix so route paths stay whole."""
     return APIRouter(prefix="/reconstruction", tags=["reconstruction"])
+
+
+def get_reconstruction_or_404(
+    reconstruction_id: int, db: DBSession = Depends(get_db)
+) -> Reconstruction:
+    """Look up the reconstruction a route names.
+
+    Routes with a query or body call this themselves: as their dependency it would
+    answer 404 before their input is validated.
+    """
+    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
+    if not rec:
+        raise HTTPException(status_code=404, detail="Reconstruction not found")
+    return rec
 
 
 def _safe_export_http_path(path: Path) -> Path:

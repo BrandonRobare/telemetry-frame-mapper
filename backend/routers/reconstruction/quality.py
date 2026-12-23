@@ -22,7 +22,7 @@ from ...services.quality_report import (
 )
 from ...services.reconstruction.splat_artifacts import compute_coverage_gaps
 from .._errors import unexpected_error
-from ._common import _safe_owned_http_path, subrouter
+from ._common import _safe_owned_http_path, get_reconstruction_or_404, subrouter
 
 logger = logging.getLogger(__name__)
 
@@ -53,10 +53,9 @@ class CheckpointValidationIn(BaseModel):
 
 
 @router.get("/{reconstruction_id}/coverage-gaps", responses={200: {"model": list[CoverageGapCell]}})
-def get_coverage_gaps(reconstruction_id: int, db: DBSession = Depends(get_db)):
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+def get_coverage_gaps(
+    rec: Reconstruction = Depends(get_reconstruction_or_404), db: DBSession = Depends(get_db)
+):
     if rec.status != "complete":
         raise HTTPException(status_code=404, detail="Reconstruction not complete")
     if not rec.splat_path:
@@ -70,7 +69,7 @@ def get_coverage_gaps(reconstruction_id: int, db: DBSession = Depends(get_db)):
             return json.loads(gaps_path.read_text())
 
     try:
-        cells, output_path = compute_coverage_gaps(splat_path, reconstruction_id)
+        cells, output_path = compute_coverage_gaps(splat_path, rec.id)
     except Exception as exc:
         raise unexpected_error(422, "Failed to compute coverage gaps") from exc
 
@@ -104,15 +103,14 @@ def _load_coverage_gaps_from_disk(rec: Reconstruction) -> list[dict] | None:
 
 
 @router.get("/{reconstruction_id}/quality-scorecard", responses={200: {"model": QualityScorecard}})
-def get_quality_scorecard(reconstruction_id: int, db: DBSession = Depends(get_db)):
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+def get_quality_scorecard(
+    rec: Reconstruction = Depends(get_reconstruction_or_404), db: DBSession = Depends(get_db)
+):
     if rec.status != "complete":
         raise HTTPException(status_code=202, detail="Reconstruction still in progress")
 
     frames = db.query(ReconstructionFrame).filter(
-        ReconstructionFrame.reconstruction_id == reconstruction_id
+        ReconstructionFrame.reconstruction_id == rec.id
     ).all()
     training_metrics = _parse_training_metrics(rec)
     coverage_gaps = _load_coverage_gaps_from_disk(rec)
@@ -121,11 +119,8 @@ def get_quality_scorecard(reconstruction_id: int, db: DBSession = Depends(get_db
 
 
 @router.get("/{reconstruction_id}/calibration-drift-report")
-def get_calibration_drift_report(reconstruction_id: int, db: DBSession = Depends(get_db)):
+def get_calibration_drift_report(rec: Reconstruction = Depends(get_reconstruction_or_404)):
     """Return a bounded consistency report from COLMAP's completed sparse model."""
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
     if rec.status != "complete":
         raise HTTPException(status_code=202, detail="Reconstruction still in progress")
 
@@ -146,9 +141,7 @@ def validate_checkpoints(
     body: CheckpointValidationIn,
     db: DBSession = Depends(get_db),
 ):
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+    rec = get_reconstruction_or_404(reconstruction_id, db)
     if rec.status != "complete":
         raise HTTPException(status_code=202, detail="Reconstruction still in progress")
 

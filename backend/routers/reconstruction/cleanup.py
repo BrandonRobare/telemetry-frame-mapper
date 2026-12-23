@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session as DBSession
 
 from ...db.database import get_db
-from ...db.models import Reconstruction, TargetArea
+from ...db.models import TargetArea
 from ...services.reconstruction.georef import NotGeoreferencedError, _require_geo_transform
 from ...services.splat_cleanup import cleanup_ply_file
 from ...services.splat_transform import (
@@ -22,7 +22,12 @@ from ...services.splat_transform import (
     splat_transform_available as _splat_transform_probe,
 )
 from .._errors import unexpected_error
-from ._common import _reconstruction_artifact_path, _safe_owned_http_path, subrouter
+from ._common import (
+    _reconstruction_artifact_path,
+    _safe_owned_http_path,
+    get_reconstruction_or_404,
+    subrouter,
+)
 
 router = subrouter()
 
@@ -48,9 +53,7 @@ def cleanup_splat(
     body: CleanupIn | None = None,
     db: DBSession = Depends(get_db),
 ):
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+    rec = get_reconstruction_or_404(reconstruction_id, db)
     if rec.status != "complete":
         raise HTTPException(
             status_code=422, detail="Reconstruction must be complete before cleanup"
@@ -118,9 +121,7 @@ def splat_transform_cleanup(
     body: SplatTransformCleanupIn | None = None,
     db: DBSession = Depends(get_db),
 ):
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+    rec = get_reconstruction_or_404(reconstruction_id, db)
     if rec.status != "complete":
         raise HTTPException(
             status_code=422,
@@ -170,9 +171,7 @@ def splat_transform_compress(
     body: SplatTransformCompressIn | None = None,
     db: DBSession = Depends(get_db),
 ):
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+    rec = get_reconstruction_or_404(reconstruction_id, db)
     if rec.status != "complete":
         raise HTTPException(
             status_code=422,

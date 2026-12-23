@@ -16,6 +16,7 @@ from ._common import (
     _reconstruction_artifact_path,
     _safe_export_http_path,
     _safe_owned_http_path,
+    get_reconstruction_or_404,
     subrouter,
 )
 
@@ -28,9 +29,7 @@ def download_splat(
     lod: str = Query("full", pattern="^(full|medium|preview)$"),
     db: DBSession = Depends(get_db),
 ):
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+    rec = get_reconstruction_or_404(reconstruction_id, db)
     if rec.status != "complete":
         raise HTTPException(status_code=202, detail="Reconstruction still in progress")
 
@@ -58,9 +57,7 @@ def download_pointcloud(
     format: str = Query("las", pattern="^(las|laz)$"),
     db: DBSession = Depends(get_db),
 ):
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+    rec = get_reconstruction_or_404(reconstruction_id, db)
     if rec.status != "complete":
         raise HTTPException(status_code=202, detail="Reconstruction still in progress")
 
@@ -97,13 +94,10 @@ def download_pointcloud(
 
 
 @router.post("/{reconstruction_id}/potree")
-def generate_potree_export(reconstruction_id: int, db: DBSession = Depends(get_db)):
+def generate_potree_export(rec: Reconstruction = Depends(get_reconstruction_or_404)):
     """Convert an already-generated LAS/LAZ point cloud for Potree hosting."""
     from ...services.potree_export import export_potree
 
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
     if not rec.pointcloud_path:
         raise HTTPException(
             status_code=422,

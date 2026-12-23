@@ -2415,3 +2415,13 @@ def test_invalid_input_wins_over_an_unknown_id(client, method, path, body):
     response = client.request(method, f"/reconstruction/999999/{path}", json=body)
 
     assert response.status_code == 422
+
+
+def test_a_non_numeric_id_is_reported_once(client):
+    for path in ("status", "diagnostics", "status/events", "splat"):
+        response = client.get(f"/reconstruction/abc/{path}")
+
+        assert response.status_code == 422
+        assert [error["loc"] for error in response.json()["detail"]] == [
+            ["path", "reconstruction_id"]
+        ]

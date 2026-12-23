@@ -11,7 +11,12 @@ from ...core.config import get_render_config
 from ...db.database import get_db
 from ...db.models import Reconstruction
 from ...services.reconstruction.flythrough import start_flythrough_render
-from ._common import _raise_start_error, _reconstruction_artifact_path, subrouter
+from ._common import (
+    _raise_start_error,
+    _reconstruction_artifact_path,
+    get_reconstruction_or_404,
+    subrouter,
+)
 
 router = subrouter()
 
@@ -96,18 +101,12 @@ def render_video(
 
 
 @router.get("/{reconstruction_id}/flythrough/status", response_model=FlythroughStatusOut)
-def get_flythrough_status(reconstruction_id: int, db: DBSession = Depends(get_db)):
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+def get_flythrough_status(rec: Reconstruction = Depends(get_reconstruction_or_404)):
     return rec
 
 
 @router.get("/{reconstruction_id}/flythrough")
-def download_flythrough(reconstruction_id: int, db: DBSession = Depends(get_db)):
-    rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
+def download_flythrough(rec: Reconstruction = Depends(get_reconstruction_or_404)):
     if rec.flythrough_status != "complete":
         raise HTTPException(status_code=202, detail="Flythrough render still in progress")
 
@@ -118,5 +117,5 @@ def download_flythrough(reconstruction_id: int, db: DBSession = Depends(get_db))
     return FileResponse(
         canonical,
         media_type="video/mp4",
-        filename=f"flythrough_{reconstruction_id}.mp4",
+        filename=f"flythrough_{rec.id}.mp4",
     )
