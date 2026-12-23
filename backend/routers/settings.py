@@ -26,6 +26,7 @@ from ..core.config import (
 )
 from ..response_schemas import AppSettings
 from ..services import accelerator
+from ..services.reconstruction.colmap import COLMAP_MATCHERS
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 
@@ -131,8 +132,8 @@ class ReconstructionSettings(BaseModel):
     @field_validator("matcher")
     @classmethod
     def validate_matcher(cls, v: str | None) -> str | None:
-        if v is not None and v not in {"exhaustive", "sequential"}:
-            raise ValueError("matcher must be 'exhaustive' or 'sequential'")
+        if v is not None and v not in COLMAP_MATCHERS:
+            raise ValueError(f"matcher must be one of: {', '.join(COLMAP_MATCHERS)}")
         return v
 
     @field_validator("camera_model")

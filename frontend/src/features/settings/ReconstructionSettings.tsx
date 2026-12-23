@@ -151,7 +151,7 @@ export default function ReconstructionSettings() {
       <AdvancedDisclosure>
         <Field
           label="Feature Matcher"
-          info="Sequential matches neighbouring frames (fast, for video); Exhaustive matches all pairs (slower, more robust)."
+          info="Sequential matches neighbouring frames (fast, for video); Exhaustive matches all pairs (slower, more robust). Guided adds a second pass that can find more matches."
           error={validationErrors.matcher}
         >
           <select
@@ -160,7 +160,9 @@ export default function ReconstructionSettings() {
             style={selectStyle}
           >
             <option value="exhaustive">Exhaustive (best quality)</option>
+            <option value="exhaustive_guided">Exhaustive, guided (slowest)</option>
             <option value="sequential">Sequential (faster, ordered frames)</option>
+            <option value="sequential_guided">Sequential, guided</option>
           </select>
         </Field>
 

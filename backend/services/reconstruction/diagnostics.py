@@ -97,12 +97,12 @@ def build_reconstruction_diagnostics(db: DBSession, rec: Reconstruction) -> dict
         suggestions.extend([
             {
                 "code": "try_exhaustive_guided",
-                "title": "Run exhaustive matching",
+                "title": "Run exhaustive guided matching",
                 "detail": (
-                    "No images registered. Exhaustive matching often recovers weak "
+                    "No images registered. Exhaustive guided matching often recovers weak "
                     "overlap at the cost of runtime."
                 ),
-                "setting": {"matcher": "exhaustive"},
+                "setting": {"matcher": "exhaustive_guided"},
             },
             {
                 "code": "more_overlap",
@@ -117,12 +117,12 @@ def build_reconstruction_diagnostics(db: DBSession, rec: Reconstruction) -> dict
     elif unregistered_count:
         suggestions.append({
             "code": "retry_guided",
-            "title": "Retry with exhaustive matching",
+            "title": "Retry with guided matching",
             "detail": (
-                "Some frames did not register. Exhaustive matching compares every pair "
-                "of frames, so it can find overlaps that sequential matching misses."
+                "Some frames did not register. Guided matching can add geometrically "
+                "consistent correspondences after the first match pass."
             ),
-            "setting": {"matcher": "exhaustive"},
+            "setting": {"matcher": "sequential_guided"},
         })
         if registration_pct < 70.0:
             suggestions.append({

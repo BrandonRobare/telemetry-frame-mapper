@@ -5,7 +5,7 @@ All math is deterministic; no AI/ML estimation.  The GCP accuracy report
 operates on a local COLMAP geo-transform (scale + rotation + translation
 into a UTM-like local coordinate system) and does *not* assume geographic
 coordinates — it matches the semantics of the stored ``geo_transform``
-produced by ``backend.services.reconstruction._extract_geo_transform``.
+produced by ``backend.services.reconstruction.georef._extract_geo_transform``.
 """
 
 from __future__ import annotations
