@@ -42,7 +42,7 @@ def audit_requirements(requirements: Path, *options: str) -> None:
     if (
         os.getenv("GITHUB_ACTIONS") == "true"
         and re.fullmatch(
-            r"pull_request refs/pull/\d+/merge|push refs/tags/v3\.2\.0",
+            r"pull_request refs/pull/\d+/merge|push refs/tags/v3\.5\.0",
             f"{os.getenv('GITHUB_EVENT_NAME')} {os.getenv('GITHUB_REF')}",
         )
         and datetime.now(UTC).date() < PILLOW_EXPIRY
@@ -50,7 +50,7 @@ def audit_requirements(requirements: Path, *options: str) -> None:
     ):
         print(
             f"::warning::Audit allows {PILLOW_ADVISORY} for Pillow 13.0.0 "
-            f"until {PILLOW_EXPIRY} 00:00 UTC, on pull requests and the v3.2.0 tag only.",
+            f"until {PILLOW_EXPIRY} 00:00 UTC, on pull requests and the v3.5.0 tag only.",
             flush=True,
         )
         command.extend(["--ignore-vuln", PILLOW_ADVISORY])
