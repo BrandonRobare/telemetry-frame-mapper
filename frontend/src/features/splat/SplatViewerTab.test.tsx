@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { Scene } from 'three'
 import { Color, Matrix4 } from 'three'
 import type { InstancedMesh, Line, MeshBasicMaterial, Points } from 'three'
-import type { PlyViewer } from './plyViewer'
+import type { SplatViewerHandle } from './plyViewer'
 import SplatViewerTab from './SplatViewerTab'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import { worldToGps } from './useViewerCoords'
@@ -15,12 +15,12 @@ import type { GeoTransform } from '../../types/api'
 import { useMapStore } from '../../shared/stores/mapStore'
 
 // Member names are checked against the real library in plyViewer.test.ts; typing the fake
-// as PlyViewer keeps it to those.
+// as SplatViewerHandle keeps it to those.
 const viewer = {
   threeScene: new Scene(),
   transitioningCameraTarget: false,
   forceRenderNextFrame: vi.fn(),
-} as unknown as PlyViewer
+} as unknown as SplatViewerHandle
 const drawn = () => viewer.threeScene.children.flatMap((group) => group.children)
 let canvas: HTMLElement
 type Point = { x: number; y: number; z: number }
@@ -31,7 +31,7 @@ let locateClick: LocatePoint | null = null
 let heldCasts: ((answer: Point | Error) => void)[] | null = null
 vi.mock('./plyViewer', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./plyViewer')>()),
-  mountPlyViewer: (container: HTMLElement, _url: string, { onReady }: { onReady: (viewer: PlyViewer) => void }) => {
+  mountPlyViewer: (container: HTMLElement, _url: string, { onReady }: { onReady: (viewer: SplatViewerHandle) => void }) => {
     canvas = container
     queueMicrotask(() => onReady(viewer))
     return () => {}
