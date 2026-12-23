@@ -5,6 +5,8 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
+import pytest
+
 from drone_video_geotagger.audit import write_audit_csv
 from drone_video_geotagger.exiftool import timestamp_values
 from drone_video_geotagger.frames import FrameTag
@@ -65,3 +67,33 @@ def test_audit_csv_utc_timestamp_matches_exif_for_offset_timestamp(tmp_path):
     assert written.strftime("%Y:%m:%d") == gps_date
     assert written.strftime("%H:%M:%S.%f")[:-3] == gps_time
     assert row["utc_timestamp"] == "2024-06-01T10:00:00+00:00"
+
+
+def test_backend_and_cli_import_the_same_csv_safe() -> None:
+    from backend.core import csv_safe as backend_guard
+    from drone_video_geotagger import audit, csv_safe
+
+    assert backend_guard.csv_safe is csv_safe.csv_safe
+    assert audit.csv_safe is csv_safe.csv_safe
+
+
+@pytest.mark.parametrize(
+    ("name", "cell"),
+    [
+        ("=a.jpg", "'=a.jpg"),
+        ("+a.jpg", "'+a.jpg"),
+        ("-a.jpg", "'-a.jpg"),
+        ("@a.jpg", "'@a.jpg"),
+        ("\ta.jpg", "'\ta.jpg"),
+        ("\ra.jpg", "'\ra.jpg"),
+        ("frame_000001.jpg", "frame_000001.jpg"),
+    ],
+)
+def test_audit_csv_guards_names_but_not_numbers(tmp_path: Path, name: str, cell: str) -> None:
+    tag = FrameTag(Path("a.jpg"), Path(name), 1, 0.0, -35.5, -80.25, -10.0, -3.0, None)
+
+    write_audit_csv([tag], tmp_path / "audit.csv")
+
+    with (tmp_path / "audit.csv").open(newline="", encoding="utf-8") as file:
+        row = list(csv.reader(file))[1]
+    assert row == [cell, "1", "0.000", "-35.50000000", "-80.25000000", "-10.000", "-3.000", ""]
