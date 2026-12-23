@@ -81,6 +81,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- The flight weather check no longer reads missing wind, gust, rain or temperature data as 0.
+  It names what is missing and asks you to treat conditions as unverified, instead of saying
+  they look good ([#1128](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1128)).
+- A server response that starts but never finishes now times out after two minutes, and a
+  GeoJSON export that cannot load the images shows the error instead of "No GPS images to
+  export" ([#1128](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1128)).
 - Splat cleanup no longer removes good points from long, narrow scenes. One invalid position or
   size no longer empties the whole model ([#975](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/975), [#1123](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1123)).
 - A slow disk no longer holds up the rest of the app during a browser upload, and a failed
