@@ -18,6 +18,7 @@ const DEFAULT_SETTINGS: FlightSettings = {
   sideOverlapPct: 75,
   forwardOverlapPct: 80,
   terrainFollow: false,
+  edgeDistanceM: 0,
 }
 
 function fmt(n: number | null | undefined, unit: string, decimals = 0) {
@@ -111,6 +112,7 @@ export default function PlanTab() {
         side_overlap_pct: settings.sideOverlapPct / 100,
         forward_overlap_pct: settings.forwardOverlapPct / 100,
         terrain_follow: settings.terrainFollow,
+        edge_distance_m: settings.edgeDistanceM ?? undefined,
       })
     },
     onSuccess: (result) => {
@@ -165,6 +167,7 @@ export default function PlanTab() {
         side_overlap_pct: settings.sideOverlapPct / 100,
         forward_overlap_pct: settings.forwardOverlapPct / 100,
         terrain_follow: settings.terrainFollow,
+        edge_distance_m: settings.edgeDistanceM ?? undefined,
       }),
     onSuccess: (result) => {
       setPlan(result)
@@ -178,6 +181,7 @@ export default function PlanTab() {
   })
 
   const lanesGeoJSON = useMemo(() => routeGeoJSON(plan), [plan])
+  const edgeOk = settings.edgeDistanceM != null && settings.edgeDistanceM >= 0
   const isBusy = createArea.isPending || generatePlan.isPending
 
   function handlePolygonDrawn(geojsonStr: string) {
@@ -262,7 +266,7 @@ export default function PlanTab() {
             <Button
               variant="ghost"
               size="sm"
-              disabled={!coverageRunId || generateRefly.isPending}
+              disabled={!coverageRunId || !edgeOk || generateRefly.isPending}
               onClick={() => coverageRunId && generateRefly.mutate(coverageRunId)}
             >
               Re-fly
@@ -275,7 +279,7 @@ export default function PlanTab() {
             variant="primary"
             size="sm"
             style={{ width: '100%' }}
-            disabled={!targetAreaId || isBusy}
+            disabled={!targetAreaId || !edgeOk || isBusy}
             onClick={() => generatePlan.mutate()}
           >
             {generatePlan.isPending ? 'Generating…' : 'Generate Plan'}
@@ -315,6 +319,7 @@ export default function PlanTab() {
                   : '—',
               ],
               ['Altitude', fmt(plan.altitude_ft, 'ft')],
+              ['Distance from edge', `${plan.edge_distance_m} m`],
               [
                 'Side overlap',
                 plan.side_overlap_pct != null
@@ -350,13 +355,26 @@ export default function PlanTab() {
               </div>
             )}
 
+            {plan.edge_warnings?.length > 0 && (
+              <div
+                role="alert"
+                className="text-xs"
+                style={{ padding: 8, marginBottom: 6, border: '1px solid var(--warning)', color: 'var(--text)' }}
+              >
+                {plan.edge_warnings.map(warning => <p key={warning}>{warning}.</p>)}
+              </div>
+            )}
+
             {plan.outside_transits?.length > 0 && (
               <div
                 role="alert"
                 className="text-xs"
                 style={{ padding: 8, border: '1px solid var(--warning)', color: 'var(--text)' }}
               >
-                <strong>Transit outside the survey area</strong>
+                <strong>
+                  Transit outside the survey area
+                  {plan.edge_distance_m > 0 && ` or its ${plan.edge_distance_m} m edge distance`}
+                </strong>
                 <p>Review these lane crossings before flight or plan the areas separately.</p>
                 <p>{plan.outside_transits.map(i => `${i + 1} → ${i + 2}`).join(', ')}</p>
               </div>

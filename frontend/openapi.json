@@ -2247,6 +2247,21 @@
             ],
             "title": "Batteries Estimated"
           },
+          "edge_distance_m": {
+            "description": "Metres the route keeps from the drawn edge, except on ``outside_transits``.",
+            "readOnly": true,
+            "title": "Edge Distance M",
+            "type": "number"
+          },
+          "edge_warnings": {
+            "description": "Parts the edge distance left without lanes, or cut into pieces.",
+            "items": {
+              "type": "string"
+            },
+            "readOnly": true,
+            "title": "Edge Warnings",
+            "type": "array"
+          },
           "forward_overlap_pct": {
             "anyOf": [
               {
@@ -2369,7 +2384,9 @@
           "kml_path",
           "gpx_path",
           "outside_transits",
-          "terrain_follow"
+          "terrain_follow",
+          "edge_distance_m",
+          "edge_warnings"
         ],
         "title": "GapPlanOut",
         "type": "object"
@@ -4206,6 +4223,12 @@
             "title": "Coverage Run Id",
             "type": "integer"
           },
+          "edge_distance_m": {
+            "default": 0.0,
+            "minimum": 0.0,
+            "title": "Edge Distance M",
+            "type": "number"
+          },
           "forward_overlap_pct": {
             "exclusiveMaximum": 1.0,
             "minimum": 0.0,
@@ -4238,6 +4261,12 @@
           "altitude_ft": {
             "exclusiveMinimum": 0.0,
             "title": "Altitude Ft",
+            "type": "number"
+          },
+          "edge_distance_m": {
+            "default": 0.0,
+            "minimum": 0.0,
+            "title": "Edge Distance M",
             "type": "number"
           },
           "forward_overlap_pct": {
@@ -4294,6 +4323,21 @@
               }
             ],
             "title": "Batteries Estimated"
+          },
+          "edge_distance_m": {
+            "description": "Metres the route keeps from the drawn edge, except on ``outside_transits``.",
+            "readOnly": true,
+            "title": "Edge Distance M",
+            "type": "number"
+          },
+          "edge_warnings": {
+            "description": "Parts the edge distance left without lanes, or cut into pieces.",
+            "items": {
+              "type": "string"
+            },
+            "readOnly": true,
+            "title": "Edge Warnings",
+            "type": "array"
           },
           "forward_overlap_pct": {
             "anyOf": [
@@ -4409,7 +4453,9 @@
           "kml_path",
           "gpx_path",
           "outside_transits",
-          "terrain_follow"
+          "terrain_follow",
+          "edge_distance_m",
+          "edge_warnings"
         ],
         "title": "PlanOut",
         "type": "object"

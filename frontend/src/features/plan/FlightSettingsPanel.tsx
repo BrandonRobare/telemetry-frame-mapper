@@ -3,6 +3,8 @@ export interface FlightSettings {
   sideOverlapPct: number
   forwardOverlapPct: number
   terrainFollow: boolean
+  /** Metres between the route and the drawn edge; null while the field holds no number. */
+  edgeDistanceM: number | null
 }
 
 interface Props {
@@ -46,6 +48,7 @@ function SliderRow({ label, value, min, max, step, format, onChange, disabled }:
 
 export default function FlightSettingsPanel({ settings, onChange, disabled }: Props) {
   const set = (patch: Partial<FlightSettings>) => onChange({ ...settings, ...patch })
+  const edgeOk = settings.edgeDistanceM != null && settings.edgeDistanceM >= 0
 
   return (
     <div>
@@ -76,6 +79,34 @@ export default function FlightSettingsPanel({ settings, onChange, disabled }: Pr
         onChange={(v) => set({ forwardOverlapPct: v })}
         disabled={disabled}
       />
+      <div className="text-xs" style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
+        <label className="flex justify-between items-center gap-2" style={{ color: 'var(--text)', marginBottom: 4 }}>
+          Distance from edge (m)
+          <input
+            type="number"
+            min={0}
+            step="any"
+            value={settings.edgeDistanceM ?? ''}
+            disabled={disabled}
+            aria-invalid={!edgeOk}
+            aria-describedby="edge-distance-help"
+            onChange={(e) => set({ edgeDistanceM: e.target.value === '' ? null : Number(e.target.value) })}
+            style={{
+              width: 80,
+              padding: '4px 8px',
+              border: `1px solid ${edgeOk ? 'var(--border)' : 'var(--error, #dc2626)'}`,
+              background: 'var(--surface-2)',
+              color: 'var(--text)',
+            }}
+          />
+        </label>
+        <div id="edge-distance-help">
+          {!edgeOk && <strong style={{ color: 'var(--text)' }}>Enter 0 or more. </strong>}
+          Keeps the route at least this far inside the area you drew, and away from holes in it.
+          At 0 the route can run along the edge. This is separate from the mission buffer in
+          Settings, which is spare battery.
+        </div>
+      </div>
       <div className="text-xs" style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
         <label className="flex gap-2" style={{ color: 'var(--text)', marginBottom: 4 }}>
           <input

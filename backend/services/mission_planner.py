@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import pyproj
 import shapely
-from shapely.geometry import LineString, mapping, shape
+from shapely.geometry import LineString, MultiPolygon, mapping, shape
 from shapely.ops import transform, unary_union
 
 from .geometry import utm_crs_for
@@ -45,6 +45,8 @@ def generate_lawnmower(
     fov_v_deg: float = 64.0,
     terrain_follow: bool = False,
     terrain_service: TerrainService | None = None,
+    edge_distance_m: float = 0.0,
+    edge_geojson: str | None = None,
 ) -> dict:
     """Returns lanes_geojson, lane_count, total_distance_m, waypoint_spacing_m.
 
@@ -61,11 +63,18 @@ def generate_lawnmower(
     OOB / missing DEM points fall back to the requested AGL (ground elevation = 0),
     so a caller must refuse the plan when ``terrain_missing_points`` is non-zero.
     ``terrain_degraded`` is True when *no* point got usable terrain data.
+
+    *edge_distance_m* keeps the route that many metres on the ground from the edge of the
+    area, holes included. The edge is *edge_geojson* when given (a re-fly plan passes the
+    drawn area around its gaps), otherwise the target's own. Only the crossings listed in
+    ``outside_transits`` may come closer.
     """
     if not 0.0 <= side_overlap < 1.0:
         raise ValueError(f"side_overlap must be in [0, 1), got {side_overlap}")
     if not 0.0 <= forward_overlap < 1.0:
         raise ValueError(f"forward_overlap must be in [0, 1), got {forward_overlap}")
+    if not (math.isfinite(edge_distance_m) and edge_distance_m >= 0):
+        raise ValueError(f"edge_distance_m must be zero or more, got {edge_distance_m}")
 
     poly = shape(json.loads(target_geojson))
     centroid = poly.centroid
@@ -93,9 +102,20 @@ def generate_lawnmower(
         raise ValueError("Altitude and overlap produce a non-positive lane spacing")
 
     meters_per_deg_lat = 111_320  # approximately constant per degree latitude
-    lanes = _clipped_lanes(poly, lane_spacing_deg, meters_per_deg_lon, meters_per_deg_lat)
+    edge_info = {}
+    flyable = poly
+    if edge_distance_m:
+        edge = _dissolved(shape(json.loads(edge_geojson)) if edge_geojson else poly)
+        parts, skipped, split = _flyable_area(poly, edge, edge_distance_m)
+        flyable = MultiPolygon(parts)
+        edge_info = {
+            "edge_distance_m": edge_distance_m, "skipped_parts": skipped, "edge_split": split,
+        }
+    lanes = _clipped_lanes(flyable, lane_spacing_deg, meters_per_deg_lon, meters_per_deg_lat)
 
-    outside = _route_transits(poly, lanes, meters_per_deg_lon)
+    outside = _route_transits(flyable, lanes, meters_per_deg_lon)
+    if edge_distance_m:
+        _check_edge_distance(lanes, outside, edge, edge_distance_m)
     total_dist = _path_distance_m([pt for lane in lanes for pt in lane], meters_per_deg_lon)
 
     # ---- terrain-following altitude enrichment ---------------------------
@@ -118,6 +138,7 @@ def generate_lawnmower(
         "geometries": geometries,
         "outside_transits": outside,
         "meters_per_deg_lon": meters_per_deg_lon,
+        **edge_info,
     })
     return {
         "lanes_geojson": lanes_geojson,
@@ -142,6 +163,73 @@ def _parts_of_type(geom, geom_type: str) -> list:
     if geom.geom_type == geom_type:
         return [geom]
     return [part for sub in getattr(geom, "geoms", ()) for part in _parts_of_type(sub, geom_type)]
+
+
+def _dissolved(area):
+    """The polygons of *area*, repaired and merged so that only true edges remain."""
+    return unary_union(_parts_of_type(_as_valid(area), "Polygon"))
+
+
+def _least_metres_per_degree(area) -> np.ndarray:
+    """The fewest metres on the ground in one degree of ``(longitude, latitude)`` in *area*.
+
+    Scaling by these keeps lines straight and never overstates a distance, so a distance
+    kept in the scaled plane is kept on the ground. (UTM would understate it by up to 0.1%
+    and bend long edges.) WGS84 radii: a degree of longitude is shortest nearest a pole and
+    a degree of latitude is shortest nearest the equator.
+    """
+    _, south, _, north = area.bounds
+    polar = math.radians(max(abs(south), abs(north)))
+    equatorial = 0.0 if south <= 0 <= north else math.radians(min(abs(south), abs(north)))
+    radius, e2 = 6_378_137.0, 0.00669437999014
+    lon = radius * math.cos(polar) / math.sqrt(1 - e2 * math.sin(polar) ** 2)
+    lat = radius * (1 - e2) / (1 - e2 * math.sin(equatorial) ** 2) ** 1.5
+    return np.radians([lon, lat])
+
+
+def _flyable_area(area, edge, distance_m: float) -> tuple[list, list, bool]:
+    """The parts of *area* at least *distance_m* metres inside the edge of *edge*.
+
+    Also returns the ``[lon, lat]`` middle of each separate part of *area* that has nothing
+    left, and whether the distance cut any part into pieces.
+    """
+    scale = _least_metres_per_degree(edge)
+    # GEOS draws each arc as chords, which cut inside it. Widen it until they clear it.
+    quad_segs = 8
+    widened = distance_m / math.cos(math.pi / 4 / quad_segs)
+    inset = shapely.transform(edge, lambda c: c * scale).buffer(-widened, quad_segs=quad_segs)
+    inset = _as_valid(shapely.transform(inset, lambda c: c / scale))
+
+    flyable, skipped, split = [], [], False
+    for part in _parts_of_type(_dissolved(area), "Polygon"):
+        pieces = _parts_of_type(part.intersection(inset), "Polygon")
+        if not pieces:
+            skipped.append([part.centroid.x, part.centroid.y])
+        split = split or len(pieces) > 1
+        flyable += pieces
+    if not flyable:
+        raise ValueError(
+            f"No plan was made: an edge distance of {distance_m:g} m leaves no area to fly. "
+            "Use a smaller distance or a larger area."
+        )
+    return flyable, skipped, split
+
+
+def _check_edge_distance(lanes: list, outside: list[int], edge, distance_m: float) -> None:
+    """Refuse a finished route with an unflagged leg closer than *distance_m* to the edge."""
+    points = [point for lane in lanes for point in lane]
+    legs = np.array(list(pairwise(points)))
+    last_points = np.cumsum([len(lane) for lane in lanes]) - 1
+    legs = np.delete(legs, last_points[outside], axis=0)
+    scale = _least_metres_per_degree(edge)
+    boundary = shapely.transform(edge, lambda c: c * scale).boundary
+    shapely.prepare(boundary)
+    # A millimetre of tolerance for roundoff.
+    if shapely.dwithin(boundary, shapely.linestrings(legs * scale), distance_m - 0.001).any():
+        raise ValueError(
+            f"No plan was made: the route would come closer to the edge than {distance_m:g} m. "
+            "Try a slightly different distance."
+        )
 
 
 def _clipped_lanes(
@@ -436,7 +524,28 @@ def _legacy_warning(geo: dict) -> str:
 
 def _outside_warning(geo: dict, departure: int) -> str:
     lane = geo.get("first_lane", 0) + departure + 1
-    return f"Transit outside the survey area from lane {lane} to lane {lane + 1}"
+    distance = geo.get("edge_distance_m")
+    limit = f" or its {distance:g} m edge distance" if distance else ""
+    return f"Transit outside the survey area{limit} from lane {lane} to lane {lane + 1}"
+
+
+def edge_warnings(geo: dict) -> list[str]:
+    """What the edge distance cost the plan: parts with no lanes, and parts cut in pieces."""
+    warnings = []
+    distance = geo.get("edge_distance_m", 0)
+    if skipped := geo.get("skipped_parts"):
+        shown = "; ".join(f"{lat:.5f}, {lon:.5f}" for lon, lat in skipped[:5])
+        more = f"; and {len(skipped) - 5} more" if len(skipped) > 5 else ""
+        warnings.append(
+            f"The {distance:g} m edge distance leaves {len(skipped)} separate part(s) with "
+            f"no lanes, near {shown}{more}"
+        )
+    if geo.get("edge_split"):
+        warnings.append(
+            f"The {distance:g} m edge distance splits the area into separate parts; review "
+            "every crossing between them"
+        )
+    return warnings
 
 
 def _track(geometry: dict) -> list:
@@ -567,6 +676,7 @@ def validate_plan(
 
     if warning := _legacy_warning(geo):
         result.warnings.append(warning)
+    result.warnings.extend(edge_warnings(geo))
     for departure in geo.get("outside_transits", []):
         result.warnings.append(_outside_warning(geo, departure))
 
@@ -905,6 +1015,8 @@ def generate_lawnmower_from_gaps(
     fov_v_deg: float = 64.0,
     terrain_follow: bool = False,
     terrain_service: TerrainService | None = None,
+    edge_distance_m: float = 0.0,
+    edge_geojson: str | None = None,
 ) -> dict | None:
     """Generate a lawnmower plan covering every gap polygon, and only the gaps.
 
@@ -912,6 +1024,10 @@ def generate_lawnmower_from_gaps(
     the full TargetArea; its lanes are clipped to each gap, so the covered area
     between gaps is not re-flown. Returns None if gap_geojson is empty/null or
     holds no polygon.
+
+    *edge_distance_m* is measured from the drawn area, *edge_geojson*, not from each gap: a
+    gap's own edge is ground already photographed, and staying back from it would leave small
+    gaps unflown. Without *edge_geojson* the gaps' edges are used, which is stricter.
     """
     polygons = _gap_polygons(gap_geojson)
     if not polygons:
@@ -929,6 +1045,8 @@ def generate_lawnmower_from_gaps(
         fov_v_deg=fov_v_deg,
         terrain_follow=terrain_follow,
         terrain_service=terrain_service,
+        edge_distance_m=edge_distance_m,
+        edge_geojson=edge_geojson,
     )
 
     result["source"] = "gap_re_fly"

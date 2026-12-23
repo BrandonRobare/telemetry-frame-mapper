@@ -32,6 +32,8 @@ const plan = {
   forward_overlap_pct: 0.8,
   lane_count: 6,
   outside_transits: [],
+  edge_distance_m: 0,
+  edge_warnings: [],
   total_distance_m: 6000,
   batteries_estimated: 2,
   lanes_geojson: null,
@@ -225,6 +227,57 @@ describe('PlanTab terrain following', () => {
 
     expect((await screen.findByRole('alert')).textContent).toMatch(/no elevation/)
     expect(screen.queryByRole('button', { name: 'KML ↓' })).toBeNull()
+  })
+})
+
+describe('PlanTab distance from edge', () => {
+  it('sends the distance for both kinds of plan and shows the saved one with its warnings', async () => {
+    const sent: Record<string, unknown>[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/target-areas/')) return jsonResponse({ id: 7 })
+      const body = JSON.parse(init!.body as string)
+      sent.push(body)
+      return jsonResponse({
+        ...plan,
+        edge_distance_m: body.edge_distance_m,
+        edge_warnings: body.edge_distance_m ? ['The distance splits the area'] : [],
+        outside_transits: body.edge_distance_m ? [2] : [],
+      })
+    }))
+    renderPlanTab()
+    await userEvent.click(screen.getByRole('button', { name: 'Draw area' }))
+    await screen.findByText(/Target area saved/)
+    await userEvent.click(screen.getByRole('button', { name: 'Generate Plan' }))
+    expect((await screen.findByText('Distance from edge')).parentElement!.textContent).toMatch(/0 m$/)
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    const input = screen.getByRole('spinbutton', { name: 'Distance from edge (m)' })
+    await userEvent.clear(input)
+    await userEvent.type(input, '12.5')
+    await userEvent.click(screen.getByRole('button', { name: 'Generate Plan' }))
+    expect(await screen.findByText('12.5 m')).toBeTruthy()
+    const alerts = screen.getAllByRole('alert').map(alert => alert.textContent)
+    expect(alerts[0]).toMatch(/splits the area/)
+    expect(alerts[1]).toMatch(/outside the survey area or its 12.5 m edge distance/)
+
+    await userEvent.type(screen.getByRole('spinbutton', { name: 'Coverage run ID' }), '15')
+    await userEvent.click(screen.getByRole('button', { name: 'Re-fly' }))
+    await waitFor(() => expect(sent.map(body => body.edge_distance_m)).toEqual([0, 12.5, 12.5]))
+  })
+
+  it.each(['', '-3'])('does not plan with "%s" as the distance', async (text) => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ id: 7 })))
+    renderPlanTab()
+    await userEvent.click(screen.getByRole('button', { name: 'Draw area' }))
+    await screen.findByText(/Target area saved/)
+    await userEvent.type(screen.getByRole('spinbutton', { name: 'Coverage run ID' }), '15')
+    const input = screen.getByRole('spinbutton', { name: 'Distance from edge (m)' })
+    await userEvent.clear(input)
+    if (text) await userEvent.type(input, text)
+    for (const name of ['Generate Plan', 'Re-fly']) {
+      expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true)
+    }
+    expect(screen.getByText(/Enter 0 or more/)).toBeTruthy()
   })
 })
 
