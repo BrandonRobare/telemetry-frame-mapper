@@ -970,3 +970,49 @@ def test_import_records_whether_the_time_zone_is_known(tmp_path, setup_test_db):
         (datetime(2025, 8, 6, 18, 28, 47, tzinfo=UTC), False),
         (None, None),
     ]
+
+
+def test_run_unlistable_folder_ends_as_error(tmp_path, setup_test_db):
+    from backend.services import ingest_orchestrator
+
+    db, session = _new_session("unlistable", tmp_path)
+
+    with patch.object(Path, "rglob", side_effect=OSError("denied")):
+        _import_folder(session.id, tmp_path)
+
+    reason = "No importable files found in the selected folder"
+    assert ingest_orchestrator.get_progress(session.id) == {
+        "processed": 0, "total": 0, "skipped": 0, "status": "error", "error": reason,
+    }
+    [entry] = _log_entries(db, session.id, "import_error")
+    assert entry.message == f"{reason}. Photos imported: 0."
+
+
+def test_run_ignores_files_outside_the_folder_and_repeat_links(tmp_path, setup_test_db):
+    from backend.services import ingest_orchestrator
+
+    folder = tmp_path / "shoot"
+    folder.mkdir()
+    _make_gps_jpg(folder, "a.jpg")
+    (folder / "b.jpg").symlink_to(folder / "a.jpg")
+    (folder / "c.jpg").symlink_to(_make_gps_jpg(tmp_path, "outside.jpg"))
+    _, session = _new_session("links", folder)
+
+    _import_folder(session.id, folder)
+
+    progress = ingest_orchestrator.get_progress(session.id)
+    assert (progress["total"], progress["processed"], progress["status"]) == (1, 1, "done")
+
+
+def test_run_for_a_deleted_session_finishes_without_a_summary(tmp_path, setup_test_db):
+    from backend.main import app
+    from backend.services import ingest_orchestrator
+
+    # Filtered out as a zero position, so no row needs the missing session.
+    _make_gps_jpg(tmp_path, "a.jpg", lat=0.0, lon=0.0)
+
+    with patch.dict(_DEFAULT_INGEST_CFG, filter_zero_gps=True):
+        _import_folder(4242, tmp_path)
+
+    assert ingest_orchestrator.get_progress(4242)["status"] == "done"
+    assert _log_entries(app.state.test_db_session, 4242, "import_complete") == []

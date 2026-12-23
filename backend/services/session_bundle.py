@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import zipfile
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path, PureWindowsPath
 from uuid import uuid4
@@ -296,6 +297,199 @@ def _restore_artifact(
     return str((restore_root or staging_root) / relative_path)
 
 
+def _create_session(db: DBSession, row: dict) -> Session:
+    data = _sanitize_restored_row(Session, _restore_datetimes(Session, row))
+    data.pop("id", None)
+    # project_id points outside the bundle (projects aren't archived) — drop it.
+    data["project_id"] = None
+    session = Session(**data)
+    db.add(session)
+    db.flush()
+    return session
+
+
+@dataclass
+class _ArtifactRestore:
+    """Where one restore reads artifacts from and writes them to."""
+
+    zf: zipfile.ZipFile
+    manifest: dict
+    staging_root: Path
+    restore_root: Path
+
+    def apply(self, table: str, old_id: int, data: dict, fields: tuple) -> None:
+        """Point *data* at the files the archive really holds for this row."""
+        for field in fields:
+            restored = _restore_artifact(
+                self.zf, self.manifest, table, old_id, field, self.staging_root, self.restore_root
+            )
+            if restored:
+                data[field] = restored
+
+
+def _restore_images(db: DBSession, files: _ArtifactRestore, session_id: int) -> dict[int, int]:
+    id_map: dict[int, int] = {}
+    for row in files.manifest["images"]:
+        old_id = row["id"]
+        data = _sanitize_restored_row(Image, _restore_datetimes(Image, row))
+        data.pop("id", None)
+        data["session_id"] = session_id
+        files.apply("images", old_id, data, _IMAGE_PATH_FIELDS)
+        if not data.get("filepath"):
+            # filepath is NOT NULL, but the source file was absent when the archive
+            # was built (_bundle_artifacts skips non-files). Point at where it would
+            # have landed rather than keeping the source machine's untrusted path.
+            data["filepath"] = str(files.restore_root / "missing" / (data.get("filename") or ""))
+        img = Image(**data)
+        db.add(img)
+        db.flush()
+        id_map[old_id] = img.id
+    return id_map
+
+
+def _restore_flight_logs(
+    db: DBSession, files: _ArtifactRestore, session_id: int
+) -> dict[int, int]:
+    id_map: dict[int, int] = {}
+    for row in files.manifest["flight_logs"]:
+        old_id = row["id"]
+        data = _sanitize_restored_row(FlightLog, _restore_datetimes(FlightLog, row))
+        data.pop("id", None)
+        data["session_id"] = session_id
+        files.apply("flight_logs", old_id, data, _FLIGHT_LOG_PATH_FIELDS)
+        log = FlightLog(**data)
+        db.add(log)
+        db.flush()
+        id_map[old_id] = log.id
+    return id_map
+
+
+def _restore_child_rows(
+    db: DBSession, model_cls, rows: list, parent_key: str, id_map: dict[int, int]
+) -> None:
+    """Add rows under their restored parent, dropping any whose parent is not bundled."""
+    for row in rows:
+        data = _restore_datetimes(model_cls, row)
+        data.pop("id", None)
+        old_parent_id = data.pop(parent_key)
+        if old_parent_id not in id_map:
+            continue
+        data[parent_key] = id_map[old_parent_id]
+        db.add(model_cls(**data))
+
+
+def _restore_session_rows(db: DBSession, model_cls, rows: list, session_id: int) -> None:
+    for row in rows:
+        data = _restore_datetimes(model_cls, row)
+        data.pop("id", None)
+        data["session_id"] = session_id
+        db.add(model_cls(**data))
+
+
+def _fail_live_work(data: dict) -> None:
+    """No job comes with an archive, so nothing restored may look like it is running."""
+    # Two live rows would also break the one-live-run index (#1007).
+    if data.get("status") in LIVE_RECONSTRUCTION_STATUSES:
+        data["status"] = data["step"] = "failed"
+        data["error_msg"] = "Archived while still running; start the reconstruction again"
+    # Same for each output: a live one would refuse a new export until restart.
+    for prefix in _OUTPUT_COLUMN_PREFIXES.values():
+        if data.get(f"{prefix}_status") in LIVE_JOB_STATUSES:
+            data[f"{prefix}_status"] = "failed"
+            data[f"{prefix}_error"] = "Archived while still running; start it again"
+
+
+def _restore_reconstructions(
+    db: DBSession, files: _ArtifactRestore, session_id: int
+) -> dict[int, int]:
+    id_map: dict[int, int] = {}
+    pending_parent: list[tuple[int, int | None]] = []
+    for row in files.manifest["reconstructions"]:
+        old_id = row["id"]
+        data = _sanitize_restored_row(Reconstruction, _restore_datetimes(Reconstruction, row))
+        old_parent = data.pop("parent_reconstruction_id", None)
+        data.pop("id", None)
+        data["session_id"] = session_id
+        data["parent_reconstruction_id"] = None
+        _fail_live_work(data)
+        files.apply("reconstructions", old_id, data, _RECONSTRUCTION_PATH_FIELDS)
+        rec = Reconstruction(**data)
+        db.add(rec)
+        db.flush()
+        id_map[old_id] = rec.id
+        pending_parent.append((rec.id, old_parent))
+
+    # Second pass: remap parent_reconstruction_id now that every new id is
+    # known. Any parent outside the bundle is dropped (left as None).
+    for new_id, old_parent in pending_parent:
+        if old_parent is not None and old_parent in id_map:
+            rec = db.query(Reconstruction).filter(Reconstruction.id == new_id).first()
+            rec.parent_reconstruction_id = id_map[old_parent]
+    return id_map
+
+
+def _restore_reconstruction_frames(
+    db: DBSession, rows: list, rec_ids: dict[int, int], image_ids: dict[int, int]
+) -> None:
+    for row in rows:
+        old_rec_id = row["reconstruction_id"]
+        old_image_id = row["image_id"]
+        if old_rec_id not in rec_ids or old_image_id not in image_ids:
+            continue
+        db.add(
+            ReconstructionFrame(
+                reconstruction_id=rec_ids[old_rec_id],
+                image_id=image_ids[old_image_id],
+                colmap_error_px=row.get("colmap_error_px"),
+            )
+        )
+
+
+def _restore_frame_selections(
+    db: DBSession, rows: list, session_id: int, image_ids: dict[int, int]
+) -> None:
+    for row in rows:
+        old_image_id = row["image_id"]
+        if old_image_id not in image_ids:
+            continue
+        db.add(SessionFrameSelection(session_id=session_id, image_id=image_ids[old_image_id]))
+
+
+def _restore_defects(
+    db: DBSession, manifest: dict, session_id: int, image_ids: dict[int, int]
+) -> dict[int, int]:
+    id_map: dict[int, int] = {}
+    for row in manifest["defects"]:
+        old_id = row["id"]
+        data = _restore_datetimes(Defect, row)
+        data.pop("id", None)
+        data["session_id"] = session_id
+        defect = Defect(**data)
+        db.add(defect)
+        db.flush()
+        id_map[old_id] = defect.id
+
+    for row in manifest["defect_images"]:
+        old_defect_id = row["defect_id"]
+        old_image_id = row["image_id"]
+        if old_defect_id not in id_map or old_image_id not in image_ids:
+            continue
+        db.add(DefectImage(defect_id=id_map[old_defect_id], image_id=image_ids[old_image_id]))
+    return id_map
+
+
+def _publish_files(db: DBSession, session: Session, staging_root: Path, restore_root: Path) -> None:
+    """Move staged files into place; if that fails, remove the committed session."""
+    try:
+        if restore_root.exists():
+            raise ValueError("Restore destination already exists")
+        staging_root.replace(restore_root)
+    except Exception:
+        db.delete(session)
+        db.commit()
+        raise
+
+
 def _restore_session_archive(zip_path: Path, db: DBSession, staging_root: Path) -> dict:
     """Restore a session archive as a brand-new session (fresh IDs). Never
     touches or clobbers any existing session."""
@@ -303,211 +497,39 @@ def _restore_session_archive(zip_path: Path, db: DBSession, staging_root: Path) 
         _validate_archive_budget(zf)
         manifest = json.loads(zf.read("manifest.json"))
 
-        session_data = _sanitize_restored_row(
-            Session, _restore_datetimes(Session, manifest["session"])
-        )
-        session_data.pop("id", None)
-        # project_id points outside the bundle (projects aren't archived) — drop it.
-        session_data["project_id"] = None
-        new_session = Session(**session_data)
-        db.add(new_session)
-        db.flush()
-
-        restore_root = _restore_root(new_session.id)
-        new_session.folder_path = str(restore_root)
+        session = _create_session(db, manifest["session"])
+        restore_root = _restore_root(session.id)
+        session.folder_path = str(restore_root)
         staging_root.mkdir(parents=True, exist_ok=False)
+        files = _ArtifactRestore(zf, manifest, staging_root, restore_root)
 
-        image_id_map: dict[int, int] = {}
-        for row in manifest["images"]:
-            old_id = row["id"]
-            data = _sanitize_restored_row(Image, _restore_datetimes(Image, row))
-            data.pop("id", None)
-            data["session_id"] = new_session.id
-            for field in _IMAGE_PATH_FIELDS:
-                restored = _restore_artifact(
-                    zf, manifest, "images", old_id, field, staging_root, restore_root
-                )
-                if restored:
-                    data[field] = restored
-            if not data.get("filepath"):
-                # filepath is NOT NULL, but the source file was absent when the archive
-                # was built (_bundle_artifacts skips non-files). Point at where it would
-                # have landed rather than keeping the source machine's untrusted path.
-                data["filepath"] = str(restore_root / "missing" / (data.get("filename") or ""))
-            img = Image(**data)
-            db.add(img)
-            db.flush()
-            image_id_map[old_id] = img.id
-
-        for row in manifest["footprints"]:
-            data = dict(row)
-            data.pop("id", None)
-            old_image_id = data.pop("image_id")
-            if old_image_id not in image_id_map:
-                continue  # dropped: image outside the bundle
-            data["image_id"] = image_id_map[old_image_id]
-            db.add(Footprint(**data))
-
-        flight_log_id_map: dict[int, int] = {}
-        for row in manifest["flight_logs"]:
-            old_id = row["id"]
-            data = _sanitize_restored_row(FlightLog, _restore_datetimes(FlightLog, row))
-            data.pop("id", None)
-            data["session_id"] = new_session.id
-            for field in _FLIGHT_LOG_PATH_FIELDS:
-                restored = _restore_artifact(
-                    zf, manifest, "flight_logs", old_id, field, staging_root, restore_root
-                )
-                if restored:
-                    data[field] = restored
-            fl = FlightLog(**data)
-            db.add(fl)
-            db.flush()
-            flight_log_id_map[old_id] = fl.id
-
-        for row in manifest["flight_log_points"]:
-            data = _restore_datetimes(FlightLogPoint, row)
-            data.pop("id", None)
-            old_flight_log_id = data.pop("flight_log_id")
-            if old_flight_log_id not in flight_log_id_map:
-                continue
-            data["flight_log_id"] = flight_log_id_map[old_flight_log_id]
-            db.add(FlightLogPoint(**data))
-
-        for row in manifest["flight_entries"]:
-            data = _restore_datetimes(FlightEntry, row)
-            data.pop("id", None)
-            data["session_id"] = new_session.id
-            db.add(FlightEntry(**data))
-
-        for row in manifest["log_entries"]:
-            data = _restore_datetimes(SessionLogEntry, row)
-            data.pop("id", None)
-            data["session_id"] = new_session.id
-            db.add(SessionLogEntry(**data))
-
-        rec_id_map: dict[int, int] = {}
-        pending_parent: list[tuple[int, int | None]] = []
-        for row in manifest["reconstructions"]:
-            old_id = row["id"]
-            data = _sanitize_restored_row(
-                Reconstruction, _restore_datetimes(Reconstruction, row)
-            )
-            old_parent = data.pop("parent_reconstruction_id", None)
-            data.pop("id", None)
-            data["session_id"] = new_session.id
-            data["parent_reconstruction_id"] = None
-            # No job comes with the archive, and two live rows would break the
-            # one-live-run index (#1007).
-            if data.get("status") in LIVE_RECONSTRUCTION_STATUSES:
-                data["status"] = data["step"] = "failed"
-                data["error_msg"] = "Archived while still running; start the reconstruction again"
-            # Same for each output: a live one would refuse a new export until restart.
-            for prefix in _OUTPUT_COLUMN_PREFIXES.values():
-                if data.get(f"{prefix}_status") in LIVE_JOB_STATUSES:
-                    data[f"{prefix}_status"] = "failed"
-                    data[f"{prefix}_error"] = "Archived while still running; start it again"
-            for field in _RECONSTRUCTION_PATH_FIELDS:
-                restored = _restore_artifact(
-                    zf, manifest, "reconstructions", old_id, field, staging_root, restore_root
-                )
-                if restored:
-                    data[field] = restored
-            rec = Reconstruction(**data)
-            db.add(rec)
-            db.flush()
-            rec_id_map[old_id] = rec.id
-            pending_parent.append((rec.id, old_parent))
-
-        # Second pass: remap parent_reconstruction_id now that every new id is
-        # known. Any parent outside the bundle is dropped (left as None).
-        for new_id, old_parent in pending_parent:
-            if old_parent is not None and old_parent in rec_id_map:
-                rec = db.query(Reconstruction).filter(Reconstruction.id == new_id).first()
-                rec.parent_reconstruction_id = rec_id_map[old_parent]
-
-        for row in manifest["reconstruction_frames"]:
-            old_rec_id = row["reconstruction_id"]
-            old_image_id = row["image_id"]
-            if old_rec_id not in rec_id_map or old_image_id not in image_id_map:
-                continue
-            db.add(
-                ReconstructionFrame(
-                    reconstruction_id=rec_id_map[old_rec_id],
-                    image_id=image_id_map[old_image_id],
-                    colmap_error_px=row.get("colmap_error_px"),
-                )
-            )
-
-        for row in manifest["annotations"]:
-            data = _restore_datetimes(Annotation, row)
-            data.pop("id", None)
-            old_rec_id = data.pop("reconstruction_id")
-            if old_rec_id not in rec_id_map:
-                continue
-            data["reconstruction_id"] = rec_id_map[old_rec_id]
-            db.add(Annotation(**data))
-
-        for row in manifest["measurements"]:
-            data = _restore_datetimes(Measurement, row)
-            data.pop("id", None)
-            old_rec_id = data.pop("reconstruction_id")
-            if old_rec_id not in rec_id_map:
-                continue
-            data["reconstruction_id"] = rec_id_map[old_rec_id]
-            db.add(Measurement(**data))
-
-        for row in manifest["frame_selections"]:
-            old_image_id = row["image_id"]
-            if old_image_id not in image_id_map:
-                continue
-            db.add(
-                SessionFrameSelection(
-                    session_id=new_session.id, image_id=image_id_map[old_image_id]
-                )
-            )
-
-        defect_id_map: dict[int, int] = {}
-        for row in manifest["defects"]:
-            old_id = row["id"]
-            data = _restore_datetimes(Defect, row)
-            data.pop("id", None)
-            data["session_id"] = new_session.id
-            d = Defect(**data)
-            db.add(d)
-            db.flush()
-            defect_id_map[old_id] = d.id
-
-        for row in manifest["defect_images"]:
-            old_defect_id = row["defect_id"]
-            old_image_id = row["image_id"]
-            if old_defect_id not in defect_id_map or old_image_id not in image_id_map:
-                continue
-            db.add(
-                DefectImage(
-                    defect_id=defect_id_map[old_defect_id], image_id=image_id_map[old_image_id]
-                )
-            )
+        image_ids = _restore_images(db, files, session.id)
+        _restore_child_rows(db, Footprint, manifest["footprints"], "image_id", image_ids)
+        log_ids = _restore_flight_logs(db, files, session.id)
+        _restore_child_rows(
+            db, FlightLogPoint, manifest["flight_log_points"], "flight_log_id", log_ids
+        )
+        _restore_session_rows(db, FlightEntry, manifest["flight_entries"], session.id)
+        _restore_session_rows(db, SessionLogEntry, manifest["log_entries"], session.id)
+        rec_ids = _restore_reconstructions(db, files, session.id)
+        _restore_reconstruction_frames(db, manifest["reconstruction_frames"], rec_ids, image_ids)
+        for model_cls, key in ((Annotation, "annotations"), (Measurement, "measurements")):
+            _restore_child_rows(db, model_cls, manifest[key], "reconstruction_id", rec_ids)
+        _restore_frame_selections(db, manifest["frame_selections"], session.id, image_ids)
+        defect_ids = _restore_defects(db, manifest, session.id, image_ids)
 
         # Single commit: the restore reads an untrusted archive, so a failure part-way
         # through must leave no rows behind. Previously each table committed as it went,
         # so a malformed manifest stranded a half-restored session on every attempt.
         db.commit()
-        try:
-            if restore_root.exists():
-                raise ValueError("Restore destination already exists")
-            staging_root.replace(restore_root)
-        except Exception:
-            db.delete(new_session)
-            db.commit()
-            raise
+        _publish_files(db, session, staging_root, restore_root)
 
     return {
-        "session_id": new_session.id,
-        "image_count": len(image_id_map),
-        "flight_log_count": len(flight_log_id_map),
-        "reconstruction_count": len(rec_id_map),
-        "defect_count": len(defect_id_map),
+        "session_id": session.id,
+        "image_count": len(image_ids),
+        "flight_log_count": len(log_ids),
+        "reconstruction_count": len(rec_ids),
+        "defect_count": len(defect_ids),
     }
 
 

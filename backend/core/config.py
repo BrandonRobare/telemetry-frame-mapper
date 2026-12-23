@@ -565,6 +565,91 @@ def get_logging_config(path: str = "config.yaml") -> dict:
     return logging_config(data, path)
 
 
+def _deployment_host(value: object) -> tuple[str, bool]:
+    """Return the stripped bind host and whether only this machine can reach it."""
+    if not isinstance(value, str):
+        raise ConfigError("deployment.host must be an IP address or hostname")
+    host = value.strip()
+    try:
+        return host, ipaddress.ip_address(host).is_loopback
+    except ValueError as exc:
+        allowed_hostname_chars = "-.abcdefghijklmnopqrstuvwxyz0123456789"
+        labels = host.split(".")
+        if (
+            not host
+            or any(char not in allowed_hostname_chars for char in host.lower())
+            or any(not label or label.startswith("-") or label.endswith("-") for label in labels)
+        ):
+            raise ConfigError("deployment.host must be an IP address or hostname") from exc
+    return host, host == "localhost"
+
+
+def _check_lan_access(deployment: dict, host_is_loopback: bool, path: str) -> None:
+    if not isinstance(deployment["allow_unauthenticated_lan"], bool):
+        raise ConfigError("deployment.allow_unauthenticated_lan must be true or false")
+    # Refuse to bind a non-loopback interface with no authentication in front of the
+    # otherwise-unauthenticated API, unless the operator explicitly opts in.
+    if not host_is_loopback and not deployment["allow_unauthenticated_lan"]:
+        if not (get_pin_lock_config(path)["enabled"] or get_api_key_config(path)["enabled"]):
+            raise ConfigError(
+                f"deployment.host {deployment['host']!r} is not loopback but no authentication "
+                "is enabled. Enable pin_lock (or api_key), bind to 127.0.0.1, or set "
+                "deployment.allow_unauthenticated_lan: true to override."
+            )
+
+
+def _deployment_port(value: object) -> int:
+    message = "deployment.port must be an integer from 1 to 65535"
+    if isinstance(value, bool):
+        raise ConfigError(message)
+    try:
+        port = int(value)
+    except (TypeError, ValueError) as exc:
+        raise ConfigError(message) from exc
+    if not 1 <= port <= 65535:
+        raise ConfigError(message)
+    return port
+
+
+def _cors_origins(origins: object) -> list[str]:
+    if not isinstance(origins, list) or not origins:
+        raise ConfigError("deployment.cors_origins must be a non-empty list of HTTP origins")
+    for origin in origins:
+        _check_origin(origin)
+    return [origin.rstrip("/") for origin in origins]
+
+
+def _check_origin(origin: object) -> None:
+    message = "deployment.cors_origins must contain HTTP(S) origins without paths"
+    if not isinstance(origin, str):
+        raise ConfigError(message)
+    parsed = urlparse(origin)
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ConfigError(message) from exc
+    if (
+        parsed.scheme not in {"http", "https"}
+        or not parsed.netloc
+        or parsed.username
+        or parsed.password
+        or port is not None and not 1 <= port <= 65535
+        or parsed.path not in {"", "/"}
+        or parsed.params
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ConfigError(message)
+
+
+def _allowed_hosts(allowed_hosts: object) -> list[str]:
+    if not isinstance(allowed_hosts, list) or not all(
+        isinstance(entry, str) and entry.strip() for entry in allowed_hosts
+    ):
+        raise ConfigError("deployment.allowed_hosts must be a list of hostnames")
+    return [entry.strip() for entry in allowed_hosts]
+
+
 def get_deployment_config(path: str = "config.yaml") -> dict:
     """Return the validated bind and CORS settings for ``python -m backend``."""
     data = read_config_yaml(path)
@@ -583,73 +668,11 @@ def get_deployment_config(path: str = "config.yaml") -> dict:
     result = {**defaults, **_section(data, "deployment")}
     if "DEPLOYMENT_HOST" in os.environ:
         result["host"] = os.environ["DEPLOYMENT_HOST"]
-    if not isinstance(result["host"], str):
-        raise ConfigError("deployment.host must be an IP address or hostname")
-    host = result["host"].strip()
-    host_is_loopback = host == "localhost"
-    try:
-        host_is_loopback = ipaddress.ip_address(host).is_loopback
-    except ValueError as exc:
-        allowed_hostname_chars = "-.abcdefghijklmnopqrstuvwxyz0123456789"
-        labels = host.split(".")
-        if (
-            not host
-            or any(char not in allowed_hostname_chars for char in host.lower())
-            or any(not label or label.startswith("-") or label.endswith("-") for label in labels)
-        ):
-            raise ConfigError("deployment.host must be an IP address or hostname") from exc
-    result["host"] = host
-    if not isinstance(result["allow_unauthenticated_lan"], bool):
-        raise ConfigError("deployment.allow_unauthenticated_lan must be true or false")
-    # Refuse to bind a non-loopback interface with no authentication in front of the
-    # otherwise-unauthenticated API, unless the operator explicitly opts in.
-    if not host_is_loopback and not result["allow_unauthenticated_lan"]:
-        if not (get_pin_lock_config(path)["enabled"] or get_api_key_config(path)["enabled"]):
-            raise ConfigError(
-                f"deployment.host {host!r} is not loopback but no authentication is enabled. "
-                "Enable pin_lock (or api_key), bind to 127.0.0.1, or set "
-                "deployment.allow_unauthenticated_lan: true to override."
-            )
-    if isinstance(result["port"], bool):
-        raise ConfigError("deployment.port must be an integer from 1 to 65535")
-    try:
-        result["port"] = int(result["port"])
-    except (TypeError, ValueError) as exc:
-        raise ConfigError("deployment.port must be an integer from 1 to 65535") from exc
-    if not 1 <= result["port"] <= 65535:
-        raise ConfigError("deployment.port must be an integer from 1 to 65535")
-    origins = result["cors_origins"]
-    if not isinstance(origins, list) or not origins:
-        raise ConfigError("deployment.cors_origins must be a non-empty list of HTTP origins")
-    for origin in origins:
-        if not isinstance(origin, str):
-            raise ConfigError("deployment.cors_origins must contain HTTP(S) origins without paths")
-        parsed = urlparse(origin)
-        try:
-            port = parsed.port
-        except ValueError as exc:
-            raise ConfigError(
-                "deployment.cors_origins must contain HTTP(S) origins without paths"
-            ) from exc
-        if (
-            parsed.scheme not in {"http", "https"}
-            or not parsed.netloc
-            or parsed.username
-            or parsed.password
-            or port is not None and not 1 <= port <= 65535
-            or parsed.path not in {"", "/"}
-            or parsed.params
-            or parsed.query
-            or parsed.fragment
-        ):
-            raise ConfigError("deployment.cors_origins must contain HTTP(S) origins without paths")
-    result["cors_origins"] = [origin.rstrip("/") for origin in origins]
-    allowed_hosts = result["allowed_hosts"]
-    if not isinstance(allowed_hosts, list) or not all(
-        isinstance(entry, str) and entry.strip() for entry in allowed_hosts
-    ):
-        raise ConfigError("deployment.allowed_hosts must be a list of hostnames")
-    result["allowed_hosts"] = [entry.strip() for entry in allowed_hosts]
+    result["host"], host_is_loopback = _deployment_host(result["host"])
+    _check_lan_access(result, host_is_loopback, path)
+    result["port"] = _deployment_port(result["port"])
+    result["cors_origins"] = _cors_origins(result["cors_origins"])
+    result["allowed_hosts"] = _allowed_hosts(result["allowed_hosts"])
     return result
 
 

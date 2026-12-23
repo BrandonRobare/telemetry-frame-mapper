@@ -341,6 +341,91 @@ def _match_density_diagnostics(images: list[Image]) -> dict | None:
     }
 
 
+def _location_findings(usable: int, gps: dict, gps_lock: dict) -> tuple[list[str], int]:
+    """Warnings and points lost for too few frames and for weak GPS."""
+    warnings: list[str] = []
+    penalty = 0
+    if usable < 3:
+        warnings.append("At least 3 usable frames are recommended before reconstruction")
+        penalty += 45
+    if gps["completeness_pct"] < 90:
+        warnings.append(
+            "GPS completeness is low; sync a flight log or remove frames without coordinates"
+        )
+        penalty += 25
+    elif gps["missing"]:
+        warnings.append("Some usable frames are missing GPS coordinates")
+        penalty += 10
+    if gps_lock["warnings"]:
+        warnings.extend(gps_lock["warnings"])
+        penalty += 20
+    return warnings, penalty
+
+
+def _timestamp_findings(timestamps: dict) -> tuple[list[str], int]:
+    warnings: list[str] = []
+    penalty = 0
+    if timestamps["completeness_pct"] < 90:
+        warnings.append("Timestamp completeness is low; inspect EXIF or flight log alignment")
+        penalty += 20
+    elif timestamps["missing"]:
+        warnings.append("Some usable frames are missing timestamps")
+        penalty += 8
+    if timestamps["duplicate_frames"]:
+        warnings.append("Duplicate timestamps found; check for duplicate frames")
+        penalty += min(15, 3 * int(timestamps["duplicate_groups"]))
+    if timestamps["gap_count"]:
+        warnings.append("Timestamp gaps found; verify continuous coverage across the flight")
+        penalty += min(20, 4 * int(timestamps["gap_count"]))
+    return warnings, penalty
+
+
+def _image_findings(
+    quality: dict, coverage: dict, match_density: dict | None
+) -> tuple[list[str], int]:
+    """Warnings and points lost for blur, exposure, lighting, coverage and texture."""
+    warnings: list[str] = []
+    penalty = 0
+    if quality["blur_pct"] >= 20:
+        warnings.append("Many frames are below the blur threshold")
+        penalty += 15
+    if quality["dark_pct"] + quality["bright_pct"] >= 20:
+        warnings.append("Exposure issues detected in a significant share of frames")
+        penalty += 12
+    if quality["lighting"]["inconsistent"]:
+        warnings.append(
+            "Lighting varies substantially across the flight; shadows or changing exposure may "
+            "hurt reconstruction consistency"
+        )
+        penalty += 10
+    if coverage["warnings"]:
+        warnings.extend(coverage["warnings"])
+        penalty += 12
+    if match_density is not None and match_density["weak_ratio"] >= _MATCH_WEAK_RATIO_THRESHOLD:
+        warnings.append(
+            "Weak-texture stretches detected: many frame pairs have low feature-match "
+            "density: may cause COLMAP registration failures on uniform surfaces "
+            "(water, pavement, snow)"
+        )
+        penalty += 15
+    return warnings, penalty
+
+
+def _verdict(score: int) -> tuple[str, str]:
+    """(safe_to_reconstruct, recommended_action) for a readiness score."""
+    if score >= 80:
+        return "yes", "Start reconstruction"
+    if score >= 60:
+        return (
+            "caution",
+            "Review warnings, then use Quick reconstruction if the dataset looks acceptable",
+        )
+    return (
+        "no",
+        "Fix GPS/timestamps, remove poor frames, or capture more overlap before reconstructing",
+    )
+
+
 def build_preflight_quality_report(session_id: int, db: DBSession) -> dict:
     session = db.query(Session).filter(Session.id == session_id).first()
     if not session:
@@ -354,74 +439,17 @@ def build_preflight_quality_report(session_id: int, db: DBSession) -> dict:
     timestamps = _timestamp_quality(usable_images)
     quality = _image_quality(usable_images)
     coverage = _coverage_quality(db, usable_images)
-
-    warnings: list[str] = []
-    score = 100
-
-    if len(usable_images) < 3:
-        warnings.append("At least 3 usable frames are recommended before reconstruction")
-        score -= 45
-    if gps["completeness_pct"] < 90:
-        warnings.append(
-            "GPS completeness is low; sync a flight log or remove frames without coordinates"
-        )
-        score -= 25
-    elif gps["missing"]:
-        warnings.append("Some usable frames are missing GPS coordinates")
-        score -= 10
-    if gps_lock["warnings"]:
-        warnings.extend(gps_lock["warnings"])
-        score -= 20
-    if timestamps["completeness_pct"] < 90:
-        warnings.append("Timestamp completeness is low; inspect EXIF or flight log alignment")
-        score -= 20
-    elif timestamps["missing"]:
-        warnings.append("Some usable frames are missing timestamps")
-        score -= 8
-    if timestamps["duplicate_frames"]:
-        warnings.append("Duplicate timestamps found; check for duplicate frames")
-        score -= min(15, 3 * int(timestamps["duplicate_groups"]))
-    if timestamps["gap_count"]:
-        warnings.append("Timestamp gaps found; verify continuous coverage across the flight")
-        score -= min(20, 4 * int(timestamps["gap_count"]))
-    if quality["blur_pct"] >= 20:
-        warnings.append("Many frames are below the blur threshold")
-        score -= 15
-    if quality["dark_pct"] + quality["bright_pct"] >= 20:
-        warnings.append("Exposure issues detected in a significant share of frames")
-        score -= 12
-    if quality["lighting"]["inconsistent"]:
-        warnings.append(
-            "Lighting varies substantially across the flight; shadows or changing exposure may "
-            "hurt reconstruction consistency"
-        )
-        score -= 10
-    if coverage["warnings"]:
-        warnings.extend(coverage["warnings"])
-        score -= 12
-
     # Optional match-density diagnostics (best-effort)
     match_density = _match_density_diagnostics(images)
-    if match_density is not None and match_density["weak_ratio"] >= _MATCH_WEAK_RATIO_THRESHOLD:
-        warnings.append(
-            "Weak-texture stretches detected: many frame pairs have low feature-match "
-            "density: may cause COLMAP registration failures on uniform surfaces "
-            "(water, pavement, snow)"
-        )
-        score -= 15
 
-    score = max(0, min(100, score))
-    if score >= 80:
-        safe = "yes"
-        action = "Start reconstruction"
-    elif score >= 60:
-        safe = "caution"
-        action = "Review warnings, then use Quick reconstruction if the dataset looks acceptable"
-    else:
-        safe = "no"
-        action = (
-            "Fix GPS/timestamps, remove poor frames, or capture more overlap before reconstructing"
-        )
+    findings = (
+        _location_findings(len(usable_images), gps, gps_lock),
+        _timestamp_findings(timestamps),
+        _image_findings(quality, coverage, match_density),
+    )
+    warnings = [warning for found, _ in findings for warning in found]
+    score = max(0, min(100, 100 - sum(penalty for _, penalty in findings)))
+    safe, action = _verdict(score)
 
     return {
         "session_id": session_id,

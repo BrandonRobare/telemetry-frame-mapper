@@ -322,3 +322,46 @@ def test_multiple_chunks_keep_one_digest(scene, monkeypatch):
     west = result.tiles[0]
     assert west.sha256 == hashlib.sha256((scene / _WEST).read_bytes()).hexdigest()
     assert [rows.shape for rows in result.iter_rows(west)] == [(2, 24), (1, 24)]
+
+
+@pytest.mark.parametrize(
+    ("tiles", "objects"), [({}, []), ([], []), ([{}], {})], ids=["mapping", "empty", "movers"]
+)
+def test_reject_scene_without_map_tiles(scene, tiles, objects):
+    _json(scene / "map.json", {"tiles": tiles})
+    _json(scene / "objects.json", {"objects": objects})
+    with pytest.raises(ValueError, match="without map tiles"):
+        inspect_scene(scene)
+
+
+@pytest.mark.parametrize(
+    ("change", "error"),
+    [
+        (lambda movers: movers.append("x"), "unsupported moving object"),
+        (lambda movers: movers[0].pop("track"), "unsupported moving object"),
+        (lambda movers: movers[0].update(id=1.5), "mover ID"),
+        (lambda movers: movers.append(dict(movers[0])), "mover ID"),
+    ],
+)
+def test_reject_invalid_movers(scene, change, error):
+    path = scene / "objects.json"
+    data = json.loads(path.read_text())
+    change(data["objects"])
+    _json(path, data)
+    with pytest.raises(ValueError, match=error):
+        inspect_scene(scene)
+
+
+@pytest.mark.parametrize("limit", [2, 3])
+def test_reject_too_many_scene_files(scene, monkeypatch, limit):
+    # Two tiles and one mover with a predicted scan: the second limit is only hit
+    # once the predicted file is added.
+    path = scene / "objects.json"
+    data = json.loads(path.read_text())
+    predicted = "objects/predicted.ply"
+    (scene / predicted).write_bytes((scene / _MOVER).read_bytes())
+    data["objects"][0]["predicted_file"] = predicted
+    _json(path, data)
+    monkeypatch.setattr("backend.services.tesla.scene._MAX_FILES", limit)
+    with pytest.raises(ValueError, match="file count"):
+        inspect_scene(scene)
