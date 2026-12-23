@@ -2,27 +2,48 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Scene } from 'three'
+import type { Line, Mesh, Points } from 'three'
+import type { PlyViewer } from './plyViewer'
 import SplatViewerTab from './SplatViewerTab'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
+import { worldToGps } from './useViewerCoords'
+import type { GroundPlane } from './useViewerCoords'
+import type { GeoTransform } from '../../types/api'
 import { useMapStore } from '../../shared/stores/mapStore'
 
-const fakeScene = { add: vi.fn(), remove: vi.fn() }
+// Member names are checked against the real library in plyViewer.test.ts; typing the fake
+// as PlyViewer keeps it to those.
+const viewer = {
+  threeScene: new Scene(),
+  transitioningCameraTarget: false,
+  forceRenderNextFrame: vi.fn(),
+} as unknown as PlyViewer
+const drawn = () => viewer.threeScene.children.flatMap((group) => group.children)
 let canvas: HTMLElement
-const nextClicks: { x: number; y: number; z: number }[] = []
-vi.mock('./plyViewer', () => ({
-  mountPlyViewer: (container: HTMLElement, _url: string, { onReady }: { onReady: (viewer: unknown) => void }) => {
+type Point = { x: number; y: number; z: number }
+const nextClicks: Point[] = []
+let castDelay = 0
+const clickPlanes: GroundPlane[] = []
+vi.mock('./plyViewer', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./plyViewer')>()),
+  mountPlyViewer: (container: HTMLElement, _url: string, { onReady }: { onReady: (viewer: PlyViewer) => void }) => {
     canvas = container
-    queueMicrotask(() => onReady({ scene: fakeScene }))
+    queueMicrotask(() => onReady(viewer))
     return () => {}
   },
 }))
 vi.mock('./useViewerCoords', async (importOriginal) => {
   let x = 0
-  const castRay = async () => ({ worldPos: nextClicks.shift() ?? { x: ++x, y: 0, z: 0 }, screenPos: { x: 0, y: 0 } })
-  return { ...(await importOriginal<typeof import('./useViewerCoords')>()), useRayCast: () => ({ castRay }) }
+  const castRay = async () => {
+    const worldPos = nextClicks.shift() ?? { x: ++x, y: 0, z: 0 }
+    if (castDelay) await new Promise((resolve) => setTimeout(resolve, castDelay))
+    return { worldPos, screenPos: { x: 0, y: 0 } }
+  }
+  return { ...(await importOriginal<typeof import('./useViewerCoords')>()), useRayCast: (_viewer: unknown, _container: unknown, plane: GroundPlane) => { clickPlanes.push(plane); return { castRay } } }
 })
 
-afterEach(() => { cleanup(); nextClicks.length = 0; vi.unstubAllGlobals(); vi.restoreAllMocks(); useMapStore.setState({ selectedSessionId: null, requestedTab: null }) })
+afterEach(() => { cleanup(); nextClicks.length = 0; castDelay = 0; viewer.threeScene.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); useMapStore.setState({ selectedSessionId: null, requestedTab: null }) })
 
 it('guides an operator with no selected session to Overview', async () => {
   mockApi(() => jsonResponse({ workflows: [] }))
@@ -80,8 +101,8 @@ it('keeps both points when two measure clicks resolve before a re-render', async
   fireEvent.click(canvas)
   fireEvent.click(canvas)
 
-  await waitFor(() => expect(fakeScene.add).toHaveBeenCalled())
-  const line = fakeScene.add.mock.calls.at(-1)![0].children[0]
+  await waitFor(() => expect(drawn().find((o) => o.type === 'Line')).toBeTruthy())
+  const line = drawn().find((o) => o.type === 'Line') as Line
   expect(line.geometry.attributes.position.count).toBe(2)
 })
 
@@ -98,7 +119,7 @@ describe('profile and volume', () => {
     heights_m: points.map(([x, , z]) => (Math.abs(x) < 1 && Math.abs(z) < 1 ? 12 : 10)),
   })
 
-  async function open(heights: Heights, geo: object | null = GEO) {
+  async function open(heights: Heights, geo: object | null = GEO, extra: Record<string, unknown> = {}) {
     useMapStore.setState({ selectedSessionId: 4 })
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ roundRect() {}, fill() {}, fillText() {} } as never)
     mockApi((url, init) => {
@@ -110,6 +131,8 @@ describe('profile and volume', () => {
       if (url.endsWith('/status') && !url.includes('flythrough') && !url.includes('semantic')) {
         return jsonResponse({ id: 8, status: 'complete', splat_path: 'splat.ply', frames_used: 3 })
       }
+      const more = Object.entries(extra).find(([path]) => url.endsWith(path))
+      if (more) return jsonResponse(more[1])
       if (url.endsWith('/surface-heights')) return heights(JSON.parse(String(init?.body)).points)
       return new Response('nope', { status: 404 })
     })
@@ -117,10 +140,14 @@ describe('profile and volume', () => {
     await userEvent.click(await screen.findByText('#8 · quick'))
   }
 
-  async function draw(tool: RegExp, corners: [number, number][]) {
+  async function start(tool: RegExp) {
     await waitFor(() => expect((screen.getByRole('button', { name: tool }) as HTMLButtonElement).disabled).toBe(false))
     await userEvent.click(screen.getByRole('button', { name: tool }))
     await waitFor(() => expect(canvas.style.cursor).toBe('crosshair'))
+  }
+
+  async function draw(tool: RegExp, corners: [number, number][]) {
+    await start(tool)
     nextClicks.push(...corners.map(([x, z]) => ({ x, y: -5, z })))
     for (let i = corners.length; i > 0; i--) fireEvent.click(canvas)
     await waitFor(() => expect(nextClicks).toHaveLength(0))
@@ -153,6 +180,21 @@ describe('profile and volume', () => {
     expect(screen.queryByText('Cut / Fill Volume')).toBeNull()
   })
 
+  it('puts the click plane at the surface height for every tool', async () => {
+    await open(block)
+    for (const tool of [/Annotate/, /Distance/, /Area/, /Profile/, /Volume/]) {
+      await start(tool)
+      // 10 m at 2 m per scene unit.
+      expect(clickPlanes.at(-1)).toEqual({ normal: [0, -1, 0], constant: -5 })
+    }
+  })
+
+  it('says so when distance and area cannot use the surface height', async () => {
+    await open(() => jsonResponse({ detail: 'The splat has no solid Gaussians' }, 422))
+    await start(/Area/)
+    expect((await screen.findByRole('alert')).textContent).toMatch(/height 0 m instead of on the ground/)
+  })
+
   it('takes no clicks while the surface cannot be read', async () => {
     await open(() => jsonResponse({ detail: 'The splat has no solid Gaussians' }, 422))
     await waitFor(() => expect((screen.getByRole('button', { name: /Volume/ }) as HTMLButtonElement).disabled).toBe(false))
@@ -183,5 +225,100 @@ describe('profile and volume', () => {
     await open(block, null)
     expect(await screen.findByText(/not georeferenced/)).toBeTruthy()
     expect((screen.getByRole('button', { name: /Profile/ }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('counts the last corner when the double-click comes before its ray cast is done', async () => {
+    await open(block)
+    castDelay = 30
+    await start(/Volume/)
+    nextClicks.push(...SQUARE.map(([x, z]) => ({ x, y: -5, z })))
+    for (let i = 0; i < 4; i++) fireEvent.click(canvas, { detail: 1 })
+    fireEvent.click(canvas, { detail: 2 })
+    fireEvent.doubleClick(canvas)
+    expect(await screen.findByText('Net Cut')).toBeTruthy()
+    expect(screen.getAllByText('32.00').length).toBeGreaterThan(0)
+  })
+
+  it('stores a double-clicked corner once', async () => {
+    await open(block)
+    await start(/Area/)
+    nextClicks.push({ x: 1, y: 0, z: 0 }, { x: 5, y: 0, z: 0 })
+    for (const detail of [1, 1, 2]) fireEvent.click(canvas, { detail })
+    fireEvent.doubleClick(canvas)
+    await waitFor(() => expect(drawn().find((o) => o.type === 'Line')).toBeTruthy())
+    const dots = drawn().find((o) => o.type === 'Points') as Points
+    expect(dots.geometry.attributes.position.count).toBe(2)
+  })
+
+  it('shows the first corner as a dot, and removes it on clear', async () => {
+    await open(block)
+    await start(/Profile/)
+    fireEvent.click(canvas)
+    await waitFor(() => expect(drawn().map((o) => o.type)).toEqual(['Points']))
+    await userEvent.click(screen.getByRole('button', { name: /Clear/ }))
+    await waitFor(() => expect(drawn()).toEqual([]))
+  })
+
+  it('ignores the click that ends a drag but not one with a little jitter', async () => {
+    await open(block)
+    await start(/Profile/)
+    const press = (dx: number) => {
+      fireEvent.pointerDown(canvas, { clientX: 10, clientY: 10 })
+      fireEvent.pointerMove(canvas, { clientX: 10 + dx, clientY: 10 })
+      // Back where it started: only the path shows that this was a drag.
+      fireEvent.pointerMove(canvas, { clientX: 10, clientY: 10 })
+      fireEvent.pointerUp(canvas, { clientX: 10, clientY: 10 })
+      fireEvent.click(canvas, { clientX: 10, clientY: 10 })
+    }
+    press(60)
+    press(2)
+    await waitFor(() => expect(drawn().length).toBeGreaterThan(0))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect((drawn()[0] as Points).geometry.attributes.position.count).toBe(1)
+  })
+
+  it('holds the camera still while a tool is active and only then', async () => {
+    await open(block)
+    expect(Object.hasOwn(viewer, 'onMouseClick')).toBe(false)
+    viewer.transitioningCameraTarget = true
+    for (const tool of [/Annotate/, /Distance/, /Area/, /Profile/, /Volume/]) {
+      await start(tool)
+      expect(Object.hasOwn(viewer, 'onMouseClick')).toBe(true)
+      expect(viewer.transitioningCameraTarget).toBe(false)
+    }
+    await userEvent.click(screen.getByRole('button', { name: /Volume/ }))
+    expect(Object.hasOwn(viewer, 'onMouseClick')).toBe(false)
+  })
+
+  it('draws gaps around their cell centre and annotations at their GPS position', async () => {
+    // 60° tilt, so a swapped or untilted axis cannot pass.
+    const [c, s] = [0.5, Math.sqrt(3) / 2]
+    const tilted: GeoTransform = {
+      ...GEO, rotation: [[1, 0, 0], [0, c, -s], [0, s, c]], translation: [1, 2, 3], utm_origin: [500000, 4000000],
+    }
+    const at = { x: 3, y: -2, z: 4 }
+    const gps = worldToGps(at, tilted)!
+    await open(block, tilted, {
+      '/coverage-gaps': [{ x: 1, y: 2, z: 3, size: 0.5, level: 'thin' }],
+      '/annotations': [{ id: 1, label: 'Tank', color: '#ff0000', lat: gps.lat, lon: gps.lon, alt_m: gps.alt }],
+    })
+    const sprite = await waitFor(() => {
+      const found = drawn().find((o) => o.type === 'Sprite')
+      expect(found).toBeTruthy()
+      return found!
+    })
+    for (const axis of ['x', 'y', 'z'] as const) expect(sprite.position[axis]).toBeCloseTo(at[axis], 4)
+
+    await userEvent.click(await screen.findByRole('button', { name: /Coverage Gaps/ }))
+    const box = await waitFor(() => {
+      const found = drawn().find((o) => o.type === 'Mesh') as Mesh | undefined
+      expect(found).toBeTruthy()
+      return found!
+    })
+    expect(box.position.toArray()).toEqual([1.25, 2.25, 3.25])
+    const dispose = vi.spyOn(box.geometry, 'dispose')
+    await userEvent.click(screen.getByRole('button', { name: /Coverage Gaps/ }))
+    await waitFor(() => expect(dispose).toHaveBeenCalled())
+    expect(drawn().map((o) => o.type)).toEqual(['Sprite'])
   })
 })

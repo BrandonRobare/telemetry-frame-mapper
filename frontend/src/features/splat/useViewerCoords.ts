@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import type { RefObject } from 'react'
 import proj4 from 'proj4'
 import type { GeoTransform } from '../../types/api'
+import type { PlyViewer } from './plyViewer'
 
 // ---------------------------------------------------------------------------
 // Coordinate math: COLMAP world space ↔ GPS (WGS-84)
@@ -173,8 +174,7 @@ export function groundPlane(geo: GeoTransform | null | undefined, heightM = 0): 
 }
 
 export function useRayCast(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  viewerRef: RefObject<any>,
+  viewerRef: RefObject<Pick<PlyViewer, 'camera'> | null>,
   containerRef: RefObject<HTMLDivElement | null>,
   plane: GroundPlane,
 ) {

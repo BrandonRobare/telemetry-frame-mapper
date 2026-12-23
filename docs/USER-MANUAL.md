@@ -498,7 +498,8 @@ feature matching included, run identically under both (see §2b).
   - Volume is cut and fill against a level base at the mean surface height along the outline. Draw
     the outline on the ground around the object. On sloping ground the slope itself counts as cut
     on the high side and fill on the low side.
-  - Clicks land on a level plane at the site's median surface height, not on the splat. On slopes
+  - Clicks for every measuring tool and for annotations land on a level plane at the site's median
+    surface height, not on the splat. Dragging still turns the view while you draw. On slopes
     or raised objects, look straight down to place points correctly.
   - This has been checked on synthetic splats of known shape, not against a surveyed site. Check a
     known object before relying on a number.

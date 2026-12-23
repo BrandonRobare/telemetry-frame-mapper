@@ -168,8 +168,8 @@ describe('metresPerSceneUnit', () => {
 // identity every render, so those listeners were torn down and re-attached on
 // every render — which, while orbiting, is every pointer move.
 describe('useRayCast', () => {
-  function useSubject(plane: GroundPlane, viewer: unknown = null, container: unknown = null) {
-    const viewerRef = useRef<unknown>(viewer)
+  function useSubject(plane: GroundPlane, viewer: { camera: PerspectiveCamera } | null = null, container: unknown = null) {
+    const viewerRef = useRef(viewer)
     const containerRef = useRef(container as HTMLDivElement | null)
     return useRayCast(viewerRef, containerRef, plane)
   }
