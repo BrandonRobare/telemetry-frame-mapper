@@ -56,6 +56,7 @@ if __name__ == "__main__":
     os.environ["PATH"] = f"{Path(__file__).parent / 'bin'}:{os.environ['PATH']}"
     capture(Path("capture"))
     with patch(
-        "backend.services.reconstruction.get_training_backend", return_value=FixtureTrainer()
+        "backend.services.reconstruction.pipeline.get_training_backend",
+        return_value=FixtureTrainer(),
     ):
         main()

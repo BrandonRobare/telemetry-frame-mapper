@@ -13,7 +13,7 @@ from backend.services.cesium_tiles import (
     enu_to_ecef_transform,
     geodetic_to_ecef,
 )
-from backend.services.reconstruction import _LOCAL_FRAME_GEO, NotGeoreferencedError
+from backend.services.reconstruction.georef import _LOCAL_FRAME_GEO, NotGeoreferencedError
 
 # 3D Tiles 1.1, "glTF transforms": glTF content is y-up, and the runtime rotates it
 # to z-up, (x, y, z) -> (x, -z, y), before applying the tile transform. Row-major.

@@ -42,13 +42,15 @@ def _load_points_utm(rec: Reconstruction) -> tuple:
 
     import numpy as np
 
-    from backend.services.reconstruction import (
+    from backend.services.colmap_io import _pick_best_submodel
+    from backend.services.reconstruction.comparisons import _load_las_positions_and_colors
+    from backend.services.reconstruction.georef import (
         _load_geo_transform_for_reconstruction,
-        _load_las_positions_and_colors,
-        _load_ply_positions_and_colors,
-        _pick_best_submodel,
-        _read_colmap_points3d,
         _world_points_to_utm,
+    )
+    from backend.services.reconstruction.pointcloud import (
+        _load_ply_positions_and_colors,
+        _read_colmap_points3d,
     )
 
     geo = _load_geo_transform_for_reconstruction(rec)
@@ -87,7 +89,7 @@ def _rasterize_to_orthomosaic(
 
     import numpy as np
 
-    from backend.services.reconstruction import _utm_epsg
+    from backend.services.reconstruction.georef import _utm_epsg
 
     x = points_utm[:, 0]
     y = points_utm[:, 1]

@@ -2187,7 +2187,7 @@ async def test_concurrent_status_streams_leave_sync_endpoints_responsive(client)
 @pytest.mark.asyncio
 async def test_status_stream_change_wait_polls_without_blocking_a_thread():
     from backend.routers.reconstruction import _await_status_change
-    from backend.services.reconstruction import (
+    from backend.services.reconstruction.state import (
         current_reconstruction_status_version,
         notify_reconstruction_status_changed,
     )

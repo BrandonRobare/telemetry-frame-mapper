@@ -15,12 +15,13 @@ from backend.db.models import JobQueueEntry, Reconstruction
 from backend.db.models import Session as SessionModel
 from backend.services import ply_io
 from backend.services.job_queue import JobNonRetryableError
-from backend.services.reconstruction import _run_remote_pipeline
+from backend.services.reconstruction.remote import _run_remote_pipeline
 from backend.services.remote_worker import (
     RemoteWorkerError,
     dispatch_reconstruction,
     get_reconstruction_status,
 )
+from tests.conftest import set_reconstruction_config
 
 
 @pytest.fixture
@@ -31,7 +32,7 @@ def shared_storage(tmp_path, monkeypatch):
         exports_dir=str(tmp_path / "exports"),
         processed_dir=str(tmp_path / "processed"),
     )
-    monkeypatch.setattr("backend.services.reconstruction.get_config", lambda: cfg)
+    set_reconstruction_config(monkeypatch, lambda: cfg)
     return cfg
 
 
@@ -129,16 +130,17 @@ def test_remote_pipeline_persists_worker_id_and_tracks_completion(setup_test_db,
 
         with (
             patch(
-                "backend.services.reconstruction.dispatch_reconstruction", return_value="worker-7"
+                "backend.services.reconstruction.remote.dispatch_reconstruction",
+                return_value="worker-7",
             ),
             patch(
-                "backend.services.reconstruction.get_reconstruction_status",
+                "backend.services.reconstruction.remote.get_reconstruction_status",
                 return_value={
                     "status": "complete",
                     "result": {"frames_registered": 2, "gaussian_count": 123, "psnr": 25.4},
                 },
             ),
-            patch("backend.services.reconstruction.update_payload") as update,
+            patch("backend.services.reconstruction.remote.update_payload") as update,
         ):
             _run_remote_pipeline(
                 entry, db, threading.Event(), json.loads(entry.payload_json), _config()
@@ -180,7 +182,7 @@ def test_remote_pipeline_records_terminal_worker_failure_without_retry(setup_tes
         db.refresh(entry)
 
         with patch(
-            "backend.services.reconstruction.get_reconstruction_status",
+            "backend.services.reconstruction.remote.get_reconstruction_status",
             return_value={"status": "failed", "error": "GPU unavailable"},
         ):
             with pytest.raises(JobNonRetryableError, match="GPU unavailable"):
@@ -219,9 +221,11 @@ def test_remote_pipeline_preserves_worker_reported_cancellation(setup_test_db):
         db.refresh(entry)
 
         with patch(
-            "backend.services.reconstruction.get_reconstruction_status",
+            "backend.services.reconstruction.remote.get_reconstruction_status",
             return_value={"status": "cancelled", "error": "Cancelled by worker"},
-        ), patch("backend.services.reconstruction.cancel_remote_reconstruction") as cancel_remote:
+        ), patch(
+            "backend.services.reconstruction.remote.cancel_remote_reconstruction"
+        ) as cancel_remote:
             _run_remote_pipeline(
                 entry, db, threading.Event(), json.loads(entry.payload_json), _config()
             )
@@ -266,7 +270,7 @@ def test_remote_pipeline_survives_transient_poll_failures(setup_test_db, shared_
         _write_worker_splat(shared_storage, rec.id)
         # Two dropped polls (below the 5-failure threshold), then success.
         poll = patch(
-            "backend.services.reconstruction.get_reconstruction_status",
+            "backend.services.reconstruction.remote.get_reconstruction_status",
             side_effect=[
                 RemoteWorkerError("connection reset"),
                 RemoteWorkerError("read timeout"),
@@ -274,7 +278,7 @@ def test_remote_pipeline_survives_transient_poll_failures(setup_test_db, shared_
             ],
         )
         with poll, patch(
-            "backend.services.reconstruction.cancel_remote_reconstruction"
+            "backend.services.reconstruction.remote.cancel_remote_reconstruction"
         ) as cancel_remote:
             _run_remote_pipeline(
                 entry,
@@ -310,7 +314,7 @@ def test_remote_completion_stores_the_splat_artifacts_on_shared_storage(
         thumb.write_bytes(b"\xff\xd8worker thumbnail")
 
         with patch(
-            "backend.services.reconstruction.get_reconstruction_status",
+            "backend.services.reconstruction.remote.get_reconstruction_status",
             return_value=_WORKER_COMPLETE,
         ):
             _run_remote_pipeline(
@@ -345,7 +349,7 @@ def test_remote_completion_keeps_worker_written_lods(setup_test_db, shared_stora
         medium.write_bytes(b"worker medium")
 
         with patch(
-            "backend.services.reconstruction.get_reconstruction_status",
+            "backend.services.reconstruction.remote.get_reconstruction_status",
             return_value=_WORKER_COMPLETE,
         ):
             _run_remote_pipeline(
@@ -369,10 +373,10 @@ def test_remote_completion_without_a_splat_fails_the_job(setup_test_db, shared_s
         expected = Path(shared_storage.exports_dir) / str(rec.id) / "splat.ply"
 
         with patch(
-            "backend.services.reconstruction.get_reconstruction_status",
+            "backend.services.reconstruction.remote.get_reconstruction_status",
             return_value=_WORKER_COMPLETE,
         ), patch(
-            "backend.services.reconstruction.cancel_remote_reconstruction"
+            "backend.services.reconstruction.remote.cancel_remote_reconstruction"
         ) as cancel_remote:
             with pytest.raises(JobNonRetryableError, match="splat"):
                 _run_remote_pipeline(
@@ -393,17 +397,17 @@ def test_remote_pipeline_fails_and_cancels_remote_after_sustained_failures(
 
     # Inject short thresholds so we never wait the real 10-minute window.
     monkeypatch.setattr(
-        "backend.services.reconstruction._REMOTE_POLL_MAX_CONSECUTIVE_FAILURES", 3
+        "backend.services.reconstruction.remote._REMOTE_POLL_MAX_CONSECUTIVE_FAILURES", 3
     )
-    monkeypatch.setattr("backend.services.reconstruction._REMOTE_POLL_FAILURE_WINDOW_S", 0)
+    monkeypatch.setattr("backend.services.reconstruction.remote._REMOTE_POLL_FAILURE_WINDOW_S", 0)
 
     with TestSessionLocal() as db:
         rec, entry = _remote_entry(db, remote_job_id="w-dead")
         with patch(
-            "backend.services.reconstruction.get_reconstruction_status",
+            "backend.services.reconstruction.remote.get_reconstruction_status",
             side_effect=RemoteWorkerError("connection reset"),
         ), patch(
-            "backend.services.reconstruction.cancel_remote_reconstruction"
+            "backend.services.reconstruction.remote.cancel_remote_reconstruction"
         ) as cancel_remote:
             with pytest.raises(JobNonRetryableError, match="unreachable"):
                 _run_remote_pipeline(
@@ -427,7 +431,7 @@ def test_remote_pipeline_user_cancel_sends_remote_cancel(setup_test_db):
         cancel = threading.Event()
         cancel.set()  # user cancelled before the first poll
         with patch(
-            "backend.services.reconstruction.cancel_remote_reconstruction"
+            "backend.services.reconstruction.remote.cancel_remote_reconstruction"
         ) as cancel_remote:
             _run_remote_pipeline(
                 entry, db, cancel, json.loads(entry.payload_json), _config()

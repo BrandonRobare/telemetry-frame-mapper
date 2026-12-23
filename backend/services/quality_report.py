@@ -5,7 +5,7 @@ All math is deterministic; no AI/ML estimation.  The GCP accuracy report
 operates on a local COLMAP geo-transform (scale + rotation + translation
 into a UTM-like local coordinate system) and does *not* assume geographic
 coordinates — it matches the semantics of the stored ``geo_transform``
-produced by ``backend.services.reconstruction._extract_geo_transform``.
+produced by ``backend.services.reconstruction.georef._extract_geo_transform``.
 """
 
 from __future__ import annotations
@@ -309,7 +309,7 @@ def validate_held_out_checkpoints(
 
     results: list[CheckpointValidation] = []
     np_points = np.array(points, dtype=np.float64)
-    from backend.services.reconstruction import NotGeoreferencedError
+    from backend.services.reconstruction.georef import NotGeoreferencedError
 
     try:
         np_points, frame = _surface_points_in_checkpoint_frame(rec, source, np_points)
@@ -587,7 +587,7 @@ def _surface_points_in_checkpoint_frame(
     frame. Returns ``(points, frame)``; raises ``NotGeoreferencedError`` when the
     reconstruction has no solved transform.
     """
-    from backend.services.reconstruction import (
+    from backend.services.reconstruction.georef import (
         _require_geo_transform,
         _utm_epsg,
         _world_points_to_utm,

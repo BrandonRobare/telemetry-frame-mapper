@@ -21,7 +21,7 @@ from backend.db.models import (
 from backend.db.models import Session as SessionModel
 from backend.main import app
 from backend.services.georeferencing_workflows import ControlPoint, render_control_point_csv
-from backend.services.reconstruction import diff_to_geojson
+from backend.services.reconstruction.comparisons import diff_to_geojson
 from backend.services.webodm_package import odm_georeferencing_csv, package_image_names
 
 pytestmark = [pytest.mark.contract, pytest.mark.area_export_share]

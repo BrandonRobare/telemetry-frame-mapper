@@ -14,7 +14,7 @@ from backend.db.models import Session as SessionModel
 from backend.main import app
 from backend.services import surface_heights
 from backend.services.ply_io import GaussianCloud, write_3dgs_ply
-from backend.services.reconstruction import _world_points_to_utm
+from backend.services.reconstruction.georef import _world_points_to_utm
 from backend.services.surface_heights import MAX_QUERY_POINTS, load_surface
 
 

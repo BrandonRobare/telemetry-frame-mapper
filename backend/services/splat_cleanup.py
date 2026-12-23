@@ -178,7 +178,7 @@ def _crop_to_target_area(
     from pyproj import Transformer
     from shapely.ops import transform
 
-    from .reconstruction import _require_geo_transform, _utm_epsg, _world_points_to_utm
+    from .reconstruction.georef import _require_geo_transform, _utm_epsg, _world_points_to_utm
 
     geo = _require_geo_transform(geo_transform, "Cropping a splat to a target area")
     try:

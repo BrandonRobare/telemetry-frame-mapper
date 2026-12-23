@@ -62,7 +62,7 @@ def georeferenced_root_transform(geo_transform: dict) -> list[float]:
     import numpy as np
     from pyproj import Transformer
 
-    from backend.services.reconstruction import _utm_epsg, _world_points_to_utm
+    from backend.services.reconstruction.georef import _utm_epsg, _world_points_to_utm
 
     origin_e, origin_n = (float(v) for v in geo_transform["utm_origin"])
     to_lonlat = Transformer.from_crs(
@@ -109,7 +109,7 @@ def build_tileset(
     the reconstruction is not georeferenced, so this raises
     ``reconstruction.NotGeoreferencedError`` (a ValueError) instead of guessing.
     """
-    from backend.services.reconstruction import _require_geo_transform
+    from backend.services.reconstruction.georef import _require_geo_transform
 
     geo = _require_geo_transform(geo_transform, "3D Tiles placement")
     points = [

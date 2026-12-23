@@ -70,7 +70,7 @@ def test_parent_reconstruction_id_column_and_relationship(client):
 
 
 def test_start_reconstruction_sets_parent_reconstruction_id(client):
-    from backend.services.reconstruction import start_reconstruction
+    from backend.services.reconstruction.pipeline import start_reconstruction
 
     db = _get_db(client)
     s = _make_session_with_image(db)
@@ -80,7 +80,7 @@ def test_start_reconstruction_sets_parent_reconstruction_id(client):
     db.commit()
     db.refresh(parent)
 
-    with patch("backend.services.reconstruction.enqueue") as mock_enqueue:
+    with patch("backend.services.reconstruction.pipeline.enqueue") as mock_enqueue:
         rec = start_reconstruction(s.id, "quick", db, parent_reconstruction_id=parent.id)
 
     mock_enqueue.assert_called_once()

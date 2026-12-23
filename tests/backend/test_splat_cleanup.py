@@ -9,7 +9,7 @@ import pytest
 from pyproj import Transformer
 
 from backend.services.ply_io import GaussianCloud, write_3dgs_ply
-from backend.services.reconstruction import NotGeoreferencedError
+from backend.services.reconstruction.georef import NotGeoreferencedError
 from backend.services.splat_cleanup import (
     _mean_knn_distance,
     cleanup_cloud,
