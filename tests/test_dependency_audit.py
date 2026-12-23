@@ -26,7 +26,7 @@ def pr(monkeypatch):
 @pytest.fixture
 def release(pr, monkeypatch):
     monkeypatch.setenv("GITHUB_EVENT_NAME", "push")
-    monkeypatch.setenv("GITHUB_REF", "refs/tags/v3.2.0")
+    monkeypatch.setenv("GITHUB_REF", "refs/tags/v3.5.0")
 
 
 @pytest.mark.parametrize("context", ["pr", "release"])
@@ -66,7 +66,7 @@ def test_only_pillow_advisory_is_allowed(
         ("GITHUB_EVENT_NAME", "workflow_dispatch"),
         ("GITHUB_EVENT_NAME", "workflow_call"),
         ("GITHUB_EVENT_NAME", "pull_request_target"),
-        ("GITHUB_REF", "refs/tags/v3.2.0"),
+        ("GITHUB_REF", "refs/tags/v3.5.0"),
         ("GITHUB_ACTIONS", "false"),
     ],
 )
@@ -79,14 +79,15 @@ def test_other_contexts_are_strict(pr, tmp_path, monkeypatch, key, value):
     "key, value",
     [
         ("GITHUB_REF", "refs/heads/main"),
-        ("GITHUB_REF", "refs/heads/v3.2.0"),
-        ("GITHUB_REF", "refs/tags/v3.2.1"),
-        ("GITHUB_REF", "refs/tags/v3.2.0-rc1"),
+        ("GITHUB_REF", "refs/heads/v3.5.0"),
+        ("GITHUB_REF", "refs/tags/v3.5.1"),
+        ("GITHUB_REF", "refs/tags/v3.2.0"),
+        ("GITHUB_REF", "refs/tags/v3.5.0-rc1"),
         ("GITHUB_EVENT_NAME", "workflow_dispatch"),
         ("GITHUB_ACTIONS", "false"),
     ],
 )
-def test_only_the_v3_2_0_tag_push_is_excepted(release, tmp_path, monkeypatch, key, value):
+def test_only_the_v3_5_0_tag_push_is_excepted(release, tmp_path, monkeypatch, key, value):
     monkeypatch.setenv(key, value)
     check_strict(tmp_path, monkeypatch, "pillow==13.0.0")
 
