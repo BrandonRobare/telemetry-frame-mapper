@@ -1,54 +1,24 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiUrl, post } from '../../shared/api/client'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { Skeleton } from '../../shared/components/Skeleton'
 import { useToast } from '../../shared/hooks/useToast'
-import { downloadBlob } from '../../shared/utils/downloadBlob'
 import { easeOut } from '../../shared/motion'
-import type { GeoTransform, CoverageGapCell, Annotation, FlythroughStatus } from '../../types/api'
-import { SEMANTIC_CLASS_COLORS } from '../../types/api'
-import { gpsToWorld, worldToGps, useRayCast } from './useViewerCoords'
-import type { LocatePoint, RayCastResult } from './useViewerCoords'
-import { addOverlay, mountPlyViewer, setClickToFocus } from './plyViewer'
+import type { GeoTransform, CoverageGapCell, Annotation } from '../../types/api'
+import { worldToGps } from './useViewerCoords'
+import type { LocatePoint } from './useViewerCoords'
+import { mountPlyViewer, setClickToFocus } from './plyViewer'
 import type { PlyViewer } from './plyViewer'
-import { smoothstep } from './smoothstep'
-import { cleanupFlythroughRecording } from './flythroughRecording'
-import {
-  cycleSpeed,
-  interpolateKeyframes,
-  scaledSegmentDurationMs,
-  selectNarrationCallout,
-  stepKeyframeIndex,
-  type NarrationPoint,
-} from './presentationMode'
-import { useFlythroughStatus } from './queries'
-import { SEMANTIC_CLASS_NAMES } from './types'
-import type { ActiveTool, FlythroughKeyframe, MeasurePoint, SemanticOverlay } from './types'
+import type { ActiveTool, MeasurePoint, SemanticOverlay } from './types'
 import LabelPopover from './LabelPopover'
 import FlythroughControls from './FlythroughControls'
-import PresentationOverlay, { type PresentationCallout } from './PresentationOverlay'
-import { GAP_COLORS, GAP_OPACITY, useMeasurementLayer } from './sceneLayers'
-
-
-// Radius (world units, ~meters) within which a flown-through camera position
-const NARRATION_ENTER_RADIUS_M = 6
-
-// Pointer travel between press and release that still counts as a click.
-const CLICK_SLOP_PX = 4
-
-interface ClickProgress {
-  /** The drawing these clicks belong to. */
-  drawing: number
-  placing: number
-  note: { kind: 'placed' | 'error'; text: string } | null
-}
-
-interface PendingAnnotation {
-  worldPos: { x: number; y: number; z: number }
-  screenPos: { x: number; y: number }
-}
+import PresentationOverlay from './PresentationOverlay'
+import { useAnnotationLayer, useCoverageGapLayer, useMeasurementLayer, useSemanticLayer } from './sceneLayers'
+import { useCanvasTools } from './useCanvasTools'
+import { useFlythrough } from './useFlythrough'
+import { usePresentation } from './usePresentation'
 
 interface SplatCanvasProps {
   reconstructionId: number
@@ -97,41 +67,19 @@ export default function SplatCanvas({
 }: SplatCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<PlyViewer | null>(null)
-  const recorderRef = useRef<MediaRecorder | null>(null)
-  const rafRef = useRef<number | null>(null)
-  const presentationRafRef = useRef<number | null>(null)
-  const presentationStateRef = useRef({ segment: 0, elapsedInSegment: 0, paused: false, speed: 1 })
-  const activeCalloutIdRef = useRef<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [viewerReady, setViewerReady] = useState(false)
-  const [pendingAnnotation, setPendingAnnotation] = useState<PendingAnnotation | null>(null)
-  const [flythroughKeyframes, setFlythroughKeyframes] = useState<FlythroughKeyframe[]>([])
-  const [recording, setRecording] = useState(false)
-  const [flythroughMessage, setFlythroughMessage] = useState<string | null>(null)
-  const [presentationDisplay, setPresentationDisplay] = useState<{
-    keyframeIndex: number
-    paused: boolean
-    speed: number
-    callout: PresentationCallout | null
-  }>({ keyframeIndex: 0, paused: false, speed: 1, callout: null })
-
   const queryClient = useQueryClient()
   const { addToast } = useToast()
-  const { data: flythroughStatus } = useFlythroughStatus(reconstructionId)
-  const calloutPoints = useMemo<(NarrationPoint & PresentationCallout)[]>(() => {
-    if (!geoTransform) return []
-    const points: (NarrationPoint & PresentationCallout)[] = []
-    for (const ann of annotations) {
-      const wp = gpsToWorld({ lat: ann.lat, lon: ann.lon, alt: ann.alt_m }, geoTransform)
-      if (!wp) continue
-      points.push({ id: ann.id, label: ann.label, color: ann.color, position: [wp.x, wp.y, wp.z] })
-    }
-    return points
-  }, [annotations, geoTransform])
-  const { castRay } = useRayCast(viewerRef, containerRef, locateClick)
   const splitPaneActive = useMapStore((s) => s.splitPaneActive)
 
+  const {
+    flythroughKeyframes, recording, flythroughMessage, setFlythroughMessage, flythroughStatus,
+    renderVideo, captureCurrentKeyframe, previewFlythrough, recordFlythrough, stopFlythrough,
+  } = useFlythrough(reconstructionId, viewerRef, containerRef)
+
+  // The layer and tool hooks are called in the order their effects must run.
   useMeasurementLayer({ viewerRef, viewerReady, points: measurePoints, mode: measureMode })
 
   const createAnnotation = useMutation({
@@ -144,246 +92,12 @@ export default function SplatCanvas({
     onError: (err: Error) => addToast(err.message || 'Could not add the annotation', 'error'),
   })
 
-  const renderVideo = useMutation({
-    mutationFn: (keyframes: FlythroughKeyframe[]) =>
-      post<FlythroughStatus>(`/reconstruction/${reconstructionId}/render-video`, { keyframes }),
-    onSuccess: () => {
-      setFlythroughMessage('Server render queued.')
-      void queryClient.invalidateQueries({ queryKey: ['flythrough-status', reconstructionId] })
-    },
-    onError: (err: Error) => setFlythroughMessage(err.message),
+  const {
+    presentationDisplay, enterPresentation, jumpToKeyframe, togglePause, changeSpeed, stopPlayback,
+  } = usePresentation({
+    viewerRef, presenting, flythroughKeyframes, annotations, geoTransform,
+    setFlythroughMessage, onEnterPresentation, onExitPresentation,
   })
-
-  function captureCurrentKeyframe() {
-    const viewer = viewerRef.current
-    const camera = viewer?.camera
-    if (!camera) {
-      setFlythroughMessage('Camera is not ready.')
-      return
-    }
-    const controls = viewer.controls ?? null
-    const target = controls?.target ?? { x: 0, y: 0, z: 0 }
-    setFlythroughKeyframes((prev) => [
-      ...prev,
-      {
-        position: [camera.position.x, camera.position.y, camera.position.z],
-        target: [target.x, target.y, target.z],
-        duration_s: 3,
-      },
-    ])
-    setFlythroughMessage('Keyframe saved.')
-  }
-
-  function previewFlythrough(): Promise<void> {
-    const viewer = viewerRef.current
-    if (!viewer || flythroughKeyframes.length < 2) {
-      setFlythroughMessage('Add at least two keyframes.')
-      return Promise.resolve()
-    }
-    const { camera, controls } = viewer
-
-    return new Promise((resolve) => {
-      let segment = 0
-      let startTime: number | null = null
-      rafRef.current = null
-
-      function step(now: number) {
-        const current = flythroughKeyframes[segment]
-        const next = flythroughKeyframes[segment + 1]
-        if (!current || !next) {
-          resolve()
-          return
-        }
-        if (startTime === null) startTime = now
-        const durationMs = scaledSegmentDurationMs(next.duration_s, 1)
-        const t = Math.min(1, (now - startTime) / durationMs)
-        const ease = smoothstep(t)
-        const { position, target } = interpolateKeyframes(current, next, ease)
-        camera.position.set(position[0], position[1], position[2])
-        if (controls?.target?.set) controls.target.set(target[0], target[1], target[2])
-        controls?.update?.()
-        if (t < 1) {
-          rafRef.current = window.requestAnimationFrame(step)
-          return
-        }
-        segment += 1
-        startTime = now
-        if (segment >= flythroughKeyframes.length - 1) {
-          rafRef.current = null
-          resolve()
-        } else {
-          rafRef.current = window.requestAnimationFrame(step)
-        }
-      }
-
-      rafRef.current = window.requestAnimationFrame(step)
-    })
-  }
-
-  async function recordFlythrough() {
-    const canvas = containerRef.current?.querySelector('canvas') as HTMLCanvasElement | null
-    if (!canvas?.captureStream || typeof MediaRecorder === 'undefined') {
-      setFlythroughMessage('Browser recording is not available here; use Server MP4.')
-      return
-    }
-    const mimeCandidates = [
-      'video/mp4;codecs=h264',
-      'video/mp4',
-      'video/webm;codecs=vp9',
-      'video/webm',
-    ]
-    const mimeType = mimeCandidates.find((mime) => MediaRecorder.isTypeSupported(mime)) ?? ''
-    const extension = mimeType.includes('mp4') ? 'mp4' : 'webm'
-    const stream = canvas.captureStream(30)
-    const chunks: BlobPart[] = []
-    const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
-    recorderRef.current = recorder
-    recorder.ondataavailable = (event) => {
-      if (event.data.size > 0) chunks.push(event.data)
-    }
-    recorder.onstop = () => {
-      downloadBlob(new Blob(chunks, { type: mimeType || 'video/webm' }), `flythrough_${reconstructionId}.${extension}`)
-      stream.getTracks().forEach((track) => track.stop())
-      if (recorderRef.current === recorder) recorderRef.current = null
-      setRecording(false)
-      setFlythroughMessage(`Downloaded ${extension.toUpperCase()} flythrough.`)
-    }
-    setRecording(true)
-    setFlythroughMessage('Recording browser flythrough…')
-    recorder.start()
-    await previewFlythrough()
-    if (recorderRef.current === recorder && recorder.state !== 'inactive') {
-      recorder.stop()
-    }
-  }
-
-  function enterPresentation() {
-    if (flythroughKeyframes.length < 2) {
-      setFlythroughMessage('Add at least two keyframes to present.')
-      return
-    }
-    presentationStateRef.current = {
-      segment: 0,
-      elapsedInSegment: 0,
-      paused: false,
-      speed: presentationStateRef.current.speed || 1,
-    }
-    activeCalloutIdRef.current = null
-    onEnterPresentation()
-  }
-
-  function jumpToKeyframe(direction: 1 | -1) {
-    const state = presentationStateRef.current
-    state.segment = stepKeyframeIndex(state.segment, direction, flythroughKeyframes.length)
-    state.elapsedInSegment = 0
-    state.paused = false
-  }
-
-  // Presentation playback — plays the same keyframe path as the flythrough
-  // preview (interpolateKeyframes/scaledSegmentDurationMs from
-  // presentationMode.ts), but supports pause/resume, adjustable speed, and
-  // proximity-triggered annotation callouts. Mutable playback state lives in
-  // presentationStateRef so keyboard/UI controls can steer it without
-  // restarting this effect.
-  useEffect(() => {
-    if (!presenting) return
-    const viewer = viewerRef.current
-    if (!viewer || flythroughKeyframes.length < 2) {
-      onExitPresentation()
-      return
-    }
-    const { camera, controls } = viewer
-
-    let lastFrameTime: number | null = null
-
-    function frame(now: number) {
-      const state = presentationStateRef.current
-      if (lastFrameTime === null) lastFrameTime = now
-      const delta = now - lastFrameTime
-      lastFrameTime = now
-      if (!state.paused) state.elapsedInSegment += delta
-
-      const current = flythroughKeyframes[state.segment]
-      const next = flythroughKeyframes[state.segment + 1]
-
-      if (current && next) {
-        const durationMs = scaledSegmentDurationMs(next.duration_s, state.speed)
-        const t = Math.min(1, state.elapsedInSegment / durationMs)
-        const ease = smoothstep(t)
-        const { position, target } = interpolateKeyframes(current, next, ease)
-        camera.position.set(position[0], position[1], position[2])
-        if (controls?.target?.set) controls.target.set(target[0], target[1], target[2])
-        controls?.update?.()
-
-        if (t >= 1) {
-          const advanced = stepKeyframeIndex(state.segment, 1, flythroughKeyframes.length)
-          if (advanced === state.segment) {
-            state.paused = true
-          } else {
-            state.segment = advanced
-            state.elapsedInSegment = 0
-          }
-        }
-      } else if (current) {
-        camera.position.set(current.position[0], current.position[1], current.position[2])
-        if (controls?.target?.set) controls.target.set(current.target[0], current.target[1], current.target[2])
-        controls?.update?.()
-        state.paused = true
-      }
-
-      const cameraPos: [number, number, number] = [camera.position.x, camera.position.y, camera.position.z]
-      const callout = selectNarrationCallout(
-        cameraPos,
-        calloutPoints,
-        activeCalloutIdRef.current,
-        NARRATION_ENTER_RADIUS_M,
-      )
-      activeCalloutIdRef.current = callout?.id ?? null
-
-      setPresentationDisplay({
-        keyframeIndex: state.segment,
-        paused: state.paused,
-        speed: state.speed,
-        callout: callout ? { id: callout.id, label: callout.label, color: callout.color } : null,
-      })
-
-      presentationRafRef.current = window.requestAnimationFrame(frame)
-    }
-
-    presentationRafRef.current = window.requestAnimationFrame(frame)
-    return () => {
-      if (presentationRafRef.current !== null) {
-        window.cancelAnimationFrame(presentationRafRef.current)
-        presentationRafRef.current = null
-      }
-    }
-  }, [presenting, flythroughKeyframes, calloutPoints, onExitPresentation])
-
-  // Keyboard controls for presentation mode: space = pause/resume,
-  // arrows = prev/next keyframe, Esc = exit.
-  useEffect(() => {
-    if (!presenting) return
-
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === ' ' || e.code === 'Space') {
-        e.preventDefault()
-        presentationStateRef.current.paused = !presentationStateRef.current.paused
-      } else if (e.key === 'ArrowRight') {
-        e.preventDefault()
-        jumpToKeyframe(1)
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault()
-        jumpToKeyframe(-1)
-      } else if (e.key === 'Escape') {
-        e.preventDefault()
-        onExitPresentation()
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- jumpToKeyframe is new every render but reads only refs and the keyframe count listed here
-  }, [presenting, flythroughKeyframes.length, onExitPresentation])
 
   // Viewer init
   useEffect(() => {
@@ -403,16 +117,12 @@ export default function SplatCanvas({
 
     return () => {
       setViewerReady(false)
-      cleanupFlythroughRecording({ rafRef, recorderRef })
-      if (presentationRafRef.current !== null) {
-        window.cancelAnimationFrame(presentationRafRef.current)
-        presentationRafRef.current = null
-      }
-      setRecording(false)
+      stopFlythrough()
+      stopPlayback()
       dispose()
       viewerRef.current = null
     }
-  }, [reconstructionId])
+  }, [reconstructionId, stopFlythrough, stopPlayback])
 
   // Sync 3D camera → Leaflet via syncedViewport.
   // Only while the split pane is up: nothing consumes the synced viewport
@@ -461,265 +171,13 @@ export default function SplatCanvas({
     return () => setClickToFocus(viewer, true)
   }, [activeTool, viewerReady])
 
-  // Points are stored in click order after an async ray cast. Closing waits for them,
-  // and a cast that outlives its drawing is dropped.
-  const pendingCasts = useRef<Promise<void>>(Promise.resolve())
-  const castRun = useRef(0)
-  const lastClickFailed = useRef(false)
-  const [clicks, setClicks] = useState<ClickProgress>({ drawing, placing: 0, note: null })
-  function dropPendingCasts() {
-    castRun.current += 1
-    pendingCasts.current = Promise.resolve()
-  }
-  useEffect(() => () => {
-    dropPendingCasts()
-    lastClickFailed.current = false
-  }, [activeTool, drawing])
-
-  // The browser also fires `click` after a drag that orbits the view.
-  const dragged = useRef(false)
-  useEffect(() => {
-    const container = containerRef.current
-    if (!container) return
-    let down: { x: number; y: number } | null = null
-    function onDown(e: PointerEvent) {
-      down = { x: e.clientX, y: e.clientY }
-      dragged.current = false
-    }
-    function onMove(e: PointerEvent) {
-      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > CLICK_SLOP_PX) {
-        dragged.current = true
-      }
-    }
-    function onUp() {
-      down = null
-    }
-    container.addEventListener('pointerdown', onDown)
-    container.addEventListener('pointermove', onMove)
-    container.addEventListener('pointerup', onUp)
-    return () => {
-      container.removeEventListener('pointerdown', onDown)
-      container.removeEventListener('pointermove', onMove)
-      container.removeEventListener('pointerup', onUp)
-    }
-  }, [])
-
-  // Canvas click handler for all tools
-  useEffect(() => {
-    const container = containerRef.current
-    if (!container || !viewerReady) return
-
-    const measureTools: ActiveTool[] = ['measure-dist', 'measure-area', 'measure-profile', 'measure-volume']
-    const isMeasure = measureTools.includes(activeTool)
-    const isAnnotate = activeTool === 'annotate'
-
-    if ((!isAnnotate && !isMeasure) || !locateClick) {
-      container.style.cursor = ''
-      return
-    }
-
-    container.style.cursor = 'crosshair'
-
-    function whenCast(action: () => void) {
-      const run = castRun.current
-      pendingCasts.current = pendingCasts.current.then(() => {
-        if (run === castRun.current) action()
-      })
-    }
-
-    function settleClick(note: ClickProgress['note']) {
-      setClicks((c) => ({ drawing, placing: c.placing - 1, note }))
-    }
-
-    function place(hit: RayCastResult) {
-      const gps = geoTransform ? worldToGps(hit.worldPos, geoTransform) : null
-      settleClick(gps && { kind: 'placed', text: `Point placed at a height of ${gps.alt.toFixed(1)} m.` })
-      if (isAnnotate) setPendingAnnotation(hit)
-      else onMeasurePoint({ worldPos: hit.worldPos, gps })
-    }
-
-    // An outline must not close over a missing corner, so the clicks made after a failed
-    // one are dropped with it, including the double-click that ends the drawing.
-    function fail(error: unknown) {
-      dropPendingCasts()
-      lastClickFailed.current = true
-      const reason = error instanceof Error ? error.message : 'Could not place that point.'
-      setClicks((c) => ({
-        drawing,
-        placing: 0,
-        note: {
-          kind: 'error',
-          text: c.placing > 1 ? `${reason} The clicks after it were dropped too.` : reason,
-        },
-      }))
-    }
-
-    function handleClick(e: MouseEvent) {
-      if (dragged.current) return
-      // The second click of a double-click would repeat the point the first one placed.
-      if (isMeasure && e.detail > 1) return
-      lastClickFailed.current = false
-      setClicks((c) => ({
-        drawing, placing: (c.drawing === drawing ? c.placing : 0) + 1, note: null,
-      }))
-      let settle = () => settleClick(null)
-      const cast = castRay(e).then(
-        (hit) => { if (hit) settle = () => place(hit) },
-        (error: unknown) => { settle = () => fail(error) },
-      )
-      const run = castRun.current
-      pendingCasts.current = pendingCasts.current
-        .then(() => cast)
-        .then(() => { if (run === castRun.current) settle() })
-    }
-
-    function handleDblClick(e: MouseEvent) {
-      e.preventDefault()
-      if (dragged.current || lastClickFailed.current) return
-      if (activeTool === 'measure-area' || activeTool === 'measure-profile' || activeTool === 'measure-volume') {
-        whenCast(onMeasureClose)
-      }
-    }
-
-    container.addEventListener('click', handleClick)
-    container.addEventListener('dblclick', handleDblClick)
-    return () => {
-      container.removeEventListener('click', handleClick)
-      container.removeEventListener('dblclick', handleDblClick)
-      container.style.cursor = ''
-    }
-  }, [activeTool, viewerReady, castRay, geoTransform, onMeasurePoint, onMeasureClose, locateClick, drawing])
-
-  // Coverage gap meshes
-  useEffect(() => {
-    const viewer = viewerRef.current
-    if (!viewer?.threeScene) return
-    if (!coverageGaps || !showCoverageGaps || coverageGaps.length === 0) return
-
-    let remove: (() => void) | null = null
-    let cancelled = false
-    void import('three').then((THREE) => {
-      if (cancelled) return
-      const group = new THREE.Group()
-      const matrix = new THREE.Matrix4()
-      for (const level of new Set(coverageGaps.map((cell) => cell.level))) {
-        const cells = coverageGaps.filter((cell) => cell.level === level)
-        const mat = new THREE.MeshBasicMaterial({
-          color: GAP_COLORS[level] ?? 0xffffff,
-          transparent: true,
-          opacity: GAP_OPACITY[level] ?? 0.35,
-          depthWrite: false,
-        })
-        const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, cells.length)
-        cells.forEach(({ x, y, z, size }, i) => {
-          // The cell's x, y, z are its lowest corner; a box is placed by its centre.
-          matrix.makeScale(size, size, size).setPosition(x + size / 2, y + size / 2, z + size / 2)
-          mesh.setMatrixAt(i, matrix)
-        })
-        group.add(mesh)
-      }
-      remove = addOverlay(viewer, group)
-    })
-
-    return () => {
-      cancelled = true
-      remove?.()
-    }
-  }, [coverageGaps, showCoverageGaps, viewerReady])
-
-
-  // Semantic overlay point groups
-  useEffect(() => {
-    const viewer = viewerRef.current
-    if (!viewer?.threeScene) return
-    if (!semanticOverlay || !showSemanticOverlay || semanticOverlay.points.length === 0) return
-    let remove: (() => void) | null = null
-    let cancelled = false
-    void import('three').then((THREE) => {
-      if (cancelled) return
-      const group = new THREE.Group()
-      for (const [classIndex, className] of SEMANTIC_CLASS_NAMES.entries()) {
-        if (!visibleSemanticClasses.has(classIndex)) continue
-        const points = semanticOverlay.points.filter((pt) => pt.label === classIndex)
-        if (points.length === 0) continue
-        const positions = new Float32Array(points.length * 3)
-        points.forEach((pt, idx) => {
-          positions[idx * 3] = pt.x
-          positions[idx * 3 + 1] = pt.y
-          positions[idx * 3 + 2] = pt.z
-        })
-        const geo = new THREE.BufferGeometry()
-        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
-        const mat = new THREE.PointsMaterial({
-          color: SEMANTIC_CLASS_COLORS[className],
-          size: 0.05,
-          transparent: true,
-          opacity: 0.88,
-          depthWrite: false,
-        })
-        const cloud = new THREE.Points(geo, mat)
-        group.add(cloud)
-      }
-      remove = addOverlay(viewer, group)
-    })
-    return () => {
-      cancelled = true
-      remove?.()
-    }
-  }, [semanticOverlay, showSemanticOverlay, visibleSemanticClasses, viewerReady])
-
-  // Annotation sprites
-  useEffect(() => {
-    const viewer = viewerRef.current
-    if (!viewer?.threeScene) return
-    if (!annotations.length || !geoTransform) return
-
-    let remove: (() => void) | null = null
-    let cancelled = false
-    void import('three').then(async (THREE) => {
-      if (cancelled) return
-      const group = new THREE.Group()
-
-      for (const ann of annotations) {
-        const wp = gpsToWorld({ lat: ann.lat, lon: ann.lon, alt: ann.alt_m }, geoTransform)
-        if (!wp) continue
-
-        // Draw label on a canvas texture
-        const canvas = document.createElement('canvas')
-        canvas.width = 256
-        canvas.height = 64
-        const ctx = canvas.getContext('2d')!
-        ctx.fillStyle = ann.color
-        ctx.roundRect(4, 4, canvas.width - 8, canvas.height - 8, 8)
-        ctx.fill()
-        ctx.fillStyle = '#ffffff'
-        ctx.font = 'bold 24px sans-serif'
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'middle'
-        ctx.fillText(ann.label, canvas.width / 2, canvas.height / 2)
-
-        const texture = new THREE.CanvasTexture(canvas)
-        const mat = new THREE.SpriteMaterial({ map: texture, depthTest: false })
-        const sprite = new THREE.Sprite(mat)
-        sprite.position.set(wp.x, wp.y, wp.z)
-        sprite.scale.set(0.5, 0.125, 1)
-        group.add(sprite)
-      }
-
-      remove = addOverlay(viewer, group)
-    })
-
-    return () => {
-      cancelled = true
-      remove?.()
-    }
-  }, [annotations, geoTransform, viewerReady])
-
-  const clickNote = activeTool === 'none' || clicks.drawing !== drawing
-    ? null
-    : clicks.placing > 0
-      ? { kind: 'placing', text: clicks.placing === 1 ? 'Placing the point…' : `Placing ${clicks.placing} points…` }
-      : clicks.note
+  const { clickNote, pendingAnnotation, setPendingAnnotation } = useCanvasTools({
+    viewerRef, containerRef, viewerReady, activeTool, geoTransform, onMeasurePoint, onMeasureClose,
+    drawing, locateClick,
+  })
+  useCoverageGapLayer({ viewerRef, viewerReady, coverageGaps, showCoverageGaps })
+  useSemanticLayer({ viewerRef, viewerReady, semanticOverlay, showSemanticOverlay, visibleSemanticClasses })
+  useAnnotationLayer({ viewerRef, viewerReady, annotations, geoTransform })
 
   if (error) {
     return (
@@ -793,14 +251,10 @@ export default function SplatCanvas({
           paused={presentationDisplay.paused}
           speed={presentationDisplay.speed}
           callout={presentationDisplay.callout}
-          onTogglePause={() => {
-            presentationStateRef.current.paused = !presentationStateRef.current.paused
-          }}
+          onTogglePause={togglePause}
           onPrev={() => jumpToKeyframe(-1)}
           onNext={() => jumpToKeyframe(1)}
-          onSpeedChange={(direction) => {
-            presentationStateRef.current.speed = cycleSpeed(presentationStateRef.current.speed, direction)
-          }}
+          onSpeedChange={changeSpeed}
           onExit={onExitPresentation}
         />
       )}

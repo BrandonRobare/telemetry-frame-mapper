@@ -1,7 +1,12 @@
 import { useEffect } from 'react'
+import type { RefObject } from 'react'
+import { SEMANTIC_CLASS_COLORS } from '../../types/api'
+import type { Annotation, CoverageGapCell, GeoTransform } from '../../types/api'
 import { addOverlay } from './plyViewer'
 import type { PlyViewer } from './plyViewer'
-import type { MeasurePoint } from './types'
+import { SEMANTIC_CLASS_NAMES } from './types'
+import type { MeasurePoint, SemanticOverlay } from './types'
+import { gpsToWorld } from './useViewerCoords'
 
 function makeLabelTexture(text: string): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
@@ -146,8 +151,154 @@ export const GAP_COLORS: { sparse: number; thin: number; very_sparse: number; [l
   very_sparse: 0xef4444,
 }
 
-export const GAP_OPACITY: Record<string, number> = {
+const GAP_OPACITY: Record<string, number> = {
   sparse: 0.35,
   thin: 0.35,
   very_sparse: 0.40,
+}
+
+export function useCoverageGapLayer({ viewerRef, viewerReady, coverageGaps, showCoverageGaps }: {
+  viewerRef: RefObject<PlyViewer | null>
+  viewerReady: boolean
+  coverageGaps: CoverageGapCell[] | null
+  showCoverageGaps: boolean
+}) {
+  // Coverage gap meshes
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (!viewer?.threeScene) return
+    if (!coverageGaps || !showCoverageGaps || coverageGaps.length === 0) return
+
+    let remove: (() => void) | null = null
+    let cancelled = false
+    void import('three').then((THREE) => {
+      if (cancelled) return
+      const group = new THREE.Group()
+      const matrix = new THREE.Matrix4()
+      for (const level of new Set(coverageGaps.map((cell) => cell.level))) {
+        const cells = coverageGaps.filter((cell) => cell.level === level)
+        const mat = new THREE.MeshBasicMaterial({
+          color: GAP_COLORS[level] ?? 0xffffff,
+          transparent: true,
+          opacity: GAP_OPACITY[level] ?? 0.35,
+          depthWrite: false,
+        })
+        const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, cells.length)
+        cells.forEach(({ x, y, z, size }, i) => {
+          // The cell's x, y, z are its lowest corner; a box is placed by its centre.
+          matrix.makeScale(size, size, size).setPosition(x + size / 2, y + size / 2, z + size / 2)
+          mesh.setMatrixAt(i, matrix)
+        })
+        group.add(mesh)
+      }
+      remove = addOverlay(viewer, group)
+    })
+
+    return () => {
+      cancelled = true
+      remove?.()
+    }
+  }, [viewerRef, coverageGaps, showCoverageGaps, viewerReady])
+}
+
+export function useSemanticLayer({ viewerRef, viewerReady, semanticOverlay, showSemanticOverlay, visibleSemanticClasses }: {
+  viewerRef: RefObject<PlyViewer | null>
+  viewerReady: boolean
+  semanticOverlay: SemanticOverlay | null
+  showSemanticOverlay: boolean
+  visibleSemanticClasses: Set<number>
+}) {
+  // Semantic overlay point groups
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (!viewer?.threeScene) return
+    if (!semanticOverlay || !showSemanticOverlay || semanticOverlay.points.length === 0) return
+    let remove: (() => void) | null = null
+    let cancelled = false
+    void import('three').then((THREE) => {
+      if (cancelled) return
+      const group = new THREE.Group()
+      for (const [classIndex, className] of SEMANTIC_CLASS_NAMES.entries()) {
+        if (!visibleSemanticClasses.has(classIndex)) continue
+        const points = semanticOverlay.points.filter((pt) => pt.label === classIndex)
+        if (points.length === 0) continue
+        const positions = new Float32Array(points.length * 3)
+        points.forEach((pt, idx) => {
+          positions[idx * 3] = pt.x
+          positions[idx * 3 + 1] = pt.y
+          positions[idx * 3 + 2] = pt.z
+        })
+        const geo = new THREE.BufferGeometry()
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+        const mat = new THREE.PointsMaterial({
+          color: SEMANTIC_CLASS_COLORS[className],
+          size: 0.05,
+          transparent: true,
+          opacity: 0.88,
+          depthWrite: false,
+        })
+        const cloud = new THREE.Points(geo, mat)
+        group.add(cloud)
+      }
+      remove = addOverlay(viewer, group)
+    })
+    return () => {
+      cancelled = true
+      remove?.()
+    }
+  }, [viewerRef, semanticOverlay, showSemanticOverlay, visibleSemanticClasses, viewerReady])
+}
+
+export function useAnnotationLayer({ viewerRef, viewerReady, annotations, geoTransform }: {
+  viewerRef: RefObject<PlyViewer | null>
+  viewerReady: boolean
+  annotations: Annotation[]
+  geoTransform: GeoTransform | undefined
+}) {
+  // Annotation sprites
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (!viewer?.threeScene) return
+    if (!annotations.length || !geoTransform) return
+
+    let remove: (() => void) | null = null
+    let cancelled = false
+    void import('three').then(async (THREE) => {
+      if (cancelled) return
+      const group = new THREE.Group()
+
+      for (const ann of annotations) {
+        const wp = gpsToWorld({ lat: ann.lat, lon: ann.lon, alt: ann.alt_m }, geoTransform)
+        if (!wp) continue
+
+        // Draw label on a canvas texture
+        const canvas = document.createElement('canvas')
+        canvas.width = 256
+        canvas.height = 64
+        const ctx = canvas.getContext('2d')!
+        ctx.fillStyle = ann.color
+        ctx.roundRect(4, 4, canvas.width - 8, canvas.height - 8, 8)
+        ctx.fill()
+        ctx.fillStyle = '#ffffff'
+        ctx.font = 'bold 24px sans-serif'
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.fillText(ann.label, canvas.width / 2, canvas.height / 2)
+
+        const texture = new THREE.CanvasTexture(canvas)
+        const mat = new THREE.SpriteMaterial({ map: texture, depthTest: false })
+        const sprite = new THREE.Sprite(mat)
+        sprite.position.set(wp.x, wp.y, wp.z)
+        sprite.scale.set(0.5, 0.125, 1)
+        group.add(sprite)
+      }
+
+      remove = addOverlay(viewer, group)
+    })
+
+    return () => {
+      cancelled = true
+      remove?.()
+    }
+  }, [viewerRef, annotations, geoTransform, viewerReady])
 }
