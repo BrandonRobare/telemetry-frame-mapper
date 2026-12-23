@@ -134,9 +134,10 @@ export default function MobileQuickCheck() {
   // Auto-select a session so the field operator isn't left staring at an empty
   // page — mirrors SessionPicker's behavior on the desktop shell (#364).
   useEffect(() => {
-    if (!sessions || sessions.length === 0) return
+    const first = sessions?.[0]
+    if (!sessions || !first) return
     if (selectedSessionId === null || !sessions.some((s) => s.id === selectedSessionId)) {
-      setSession(sessions[0].id)
+      setSession(first.id)
     }
   }, [sessions, selectedSessionId, setSession])
 

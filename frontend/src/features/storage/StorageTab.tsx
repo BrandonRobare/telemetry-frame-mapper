@@ -69,8 +69,8 @@ function LifecyclePolicy() {
           `Policy applied: ${data.summary.removed_items ?? 0} removed, ${data.summary.failed_items ?? 0} failed`,
           'success',
         )
-        qc.invalidateQueries({ queryKey: ['storage-summary'] })
-        qc.invalidateQueries({ queryKey: ['storage-files'] })
+        void qc.invalidateQueries({ queryKey: ['storage-summary'] })
+        void qc.invalidateQueries({ queryKey: ['storage-files'] })
       }
     },
     onError: (err: Error) => addToast(`Policy error: ${err.message}`, 'error'),
@@ -360,8 +360,8 @@ function FileBrowser() {
     } finally {
       setDeleting(null)
     }
-    qc.invalidateQueries({ queryKey: ['storage-files', dir] })
-    qc.invalidateQueries({ queryKey: ['storage-summary'] })
+    void qc.invalidateQueries({ queryKey: ['storage-files', dir] })
+    void qc.invalidateQueries({ queryKey: ['storage-summary'] })
   }
 
   return (

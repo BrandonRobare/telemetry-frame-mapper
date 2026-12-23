@@ -36,8 +36,8 @@ export default function MapTab({ onImport }: Props) {
   const wasImporting = useRef(false)
   useEffect(() => {
     if (wasImporting.current && !isImporting) {
-      queryClient.invalidateQueries({ queryKey: ['footprints', selectedSessionId] })
-      queryClient.invalidateQueries({ queryKey: ['session', selectedSessionId] })
+      void queryClient.invalidateQueries({ queryKey: ['footprints', selectedSessionId] })
+      void queryClient.invalidateQueries({ queryKey: ['session', selectedSessionId] })
     }
     wasImporting.current = isImporting
   }, [isImporting, selectedSessionId, queryClient])

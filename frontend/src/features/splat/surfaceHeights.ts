@@ -77,14 +77,14 @@ async function measure<T>(
 function lengthM(line: readonly WorldPoint3[], geo: GeoTransform): number {
   const m = line.map((p) => sceneToMetres(p, geo))
   return m.slice(1).reduce(
-    (sum, p, i) => sum + Math.hypot(p.east - m[i].east, p.north - m[i].north), 0,
+    (sum, p, i) => sum + Math.hypot(p.east - m[i]!.east, p.north - m[i]!.north), 0,
   )
 }
 
 function areaM2(polygon: readonly WorldPoint3[], geo: GeoTransform): number {
   const m = polygon.map((p) => sceneToMetres(p, geo))
   const doubled = m.reduce((sum, a, i) => {
-    const b = m[(i + 1) % m.length]
+    const b = m[(i + 1) % m.length]!
     return sum + a.east * b.north - b.east * a.north
   }, 0)
   return Math.abs(doubled) / 2
@@ -111,7 +111,7 @@ export async function measureVolume(
   }
   const spacing = Math.max(MIN_SPACING_M, Math.sqrt(area / GRID_CELLS))
   const outlineSpacing = Math.max(
-    spacing, lengthM([...polygon, polygon[0]], geo) / OUTLINE_STEPS,
+    spacing, lengthM([...polygon, ...polygon.slice(0, 1)], geo) / OUTLINE_STEPS,
   )
   const { base, volume } = await measure(reconstructionId, (sampler) => {
     const base = boundaryReferenceElevation(polygon, sampler, geo, outlineSpacing)

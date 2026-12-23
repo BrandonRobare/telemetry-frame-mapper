@@ -171,3 +171,22 @@ describe('ReviewTab usable count', () => {
     await waitFor(() => expect(queryClient.getQueryState(['session', 42])?.isInvalidated).toBe(true))
   })
 })
+
+describe('ReviewTab flag badge', () => {
+  it.each([['good', 'blurry'], ['dark', 'good']])('cycles %s to %s', async (from, to) => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/images?session_id=42') return jsonResponse([{ ...image, flag: from }])
+      if (url === '/reconstruction/frame-selection/42') return jsonResponse({ image_ids: [] })
+      if (url === '/images/1' && init?.method === 'PATCH') return jsonResponse({ ...image, flag: to })
+      return jsonResponse([])
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    useMapStore.setState({ selectedSessionId: 42 })
+    renderReviewTab()
+
+    await userEvent.click(await screen.findByRole('button', { name: /click to cycle/ }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      '/images/1', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ flag: to }) }),
+    ))
+  })
+})

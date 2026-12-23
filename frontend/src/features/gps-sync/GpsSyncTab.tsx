@@ -50,15 +50,14 @@ export function OffsetStepper({
 }) {
   const index = offsets.findIndex((offset) => Math.abs(offset - value) < 0.001)
   // Off-grid values (typed into the number field) step onto the nearest bar.
-  const nearest = offsets.reduce(
-    (best, offset, i) => (Math.abs(offset - value) < Math.abs(offsets[best] - value) ? i : best),
-    0,
-  )
+  const distances = offsets.map((offset) => Math.abs(offset - value))
+  const nearest = Math.max(0, distances.indexOf(Math.min(...distances)))
 
   function step(direction: -1 | 1) {
     const from = index === -1 ? nearest : index
     const next = index === -1 ? from : from + direction
-    onChange(offsets[Math.min(offsets.length - 1, Math.max(0, next))])
+    const offset = offsets[Math.min(offsets.length - 1, Math.max(0, next))]
+    if (offset !== undefined) onChange(offset)
   }
 
   const stepStyle: React.CSSProperties = {
@@ -164,8 +163,8 @@ export default function GpsSyncTab() {
       await postForm('/flight-logs/upload', formData, { timeoutMs: null })
       setUploadSuccess(true)
       setPreviewEnabled(true)
-      matchPreviewQuery.refetch()
-      offsetPreviewQuery.refetch()
+      void matchPreviewQuery.refetch()
+      void offsetPreviewQuery.refetch()
       addToast('Flight log uploaded', 'success')
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Upload failed'
@@ -269,7 +268,7 @@ export default function GpsSyncTab() {
               type="file"
               accept=".csv"
               className="hidden"
-              onChange={handleFileChange}
+              onChange={(e) => { void handleFileChange(e) }}
             />
             {uploadSuccess && !uploadError && (
               <span className="text-xs" style={{ color: 'var(--success)' }}>

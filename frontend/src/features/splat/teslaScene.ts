@@ -33,7 +33,7 @@ function frontCamera({ cameras, time_s }: TeslaManifest) {
   const b = cameras[next < 0 ? cameras.length - 1 : next]
   const a = next > 0 ? cameras[next - 1] : b
   // The last drive timestamp may round down by half a ten-thousandth of a second.
-  if (!b || time_s < a.time_s || time_s > b.time_s + 0.00005) {
+  if (!a || !b || time_s < a.time_s || time_s > b.time_s + 0.00005) {
     throw new Error('Snapshot time is outside the front camera path.')
   }
   const fraction = a === b ? 0 : (time_s - a.time_s) / (b.time_s - a.time_s)

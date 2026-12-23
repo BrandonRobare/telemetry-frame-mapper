@@ -119,7 +119,7 @@ describe('postForm', () => {
 
     await postForm('/upload', form)
 
-    const [, init] = fetchMock.mock.calls[0]
+    const [, init] = fetchMock.mock.calls[0]!
     expect(init).toMatchObject({ method: 'POST', body: form, credentials: 'include' })
     expect(init.headers).toBeUndefined()
   })
@@ -155,7 +155,7 @@ describe('postForm', () => {
 
     await postForm('/upload', new FormData(), { signal })
 
-    expect(remove).toHaveBeenCalledWith('abort', add.mock.calls[0][1])
+    expect(remove).toHaveBeenCalledWith('abort', add.mock.calls[0]![1])
   })
 
   it('joins the messages of an array-shaped 422 detail', async () => {

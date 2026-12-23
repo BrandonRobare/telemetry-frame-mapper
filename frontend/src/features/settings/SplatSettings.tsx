@@ -59,7 +59,7 @@ export default function SplatSettings() {
 
   // presetEdits[name] holds partial overrides per preset
   const [presetEdits, setPresetEdits] = useState<Record<string, Partial<PresetConfig>>>({})
-  const dirty = Object.keys(presetEdits).some((k) => Object.keys(presetEdits[k]).length > 0)
+  const dirty = Object.values(presetEdits).some((edit) => Object.keys(edit).length > 0)
 
   const serverPresets = settings?.reconstruction?.presets ?? DEFAULT_PRESETS
   // Merge edits into server data for display
@@ -97,16 +97,13 @@ export default function SplatSettings() {
     )
   }
 
-  const presetKeys = Object.keys(displayPresets)
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
       <p className="text-xs" style={{ color: 'var(--text-faint)', margin: 0 }}>
         Applies to new splat training jobs only. Running jobs are not affected.
       </p>
 
-      {presetKeys.map((name) => {
-        const p = displayPresets[name]
+      {Object.entries(displayPresets).map(([name, p]) => {
         return (
           <section key={name}>
             <h4

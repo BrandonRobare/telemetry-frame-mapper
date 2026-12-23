@@ -38,7 +38,7 @@ export function useUpdateSettings() {
     mutationFn: (patch_body: SettingsPatchBody) =>
       patch<AppSettings>('/settings', patch_body),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: SETTINGS_KEY })
+      void qc.invalidateQueries({ queryKey: SETTINGS_KEY })
     },
     onError: (err: Error) => addToast(err.message || 'Saving settings failed', 'error'),
   })
@@ -50,7 +50,7 @@ export function useResetSettings() {
   return useMutation({
     mutationFn: () => post<AppSettings>('/settings/reset'),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: SETTINGS_KEY })
+      void qc.invalidateQueries({ queryKey: SETTINGS_KEY })
     },
     onError: (err: Error) => addToast(err.message || 'Reset failed', 'error'),
   })

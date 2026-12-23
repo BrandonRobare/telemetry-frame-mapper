@@ -15,7 +15,7 @@ export default function ShutterIntervalPanel({ altitudeFt, forwardOverlapPct }: 
   const [speedMs, setSpeedMs] = useState(5)
   const [presetIdx, setPresetIdx] = useState(0)
 
-  const preset = CAMERA_PRESETS[presetIdx]
+  const preset = CAMERA_PRESETS[presetIdx] ?? CAMERA_PRESETS[0]
   const result = computeShutterInterval({
     speedMs,
     altitudeFt,

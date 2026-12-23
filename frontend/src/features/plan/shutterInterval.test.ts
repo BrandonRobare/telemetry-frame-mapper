@@ -107,9 +107,9 @@ describe('CAMERA_PRESETS', () => {
     // Values must stay in sync with
     // backend/services/camera_calibration.py::default_camera_profiles()
     const byName = Object.fromEntries(CAMERA_PRESETS.map((p) => [p.name, p]))
-    expect(byName['DJI Mini 3/4 Pro wide camera'].fovVerticalDeg).toBeCloseTo(52.2)
-    expect(byName['DJI Air 2S wide camera'].fovVerticalDeg).toBeCloseTo(55.3)
-    expect(byName['DJI Mavic 3 wide camera'].fovVerticalDeg).toBeCloseTo(55.8)
+    expect(byName['DJI Mini 3/4 Pro wide camera']!.fovVerticalDeg).toBeCloseTo(52.2)
+    expect(byName['DJI Air 2S wide camera']!.fovVerticalDeg).toBeCloseTo(55.3)
+    expect(byName['DJI Mavic 3 wide camera']!.fovVerticalDeg).toBeCloseTo(55.8)
   })
 
   it('includes the generic planner default (84/64 deg) first', () => {
