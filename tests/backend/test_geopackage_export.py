@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import zipfile
-from datetime import datetime
+from datetime import datetime, timedelta
 from xml.etree.ElementTree import fromstring
 
 import pytest
@@ -18,6 +18,7 @@ from backend.db.models import (
     SessionComparison,
 )
 from backend.db.models import Session as SessionModel
+from tests.sql_statements import recorded_statements
 
 geopandas = pytest.importorskip("geopandas")
 
@@ -301,3 +302,71 @@ def test_missing_geopandas_says_how_to_install_it(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "geopandas", None)
     with pytest.raises(ImportError, match="uv sync --group backend"):
         write_geopackage(tmp_path / "out.gpkg", [], "EPSG:4326", [])
+
+
+@pytest.mark.parametrize("log_count", [1, 50])
+def test_geopackage_flight_paths_use_a_constant_statement_count(
+    client, db_engine, monkeypatch, tmp_path, log_count
+):
+    import backend.routers.export as export_router
+
+    monkeypatch.setattr(
+        export_router,
+        "get_config",
+        lambda: type(
+            "Config", (), {"exports_dir": str(tmp_path / "exports"), "target_crs": "EPSG:4326"}
+        )(),
+    )
+    db = _db(client)
+    session = SessionModel(name="flights", folder_path=str(tmp_path))
+    other = SessionModel(name="other", folder_path=str(tmp_path))
+    db.add_all([session, other])
+    db.flush()
+    reconstruction = Reconstruction(session_id=session.id, status="complete")
+    db.add(reconstruction)
+
+    start = datetime(2026, 7, 17, 12, 0)
+
+    def add_log(session_id, name, points):
+        log = FlightLog(session_id=session_id, filename=name)
+        db.add(log)
+        db.flush()
+        db.add_all(
+            FlightLogPoint(flight_log_id=log.id, timestamp=when, latitude=lat, longitude=lon)
+            for when, lat, lon in points
+        )
+        return log.id
+
+    expected = []
+    for i in range(log_count):
+        lon = -80.0 + i / 1000
+        # Stored out of order, with a tie, a missing time and two unusable coordinates.
+        log_id = add_log(session.id, f"log{i}", [
+            (start + timedelta(seconds=2), 35.003, lon),
+            (start, 35.001, lon),
+            (start, 35.002, lon),
+            (None, 35.0, lon),
+            (start, None, lon),
+            (start, 35.0, None),
+        ])
+        path = [(lon, lat) for lat in (35.0, 35.001, 35.002, 35.003)]
+        expected.append((log_id, f"log{i}", 4, path))
+    add_log(session.id, "empty", [])
+    add_log(session.id, "one valid point", [(start, 35.0, -80.0), (start, None, None)])
+    add_log(other.id, "another session", [(start, 35.0, -80.0), (start, 35.1, -80.0)])
+    db.commit()
+
+    with recorded_statements(db_engine) as statements:
+        response = client.get(f"/export/reconstructions/{reconstruction.id}/geopackage")
+
+    assert response.status_code == 200
+    assert len(statements) == 6
+    package_path = tmp_path / "flights.gpkg"
+    package_path.write_bytes(response.content)
+    paths = geopandas.read_file(package_path, layer="flight_paths")
+    assert str(paths.crs) == "EPSG:4326"
+    assert list(paths.columns) == ["flight_log_id", "filename", "point_count", "geometry"]
+    assert [
+        (row.flight_log_id, row.filename, row.point_count, list(row.geometry.coords))
+        for row in paths.itertuples()
+    ] == expected

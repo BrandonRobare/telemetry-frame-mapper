@@ -5,6 +5,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, field_validator
+from sqlalchemy import func
 from sqlalchemy.orm import Session as DBSession
 
 from ..core.config import get_config
@@ -91,21 +92,21 @@ class SiteTrendOut(BaseModel):
 @router.get("/", response_model=list[ProjectOut])
 def list_projects(db: DBSession = Depends(get_db)):
     projects = db.query(ProjectModel).order_by(ProjectModel.created_at.desc()).all()
-    result: list[ProjectOut] = []
-    for p in projects:
-        session_count = (
-            db.query(SessionModel).filter(SessionModel.project_id == p.id).count()
+    session_counts = dict(
+        db.query(SessionModel.project_id, func.count(SessionModel.id))
+        .group_by(SessionModel.project_id)
+        .all()
+    )
+    return [
+        ProjectOut(
+            id=p.id,
+            name=p.name,
+            description=p.description,
+            created_at=p.created_at,
+            session_count=session_counts.get(p.id, 0),
         )
-        result.append(
-            ProjectOut(
-                id=p.id,
-                name=p.name,
-                description=p.description,
-                created_at=p.created_at,
-                session_count=session_count,
-            )
-        )
-    return result
+        for p in projects
+    ]
 
 
 @router.post("/", response_model=ProjectOut, status_code=201)

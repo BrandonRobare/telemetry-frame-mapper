@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import pytest
+
 from backend.db.models import Image
 from backend.db.models import Session as SessionModel
+from tests.sql_statements import recorded_statements
 
 
 def _db(client):
@@ -84,3 +87,59 @@ def test_check_duplicate_unrelated_session_not_flagged(client):
     })
     assert resp.status_code == 200
     assert resp.json() == {"duplicate": False, "matches": []}
+
+
+@pytest.mark.parametrize("session_count", [1, 30])
+def test_check_duplicate_statement_count_is_constant(client, db_engine, session_count):
+    names = [f"f{i}.jpg" for i in range(100)]
+    made = [
+        # Repeated rows count once per session, so padding with repeats changes nothing.
+        _make_session_with_images(client, f"s{i}", f"/d/{i}", names[:71] + names[:5])
+        for i in range(session_count)
+    ]
+
+    with recorded_statements(db_engine) as statements:
+        response = client.post(
+            "/uploads/imports/check-duplicate",
+            # A repeated incoming name counts once in the denominator.
+            json={"folder_path": "/d/none", "filenames": names + names[:3]},
+        )
+
+    assert response.json()["matches"] == [
+        {"session_id": s.id, "name": s.name, "reason": "71% filename overlap", "overlap": 0.71}
+        for s in made
+    ]
+    assert len(statements) == 2
+
+
+@pytest.mark.parametrize(("shared", "flagged"), [(69, False), (70, True), (71, True)])
+def test_check_duplicate_either_side_of_threshold(client, shared, flagged):
+    names = [f"f{i}.jpg" for i in range(100)]
+    _make_session_with_images(client, "s", "/d/s", names[:shared])
+    _make_session_with_images(client, "no images", "/d/empty", [])
+
+    response = client.post("/uploads/imports/check-duplicate", json={"filenames": names})
+
+    assert response.json()["duplicate"] is flagged
+
+
+def test_check_duplicate_accepts_more_names_than_sqlite_binds(client, db_engine):
+    # SQLite allows 32,766 bound parameters in one statement by default.
+    names = [f"f{i}.jpg" for i in range(40_000)]
+    made = _make_session_with_images(client, "big", "/d/big", names[:30_000])
+
+    with recorded_statements(db_engine) as statements:
+        response = client.post("/uploads/imports/check-duplicate", json={"filenames": names})
+
+    assert [(m["session_id"], m["overlap"]) for m in response.json()["matches"]] == [
+        (made.id, 0.75)
+    ]
+    assert len(statements) == 2
+
+
+def test_check_duplicate_nul_in_incoming_name_matches_nothing(client):
+    _make_session_with_images(client, "s", "/d/s", ["a.jpg"])
+
+    response = client.post("/uploads/imports/check-duplicate", json={"filenames": ["a.jpg\x00b"]})
+
+    assert response.json()["duplicate"] is False

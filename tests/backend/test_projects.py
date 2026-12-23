@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
 import pytest
@@ -17,6 +17,7 @@ from backend.db.models import (
     TargetArea,
 )
 from backend.db.models import Session as SessionModel
+from tests.sql_statements import recorded_statements
 
 
 def test_list_projects_empty(client):
@@ -118,6 +119,29 @@ def test_list_projects_after_create(client):
     assert "Site B" in names
     # Most recent first (Site B created after Site A).
     assert data[0]["name"] == "Site B"
+
+
+@pytest.mark.parametrize("project_count", [1, 50])
+def test_list_projects_statement_count_is_constant(client, db_engine, project_count):
+    from backend.main import app
+
+    db = app.state.test_db_session
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    expected = []
+    for i in range(project_count):
+        project = Project(name=f"p{i}", created_at=start + timedelta(days=i))
+        db.add(project)
+        db.flush()
+        db.add_all(SessionModel(name="s", project_id=project.id) for _ in range(i % 4))
+        expected.insert(0, (f"p{i}", i % 4))
+    db.add(SessionModel(name="no project"))
+    db.commit()
+
+    with recorded_statements(db_engine) as statements:
+        response = client.get("/projects/")
+
+    assert [(p["name"], p["session_count"]) for p in response.json()] == expected
+    assert len(statements) == 2
 
 
 def test_create_project_duplicate(client):
