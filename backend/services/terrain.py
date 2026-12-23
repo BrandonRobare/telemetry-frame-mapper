@@ -167,7 +167,6 @@ class GeoTiffTerrainService(TerrainService):
 # ---------------------------------------------------------------------------
 
 _terrain_service: TerrainService | None = None
-_configured_dem_path: str | None = None
 
 
 def _create_terrain_service() -> TerrainService:
@@ -187,23 +186,10 @@ def _create_terrain_service() -> TerrainService:
 
 
 def _resolve_dem_path() -> str | None:
-    """Read DEM path from config.yaml, or the TERRAIN_DEM_PATH env var."""
+    """Return the DEM path from the TERRAIN_DEM_PATH env var."""
     import os
 
-    env_path = os.environ.get("TERRAIN_DEM_PATH")
-    if env_path:
-        return env_path
-    return _configured_dem_path
-
-
-def configure_dem_path(path: str | None) -> None:
-    """Set the DEM path and reset the cached terrain service.
-
-    Call early, before any terrain queries.  Pass ``None`` to revert to no-op.
-    """
-    global _configured_dem_path
-    _configured_dem_path = path
-    reset_terrain_service()
+    return os.environ.get("TERRAIN_DEM_PATH") or None
 
 
 def get_terrain_service() -> TerrainService:

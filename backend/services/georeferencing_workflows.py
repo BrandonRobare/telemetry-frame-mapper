@@ -92,27 +92,6 @@ def render_gcp_list(points: Iterable[GcpPoint]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def parse_gcp_csv(text: str) -> list[GcpPoint]:
-    reader = csv.DictReader(io.StringIO(text))
-    required = {"image_filename", "pixel_x", "pixel_y", "longitude", "latitude"}
-    if not reader.fieldnames or (missing := required - set(reader.fieldnames)):
-        raise ValueError(f"Missing GCP columns: {sorted(missing)}")
-    points: list[GcpPoint] = []
-    for row in reader:
-        points.append(
-            GcpPoint(
-                image_filename=row["image_filename"],
-                pixel_x=float(row["pixel_x"]),
-                pixel_y=float(row["pixel_y"]),
-                longitude=float(row["longitude"]),
-                latitude=float(row["latitude"]),
-                altitude_m=float(row["altitude_m"]) if row.get("altitude_m") else None,
-                label=row.get("label") or None,
-            )
-        )
-    return points
-
-
 def render_control_point_csv(points: Iterable[ControlPoint], format: str) -> str:
     """Render the common no-header WGS84 CSV accepted by Pix4D and DroneDeploy."""
     _validate_control_point_format(format)

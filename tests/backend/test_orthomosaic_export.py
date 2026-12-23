@@ -1,4 +1,5 @@
 import json
+import sys
 import threading
 from datetime import UTC, datetime
 from pathlib import Path
@@ -724,3 +725,28 @@ class TestDanglingOrthoStatusReaper:
 
         assert db.query(Reconstruction).get(pending_id).ortho_status == "failed"
         assert db.query(Reconstruction).get(done_id).ortho_status == "complete"
+
+
+@pytest.mark.parametrize("geo_json", [None, ""])
+def test_missing_transform_renders_in_the_local_frame(geo_json, tmp_path):
+    rec = Reconstruction(geo_transform=geo_json, colmap_dir=str(tmp_path), splat_path=None)
+    _write_tiny_ply(tmp_path / "splat.ply", 4)
+    rec.splat_path = str(tmp_path / "splat.ply")
+
+    _points, geo = ortho._load_points_utm(rec)
+
+    assert geo["utm_zone"] == "unknown"
+
+
+def test_malformed_stored_transform_is_an_error(tmp_path):
+    rec = Reconstruction(geo_transform="{x", splat_path=str(tmp_path / "splat.ply"))
+
+    with pytest.raises(json.JSONDecodeError):
+        ortho._load_points_utm(rec)
+
+
+def test_missing_rasterio_hint_names_the_dependency_groups(monkeypatch, tmp_path):
+    monkeypatch.setitem(sys.modules, "rasterio", None)
+
+    with pytest.raises(ImportError, match="uv sync --group backend --group reconstruction"):
+        ortho._write_geotiff(tmp_path / "o.tif", np.zeros((1, 1, 3)), (0, 1, 0, 0, 0, -1), None)

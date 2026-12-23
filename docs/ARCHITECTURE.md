@@ -68,7 +68,7 @@ Fourteen tabs: **Overview** (pipeline status and import CTA), **Map** (footprint
 
 ## The reconstruction job
 
-Jobs run as a background daemon thread with a `threading.Event` cancel flag, writing progress directly to the `Reconstruction` row (no task queue — single-user tool, GPU jobs are serial anyway).
+Jobs go through a SQLite-backed queue (`job_queue.py`, `JobQueueEntry` rows) that survives API restarts. A single worker thread drains it and runs each job in a daemon thread with a `threading.Event` cancel flag, one GPU job at a time; a failed job is retried up to its `max_attempts`. Handlers write progress directly to the `Reconstruction` row. Mesh export, flythrough render, session comparison, semantic labeling and orthomosaic export use the same queue.
 
 **State machine:**
 

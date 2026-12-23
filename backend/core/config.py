@@ -263,12 +263,6 @@ def get_config() -> AppConfig:
     return load_config()
 
 
-def reload_config() -> AppConfig:
-    """Clear the lru_cache and return a fresh AppConfig from config.yaml."""
-    get_config.cache_clear()
-    return get_config()
-
-
 def default_reconstruction_config() -> dict:
     """Return reconstruction defaults without reading config.yaml."""
     return _reconstruction_config_from_data({})
