@@ -1,5 +1,5 @@
 import { post } from '../../shared/api/client'
-import type { GeoTransform, SurfaceHeights } from '../../types/api'
+import type { GeoTransform, SurfaceHeights, SurfacePoint } from '../../types/api'
 import {
   MIN_SURFACE_COVERAGE,
   boundaryReferenceElevation,
@@ -8,6 +8,7 @@ import {
 } from './measurementMath'
 import type { ProfileSample, SurfaceSampler, VolumeResult, WorldPoint3 } from './measurementMath'
 import { sceneToMetres } from './useViewerCoords'
+import type { SceneRay } from './useViewerCoords'
 
 // Heights come from the server while the measurement maths reads them synchronously,
 // so each measurement runs twice: once to collect the points it needs, once with the
@@ -25,6 +26,20 @@ export function fetchSurfaceHeights(
   return post<SurfaceHeights>(`/reconstruction/${reconstructionId}/surface-heights`, {
     points: points.map((p) => [p.x, p.y, p.z]),
   })
+}
+
+/** Where a line of sight first meets the surface. Rejects, with a message for the user, if nowhere. */
+export async function pickSurfacePoint(
+  reconstructionId: number,
+  { origin, direction }: SceneRay,
+): Promise<WorldPoint3> {
+  const { point } = await post<SurfacePoint>(`/reconstruction/${reconstructionId}/surface-point`, {
+    origin: [origin.x, origin.y, origin.z],
+    direction: [direction.x, direction.y, direction.z],
+  })
+  if (!point) throw new Error('No point placed: there is no reconstructed surface under that click.')
+  const [x, y, z] = point
+  return { x, y, z }
 }
 
 const pointKey = (p: WorldPoint3) => `${p.x},${p.y},${p.z}`

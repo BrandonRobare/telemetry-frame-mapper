@@ -147,11 +147,20 @@ export function gpsToWorld(gps: GpsPoint, geo: GeoTransform): WorldPoint | null 
 }
 
 // ---------------------------------------------------------------------------
-// Ray-cast hook: canvas click → world position (THREE.Plane intersection)
+// Ray-cast hook: canvas click → world position
 // ---------------------------------------------------------------------------
 
+/** The line of sight through a clicked pixel, in scene coordinates. */
+export interface SceneRay {
+  origin: WorldPoint
+  direction: WorldPoint
+}
+
+/** Finds the point a ray meets. Throws, with a message for the user, when there is none. */
+export type LocatePoint = (ray: SceneRay) => WorldPoint | Promise<WorldPoint>
+
 export interface RayCastResult {
-  worldPos: { x: number; y: number; z: number }
+  worldPos: WorldPoint
   screenPos: { x: number; y: number }
 }
 
@@ -162,51 +171,54 @@ export interface GroundPlane {
 }
 
 /**
- * The level plane at `heightM` metres that clicks land on.
+ * The level plane at height 0 m, for clicks when there is no surface to read.
  *
  * A scene's axes are tilted arbitrarily (for a straight-down flight the scene's Y axis
  * is horizontal), so the plane's normal comes from the geo-transform's up direction.
  * Without a geo-transform nothing says which way is up, and Y = 0 is used.
  */
-export function groundPlane(geo: GeoTransform | null | undefined, heightM = 0): GroundPlane {
+export function groundPlane(geo: GeoTransform | null | undefined): GroundPlane {
   if (!geo || metresPerSceneUnit(geo) === null) return { normal: [0, 1, 0], constant: 0 }
-  return { normal: geo.rotation[2], constant: (geo.translation[2] - heightM) / geo.scale }
+  return { normal: geo.rotation[2], constant: geo.translation[2] / geo.scale }
+}
+
+export function pointOnPlane(
+  { origin, direction }: SceneRay, { normal: [a, b, c], constant }: GroundPlane,
+): WorldPoint {
+  const t = -(a * origin.x + b * origin.y + c * origin.z + constant) /
+    (a * direction.x + b * direction.y + c * direction.z)
+  if (!(t >= 0 && t < Infinity)) throw new Error('That click does not meet the flat plane points are placed on.')
+  return {
+    x: origin.x + t * direction.x, y: origin.y + t * direction.y, z: origin.z + t * direction.z,
+  }
 }
 
 export function useRayCast(
   viewerRef: RefObject<Pick<PlyViewer, 'camera'> | null>,
   containerRef: RefObject<HTMLDivElement | null>,
-  plane: GroundPlane,
+  locate: LocatePoint | null,
 ) {
   // Memoized: consumers keep `castRay` in effect dep arrays, so a fresh
   // identity every render re-attached the canvas listeners on every render (#664).
   const castRay = useCallback(async (e: MouseEvent): Promise<RayCastResult | null> => {
-    const viewer = viewerRef.current
     const container = containerRef.current
-    if (!viewer || !container) return null
+    // The view can move while three loads; the click belongs to the view it was made in.
+    const camera = viewerRef.current?.camera?.clone()
+    if (!camera || !container || !locate) return null
+    const rect = container.getBoundingClientRect()
 
     const THREE = await import('three')
-    const camera = viewer.camera
-    if (!camera) return null
-
-    const rect = container.getBoundingClientRect()
     const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1
     const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1
 
     const raycaster = new THREE.Raycaster()
     raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera)
 
-    const target = new THREE.Vector3()
-    const hit = raycaster.ray.intersectPlane(
-      new THREE.Plane(new THREE.Vector3(...plane.normal), plane.constant), target,
-    )
-    if (!hit) return null
-
     return {
-      worldPos: { x: target.x, y: target.y, z: target.z },
+      worldPos: await locate(raycaster.ray),
       screenPos: { x: e.clientX - rect.left, y: e.clientY - rect.top },
     }
-  }, [viewerRef, containerRef, plane])
+  }, [viewerRef, containerRef, locate])
 
   return { castRay }
 }

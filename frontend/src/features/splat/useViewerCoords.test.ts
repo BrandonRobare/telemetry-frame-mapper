@@ -8,11 +8,12 @@ import {
   groundPlane,
   metresPerSceneUnit,
   metresToScene,
+  pointOnPlane,
   sceneToMetres,
   useRayCast,
   worldToGps,
 } from './useViewerCoords'
-import type { GroundPlane } from './useViewerCoords'
+import type { LocatePoint } from './useViewerCoords'
 import type { GeoTransform } from '../../types/api'
 
 const IDENTITY: GeoTransform = {
@@ -127,10 +128,10 @@ describe('sceneToMetres', () => {
 })
 
 describe('groundPlane', () => {
-  it('is level at the given height however the scene is tilted', () => {
-    const { normal, constant } = groundPlane(TILTED, 25)
+  it('is level at height 0 m however the scene is tilted', () => {
+    const { normal, constant } = groundPlane(TILTED)
     for (const [east, north] of [[0, 0], [30, 5], [-12, 40]]) {
-      const p = metresToScene({ east, north, height: 25 }, TILTED)
+      const p = metresToScene({ east, north, height: 0 }, TILTED)
       expect(normal[0] * p.x + normal[1] * p.y + normal[2] * p.z + constant).toBeCloseTo(0, 9)
     }
   })
@@ -138,7 +139,18 @@ describe('groundPlane', () => {
   it('falls back to scene Y = 0 without a usable geo-transform', () => {
     const flat = { normal: [0, 1, 0], constant: 0 }
     expect(groundPlane(undefined)).toEqual(flat)
-    expect(groundPlane({ ...TILTED, utm_zone: 'unknown' }, 25)).toEqual(flat)
+    expect(groundPlane({ ...TILTED, utm_zone: 'unknown' })).toEqual(flat)
+  })
+})
+
+describe('pointOnPlane', () => {
+  const down = { x: 0, y: -1, z: 0 }
+  it('refuses a ray that is parallel to the plane or points away from it', () => {
+    const plane = groundPlane(undefined)
+    expect(pointOnPlane({ origin: { x: 1, y: 2, z: 3 }, direction: down }, plane)).toEqual({ x: 1, y: 0, z: 3 })
+    for (const direction of [{ x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }]) {
+      expect(() => pointOnPlane({ origin: { x: 1, y: 2, z: 3 }, direction }, plane)).toThrow(/flat plane/)
+    }
   })
 })
 
@@ -168,32 +180,32 @@ describe('metresPerSceneUnit', () => {
 // identity every render, so those listeners were torn down and re-attached on
 // every render — which, while orbiting, is every pointer move.
 describe('useRayCast', () => {
-  function useSubject(plane: GroundPlane, viewer: { camera: PerspectiveCamera } | null = null, container: unknown = null) {
+  function useSubject(locate: LocatePoint, viewer: { camera: PerspectiveCamera } | null = null, container: unknown = null) {
     const viewerRef = useRef(viewer)
     const containerRef = useRef(container as HTMLDivElement | null)
-    return useRayCast(viewerRef, containerRef, plane)
+    return useRayCast(viewerRef, containerRef, locate)
   }
 
   it('keeps castRay identity stable across re-renders', () => {
-    const plane = groundPlane(TILTED)
-    const { result, rerender } = renderHook((props) => useSubject(props.plane), {
-      initialProps: { plane },
+    const locate = () => ({ x: 0, y: 0, z: 0 })
+    const { result, rerender } = renderHook((props) => useSubject(props.locate), {
+      initialProps: { locate },
     })
 
     const first = result.current.castRay
-    rerender({ plane })
-    rerender({ plane })
+    rerender({ locate })
+    rerender({ locate })
 
     expect(result.current.castRay).toBe(first)
   })
 
-  it('rebuilds castRay when the ground plane moves', () => {
-    const { result, rerender } = renderHook((props) => useSubject(props.plane), {
-      initialProps: { plane: groundPlane(TILTED) },
+  it('rebuilds castRay when clicks land on something else', () => {
+    const { result, rerender } = renderHook((props) => useSubject(props.locate), {
+      initialProps: { locate: (): { x: number; y: number; z: number } => ({ x: 0, y: 0, z: 0 }) },
     })
 
     const first = result.current.castRay
-    rerender({ plane: groundPlane(TILTED, 12.5) })
+    rerender({ locate: () => ({ x: 1, y: 0, z: 0 }) })
 
     expect(result.current.castRay).not.toBe(first)
   })
@@ -206,14 +218,18 @@ describe('useRayCast', () => {
     camera.lookAt(below.x, below.y, below.z)
     camera.updateMatrixWorld()
     const container = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }) }
-    const plane = groundPlane(TILTED, 25)
-    const { result } = renderHook(() => useSubject(plane, { camera }, container))
+    const locate: LocatePoint = (ray) => pointOnPlane(ray, groundPlane(TILTED))
+    const { result } = renderHook(() => useSubject(locate, { camera }, container))
 
-    const hit = await result.current.castRay({ clientX: 50, clientY: 50 } as MouseEvent)
+    const cast = result.current.castRay({ clientX: 50, clientY: 50 } as MouseEvent)
+    // The view moves on before the cast is done.
+    camera.position.set(0, 0, 0)
+    camera.updateMatrixWorld()
+    const hit = await cast
 
     const metres = sceneToMetres(hit!.worldPos, TILTED)
     expect(metres.east).toBeCloseTo(7, 3)
     expect(metres.north).toBeCloseTo(-3, 3)
-    expect(metres.height).toBeCloseTo(25, 6)
+    expect(metres.height).toBeCloseTo(0, 6)
   })
 })

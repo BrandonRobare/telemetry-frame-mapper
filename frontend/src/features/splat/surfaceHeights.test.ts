@@ -1,6 +1,6 @@
 // level: unit; area: reconstruction-splat
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { measureProfile, measureVolume, prefetchedSampler } from './surfaceHeights'
+import { measureProfile, measureVolume, pickSurfacePoint, prefetchedSampler } from './surfaceHeights'
 import { metresToScene, sceneToMetres } from './useViewerCoords'
 import { jsonResponse } from '../../test/api'
 import type { GeoTransform } from '../../types/api'
@@ -96,6 +96,26 @@ describe('measureProfile', () => {
     const missing = samples.filter((p) => p.elevation === null)
     expect(missing.length).toBeGreaterThan(15)
     expect(missing.every((p) => p.distance_m > 3.9 && p.distance_m < 6.1)).toBe(true)
+  })
+})
+
+describe('pickSurfacePoint', () => {
+  const ray = { origin: { x: 1, y: 2, z: 3 }, direction: { x: 0, y: 0.6, z: 0.8 } }
+
+  it('sends the line of sight and returns the point the server found', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => jsonResponse({ point: [4, 5, 6] }))
+    vi.stubGlobal('fetch', fetchMock)
+    expect(await pickSurfacePoint(7, ray)).toEqual({ x: 4, y: 5, z: 6 })
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/reconstruction/7/surface-point')
+    expect(JSON.parse(String(init?.body))).toEqual({ origin: [1, 2, 3], direction: [0, 0.6, 0.8] })
+  })
+
+  it('refuses instead of making up a point, and passes on what the server says', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ point: null })))
+    await expect(pickSurfacePoint(7, ray)).rejects.toThrow(/no reconstructed surface under that click/)
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ detail: 'Splat file not found' }, 404)))
+    await expect(pickSurfacePoint(7, ray)).rejects.toThrow('Splat file not found')
   })
 })
 

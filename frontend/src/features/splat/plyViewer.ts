@@ -65,6 +65,8 @@ export function addOverlay(viewer: PlyViewer, overlay: Object3D): () => void {
       const drawn = material as (Material & { map?: Texture | null }) | undefined
       drawn?.map?.dispose()
       drawn?.dispose()
+      // Instance matrices are a buffer of the mesh itself, not of its geometry.
+      object.dispose()
     })
     viewer.forceRenderNextFrame()
   }
