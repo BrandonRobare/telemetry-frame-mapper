@@ -16,6 +16,7 @@
 // the verdict logic itself has zero I/O.
 // ---------------------------------------------------------------------------
 
+/** A value the forecast leaves out is NaN, never 0. */
 export interface WeatherPoint {
   /** ISO-ish timestamp as returned by Open-Meteo (local time, "auto" timezone). */
   timeIso: string
@@ -71,6 +72,13 @@ export const DEFAULT_WEATHER_THRESHOLDS: WeatherThresholds = {
   tempMaxCautionF: 95,
   tempMaxNoGoF: 104,
 }
+
+const METRIC_NAMES = {
+  windMph: 'wind',
+  gustMph: 'gusts',
+  precipProbPct: 'precipitation',
+  tempF: 'temperature',
+} as const
 
 type Severity = 0 | 1 | 2 // go / caution / no-go
 
@@ -181,7 +189,16 @@ export function evaluateFlightWeather(
     })
   }
 
+  const missing = (Object.keys(METRIC_NAMES) as (keyof typeof METRIC_NAMES)[])
+    .filter((key) => points.some((p) => Number.isNaN(p[key])))
+    .map((key) => METRIC_NAMES[key])
+  const onlyMissing = missing.length > 0 && factors.length === 0
+  if (missing.length > 0) {
+    factors.push({ label: 'Missing forecast data', verdict: 'caution', detail: missing.join(', ') })
+  }
+
   const overallSeverity = Math.max(
+    missing.length > 0 ? 1 : 0,
     wind.severity,
     gust.severity,
     precip.severity,
@@ -193,9 +210,11 @@ export function evaluateFlightWeather(
   const summary =
     verdict === 'go'
       ? 'Conditions look good for flight.'
-      : verdict === 'caution'
-        ? 'Marginal conditions — review the factors below before flying.'
-        : 'Conditions exceed safe small-drone limits — do not fly.'
+      : onlyMissing
+        ? 'The forecast is incomplete — treat conditions as unverified.'
+        : verdict === 'caution'
+          ? 'Marginal conditions — review the factors below before flying.'
+          : 'Conditions exceed safe small-drone limits — do not fly.'
 
   return { verdict, factors, summary }
 }
@@ -207,10 +226,10 @@ export function evaluateFlightWeather(
 export interface OpenMeteoResponse {
   hourly?: {
     time: string[]
-    wind_speed_10m?: number[]
-    wind_gusts_10m?: number[]
-    precipitation_probability?: number[]
-    temperature_2m?: number[]
+    wind_speed_10m?: (number | null)[]
+    wind_gusts_10m?: (number | null)[]
+    precipitation_probability?: (number | null)[]
+    temperature_2m?: (number | null)[]
   }
 }
 
@@ -220,10 +239,10 @@ export function parseOpenMeteoForecast(raw: OpenMeteoResponse): WeatherPoint[] {
   if (!hourly || !Array.isArray(hourly.time)) return []
   return hourly.time.map((timeIso, i) => ({
     timeIso,
-    windMph: hourly.wind_speed_10m?.[i] ?? 0,
-    gustMph: hourly.wind_gusts_10m?.[i] ?? 0,
-    precipProbPct: hourly.precipitation_probability?.[i] ?? 0,
-    tempF: hourly.temperature_2m?.[i] ?? 0,
+    windMph: hourly.wind_speed_10m?.[i] ?? NaN,
+    gustMph: hourly.wind_gusts_10m?.[i] ?? NaN,
+    precipProbPct: hourly.precipitation_probability?.[i] ?? NaN,
+    tempF: hourly.temperature_2m?.[i] ?? NaN,
   }))
 }
 

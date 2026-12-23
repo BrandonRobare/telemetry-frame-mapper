@@ -94,11 +94,17 @@ describe('parseOpenMeteoForecast', () => {
     expect(parseOpenMeteoForecast({})).toEqual([])
   })
 
-  it('defaults missing metric arrays to 0 rather than throwing', () => {
-    const raw: OpenMeteoResponse = { hourly: { time: ['2026-07-11T14:00'] } }
-    const points = parseOpenMeteoForecast(raw)
+  it('keeps missing values unknown instead of reading them as 0', () => {
+    const points = parseOpenMeteoForecast({
+      hourly: {
+        time: ['2026-07-11T14:00', '2026-07-11T15:00'],
+        wind_speed_10m: [0, null],
+        temperature_2m: [70],
+      },
+    })
     expect(points).toEqual([
-      { timeIso: '2026-07-11T14:00', windMph: 0, gustMph: 0, precipProbPct: 0, tempF: 0 },
+      { timeIso: '2026-07-11T14:00', windMph: 0, gustMph: NaN, precipProbPct: NaN, tempF: 70 },
+      { timeIso: '2026-07-11T15:00', windMph: NaN, gustMph: NaN, precipProbPct: NaN, tempF: NaN },
     ])
   })
 })
@@ -190,6 +196,27 @@ describe('evaluateFlightWeather', () => {
     expect(result.verdict).toBe('caution')
     expect(result.factors).toEqual([])
     expect(result.summary.toLowerCase()).toContain('no forecast data')
+  })
+
+  it.each([
+    ['windMph', 'wind'],
+    ['gustMph', 'gusts'],
+    ['precipProbPct', 'precipitation'],
+    ['tempF', 'temperature'],
+  ] as const)('never says "go" when %s is missing for any hour', (key, name) => {
+    const result = evaluateFlightWeather([
+      calmPoint,
+      { ...calmPoint, timeIso: '2026-07-11T15:00', [key]: NaN },
+    ])
+    expect(result.verdict).toBe('caution')
+    expect(result.summary).toContain('unverified')
+    expect(result.factors).toEqual([{ label: 'Missing forecast data', verdict: 'caution', detail: name }])
+  })
+
+  it('still says "no-go" when another value is over its limit', () => {
+    const result = evaluateFlightWeather([{ ...calmPoint, windMph: 30, gustMph: NaN }])
+    expect(result.verdict).toBe('no-go')
+    expect(result.factors.map((f) => f.label)).toEqual(['Sustained wind', 'Missing forecast data'])
   })
 
   it('honors custom thresholds', () => {

@@ -330,6 +330,21 @@ it('says so instead of downloading an empty GeoJSON when no image has GPS', asyn
   expect(click).not.toHaveBeenCalled()
 })
 
+it('reports a failed image request instead of saying there are no GPS images', async () => {
+  stubApi(({ method, url }) => {
+    if (method === 'GET' && url === `/images?session_id=${SESSION_ID}`) {
+      return jsonResponse({ detail: 'Database is locked' }, 500)
+    }
+    return undefined
+  })
+  renderExportTab()
+  await userEvent.click(await screen.findByRole('button', { name: 'Export GeoJSON' }))
+  await waitFor(() => expect(useToast.getState().toasts.map((toast) => toast.message)).toContain(
+    'GeoJSON export failed: Database is locked',
+  ))
+  expect(useToast.getState().toasts.some((toast) => toast.message === 'No GPS images to export')).toBe(false)
+})
+
 describe('ExportTab mesh and orthomosaic status', () => {
   function stubStatuses(mesh: object, ortho: object) {
     stubApi(({ method, url }) => {
