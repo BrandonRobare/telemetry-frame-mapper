@@ -40,7 +40,10 @@ The import field takes a path **relative to the repo's `imports/` directory** �
 The backend isn't running or is on a different port. Start `python -m backend` from the **repo root**; it uses the `deployment` settings in `config.yaml` and starts one API process. The UI expects `http://localhost:8000` by default (override with `VITE_API_URL`). If the frontend is on another origin, add that exact `http://` or `https://` origin to `deployment.cors_origins` and restart.
 
 **Exports / Storage tab shows files somewhere unexpected.**
-Run uvicorn from the repo root. Directory settings in `config.yaml` resolve relative to the config file, but the `processed/` static mount resolves from the working directory.
+Start the app from the repo root: `config.yaml` is read from the working directory, and its relative directory settings resolve from the folder it is in. A changed `processed_dir` takes effect after a restart, and existing files are not moved.
+
+**`Using the existing database at …, although data_dir is …` in the log.**
+Versions up to 3.2.0 kept the database in the app's own `data/` folder whatever `data_dir` said, and the app keeps using it so nothing goes missing. To move it, stop the app and move `drone_mapping.db` to the folder named in the message.
 
 ## Reconstruction
 

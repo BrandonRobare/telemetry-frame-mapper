@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import copy
 import ipaddress
+import locale
+import logging
 import math
 import os
 from dataclasses import dataclass, field
-from functools import lru_cache
+from functools import cache, lru_cache
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -13,6 +16,118 @@ import yaml
 from backend.core.application_logging import logging_config
 from backend.core.retired_config import pop_retired_keys
 from backend.services.camera_calibration import default_camera_profiles, normalize_profiles
+
+logger = logging.getLogger(__name__)
+
+_FLAG_WORDS = {"true": True, "yes": True, "on": True, "false": False, "no": False, "off": False}
+
+
+class ConfigError(ValueError):
+    """config.yaml cannot be used. The message names the key, never its value."""
+
+
+@cache
+def _warn_once(message: str) -> None:
+    logger.warning(message)
+
+
+# Keyed by content, not mtime: a save within one clock tick can never be missed.
+@lru_cache(maxsize=4)
+def _parse_config_yaml(raw: bytes, name: str) -> dict:
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        # Earlier versions read the file in the system encoding, so such a file worked.
+        try:
+            text = raw.decode(locale.getpreferredencoding(False))
+        except UnicodeDecodeError:
+            raise ConfigError(f"{name} must be saved as UTF-8 text") from None
+        _warn_once(f"{name} is not UTF-8; it was read in the system encoding. Save it as UTF-8.")
+    try:
+        data = yaml.safe_load(text) or {}
+    except (yaml.YAMLError, ValueError) as exc:
+        # The parser's own message quotes the line, which could hold a secret.
+        mark = getattr(exc, "problem_mark", None)
+        where = f" at line {mark.line + 1}, column {mark.column + 1}" if mark else ""
+        raise ConfigError(f"{name} is not valid YAML{where}") from None
+    if not isinstance(data, dict):
+        raise ConfigError(
+            f"{name} must contain 'key: value' settings at the top level, "
+            f"not a {type(data).__name__}"
+        )
+    return data
+
+
+def read_config_yaml(path: str = "config.yaml") -> dict:
+    """Return the settings in *path* as a private copy; empty when it does not exist."""
+    try:
+        raw = Path(path).read_bytes()
+    except FileNotFoundError:
+        return {}
+    return copy.deepcopy(_parse_config_yaml(raw, Path(path).name))
+
+
+def _section(data: dict, *keys: str) -> dict:
+    """Return a nested section. An empty (or ``false``) one means "use the defaults"."""
+    for depth, key in enumerate(keys, start=1):
+        data = data.get(key) or {}
+        if not isinstance(data, dict):
+            raise ConfigError(f"{'.'.join(keys[:depth])} must be a mapping")
+    return data
+
+
+def _number(key: str, value: object) -> int | float:
+    if isinstance(value, str):
+        for kind in (int, float):
+            try:
+                value = kind(value)
+                break
+            except ValueError:
+                continue
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, int | float)
+        or not math.isfinite(value)
+    ):
+        raise ConfigError(f"{key} must be a number")
+    return value
+
+
+def _flag(key: str, value: object) -> bool:
+    if isinstance(value, str):
+        value = _FLAG_WORDS.get(value.strip().lower())
+    if value not in (True, False):
+        raise ConfigError(f"{key} must be true or false")
+    return bool(value)
+
+
+def _checked(defaults: dict, configured: dict, prefix: str = "") -> dict:
+    """Check configured values against the type of their default.
+
+    Blank values are left out, so the default applies. Unknown keys pass through.
+    """
+    result = {}
+    for name, value in configured.items():
+        key = f"{prefix}{name}"
+        default = defaults.get(name)
+        if name not in defaults:
+            pass
+        elif value is None:
+            continue
+        elif isinstance(default, bool):
+            value = _flag(key, value)
+        elif isinstance(default, int | float):
+            value = _number(key, value)
+        elif isinstance(default, list | dict):
+            if not isinstance(value, type(default)):
+                if not value:
+                    continue
+                kind = "list" if isinstance(default, list) else "mapping"
+                raise ConfigError(f"{key} must be a {kind}")
+        elif isinstance(value, list | dict):
+            raise ConfigError(f"{key} must be a single value")
+        result[name] = value
+    return result
 
 
 @dataclass
@@ -80,32 +195,72 @@ class AppConfig:
         self.lane_spacing_m = self.ground_width_m * (1 - self.desired_side_overlap)
 
 
-def load_config(path: str = "config.yaml") -> AppConfig:
+_DIR_FIELDS = ("imports_dir", "processed_dir", "exports_dir", "data_dir")
+_served_processed_dir: str | None = None
+
+
+def pin_processed_dir(path: str) -> None:
+    """Keep using *path*, which /processed serves, until the app restarts."""
+    global _served_processed_dir
+    _served_processed_dir = path
+
+
+def _dir_in_use(key: str, path: Path) -> str:
+    """Return *path*, or the misspelt folder an earlier version created for it.
+
+    Earlier versions read config.yaml in the system encoding, so on Windows a
+    non-ASCII folder name was garbled and the app filled the garbled folder.
+    """
     try:
-        with open(path) as f:
-            data = yaml.safe_load(f) or {}
-    except FileNotFoundError:
-        data = {}
+        garbled = Path(str(path).encode("utf-8").decode(locale.getpreferredencoding(False)))
+    except UnicodeError:
+        return str(path)
+    if garbled == path or not garbled.is_dir():
+        return str(path)
+    used = path if path.exists() else garbled
+    _warn_once(
+        f"{key} is {path}, but an earlier version misread it and stored files in {garbled}. "
+        f"Using {used}. To combine them, stop the app and move the files into {path}."
+    )
+    return str(used)
 
-    init_fields = {
-        f for f in AppConfig.__dataclass_fields__ if AppConfig.__dataclass_fields__[f].init
+
+def load_config(path: str | None = None) -> AppConfig:
+    """Return the settings in *path*, or the running app's settings when omitted.
+
+    They differ only in ``processed_dir``: a change to it waits for a restart.
+    """
+    config_path = Path(path or "config.yaml")
+    data = read_config_yaml(str(config_path))
+    base = AppConfig()
+    defaults = {
+        name: getattr(base, name)
+        for name, spec in AppConfig.__dataclass_fields__.items()
+        if spec.init
     }
-    filtered = {k: v for k, v in data.items() if k in init_fields}
+    values = _checked(defaults, {k: v for k, v in data.items() if k in defaults})
+    if not all(isinstance(item, dict) for item in values.get("basemap_providers", [])):
+        raise ConfigError("basemap_providers must be a list of mappings")
 
-    config_path = Path(path).resolve()
-    config_dir = config_path.parent
-    for _field in ("imports_dir", "processed_dir", "exports_dir", "data_dir"):
-        if _field in filtered:
-            p = Path(str(filtered[_field]))
-            if not p.is_absolute():
-                filtered[_field] = str(config_dir / p)
-
-    return AppConfig(**filtered)
+    # These differ only when config.yaml is a symlink: paths written in it follow
+    # the link, while omitted ones have always been beside the link itself.
+    config_dir = config_path.resolve().parent
+    default_dir = config_path.absolute().parent
+    for key in _DIR_FIELDS:
+        if key in values:
+            values[key] = _dir_in_use(key, config_dir / str(values[key]))
+        elif key in data and (config_dir / "None").is_dir():
+            values[key] = str(config_dir / "None")  # where a blank value used to point
+        else:
+            values[key] = str(default_dir / defaults[key])
+    if path is None and _served_processed_dir is not None:
+        values["processed_dir"] = _served_processed_dir
+    return AppConfig(**values)
 
 
 @lru_cache(maxsize=1)
 def get_config() -> AppConfig:
-    return load_config("config.yaml")
+    return load_config()
 
 
 def reload_config() -> AppConfig:
@@ -165,30 +320,35 @@ def _reconstruction_config_from_data(data: dict) -> dict:
         },
     }
     pop_retired_keys(data)  # an upgraded config.yaml may still carry them (#804)
-    recon = data.get("reconstruction", {})
-    merged = {**defaults, **recon}
+    recon = _section(data, "reconstruction")
+    merged = {**defaults, **_checked(defaults, recon, "reconstruction.")}
     # Deep-merge presets: file overrides per-preset keys, defaults fill the rest.
-    if "presets" in recon:
-        merged_presets = {}
-        for preset_name, preset_defaults in defaults["presets"].items():
-            file_preset = recon["presets"].get(preset_name, {})
-            merged_presets[preset_name] = {**preset_defaults, **file_preset}
-        # Include any extra presets defined only in the file.
-        for preset_name, preset_vals in recon["presets"].items():
-            if preset_name not in merged_presets:
-                merged_presets[preset_name] = preset_vals
-        merged["presets"] = merged_presets
-    merged["camera_profiles"] = normalize_profiles(merged.get("camera_profiles"))
+    # Extra presets defined only in the file are included as they are.
+    merged["presets"] = {
+        **merged["presets"],
+        **{
+            name: {**preset, **_configured_preset(data, name, preset)}
+            for name, preset in defaults["presets"].items()
+        },
+    }
+    try:
+        merged["camera_profiles"] = normalize_profiles(merged["camera_profiles"])
+    except (TypeError, ValueError):
+        raise ConfigError("reconstruction.camera_profiles has an invalid value") from None
     return merged
+
+
+def _configured_preset(data: dict, preset: str, defaults: dict) -> dict:
+    return _checked(
+        defaults,
+        _section(data, "reconstruction", "presets", preset),
+        f"reconstruction.presets.{preset}.",
+    )
 
 
 def get_reconstruction_config(path: str = "config.yaml") -> dict:
     """Return the reconstruction section from config.yaml with defaults applied."""
-    try:
-        with open(path) as f:
-            data = yaml.safe_load(f) or {}
-    except FileNotFoundError:
-        data = {}
+    data = read_config_yaml(path)
     return _reconstruction_config_from_data(data)
 
 
@@ -208,11 +368,7 @@ def resolve_reconstruction_preset(
     base_presets = default_reconstruction_config()["presets"]
     if preset not in base_presets:
         raise KeyError(f"Unknown reconstruction preset: {preset}")
-    try:
-        with open(path) as f:
-            data = yaml.safe_load(f) or {}
-    except FileNotFoundError:
-        data = {}
+    data = read_config_yaml(path)
     pop_retired_keys(data)
 
     base = dict(base_presets[preset])
@@ -220,13 +376,7 @@ def resolve_reconstruction_preset(
         **base,
         **accelerator.preset_overrides(accelerator_kind, preset),
     }
-    reconstruction = data.get("reconstruction", {})
-    if not isinstance(reconstruction, dict):
-        reconstruction = {}
-    presets = reconstruction.get("presets", {})
-    configured = presets.get(preset, {}) if isinstance(presets, dict) else {}
-    if isinstance(configured, dict):
-        resolved.update(configured)
+    resolved.update(_configured_preset(data, preset, base))
     return resolved
 
 
@@ -237,11 +387,7 @@ def get_remote_worker_config(path: str = "config.yaml") -> dict:
     environment variable that holds it.  HTTPS is required unless an operator
     deliberately opts into HTTP for an isolated development network.
     """
-    try:
-        with open(path) as f:
-            data = yaml.safe_load(f) or {}
-    except FileNotFoundError:
-        data = {}
+    data = read_config_yaml(path)
 
     defaults = {
         "enabled": False,
@@ -251,19 +397,11 @@ def get_remote_worker_config(path: str = "config.yaml") -> dict:
         "poll_interval_seconds": 2,
         "allow_insecure_http": False,
     }
-    configured = data.get("remote_worker", {})
-    if not isinstance(configured, dict):
-        return defaults
-    result = {**defaults, **configured}
-    result["enabled"] = bool(result["enabled"])
+    result = {**defaults, **_checked(defaults, _section(data, "remote_worker"), "remote_worker.")}
     result["url"] = str(result["url"]).rstrip("/")
     result["auth_token_env"] = str(result["auth_token_env"])
-    result["allow_insecure_http"] = bool(result["allow_insecure_http"])
     for key in ("timeout_seconds", "poll_interval_seconds"):
-        try:
-            result[key] = max(1, int(result[key]))
-        except (TypeError, ValueError):
-            result[key] = defaults[key]
+        result[key] = max(1, int(result[key]))
     return result
 
 
@@ -273,11 +411,7 @@ def get_webodm_config(path: str = "config.yaml") -> dict:
     ``jwt_env`` names an environment variable; the JWT itself is deliberately
     never read from or written to YAML.
     """
-    try:
-        with open(path) as f:
-            data = yaml.safe_load(f) or {}
-    except FileNotFoundError:
-        data = {}
+    data = read_config_yaml(path)
 
     defaults = {
         "enabled": False,
@@ -286,18 +420,10 @@ def get_webodm_config(path: str = "config.yaml") -> dict:
         "timeout_seconds": 30,
         "allow_insecure_http": False,
     }
-    configured = data.get("webodm", {})
-    if not isinstance(configured, dict):
-        return defaults
-    result = {**defaults, **configured}
-    result["enabled"] = bool(result["enabled"])
+    result = {**defaults, **_checked(defaults, _section(data, "webodm"), "webodm.")}
     result["url"] = str(result["url"]).rstrip("/")
     result["jwt_env"] = str(result["jwt_env"])
-    result["allow_insecure_http"] = bool(result["allow_insecure_http"])
-    try:
-        result["timeout_seconds"] = max(1, int(result["timeout_seconds"]))
-    except (TypeError, ValueError):
-        result["timeout_seconds"] = defaults["timeout_seconds"]
+    result["timeout_seconds"] = max(1, int(result["timeout_seconds"]))
     return result
 
 
@@ -316,17 +442,12 @@ def _ingest_config_from_data(data: dict) -> dict:
         "bright_threshold": 210.0,
         "filter_zero_gps": True,
     }
-    ingest = data.get("ingest", {})
-    return {**defaults, **ingest}
+    return {**defaults, **_checked(defaults, _section(data, "ingest"), "ingest.")}
 
 
 def get_ingest_config(path: str = "config.yaml") -> dict:
     """Return the ingest section from config.yaml with defaults applied."""
-    try:
-        with open(path) as f:
-            data = yaml.safe_load(f) or {}
-    except FileNotFoundError:
-        data = {}
+    data = read_config_yaml(path)
     return _ingest_config_from_data(data)
 
 
@@ -336,11 +457,7 @@ def get_auto_import_config(path: str = "config.yaml") -> dict:
     This deliberately lives outside the normal import paths: watched folders are
     an explicit allowlist and are never inferred from a mounted drive.
     """
-    try:
-        with open(path) as f:
-            data = yaml.safe_load(f) or {}
-    except FileNotFoundError:
-        data = {}
+    data = read_config_yaml(path)
 
     defaults = {
         "enabled": False,
@@ -348,24 +465,10 @@ def get_auto_import_config(path: str = "config.yaml") -> dict:
         "poll_interval_seconds": 10,
         "stable_seconds": 30,
     }
-    configured = data.get("auto_import", {})
-    if not isinstance(configured, dict):
-        return defaults
-    result = {**defaults, **configured}
-    result["enabled"] = bool(result["enabled"])
-    roots = result["roots"]
-    if isinstance(roots, list):
-        result["roots"] = [str(root) for root in roots if isinstance(root, str)]
-    else:
-        result["roots"] = []
-    try:
-        result["poll_interval_seconds"] = max(1, int(result["poll_interval_seconds"]))
-    except (TypeError, ValueError):
-        result["poll_interval_seconds"] = defaults["poll_interval_seconds"]
-    try:
-        result["stable_seconds"] = max(0, int(result["stable_seconds"]))
-    except (TypeError, ValueError):
-        result["stable_seconds"] = defaults["stable_seconds"]
+    result = {**defaults, **_checked(defaults, _section(data, "auto_import"), "auto_import.")}
+    result["roots"] = [root for root in result["roots"] if isinstance(root, str)]
+    result["poll_interval_seconds"] = max(1, int(result["poll_interval_seconds"]))
+    result["stable_seconds"] = max(0, int(result["stable_seconds"]))
     return result
 
 
@@ -384,34 +487,24 @@ def _render_config_from_data(data: dict) -> dict:
         "lod_preview_ratio": 0.10,
         "lod_medium_ratio": 0.50,
     }
-    render = data.get("render", {})
-    return {**defaults, **render}
+    return {**defaults, **_checked(defaults, _section(data, "render"), "render.")}
 
 
 def get_render_config(path: str = "config.yaml") -> dict:
     """Return the render section from config.yaml with defaults applied."""
-    try:
-        with open(path) as f:
-            data = yaml.safe_load(f) or {}
-    except FileNotFoundError:
-        data = {}
+    data = read_config_yaml(path)
     return _render_config_from_data(data)
 
 
 def get_upload_limits_config(path: str = "config.yaml") -> dict:
     """Return upload size limits from config.yaml with defaults applied."""
-    try:
-        with open(path) as f:
-            data = yaml.safe_load(f) or {}
-    except FileNotFoundError:
-        data = {}
+    data = read_config_yaml(path)
 
     defaults = {
         "flight_log_max_bytes": 10 * 1024 * 1024,
         "srt_max_bytes": 10 * 1024 * 1024,
     }
-    upload_limits = data.get("upload_limits", {})
-    return {**defaults, **upload_limits}
+    return {**defaults, **_checked(defaults, _section(data, "upload_limits"), "upload_limits.")}
 
 
 def get_dji_api_key(config_path: str = "config.yaml") -> str | None:
@@ -424,30 +517,24 @@ def get_dji_api_key(config_path: str = "config.yaml") -> str | None:
     if env_val:
         return env_val
 
-    try:
-        with open(config_path) as f:
-            data = yaml.safe_load(f) or {}
-    except FileNotFoundError:
-        return None
+    data = read_config_yaml(config_path)
 
-    key_path = data.get("dji_api_key_path", "")
+    key_path = data.get("dji_api_key_path")
     if not key_path:
         return None
 
-    try:
-        with open(key_path) as f:
-            return f.read().strip()
-    except FileNotFoundError:
-        return None
+    # Earlier versions looked in the working directory, so that stays the fallback.
+    for folder in (Path(config_path).resolve().parent, Path.cwd()):
+        try:
+            return (folder / str(key_path)).read_text(encoding="utf-8").strip()
+        except FileNotFoundError:
+            continue
+    return None
 
 
 def get_browser_upload_config(path: str = "config.yaml") -> dict:
     """Return browser image upload safeguards from config.yaml with defaults applied."""
-    try:
-        with open(path) as f:
-            data = yaml.safe_load(f) or {}
-    except FileNotFoundError:
-        data = {}
+    data = read_config_yaml(path)
 
     defaults = {
         "chunk_size_bytes": 2 * 1024 * 1024,
@@ -457,54 +544,36 @@ def get_browser_upload_config(path: str = "config.yaml") -> dict:
         "cleanup_after_hours": 24,
         "accepted_extensions": [".jpg", ".jpeg"],
     }
-    browser_uploads = data.get("browser_uploads", {})
-    return {**defaults, **browser_uploads}
+    return {**defaults, **_checked(defaults, _section(data, "browser_uploads"), "browser_uploads.")}
 
 
 def get_backup_config(path: str = "config.yaml") -> dict:
     """Return the secret-free destinations allowed for artifact backups."""
-    try:
-        with open(path) as f:
-            data = yaml.safe_load(f) or {}
-    except FileNotFoundError:
-        data = {}
+    data = read_config_yaml(path)
 
     defaults = {"local_destinations": [], "rclone_remote": ""}
-    backup = data.get("backup", {})
-    return {**defaults, **backup}
+    return {**defaults, **_checked(defaults, _section(data, "backup"), "backup.")}
 
 
 def get_backup_schedule_config(path: str = "config.yaml") -> dict:
     """Return the opt-in daily backup schedule without exposing target values."""
-    try:
-        with open(path) as f:
-            data = yaml.safe_load(f) or {}
-    except FileNotFoundError:
-        data = {}
+    data = read_config_yaml(path)
 
-    backup = data.get("backup", {})
-    schedule = backup.get("schedule", {}) if isinstance(backup, dict) else {}
     defaults = {"enabled": False, "target": "", "daily_at": "02:00"}
-    return {**defaults, **schedule} if isinstance(schedule, dict) else defaults
+    schedule = _section(data, "backup", "schedule")
+    return {**defaults, **_checked(defaults, schedule, "backup.schedule.")}
 
 
 def get_logging_config(path: str = "config.yaml") -> dict:
     """Return validated local application logging settings from config.yaml."""
-    try:
-        with open(path) as f:
-            data = yaml.safe_load(f) or {}
-    except FileNotFoundError:
-        data = {}
+    data = read_config_yaml(path)
+    _section(data, "logging")
     return logging_config(data, path)
 
 
 def get_deployment_config(path: str = "config.yaml") -> dict:
     """Return the validated bind and CORS settings for ``python -m backend``."""
-    try:
-        with open(path) as f:
-            data = yaml.safe_load(f) or {}
-    except FileNotFoundError:
-        data = {}
+    data = read_config_yaml(path)
 
     defaults = {
         "host": "127.0.0.1",
@@ -517,14 +586,11 @@ def get_deployment_config(path: str = "config.yaml") -> dict:
         # bind host nor a CORS origin names, e.g. a container addressed by LAN IP.
         "allowed_hosts": [],
     }
-    deployment = data.get("deployment", {})
-    if not isinstance(deployment, dict):
-        deployment = {}
-    result = {**defaults, **deployment}
+    result = {**defaults, **_section(data, "deployment")}
     if "DEPLOYMENT_HOST" in os.environ:
         result["host"] = os.environ["DEPLOYMENT_HOST"]
     if not isinstance(result["host"], str):
-        raise ValueError("deployment.host must be an IP address or hostname")
+        raise ConfigError("deployment.host must be an IP address or hostname")
     host = result["host"].strip()
     host_is_loopback = host == "localhost"
     try:
@@ -537,38 +603,38 @@ def get_deployment_config(path: str = "config.yaml") -> dict:
             or any(char not in allowed_hostname_chars for char in host.lower())
             or any(not label or label.startswith("-") or label.endswith("-") for label in labels)
         ):
-            raise ValueError("deployment.host must be an IP address or hostname") from exc
+            raise ConfigError("deployment.host must be an IP address or hostname") from exc
     result["host"] = host
     if not isinstance(result["allow_unauthenticated_lan"], bool):
-        raise ValueError("deployment.allow_unauthenticated_lan must be true or false")
+        raise ConfigError("deployment.allow_unauthenticated_lan must be true or false")
     # Refuse to bind a non-loopback interface with no authentication in front of the
     # otherwise-unauthenticated API, unless the operator explicitly opts in.
     if not host_is_loopback and not result["allow_unauthenticated_lan"]:
         if not (get_pin_lock_config(path)["enabled"] or get_api_key_config(path)["enabled"]):
-            raise ValueError(
+            raise ConfigError(
                 f"deployment.host {host!r} is not loopback but no authentication is enabled. "
                 "Enable pin_lock (or api_key), bind to 127.0.0.1, or set "
                 "deployment.allow_unauthenticated_lan: true to override."
             )
     if isinstance(result["port"], bool):
-        raise ValueError("deployment.port must be an integer from 1 to 65535")
+        raise ConfigError("deployment.port must be an integer from 1 to 65535")
     try:
         result["port"] = int(result["port"])
     except (TypeError, ValueError) as exc:
-        raise ValueError("deployment.port must be an integer from 1 to 65535") from exc
+        raise ConfigError("deployment.port must be an integer from 1 to 65535") from exc
     if not 1 <= result["port"] <= 65535:
-        raise ValueError("deployment.port must be an integer from 1 to 65535")
+        raise ConfigError("deployment.port must be an integer from 1 to 65535")
     origins = result["cors_origins"]
     if not isinstance(origins, list) or not origins:
-        raise ValueError("deployment.cors_origins must be a non-empty list of HTTP origins")
+        raise ConfigError("deployment.cors_origins must be a non-empty list of HTTP origins")
     for origin in origins:
         if not isinstance(origin, str):
-            raise ValueError("deployment.cors_origins must contain HTTP(S) origins without paths")
+            raise ConfigError("deployment.cors_origins must contain HTTP(S) origins without paths")
         parsed = urlparse(origin)
         try:
             port = parsed.port
         except ValueError as exc:
-            raise ValueError(
+            raise ConfigError(
                 "deployment.cors_origins must contain HTTP(S) origins without paths"
             ) from exc
         if (
@@ -582,24 +648,20 @@ def get_deployment_config(path: str = "config.yaml") -> dict:
             or parsed.query
             or parsed.fragment
         ):
-            raise ValueError("deployment.cors_origins must contain HTTP(S) origins without paths")
+            raise ConfigError("deployment.cors_origins must contain HTTP(S) origins without paths")
     result["cors_origins"] = [origin.rstrip("/") for origin in origins]
     allowed_hosts = result["allowed_hosts"]
     if not isinstance(allowed_hosts, list) or not all(
         isinstance(entry, str) and entry.strip() for entry in allowed_hosts
     ):
-        raise ValueError("deployment.allowed_hosts must be a list of hostnames")
+        raise ConfigError("deployment.allowed_hosts must be a list of hostnames")
     result["allowed_hosts"] = [entry.strip() for entry in allowed_hosts]
     return result
 
 
 def get_cesium_ion_config(path: str = "config.yaml") -> dict:
     """Return the explicitly opt-in Cesium ion upload settings, without its token."""
-    try:
-        with open(path) as f:
-            data = yaml.safe_load(f) or {}
-    except FileNotFoundError:
-        data = {}
+    data = read_config_yaml(path)
 
     defaults = {
         "enabled": False,
@@ -608,18 +670,10 @@ def get_cesium_ion_config(path: str = "config.yaml") -> dict:
         "timeout_seconds": 60,
         "allow_insecure_http": False,
     }
-    configured = data.get("cesium_ion", {})
-    if not isinstance(configured, dict):
-        return defaults
-    result = {**defaults, **configured}
-    result["enabled"] = bool(result["enabled"])
+    result = {**defaults, **_checked(defaults, _section(data, "cesium_ion"), "cesium_ion.")}
     result["api_url"] = str(result["api_url"]).rstrip("/")
     result["token_env"] = str(result["token_env"])
-    result["allow_insecure_http"] = bool(result["allow_insecure_http"])
-    try:
-        result["timeout_seconds"] = max(1, int(result["timeout_seconds"]))
-    except (TypeError, ValueError):
-        result["timeout_seconds"] = defaults["timeout_seconds"]
+    result["timeout_seconds"] = max(1, int(result["timeout_seconds"]))
     return result
 
 
@@ -630,29 +684,25 @@ def get_pin_lock_config(path: str = "config.yaml") -> dict:
     Enabled-but-unusable configuration is rejected at startup rather than
     accidentally exposing the app without a lock.
     """
-    try:
-        with open(path) as f:
-            data = yaml.safe_load(f) or {}
-    except FileNotFoundError:
-        data = {}
+    data = read_config_yaml(path)
 
     defaults = {"enabled": False, "pin_hash_env": "DRONE_MAPPING_PIN_HASH", "session_ttl": 28800}
     configured = data.get("pin_lock", {})
     if not isinstance(configured, dict):
-        raise ValueError("pin_lock must be a mapping")
+        raise ConfigError("pin_lock must be a mapping")
     result = {**defaults, **configured}
     if not isinstance(result["enabled"], bool):
-        raise ValueError("pin_lock.enabled must be true or false")
+        raise ConfigError("pin_lock.enabled must be true or false")
     if not isinstance(result["pin_hash_env"], str) or not result["pin_hash_env"].strip():
-        raise ValueError("pin_lock.pin_hash_env must name an environment variable")
+        raise ConfigError("pin_lock.pin_hash_env must name an environment variable")
     if isinstance(result["session_ttl"], bool):
-        raise ValueError("pin_lock.session_ttl must be an integer of at least 60 seconds")
+        raise ConfigError("pin_lock.session_ttl must be an integer of at least 60 seconds")
     try:
         result["session_ttl"] = int(result["session_ttl"])
     except (TypeError, ValueError) as exc:
-        raise ValueError("pin_lock.session_ttl must be an integer of at least 60 seconds") from exc
+        raise ConfigError("pin_lock.session_ttl must be an integer of at least 60 seconds") from exc
     if result["session_ttl"] < 60:
-        raise ValueError("pin_lock.session_ttl must be an integer of at least 60 seconds")
+        raise ConfigError("pin_lock.session_ttl must be an integer of at least 60 seconds")
     if result["enabled"]:
         pin_hash = os.environ.get(result["pin_hash_env"])
         try:
@@ -660,7 +710,7 @@ def get_pin_lock_config(path: str = "config.yaml") -> dict:
             if len(bytes.fromhex(salt)) != 16 or len(bytes.fromhex(digest)) != 64:
                 raise ValueError
         except ValueError as exc:
-            raise ValueError(
+            raise ConfigError(
                 f"pin_lock requires {result['pin_hash_env']} to contain a valid scrypt hash"
             ) from exc
     return result
@@ -668,31 +718,50 @@ def get_pin_lock_config(path: str = "config.yaml") -> dict:
 
 def get_api_key_config(path: str = "config.yaml") -> dict:
     """Return the optional automation key configuration for a PIN-locked app."""
-    try:
-        with open(path) as f:
-            data = yaml.safe_load(f) or {}
-    except FileNotFoundError:
-        data = {}
+    data = read_config_yaml(path)
 
     defaults = {"enabled": False, "key_hash_env": "DRONE_MAPPING_API_KEY_HASH"}
     configured = data.get("api_key", {})
     if not isinstance(configured, dict):
-        raise ValueError("api_key must be a mapping")
+        raise ConfigError("api_key must be a mapping")
     result = {**defaults, **configured}
     if not isinstance(result["enabled"], bool):
-        raise ValueError("api_key.enabled must be true or false")
+        raise ConfigError("api_key.enabled must be true or false")
     if not isinstance(result["key_hash_env"], str) or not result["key_hash_env"].strip():
-        raise ValueError("api_key.key_hash_env must name an environment variable")
+        raise ConfigError("api_key.key_hash_env must name an environment variable")
     if result["enabled"]:
         if not get_pin_lock_config(path)["enabled"]:
-            raise ValueError("api_key.enabled requires pin_lock.enabled")
+            raise ConfigError("api_key.enabled requires pin_lock.enabled")
         key_hash = os.environ.get(result["key_hash_env"])
         try:
             salt, digest = key_hash.split("$", 1) if key_hash else ("", "")
             if len(bytes.fromhex(salt)) != 16 or len(bytes.fromhex(digest)) != 64:
                 raise ValueError
         except ValueError as exc:
-            raise ValueError(
+            raise ConfigError(
                 f"api_key requires {result['key_hash_env']} to contain a valid scrypt hash"
             ) from exc
     return result
+
+
+def validate_config(path: str = "config.yaml") -> None:
+    """Raise ConfigError at startup for a value that would otherwise fail mid-job."""
+    load_config(path)
+    for getter in (
+        get_reconstruction_config,
+        get_remote_worker_config,
+        get_webodm_config,
+        get_ingest_config,
+        get_auto_import_config,
+        get_render_config,
+        get_upload_limits_config,
+        get_browser_upload_config,
+        get_backup_config,
+        get_backup_schedule_config,
+        get_logging_config,
+        get_cesium_ion_config,
+        get_deployment_config,
+        get_pin_lock_config,
+        get_api_key_config,
+    ):
+        getter(path)

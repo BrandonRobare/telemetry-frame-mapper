@@ -31,11 +31,42 @@ def _runtime_root() -> Path:
 def _alembic_ini_path() -> Path:
     return _resource_root() / "alembic.ini"
 
+
+def _has_data(path: Path) -> bool:
+    # SQLite leaves an empty file behind when it opens a database it never writes.
+    return path.is_file() and path.stat().st_size > 0
+
+
+def _default_database() -> tuple[Path, str | None]:
+    """Return the database to use without DATABASE_URL, and a notice when it is not in data_dir.
+
+    Earlier versions ignored data_dir and always used ``data/`` beside the app. A
+    database there is the one the user has been working in, so it stays in use even
+    when data_dir holds another (such as a restored copy). Moving it is left to the user.
+    """
+    from backend.core.config import load_config
+
+    configured = Path(load_config().data_dir) / "drone_mapping.db"
+    earlier = _runtime_root() / "data" / "drone_mapping.db"
+    if configured.resolve() == earlier.resolve() or not _has_data(earlier):
+        return configured, None
+    notice = f"Using the existing database at {earlier}, although data_dir is {configured.parent}."
+    if _has_data(configured):
+        notice += (
+            f" {configured} also exists and is not being used. To use it instead, stop the app "
+            f"and move {earlier} somewhere else."
+        )
+    else:
+        notice += f" To move it, stop the app and move the file to {configured}."
+    return earlier, notice
+
+
 def _default_database_url() -> str:
-    return f"sqlite:///{(_runtime_root() / 'data' / 'drone_mapping.db').as_posix()}"
+    return f"sqlite:///{_default_database()[0].as_posix()}"
 
 
-DATABASE_URL = os.environ.get("DATABASE_URL", _default_database_url())
+_uses_default_database = "DATABASE_URL" not in os.environ
+DATABASE_URL = _default_database_url() if _uses_default_database else os.environ["DATABASE_URL"]
 if make_url(DATABASE_URL).get_backend_name() != "sqlite":
     raise ValueError(
         "DATABASE_URL must use SQLite; other database backends are unsupported. "
@@ -70,7 +101,8 @@ def get_db():
 
 def _alembic_config() -> Config:
     cfg = Config(str(_alembic_ini_path()))
-    cfg.set_main_option("sqlalchemy.url", DATABASE_URL)
+    # "%" is configparser's escape character, and a folder name may contain it.
+    cfg.set_main_option("sqlalchemy.url", DATABASE_URL.replace("%", "%%"))
     return cfg
 
 
@@ -117,9 +149,21 @@ def _snapshot_before_migrating() -> None:
     )
 
 
+def _announce_default_database() -> None:
+    """Log where the database is, now that logging is set up, and make its folder."""
+    path, notice = _default_database()
+    if notice:
+        logger.warning(notice)
+    elif not _has_data(path):
+        logger.info("Creating a new database at %s", path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+
+
 def init_db():
     from backend.db import models  # noqa: F401
 
+    if _uses_default_database:
+        _announce_default_database()
     inspector = inspect(engine)
     is_fresh = "reconstructions" not in inspector.get_table_names()
     cfg = _alembic_config()

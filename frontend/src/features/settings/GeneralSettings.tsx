@@ -260,7 +260,11 @@ export default function GeneralSettings() {
             />
           </Field>
 
-          <Field label="Processed Directory" error={validationErrors.processed_dir}>
+          <Field
+            label="Processed Directory"
+            hint="Restart the app after changing this; until then the current folder stays in use. Existing files are not moved."
+            error={validationErrors.processed_dir}
+          >
             <input
               type="text"
               value={form.processed_dir}
@@ -278,7 +282,11 @@ export default function GeneralSettings() {
             />
           </Field>
 
-          <Field label="Data Directory" error={validationErrors.data_dir}>
+          <Field
+            label="Data Directory"
+            hint="Also holds the database, which is not moved for you. Before changing this, stop the app and move drone_mapping.db to the new folder. A database in the app's own data folder stays in use."
+            error={validationErrors.data_dir}
+          >
             <input
               type="text"
               value={form.data_dir}

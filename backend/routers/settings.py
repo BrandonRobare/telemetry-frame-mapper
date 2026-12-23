@@ -21,6 +21,7 @@ from ..core.config import (
     get_reconstruction_config,
     get_render_config,
     load_config,
+    read_config_yaml,
     resolve_reconstruction_preset,
 )
 from ..response_schemas import AppSettings
@@ -271,18 +272,9 @@ def _reject_sensitive_user_dir(resolved: Path) -> None:
             raise ValueError("storage paths cannot point at startup or keychain directories")
 
 
-def _load_raw(path: str) -> dict:
-    """Load raw config.yaml dict (empty dict if missing)."""
-    try:
-        with open(path) as f:
-            return yaml.safe_load(f) or {}
-    except FileNotFoundError:
-        return {}
-
-
 def _write_raw(path: str, data: dict) -> None:
     """Atomically replace config.yaml after its complete YAML reaches disk."""
-    target = Path(path)
+    target = Path(path).resolve()  # through a symlink: replacing it would move relative folders
     temp_name: str | None = None
     try:
         with tempfile.NamedTemporaryFile(
@@ -308,7 +300,7 @@ def _write_raw(path: str, data: dict) -> None:
 def _mutate_raw(path: str, mutation: Callable[[dict], dict]) -> dict:
     """Serialize a managed read/merge/write and invalidate cached app settings."""
     with _SETTINGS_MUTATION_LOCK:
-        updated = mutation(_load_raw(path))
+        updated = mutation(read_config_yaml(path))
         _write_raw(path, updated)
         get_config.cache_clear()
         return updated
@@ -470,7 +462,8 @@ def reset_settings() -> dict:
     """
     cfg = AppConfig()
     init_fields = {name for name, fld in AppConfig.__dataclass_fields__.items() if fld.init}
-    app_defaults = {name: getattr(cfg, name) for name in init_fields}
+    # data_dir also says where the database is: resetting it would open an empty one.
+    app_defaults = {name: getattr(cfg, name) for name in init_fields - {"data_dir"}}
 
     recon_defaults = default_reconstruction_file_config()
     ingest_defaults = default_ingest_config()
