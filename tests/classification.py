@@ -54,6 +54,7 @@ AREA_FILES = {
         backend/test_reconstruction_service.py backend/test_remote_worker.py
         backend/test_semantic_labels.py backend/test_semantic_segmenter.py
         backend/test_splat_backends.py
+        perf/test_splat_neighbours_scaling.py
         backend/test_splat_cleanup.py backend/test_splat_trainer.py backend/test_splat_transform.py
         backend/test_surface_heights.py backend/test_tesla_scene.py
         backend/test_tesla_snapshot.py backend/test_tesla_viewer.py

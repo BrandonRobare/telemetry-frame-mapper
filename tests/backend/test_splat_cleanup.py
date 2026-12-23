@@ -10,7 +10,11 @@ from pyproj import Transformer
 
 from backend.services.ply_io import GaussianCloud, write_3dgs_ply
 from backend.services.reconstruction import NotGeoreferencedError
-from backend.services.splat_cleanup import cleanup_cloud, cleanup_ply_file
+from backend.services.splat_cleanup import (
+    _mean_knn_distance,
+    cleanup_cloud,
+    cleanup_ply_file,
+)
 
 
 def _make_cloud(n: int, seed: int = 0) -> GaussianCloud:
@@ -343,3 +347,136 @@ def test_cleanup_without_target_area_needs_no_geo_transform():
     cleaned, stats = cleanup_cloud(cloud, opacity_keep_ratio=1.0, outlier_k=0)
     assert cleaned.means.shape[0] == 3
     assert stats["target_area_clipped"] == 0
+
+
+# ---------------------------------------------------------------------------
+# outlier filter: neighbour index vs an exact pairwise reference (#975)
+# ---------------------------------------------------------------------------
+
+
+def _reference_mean_knn(points: np.ndarray, k: int) -> np.ndarray:
+    """Exact pairwise answer in float64, computed in rows to bound memory."""
+    points = points.astype(np.float64)
+    k = min(k, len(points) - 1)
+    result = np.empty(len(points))
+    for start in range(0, len(points), 500):
+        rows = np.arange(start, min(start + 500, len(points)))
+        dists = np.linalg.norm(points[rows, None, :] - points[None, :, :], axis=-1)
+        dists[np.arange(len(rows)), rows] = np.inf
+        result[rows] = np.partition(dists, k - 1, axis=1)[:, :k].mean(axis=1)
+    return result
+
+
+def _survey_points(n: int, seed: int) -> np.ndarray:
+    """A flat dense slab with a tenth of the points scattered around it."""
+    rng = np.random.default_rng(seed)
+    floaters = n // 10
+    return np.vstack(
+        [
+            rng.normal(size=(n - floaters, 3)) * [50.0, 50.0, 4.0],
+            rng.uniform(-120, 120, size=(floaters, 3)),
+        ]
+    ).astype(np.float32)
+
+
+def _two_clusters(seed: int) -> np.ndarray:
+    """Hard-edged cubes of very different density, plus points stranded between them."""
+    rng = np.random.default_rng(seed)
+    return np.vstack(
+        [
+            rng.uniform(0, 1, size=(2500, 3)),
+            rng.uniform(100, 140, size=(1000, 3)),
+            rng.uniform(1, 100, size=(15, 3)),
+        ]
+    ).astype(np.float32)
+
+
+def _long_corridor(seed: int) -> np.ndarray:
+    """A 2.5 km strip under 3 m wide with a patch of closely stacked rows at one spot.
+
+    Cells sized from the bounding box are far longer than wide here, so a search
+    limited to adjacent cells sees along a row but not the closer rows beside it.
+    """
+    x = np.random.default_rng(seed).uniform(0, 2560, size=20_000)
+    strip = np.column_stack([x, np.zeros_like(x), np.zeros_like(x)])
+    strip[:2] = [[0, 0, 0], [2560, 2.56, 2.56]]
+    rows, along = np.meshgrid(np.arange(1, 31) * 0.03, 1280 + np.arange(30.0))
+    patch = np.column_stack([along.ravel(), rows.ravel(), np.full(rows.size, 1.0)])
+    return np.vstack([strip, patch]).astype(np.float32)
+
+
+_POINT_CLOUDS = {
+    "below_3000": _survey_points(2_000, seed=11),
+    "above_3000": _survey_points(6_000, seed=12),
+    "cluster_edges": _two_clusters(seed=13),
+    "long_corridor": _long_corridor(seed=20),
+    "far_from_origin": _survey_points(3_500, seed=14) + np.float32(5_000.0),
+    "lattice_ties": np.stack(np.meshgrid(*[np.arange(15.0)] * 3), -1).reshape(-1, 3),
+    "coplanar": _survey_points(3_500, seed=15) * np.float32([1, 1, 0]),
+    # Fewer copies than k, exactly k, k + 1, and far more, beside ordinary points.
+    "coincident": np.vstack(
+        [
+            np.repeat(np.diag(np.float32([3, 6, 9, 12]))[:, :3], [5, 20, 21, 900], axis=0),
+            _survey_points(2_500, seed=16),
+        ]
+    ),
+    "all_coincident": np.ones((50, 3), dtype=np.float32),
+    "fewer_than_k": _survey_points(12, seed=17),
+    "pair": np.float32([[0, 0, 0], [3, 4, 0]]),
+}
+
+
+@pytest.mark.parametrize("name", _POINT_CLOUDS)
+def test_outlier_filter_matches_the_exact_reference(name):
+    points = _POINT_CLOUDS[name].astype(np.float32)
+    reference = _reference_mean_knn(points, 20)
+
+    actual = _mean_knn_distance(points, 20)
+
+    # The index works on squared float32 distances, hence the relative tolerance.
+    np.testing.assert_allclose(actual, reference, rtol=1e-6)
+    for std_threshold in (1.0, 4.0):
+        cleaned, stats = cleanup_cloud(
+            _cloud_at(points), opacity_keep_ratio=1.0, outlier_std_threshold=std_threshold
+        )
+        # Equal distances differ by rounding, so a cloud without spread sits on the threshold.
+        limit = reference.mean() + std_threshold * reference.std()
+        keep = reference <= limit * (1 + 1e-6)
+        np.testing.assert_array_equal(cleaned.means, points[keep])
+        assert stats["outlier_clipped"] == int((~keep).sum())
+
+
+@pytest.mark.parametrize("n", [0, 1])
+def test_outlier_filter_keeps_a_cloud_without_neighbours(n):
+    cleaned, stats = cleanup_cloud(_cloud_at(np.zeros((n, 3))), opacity_keep_ratio=1.0)
+    assert (cleaned.means.shape[0], stats["outlier_clipped"]) == (n, 0)
+
+
+@pytest.mark.parametrize("k", [1, 3, 500, 10_000])
+def test_mean_knn_distance_honours_k_across_query_blocks(monkeypatch, k):
+    monkeypatch.setattr("backend.services.splat_cleanup._KNN_BLOCK_VALUES", 700)
+    points = _survey_points(600, seed=18)
+    np.testing.assert_allclose(
+        _mean_knn_distance(points, k), _reference_mean_knn(points, k), rtol=1e-6
+    )
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf, 1e30])
+def test_outlier_filter_drops_only_the_unusable_positions(bad):
+    points = _survey_points(4_000, seed=19)
+    good = np.delete(points, [7, 3_100], axis=0)
+    points[7] = bad
+    points[3_100, 1] = bad
+    expected, _ = cleanup_cloud(_cloud_at(good), opacity_keep_ratio=1.0)
+
+    cleaned, stats = cleanup_cloud(_cloud_at(points), opacity_keep_ratio=1.0)
+
+    np.testing.assert_array_equal(cleaned.means, expected.means)
+    assert stats["outlier_clipped"] == len(points) - len(expected.means)
+
+
+def test_outlier_filter_handles_a_cloud_with_no_usable_position():
+    cleaned, stats = cleanup_cloud(
+        _cloud_at(np.full((5, 3), np.nan)), opacity_keep_ratio=1.0
+    )
+    assert (cleaned.means.shape[0], stats["outlier_clipped"]) == (0, 5)

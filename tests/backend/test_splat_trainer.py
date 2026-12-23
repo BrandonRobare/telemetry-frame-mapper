@@ -6,13 +6,14 @@ import sys
 import threading
 from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
 
 from backend.services import splat_trainer
-from backend.services.splat_backends import TrainerUnavailableError
+from backend.services.splat_backends import TrainerUnavailableError, cuda_gsplat
 from backend.services.splat_trainer import TrainerConfig, smoothstep
 
 
@@ -515,3 +516,122 @@ def test_render_flythrough_surfaces_ffmpeg_stderr_when_encoding_fails(tmp_path: 
         pytest.raises(RuntimeError, match="the encoder had something to say"),
     ):
         _render_flythrough(tmp_path)
+
+
+class _FakeTensor(np.ndarray):
+    """A numpy array with the few tensor methods the neighbor search calls."""
+
+    device = SimpleNamespace(type="cuda")
+
+    def element_size(self):
+        return self.itemsize
+
+    def topk(self, k, largest):
+        assert not largest
+        return SimpleNamespace(values=np.sort(self, axis=1)[:, :k])
+
+    def mean(self, dim):
+        return np.mean(np.asarray(self), axis=dim)
+
+    def clamp_min(self, low):
+        return np.maximum(self, low)
+
+    def repeat(self, *sizes):
+        return np.tile(np.asarray(self), sizes)
+
+
+class _FakeTorch:
+    """Records the size of every distance matrix; *memory* answers the free-memory query."""
+
+    def __init__(self, memory):
+        self.cuda = SimpleNamespace(mem_get_info=memory)
+        self.chunk_rows: list[int] = []
+
+    def cdist(self, a, b, compute_mode):
+        assert compute_mode == "donot_use_mm_for_euclid_dist"
+        self.chunk_rows.append(len(a))
+        return np.linalg.norm(a[:, None, :] - b[None, :, :], axis=-1).view(_FakeTensor)
+
+    def empty(self, count, device):
+        return np.empty(count, dtype=np.float32).view(_FakeTensor)
+
+    def full(self, shape, value, device):
+        return np.full(shape, value, dtype=np.float32)
+
+    log = staticmethod(np.log)
+
+
+def _initial_scales(points: np.ndarray, memory) -> tuple[np.ndarray, list[int]]:
+    torch = _FakeTorch(memory)
+    scales = cuda_gsplat._initial_log_scales(
+        torch, np.asarray(points, dtype=np.float32).view(_FakeTensor)
+    )
+    return np.asarray(scales), torch.chunk_rows
+
+
+def _reference_scales(points: np.ndarray) -> np.ndarray:
+    points = np.asarray(points, dtype=np.float64)
+    dists = np.linalg.norm(points[:, None] - points[None], axis=-1)
+    np.fill_diagonal(dists, np.inf)
+    nearest = np.sort(dists, axis=1)[:, : min(3, len(points) - 1)].mean(axis=1)
+    return np.tile(np.log(np.maximum(nearest, 1e-6))[:, None], (1, 3))
+
+
+def test_initial_scales_are_the_same_for_every_amount_of_free_memory():
+    points = np.random.default_rng(975).normal(size=(300, 3))
+    points[10:16] = points[0]  # more copies than the three neighbors
+    plenty, chunks = _initial_scales(points, lambda _device: (2**32, 2**32))
+    assert chunks == [300]
+    np.testing.assert_allclose(plenty, _reference_scales(points), atol=1e-5)
+
+    for free in (0, 50_000, 1_000_000, 3_000_000):
+        scales, chunks = _initial_scales(points, lambda _device, free=free: (free, 2**32))
+        assert sum(chunks) == 300
+        # Matrix, sorted values and int64 indices with a copy of each, in half the free memory.
+        assert max(chunks) == 1 or max(chunks) * 300 * (4 + 2 * (4 + 8)) <= free // 2
+        assert len(chunks) > 1
+        np.testing.assert_array_equal(scales, plenty)
+
+
+def test_neighbor_chunks_shrink_as_the_cloud_grows_and_stay_capped():
+    torch = _FakeTorch(lambda _device: (2 * 10**9, 4 * 10**9))
+    rows = {
+        n: cuda_gsplat._neighbor_chunk_rows(
+            torch, np.empty((n, 3), dtype=np.float32).view(_FakeTensor)
+        )
+        for n in (1_000, 100_000, 1_000_000)
+    }
+    assert rows == {1_000: 4096, 100_000: 357, 1_000_000: 35}
+
+
+@pytest.mark.parametrize("error", [RuntimeError, ValueError, AssertionError, AttributeError])
+def test_initial_scales_survive_a_failing_memory_query(monkeypatch, caplog, error):
+    monkeypatch.setattr(cuda_gsplat, "_NEIGHBOR_FALLBACK_BYTES", 100_000)
+    points = np.random.default_rng(976).normal(size=(200, 3))
+
+    def broken(_device):
+        raise error("no memory statistics")
+
+    scales, chunks = _initial_scales(points, broken)
+
+    assert max(chunks) == 100_000 // (200 * 28)
+    assert "Free GPU memory is unknown" in caplog.text
+    np.testing.assert_allclose(scales, _reference_scales(points), atol=1e-5)
+
+
+def test_initial_scales_off_cuda_never_ask_for_gpu_memory(monkeypatch):
+    monkeypatch.setattr(_FakeTensor, "device", SimpleNamespace(type="cpu"))
+    memory = MagicMock()
+    _initial_scales(np.eye(3), memory)
+    memory.assert_not_called()
+
+
+@pytest.mark.parametrize("n", [0, 1, 2, 3, 4])
+def test_initial_scales_of_tiny_clouds(n):
+    points = np.arange(n * 3, dtype=np.float32).reshape(n, 3)
+    scales, _ = _initial_scales(points, lambda _device: (0, 0))
+    assert scales.shape == (n, 3)
+    if n < 2:
+        np.testing.assert_allclose(scales, np.log(0.01))
+    else:
+        np.testing.assert_allclose(scales, _reference_scales(points), rtol=1e-5)
