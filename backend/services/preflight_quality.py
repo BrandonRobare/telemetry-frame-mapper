@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import logging
+import os
 from collections import Counter
 from datetime import datetime
+from functools import lru_cache
 
 from shapely import wkt
 from shapely.ops import unary_union
@@ -240,6 +242,45 @@ def _coverage_quality(db: DBSession, images: list[Image]) -> dict:
     }
 
 
+def _file_identity(path: str) -> tuple[int, ...] | None:
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return (st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_ino)
+
+
+# ORB on full-size frames is the slow part of the report and depends only on these
+# arguments. The file identities are unused in the body: they are there so that a
+# changed file misses the cache. Exceptions are not cached.
+@lru_cache(maxsize=1024)
+def _pair_match_count(
+    path_a: str,
+    identity_a: tuple[int, ...] | None,
+    path_b: str,
+    identity_b: tuple[int, ...] | None,
+    min_features: int,
+) -> int | None:
+    """Return the ORB match count, or None if either frame has too few features."""
+    import cv2  # noqa: PLC0415
+
+    gray_a = cv2.imread(path_a, cv2.IMREAD_GRAYSCALE)
+    gray_b = cv2.imread(path_b, cv2.IMREAD_GRAYSCALE)
+    if gray_a is None or gray_b is None:
+        raise ValueError("could not decode an image pair")
+    orb = cv2.ORB_create(nfeatures=800)
+    _, des_a = orb.detectAndCompute(gray_a, None)
+    _, des_b = orb.detectAndCompute(gray_b, None)
+    if (
+        des_a is None
+        or des_b is None
+        or len(des_a) < min_features
+        or len(des_b) < min_features
+    ):
+        return None
+    return len(cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck=True).match(des_a, des_b))
+
+
 def _match_density_diagnostics(images: list[Image]) -> dict | None:
     """Sample sequential frame pairs for SIFT/ORB match density.
 
@@ -249,16 +290,13 @@ def _match_density_diagnostics(images: list[Image]) -> dict | None:
     crashing the whole report.
     """
     try:
-        import cv2  # noqa: PLC0415
+        import cv2  # noqa: F401, PLC0415
     except ImportError:
         return None
 
     usable = [img for img in images if img.usable]
     if len(usable) < 2:
         return None
-
-    orb = cv2.ORB_create(nfeatures=800)
-    bf = cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck=True)
 
     pairs_sampled = 0
     pairs_failed = 0
@@ -274,25 +312,20 @@ def _match_density_diagnostics(images: list[Image]) -> dict | None:
             if not img_a.filepath or not img_b.filepath:
                 pairs_failed += 1
                 continue
-            gray_a = cv2.imread(img_a.filepath, cv2.IMREAD_GRAYSCALE)
-            gray_b = cv2.imread(img_b.filepath, cv2.IMREAD_GRAYSCALE)
-            if gray_a is None or gray_b is None:
+            identity_a = _file_identity(img_a.filepath)
+            identity_b = _file_identity(img_b.filepath)
+            count_matches = _pair_match_count
+            if identity_a is None or identity_b is None:
+                count_matches = _pair_match_count.__wrapped__  # nothing to key on
+            matches = count_matches(
+                img_a.filepath, identity_a, img_b.filepath, identity_b, _MATCH_MIN_INLIERS
+            )
+            if matches is None:
                 pairs_failed += 1
                 continue
-            kp_a, des_a = orb.detectAndCompute(gray_a, None)
-            kp_b, des_b = orb.detectAndCompute(gray_b, None)
-            if (
-                des_a is None
-                or des_b is None
-                or len(des_a) < _MATCH_MIN_INLIERS
-                or len(des_b) < _MATCH_MIN_INLIERS
-            ):
-                pairs_failed += 1
-                continue
-            matches = bf.match(des_a, des_b)
             pairs_sampled += 1
-            densities.append(float(len(matches)))
-            if len(matches) < _MATCH_LOW_DENSITY_THRESHOLD:
+            densities.append(float(matches))
+            if matches < _MATCH_LOW_DENSITY_THRESHOLD:
                 pairs_low += 1
         except Exception:
             logger.warning("Could not match an image pair", exc_info=True)

@@ -29,7 +29,8 @@ def _ingest_thresholds() -> tuple[float, float, float]:
         return BLUR_THRESHOLD, DARK_THRESHOLD, BRIGHT_THRESHOLD
 
 
-def _read_grayscale(filepath: str) -> np.ndarray:
+def read_grayscale(filepath: str) -> np.ndarray:
+    """Decode a frame for the scorers. Raises ValueError on read failure."""
     img = cv2.imread(filepath, cv2.IMREAD_GRAYSCALE)
     if img is None:
         # A stand-in score would be flagged as if it were measured (#943).
@@ -37,16 +38,14 @@ def _read_grayscale(filepath: str) -> np.ndarray:
     return img
 
 
-def score_sharpness(filepath: str) -> float:
-    """Laplacian variance — higher means sharper. Raises ValueError on read failure."""
-    img = _read_grayscale(filepath)
-    return float(cv2.Laplacian(img, cv2.CV_64F).var())
+def score_sharpness(gray: np.ndarray) -> float:
+    """Laplacian variance — higher means sharper."""
+    return float(cv2.Laplacian(gray, cv2.CV_64F).var())
 
 
-def score_brightness(filepath: str) -> float:
-    """Mean grayscale pixel value 0–255. Raises ValueError on read failure."""
-    img = _read_grayscale(filepath)
-    return float(np.mean(img))
+def score_brightness(gray: np.ndarray) -> float:
+    """Mean grayscale pixel value 0–255."""
+    return float(np.mean(gray))
 
 
 def flag_image(sharpness: float, brightness: float, has_gps: bool) -> str:
