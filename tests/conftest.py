@@ -75,6 +75,26 @@ def set_reconstruction_config(monkeypatch, get_config):
         monkeypatch.setattr(target, get_config)
 
 
+_ROUTER_CONFIG_READERS = [
+    f"backend.routers.reconstruction.{name}.get_config" for name in ("_common", "lifecycle")
+]
+
+
+@contextlib.contextmanager
+def patch_router_config(new=None, **kwargs):
+    """The same, for the reconstruction route modules."""
+    mock = new if new is not None else MagicMock(**kwargs)
+    with contextlib.ExitStack() as stack:
+        for target in _ROUTER_CONFIG_READERS:
+            stack.enter_context(patch(target, mock))
+        yield mock
+
+
+def set_router_config(monkeypatch, get_config):
+    for target in _ROUTER_CONFIG_READERS:
+        monkeypatch.setattr(target, get_config)
+
+
 def override_get_db():
     db = TestSessionLocal()
     try:

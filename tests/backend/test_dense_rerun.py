@@ -106,7 +106,9 @@ def test_dense_rerun_router_requires_confirmation_and_preserves_parent_selection
         frames_used=6,
         step="",
     )
-    with patch("backend.routers.reconstruction.start_reconstruction", return_value=child) as start:
+    with patch(
+        "backend.routers.reconstruction.lifecycle.start_reconstruction", return_value=child
+    ) as start:
         response = client.post(f"/reconstruction/{rec.id}/dense-rerun", json={"confirm": True})
 
     assert response.status_code == 201

@@ -16,6 +16,7 @@ from backend.db.models import Reconstruction, Session
 from backend.services import splat_transform
 from backend.services.ply_io import GaussianCloud, read_3dgs_ply, write_3dgs_ply
 from backend.services.splat_transform import cleanup_splat, compress_splat
+from tests.conftest import patch_router_config
 
 TOOL_DIR = Path(__file__).resolve().parents[2] / "tools" / "splat-transform"
 
@@ -306,7 +307,7 @@ def reconstruction(source, db_session):
     )
     db_session.add(rec)
     db_session.commit()
-    with patch("backend.routers.reconstruction.get_config") as cfg:
+    with patch_router_config() as cfg:
         cfg.return_value.exports_dir = str(source.parent)
         yield f"/reconstruction/{rec.id}"
 
