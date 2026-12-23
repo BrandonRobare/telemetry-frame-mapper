@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { mountPlyViewer, type PlyViewer } from './plyViewer'
+import { mountPlyViewer, type SplatViewerHandle } from './plyViewer'
 import { createTeslaScene, prepareSnapshotMesh, type TeslaManifest } from './teslaScene'
 
 export default function TeslaSceneInspector({ manifest }: { manifest: TeslaManifest }) {
   const root = useRef<HTMLDivElement>(null)
   const scene = useRef<ReturnType<typeof createTeslaScene> | null>(null)
-  const viewer = useRef<PlyViewer | null>(null)
+  const viewer = useRef<SplatViewerHandle | null>(null)
   const [ready, setReady] = useState(false)
   const [showPath, setShowPath] = useState(true)
   const [error, setError] = useState<string | null>(null)
