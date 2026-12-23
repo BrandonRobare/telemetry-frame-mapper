@@ -193,7 +193,7 @@ ingest, analysis, planning, reconstruction, and export.
 | **Reconstruct** | Start quick/full reconstruction jobs |
 | **Jobs** | Resource monitor (CPU/RAM/GPU) with live job logs; job completion/failure fires an in-app toast (and a desktop notification when the tab is hidden and permission is granted) |
 | **Storage** | Disk usage by category, a file browser, and configured artifact backups |
-| **Splat Viewer** | In-browser gaussian-splat rendering, PSNR/SSIM sparklines, coverage-gap heatmap, GPS-pinned annotations, distance/area measurement, ortho/3D split view, flythrough recording, presentation/narration mode |
+| **Splat Viewer** | In-browser gaussian-splat rendering, PSNR/SSIM sparklines, coverage-gap heatmap, GPS-pinned annotations, distance/area/profile/volume measurement, ortho/3D split view, flythrough recording, presentation/narration mode |
 | **Compare** | Voxel change detection between two reconstructions of the same site (both must be georeferenced; otherwise the request is refused with `422`), plus a selected-project trend table of existing session quality, coverage, and completed-reconstruction metrics. `—` means a metric has not yet been recorded. **Saved comparisons** lists earlier comparisons and lets you delete ones that block deleting a session, project or reconstruction. |
 | **Settings** | App preferences, import/storage paths, mission parameters, reconstruction presets, rendering/export defaults |
 
@@ -487,6 +487,24 @@ feature matching included, run identically under both (see §2b).
 - **Flythrough**: the in-browser recorder is the primary path; the server-side
   MP4 render (raw frames piped to `ffmpeg`/libx264, smoothstep keyframe easing
   that matches the browser preview exactly) needs the full GPU stack.
+- **Profile and Volume** in the Splat Viewer read heights from the trained splat, so they need a
+  georeferenced reconstruction with a splat. Heights are metres on the photos' altitude scale
+  (for DJI, above take-off), not sea level.
+  - A height is the median of up to 16 solid Gaussians within 1 m that agree on a layer and
+    surround the point. The highest such layer is used, so a roof hides the floor under it.
+    Anywhere else the height is unknown: it is never estimated or set to 0.
+  - A profile shows unknown stretches as gaps. A volume states the share of the area it covers, and
+    is refused when less than 80% of the area or of its outline has surface data.
+  - Volume is cut and fill against a level base at the mean surface height along the outline. Draw
+    the outline on the ground around the object. On sloping ground the slope itself counts as cut
+    on the high side and fill on the low side.
+  - Clicks land on a level plane at the site's median surface height, not on the splat. On slopes
+    or raised objects, look straight down to place points correctly.
+  - This has been checked on synthetic splats of known shape, not against a surveyed site. Check a
+    known object before relying on a number.
+  - API: `POST /reconstruction/{id}/surface-heights` with `{"points": [[x, y, z], ...]}` in scene
+    coordinates (at most 20,000) returns `heights_m` in the same order, with `null` where unknown,
+    and `median_height_m`. Reconstructions without a geo-transform get `422`.
 - **Presentation mode**: in the Splat Viewer, once you've captured at least two
   flythrough keyframes, click **▶ Present** to enter a chrome-free walkthrough —
   the sidebar, toolbar, and split-pane map hide and the camera flies the same

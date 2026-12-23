@@ -2,13 +2,17 @@
 import { useRef } from 'react'
 import { describe, it, expect } from 'vitest'
 import { renderHook } from '@testing-library/react'
+import { PerspectiveCamera } from 'three'
 import {
-  deriveGroundPlaneY,
   gpsToWorld,
+  groundPlane,
   metresPerSceneUnit,
+  metresToScene,
+  sceneToMetres,
   useRayCast,
   worldToGps,
 } from './useViewerCoords'
+import type { GroundPlane } from './useViewerCoords'
 import type { GeoTransform } from '../../types/api'
 
 const IDENTITY: GeoTransform = {
@@ -93,17 +97,48 @@ describe('gpsToWorld', () => {
   })
 })
 
-describe('deriveGroundPlaneY', () => {
-  it('derives the viewer Y plane from vertical translation', () => {
-    expect(deriveGroundPlaneY({ ...IDENTITY, translation: [0, 0, 100], scale: 1 })).toBe(-100)
+// Same transform as tests/backend/test_surface_heights.py: no scene axis is near vertical.
+const TILTED: GeoTransform = {
+  scale: 3.7,
+  rotation: tiltedRotation(0.7, -0.5, 2.2),
+  translation: [12, -8, 41.5],
+  utm_zone: '17N',
+  utm_origin: [500000, 4000000],
+}
+
+function tiltedRotation(yaw: number, pitch: number, roll: number): GeoTransform['rotation'] {
+  const [cy, cp, cr] = [yaw, pitch, roll].map(Math.cos)
+  const [sy, sp, sr] = [yaw, pitch, roll].map(Math.sin)
+  return [
+    [cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
+    [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr],
+    [-sp, cp * sr, cp * cr],
+  ]
+}
+
+describe('sceneToMetres', () => {
+  it('round-trips through a scaled, rotated and tilted transform', () => {
+    const metres = { east: 3, north: -4, height: 17 }
+    const back = sceneToMetres(metresToScene(metres, TILTED), TILTED)
+    expect(back.east).toBeCloseTo(3, 9)
+    expect(back.north).toBeCloseTo(-4, 9)
+    expect(back.height).toBeCloseTo(17, 9)
+  })
+})
+
+describe('groundPlane', () => {
+  it('is level at the given height however the scene is tilted', () => {
+    const { normal, constant } = groundPlane(TILTED, 25)
+    for (const [east, north] of [[0, 0], [30, 5], [-12, 40]]) {
+      const p = metresToScene({ east, north, height: 25 }, TILTED)
+      expect(normal[0] * p.x + normal[1] * p.y + normal[2] * p.z + constant).toBeCloseTo(0, 9)
+    }
   })
 
-  it('accounts for transform scale', () => {
-    expect(deriveGroundPlaneY({ ...IDENTITY, translation: [0, 0, 200], scale: 2 })).toBe(-100)
-  })
-
-  it('falls back to zero when geo-transform metadata is missing', () => {
-    expect(deriveGroundPlaneY(undefined)).toBe(0)
+  it('falls back to scene Y = 0 without a usable geo-transform', () => {
+    const flat = { normal: [0, 1, 0], constant: 0 }
+    expect(groundPlane(undefined)).toEqual(flat)
+    expect(groundPlane({ ...TILTED, utm_zone: 'unknown' }, 25)).toEqual(flat)
   })
 })
 
@@ -133,32 +168,52 @@ describe('metresPerSceneUnit', () => {
 // identity every render, so those listeners were torn down and re-attached on
 // every render — which, while orbiting, is every pointer move.
 describe('useRayCast', () => {
-  function useSubject(groundY: number) {
-    const viewerRef = useRef<unknown>(null)
-    const containerRef = useRef<HTMLDivElement>(null)
-    return useRayCast(viewerRef, containerRef, groundY)
+  function useSubject(plane: GroundPlane, viewer: unknown = null, container: unknown = null) {
+    const viewerRef = useRef<unknown>(viewer)
+    const containerRef = useRef(container as HTMLDivElement | null)
+    return useRayCast(viewerRef, containerRef, plane)
   }
 
   it('keeps castRay identity stable across re-renders', () => {
-    const { result, rerender } = renderHook(({ groundY }) => useSubject(groundY), {
-      initialProps: { groundY: 0 },
+    const plane = groundPlane(TILTED)
+    const { result, rerender } = renderHook((props) => useSubject(props.plane), {
+      initialProps: { plane },
     })
 
     const first = result.current.castRay
-    rerender({ groundY: 0 })
-    rerender({ groundY: 0 })
+    rerender({ plane })
+    rerender({ plane })
 
     expect(result.current.castRay).toBe(first)
   })
 
   it('rebuilds castRay when the ground plane moves', () => {
-    const { result, rerender } = renderHook(({ groundY }) => useSubject(groundY), {
-      initialProps: { groundY: 0 },
+    const { result, rerender } = renderHook((props) => useSubject(props.plane), {
+      initialProps: { plane: groundPlane(TILTED) },
     })
 
     const first = result.current.castRay
-    rerender({ groundY: 12.5 })
+    rerender({ plane: groundPlane(TILTED, 12.5) })
 
     expect(result.current.castRay).not.toBe(first)
+  })
+
+  it('puts a click from straight above on the ground under the camera', async () => {
+    const eye = metresToScene({ east: 7, north: -3, height: 90 }, TILTED)
+    const below = metresToScene({ east: 7, north: -3, height: 0 }, TILTED)
+    const camera = new PerspectiveCamera(50, 1, 0.1, 1000)
+    camera.position.set(eye.x, eye.y, eye.z)
+    camera.lookAt(below.x, below.y, below.z)
+    camera.updateMatrixWorld()
+    const container = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }) }
+    const plane = groundPlane(TILTED, 25)
+    const { result } = renderHook(() => useSubject(plane, { camera }, container))
+
+    const hit = await result.current.castRay({ clientX: 50, clientY: 50 } as MouseEvent)
+
+    const metres = sceneToMetres(hit!.worldPos, TILTED)
+    expect(metres.east).toBeCloseTo(7, 3)
+    expect(metres.north).toBeCloseTo(-3, 3)
+    expect(metres.height).toBeCloseTo(25, 6)
   })
 })

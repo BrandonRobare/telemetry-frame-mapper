@@ -29,6 +29,10 @@ export default function VolumePanel({ volume, referenceElevation, onClear }: Vol
     downloadBlob(blob, 'cut_fill_volume.csv')
   }
 
+  const coveredPct = volume.cellCount > 0
+    ? Math.floor((volume.sampleCount / volume.cellCount) * 100)
+    : 0
+
   const netSign = volume.net_m3 > 0 ? '+' : volume.net_m3 < 0 ? '−' : ''
   const netLabel = volume.net_m3 > 0 ? 'Net Cut' : volume.net_m3 < 0 ? 'Net Fill' : 'Balanced'
 
@@ -61,9 +65,16 @@ export default function VolumePanel({ volume, referenceElevation, onClear }: Vol
       </div>
 
       <div style={{ fontSize: 9, color: 'var(--text-muted)', marginBottom: 2 }}>
-        Reference elevation: {referenceElevation.toFixed(2)} m
+        Base: level plane at {referenceElevation.toFixed(2)} m, the mean surface height along the
+        outline (photos&apos; altitude scale; DJI: above take-off)
         {volume.sampleCount > 0 && ` · ${volume.sampleCount} grid cells · ${volume.gridSpacingM.toFixed(2)} m spacing`}
       </div>
+
+      {coveredPct < 100 && (
+        <div style={{ fontSize: 9, color: 'var(--text)' }}>
+          Covers {coveredPct}% of the outlined area. The rest has no surface data and is not counted.
+        </div>
+      )}
 
       {/* Results table */}
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 10 }}>
@@ -136,5 +147,6 @@ function buildVolumeCsv(volume: VolumeResult, referenceElevation: number): strin
     `net,${volume.net_m3.toFixed(3)},${volume.net_yd3.toFixed(3)}`,
     `grid_spacing_m,${volume.gridSpacingM.toFixed(3)},`,
     `sample_count,${volume.sampleCount},`,
+    `cell_count,${volume.cellCount},`,
   ].join('\n')
 }

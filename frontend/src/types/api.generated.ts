@@ -1853,6 +1853,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reconstruction/{reconstruction_id}/surface-heights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Query Surface Heights
+         * @description Surface heights in metres at the ground positions of scene-frame points.
+         *
+         *     Each point is moved to map coordinates and only its easting and northing are used:
+         *     the scene's axes are tilted, so no two of them alone name a place on the ground.
+         *     Heights are in the geo-transform's vertical frame (the photos' altitudes, for DJI
+         *     metres above take-off) and come from the trained splat. An empty ``points`` list
+         *     returns only the site's median surface height. Changes nothing; it is a POST because
+         *     an outline's points do not fit in a URL.
+         */
+        post: operations["query_surface_heights_reconstruction__reconstruction_id__surface_heights_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reconstruction/{reconstruction_id}/validate-checkpoints": {
         parameters: {
             query?: never;
@@ -5269,6 +5296,28 @@ export interface components {
             project_name?: string | null;
             /** Task Name */
             task_name?: string | null;
+        };
+        /**
+         * SurfaceHeightsIn
+         * @description Points in the splat's own frame, as the viewer reports them.
+         */
+        SurfaceHeightsIn: {
+            /** Points */
+            points: [
+                number,
+                number,
+                number
+            ][];
+        };
+        /**
+         * SurfaceHeightsOut
+         * @description ``heights_m`` follows the order of the points; null means no nearby surface data.
+         */
+        SurfaceHeightsOut: {
+            /** Heights M */
+            heights_m: (number | null)[];
+            /** Median Height M */
+            median_height_m: number;
         };
         /**
          * SurveyedGcpIn
@@ -9112,6 +9161,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    query_surface_heights_reconstruction__reconstruction_id__surface_heights_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reconstruction_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SurfaceHeightsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurfaceHeightsOut"];
                 };
             };
             /** @description Validation Error */

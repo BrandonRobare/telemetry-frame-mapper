@@ -25,18 +25,14 @@ import type {
   SemanticClassName,
 } from '../../types/api'
 import { SEMANTIC_CLASS_COLORS } from '../../types/api'
-import { deriveGroundPlaneY, geoOriginLatLon, gpsToWorld, worldToGps, useRayCast } from './useViewerCoords'
+import { geoOriginLatLon, gpsToWorld, groundPlane, worldToGps, useRayCast } from './useViewerCoords'
 import { mountPlyViewer } from './plyViewer'
 import { smoothstep } from './smoothstep'
 import { cleanupFlythroughRecording } from './flythroughRecording'
 import MiniLeafletPane from './MiniLeafletPane'
 import { resolveActiveJobId } from './activeJob'
-import {
-  boundaryReferenceElevation,
-  computeVolume,
-  sampleProfile,
-  surfaceMeasurementGate,
-} from './measurementMath'
+import { surfaceMeasurementGate } from './measurementMath'
+import { fetchSurfaceHeights, measureProfile, measureVolume, prefetchedSampler } from './surfaceHeights'
 import type { ProfileSample } from './measurementMath'
 import type { VolumeResult } from './measurementMath'
 import ProfilePanel from './ProfilePanel'
@@ -503,16 +499,15 @@ function useMeasurementLayer({ viewerRef, viewerReady, points, mode }: {
 
       // Polygon fill for area mode
       if (mode === 'measure-area' && points.length >= 3) {
-        const shape = new THREE.Shape(points.map((p) => new THREE.Vector2(p.worldPos.x, p.worldPos.z)))
-        const fillGeo = new THREE.ShapeGeometry(shape)
-        // Rotate to lie in the XZ plane (Y up)
-        const pos = fillGeo.attributes.position
-        for (let i = 0; i < pos.count; i++) {
-          const x = pos.getX(i)
-          const z = pos.getY(i)
-          pos.setXYZ(i, x, points[0].worldPos.y, z)
-        }
-        pos.needsUpdate = true
+        // Triangulate on the ground (lon/lat, or scene XZ without a geo-transform),
+        // then place the corners where they were clicked.
+        const corners = points.map((p) => p.gps
+          ? new THREE.Vector2(p.gps.lon - points[0].gps!.lon, p.gps.lat - points[0].gps!.lat)
+          : new THREE.Vector2(p.worldPos.x, p.worldPos.z))
+        const fillGeo = new THREE.BufferGeometry().setFromPoints(
+          points.map((p) => new THREE.Vector3(p.worldPos.x, p.worldPos.y, p.worldPos.z)),
+        )
+        fillGeo.setIndex(THREE.ShapeUtils.triangulateShape(corners, []).flat())
         const fillMat = new THREE.MeshBasicMaterial({
           color: 0xfacc15, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false,
         })
@@ -864,6 +859,8 @@ interface SplatCanvasProps {
   measureMode: 'measure-dist' | 'measure-area' | 'measure-profile' | 'measure-volume' | null
   onMeasurePoint: (pt: MeasurePoint) => void
   onMeasureClose: () => void
+  /** Height (m) of the level plane clicks land on; null while it is not known yet. */
+  clickHeightM: number | null
   presenting: boolean
   onEnterPresentation: () => void
   onExitPresentation: () => void
@@ -884,6 +881,7 @@ function SplatCanvas({
   measureMode,
   onMeasurePoint,
   onMeasureClose,
+  clickHeightM,
   presenting,
   onEnterPresentation,
   onExitPresentation,
@@ -918,7 +916,10 @@ function SplatCanvas({
   const queryClient = useQueryClient()
   const { addToast } = useToast()
   const { data: flythroughStatus } = useFlythroughStatus(reconstructionId)
-  const groundY = useMemo(() => deriveGroundPlaneY(geoTransform), [geoTransform])
+  const clickPlane = useMemo(
+    () => groundPlane(geoTransform, clickHeightM ?? 0),
+    [geoTransform, clickHeightM],
+  )
   const calloutPoints = useMemo<(NarrationPoint & PresentationCallout)[]>(() => {
     if (!geoTransform) return []
     const points: (NarrationPoint & PresentationCallout)[] = []
@@ -932,7 +933,7 @@ function SplatCanvas({
   const { castRay } = useRayCast(
     viewerRef as React.RefObject<unknown>,
     containerRef,
-    groundY,
+    clickPlane,
   )
   const splitPaneActive = useMapStore((s) => s.splitPaneActive)
 
@@ -1272,7 +1273,7 @@ function SplatCanvas({
     const isMeasure = measureTools.includes(activeTool)
     const isAnnotate = activeTool === 'annotate'
 
-    if (!isAnnotate && !isMeasure) {
+    if ((!isAnnotate && !isMeasure) || clickHeightM === null) {
       container.style.cursor = ''
       return
     }
@@ -1307,7 +1308,7 @@ function SplatCanvas({
       container.removeEventListener('dblclick', handleDblClick)
       container.style.cursor = ''
     }
-  }, [activeTool, viewerReady, castRay, geoTransform, onMeasurePoint, onMeasureClose])
+  }, [activeTool, viewerReady, castRay, geoTransform, onMeasurePoint, onMeasureClose, clickHeightM])
 
   // Coverage gap meshes
   useEffect(() => {
@@ -1584,6 +1585,8 @@ interface ViewerToolbarProps {
   onClearMeasure: () => void
   /** Why profile and volume can't run (no real surface sampler, or not georeferenced); null when they can. */
   surfaceToolsUnavailableReason: string | null
+  /** Progress or failure of the current profile or volume. */
+  surfaceStatus?: { kind: 'loading' | 'error' | 'ready'; text: string } | null
 }
 
 export function ViewerToolbar({
@@ -1593,6 +1596,7 @@ export function ViewerToolbar({
   hasMeasurePoints,
   onClearMeasure,
   surfaceToolsUnavailableReason,
+  surfaceStatus = null,
 }: ViewerToolbarProps) {
   function toolBtn(
     tool: ActiveTool,
@@ -1648,6 +1652,17 @@ export function ViewerToolbar({
       {surfaceToolsUnavailableReason && (
         <p style={{ flexBasis: '100%', margin: '2px 0 0', fontSize: 9, color: 'var(--text-muted)' }}>
           {surfaceToolsUnavailableReason}
+        </p>
+      )}
+      {surfaceStatus && (
+        <p
+          role={surfaceStatus.kind === 'error' ? 'alert' : 'status'}
+          style={{
+            flexBasis: '100%', margin: '2px 0 0', fontSize: 9,
+            color: surfaceStatus.kind === 'error' ? 'var(--danger)' : 'var(--text-muted)',
+          }}
+        >
+          {surfaceStatus.text}
         </p>
       )}
     </div>
@@ -1761,6 +1776,10 @@ export default function SplatViewerTab() {
   const [measureMode, setMeasureMode] = useState<'measure-dist' | 'measure-area' | 'measure-profile' | 'measure-volume' | null>(null)
   const [profileSamples, setProfileSamples] = useState<ProfileSample[]>([])
   const [volumeResult, setVolumeResult] = useState<VolumeResult | null>(null)
+  const [surfaceRun, setSurfaceRun] = useState<{ kind: 'loading' | 'error'; text: string } | null>(null)
+  // Bumped whenever the drawing or reconstruction changes; a measurement that comes
+  // back under an older number is dropped.
+  const surfaceRunId = useRef(0)
   const [presenting, setPresenting] = useState(false)
 
   const jobs = allJobs ?? []
@@ -1796,10 +1815,31 @@ export default function SplatViewerTab() {
   })
 
   const geoAvailable = !!geoTransform && geoTransform.utm_zone !== 'unknown'
-  // No real surface-height source (DSM or point-cloud height query) is wired into
-  // the viewer yet, so profile and cut/fill volume stay disabled instead of
-  // sampling a flat plane (#953). Pass the sampler here once one exists.
-  const surfaceGate = surfaceMeasurementGate(null, geoTransform)
+  // Heights are fetched per drawing, so until then the sampler holds no points.
+  const surfaceGate = surfaceMeasurementGate(
+    reconstructionDetails?.splat_path ? prefetchedSampler([], []) : null,
+    geoTransform,
+  )
+  const surfaceToolActive = activeTool === 'measure-profile' || activeTool === 'measure-volume'
+  // Clicks for profile and volume land on a level plane at the site's median surface height.
+  const surfaceBase = useQuery({
+    queryKey: ['surface-heights', activeId, 'median'],
+    queryFn: () => fetchSurfaceHeights(activeId!, []),
+    enabled: activeId !== null && surfaceToolActive && surfaceGate.available,
+    retry: false,
+  })
+  const clickHeightM = surfaceToolActive ? surfaceBase.data?.median_height_m ?? null : 0
+  const surfaceStatus = surfaceRun ?? (!surfaceToolActive
+    ? null
+    : surfaceBase.isError
+      ? { kind: 'error' as const, text: surfaceBase.error.message }
+      : clickHeightM === null
+        ? { kind: 'loading' as const, text: 'Reading surface heights…' }
+        : {
+            kind: 'ready' as const,
+            text: 'Clicks land on a level plane at the median surface height, not on the splat ' +
+              'itself. On slopes or raised objects, look straight down for the right position.',
+          })
 
   useEffect(() => {
     if (targetReconstructionId == null) return
@@ -1828,7 +1868,9 @@ export default function SplatViewerTab() {
 
   // Reset tool and measurements when switching reconstructions
   useEffect(() => {
+    surfaceRunId.current += 1
     queueMicrotask(() => {
+      setSurfaceRun(null)
       setActiveTool('none')
       setMeasurePoints([])
       setMeasureMode(null)
@@ -1845,8 +1887,7 @@ export default function SplatViewerTab() {
     // out of any editing tool first so annotate/measure clicks don't fire
     // underneath it.
     setActiveTool('none')
-    setMeasurePoints([])
-    setMeasureMode(null)
+    handleClearMeasure()
     setPresenting(true)
   }
 
@@ -1875,30 +1916,48 @@ export default function SplatViewerTab() {
     if (activeTool === 'measure-volume') setMeasureMode('measure-volume')
   }
 
-  function handleMeasureClose() {
-    // Profile and volume only ever read real surface heights; without a surface
-    // sampler the toolbar keeps them disabled and nothing is computed here.
-    if (surfaceGate.available) {
-      const outline = measurePoints.map((p) => p.worldPos)
-      if (measureMode === 'measure-profile' && outline.length >= 2) {
-        setProfileSamples(sampleProfile(outline, surfaceGate.sampler, surfaceGate.geo, 0.5))
-      }
-      if (measureMode === 'measure-volume' && outline.length >= 3) {
-        const reference = boundaryReferenceElevation(outline, surfaceGate.sampler)
-        if (reference !== null) {
-          setVolumeResult(
-            computeVolume(outline, surfaceGate.sampler, reference, surfaceGate.geo, 0.5),
-          )
-        }
-      }
+  async function runSurfaceMeasurement(measure: () => Promise<() => void>) {
+    const run = ++surfaceRunId.current
+    setSurfaceRun({ kind: 'loading', text: 'Reading surface heights…' })
+    try {
+      const show = await measure()
+      if (run !== surfaceRunId.current) return
+      show()
+      setSurfaceRun(null)
+    } catch (error) {
+      if (run !== surfaceRunId.current) return
+      setSurfaceRun({
+        kind: 'error',
+        text: error instanceof Error ? error.message : 'Could not read surface heights.',
+      })
     }
-    if (measureMode === 'measure-area') {
-      setMeasureMode('measure-area')
+  }
+
+  function handleMeasureClose() {
+    // Without a surface the toolbar keeps profile and volume disabled.
+    if (surfaceGate.available && activeId !== null) {
+      const { geo } = surfaceGate
+      const outline = measurePointsRef.current.map((p) => p.worldPos)
+      if (activeTool === 'measure-profile' && outline.length >= 2) {
+        void runSurfaceMeasurement(async () => {
+          const samples = await measureProfile(activeId, outline, geo)
+          return () => setProfileSamples(samples)
+        })
+      }
+      if (activeTool === 'measure-volume') {
+        void runSurfaceMeasurement(async () => {
+          const volume = await measureVolume(activeId, outline, geo)
+          return () => setVolumeResult(volume)
+        })
+      }
     }
     setActiveTool('none')
   }
 
   function handleClearMeasure() {
+    surfaceRunId.current += 1
+    setSurfaceRun(null)
+    measurePointsRef.current = []
     setMeasurePoints([])
     setMeasureMode(null)
     setProfileSamples([])
@@ -1996,16 +2055,15 @@ export default function SplatViewerTab() {
             <ViewerToolbar
               activeTool={activeTool}
               onToolChange={(tool) => {
+                // Every tool starts a new drawing; points must not carry over between them.
+                handleClearMeasure()
                 setActiveTool(tool)
-                const isMeasure = tool === 'measure-dist' || tool === 'measure-area' || tool === 'measure-profile' || tool === 'measure-volume'
-                if (!isMeasure) {
-                  setMeasurePoints([]); setMeasureMode(null); setProfileSamples([]); setVolumeResult(null)
-                }
               }}
               geoTransformAvailable={geoAvailable}
               hasMeasurePoints={measurePoints.length > 0}
               onClearMeasure={handleClearMeasure}
               surfaceToolsUnavailableReason={surfaceGate.available ? null : surfaceGate.reason}
+              surfaceStatus={surfaceStatus}
             />
             <button
               onClick={toggleSplitPane}
@@ -2176,6 +2234,7 @@ export default function SplatViewerTab() {
               measureMode={measureMode}
               onMeasurePoint={handleMeasurePoint}
               onMeasureClose={handleMeasureClose}
+              clickHeightM={clickHeightM}
               presenting={presenting}
               onEnterPresentation={enterPresentationMode}
               onExitPresentation={exitPresentationMode}
