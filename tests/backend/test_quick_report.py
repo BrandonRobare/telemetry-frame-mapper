@@ -1,9 +1,16 @@
 from __future__ import annotations
 
+import os
 from datetime import datetime, timedelta
+from pathlib import Path
+
+import cv2
+import numpy as np
+import pytest
 
 from backend.db.models import Image
 from backend.db.models import Session as SessionModel
+from backend.services import preflight_quality
 from backend.services.preflight_quality import (
     _match_density_diagnostics,
     build_preflight_quality_report,
@@ -225,3 +232,157 @@ def test_weak_texture_warning_in_report(client, tmp_path):
     if md is not None:
         assert md["samples"] >= 1
         # The weak-ratio should be high (flat images = low matches)
+
+
+# ---------------------------------------------------------------------------
+# Match results are reused between reports only while the inputs are unchanged.
+# ---------------------------------------------------------------------------
+
+
+def _write_texture(path: Path, seed: int) -> str:
+    pixels = np.random.default_rng(seed).integers(0, 255, (120, 160), np.uint8)
+    assert cv2.imwrite(str(path), pixels)
+    return str(path)
+
+
+def _frames(tmp_path: Path, count: int, prefix: str = "frame") -> list[Image]:
+    return [
+        Image(
+            filename=f"{prefix}_{i}.png",
+            filepath=_write_texture(tmp_path / f"{prefix}_{i}.png", i),
+            usable=True,
+        )
+        for i in range(count)
+    ]
+
+
+@pytest.fixture
+def orb_matches(monkeypatch):
+    """Count ORB matching runs, starting from an empty cache."""
+    preflight_quality._pair_match_count.cache_clear()
+    create = cv2.BFMatcher
+    calls = []
+
+    class Spy:
+        def __init__(self, *args, **kwargs):
+            self.matcher = create(*args, **kwargs)
+
+        def match(self, a, b):
+            calls.append(1)
+            return self.matcher.match(a, b)
+
+    monkeypatch.setattr(cv2, "BFMatcher", Spy)
+    return calls
+
+
+def _uncached(images, monkeypatch):
+    with monkeypatch.context() as patched:
+        patched.setattr(
+            preflight_quality,
+            "_pair_match_count",
+            preflight_quality._pair_match_count.__wrapped__,
+        )
+        return _match_density_diagnostics(images)
+
+
+def test_unchanged_images_are_matched_once(tmp_path, orb_matches, monkeypatch):
+    monkeypatch.setattr(preflight_quality, "_MATCH_SAMPLE_STRIDE", 1)
+    images = _frames(tmp_path, 4)
+
+    first = _match_density_diagnostics(images)
+    second = _match_density_diagnostics(images)
+
+    assert len(orb_matches) == 3
+    assert first["samples"] == 3
+    assert second == first == _uncached(images, monkeypatch)
+
+
+def test_replaced_image_file_is_matched_again(tmp_path, orb_matches, monkeypatch):
+    images = _frames(tmp_path, 2)
+    first = _match_density_diagnostics(images)
+
+    # Same name, size and modified time, as a copy that preserves times would leave it.
+    path = Path(images[1].filepath)
+    before = path.stat()
+    replacement = tmp_path / "replacement.png"
+    _write_texture(replacement, 99)
+    os.utime(replacement, ns=(before.st_atime_ns, before.st_mtime_ns))
+    replacement.replace(path)
+
+    second = _match_density_diagnostics(images)
+
+    assert len(orb_matches) == 2
+    assert second != first
+    assert second == _uncached(images, monkeypatch)
+
+
+def test_changed_selection_or_order_is_matched_again(tmp_path, orb_matches, monkeypatch):
+    images = _frames(tmp_path, 3)
+    _match_density_diagnostics(images)
+
+    images[0].flag = "blurry"  # not read by the matching
+    _match_density_diagnostics(images)
+    assert len(orb_matches) == 1
+
+    images[0].usable = False
+    result = _match_density_diagnostics(images)
+    assert len(orb_matches) == 2
+    assert result == _uncached(images, monkeypatch)
+
+    matched = len(orb_matches)
+    _match_density_diagnostics([images[2], images[1]])
+    assert len(orb_matches) == matched + 1
+
+
+def test_changed_match_settings_apply_to_the_next_report(tmp_path, orb_matches, monkeypatch):
+    images = _frames(tmp_path, 3)
+    assert _match_density_diagnostics(images)["low_count"] == 0
+
+    monkeypatch.setattr(preflight_quality, "_MATCH_LOW_DENSITY_THRESHOLD", 10_000)
+    assert _match_density_diagnostics(images)["low_count"] == 1
+    assert len(orb_matches) == 1
+
+    monkeypatch.setattr(preflight_quality, "_MATCH_MIN_INLIERS", 10_000)
+    assert _match_density_diagnostics(images) is None
+
+
+def test_removed_file_is_not_reported_from_the_cache(tmp_path, orb_matches):
+    images = _frames(tmp_path, 2)
+    assert _match_density_diagnostics(images)["samples"] == 1
+
+    Path(images[1].filepath).unlink()
+
+    assert _match_density_diagnostics(images) is None
+
+
+def test_sessions_do_not_share_results(tmp_path, orb_matches, monkeypatch):
+    one = _frames(tmp_path, 2, "one")
+    other = _frames(tmp_path, 2, "other")
+    _write_texture(Path(other[1].filepath), 7)
+
+    first = _match_density_diagnostics(one)
+    second = _match_density_diagnostics(other)
+
+    assert len(orb_matches) == 2
+    assert second == _uncached(other, monkeypatch)
+    assert first == _uncached(one, monkeypatch)
+
+
+@pytest.mark.parametrize("failure", ["error", "unreadable"])
+def test_failed_match_is_not_cached(tmp_path, orb_matches, monkeypatch, failure):
+    images = _frames(tmp_path, 2)
+
+    def fail(*_args):
+        if failure == "error":
+            raise cv2.error("out of memory")
+        return None
+
+    with monkeypatch.context() as patched:
+        patched.setattr(cv2, "imread", fail)
+        assert _match_density_diagnostics(images) is None
+
+    assert _match_density_diagnostics(images)["samples"] == 1
+
+
+def test_match_cache_is_bounded():
+    assert preflight_quality._pair_match_count.cache_info().maxsize == 1024
