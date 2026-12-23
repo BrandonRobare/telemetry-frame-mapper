@@ -223,7 +223,7 @@ def read_points3d_bin(path: Path) -> tuple[np.ndarray, np.ndarray]:
 def read_cameras_txt(path: Path) -> dict[int, ColmapCamera]:
     """Parse ``cameras.txt`` (CAMERA_ID MODEL WIDTH HEIGHT PARAMS[])."""
     cameras: dict[int, ColmapCamera] = {}
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if not line or line.startswith("#"):
             continue
@@ -245,7 +245,8 @@ def read_cameras_txt(path: Path) -> dict[int, ColmapCamera]:
 def read_images_txt(path: Path) -> list[ColmapImage]:
     """Parse ``images.txt`` (two lines per image; the 2D point line is skipped)."""
     images: list[ColmapImage] = []
-    raw_lines = [line for line in path.read_text().splitlines() if not line.startswith("#")]
+    text = path.read_text(encoding="utf-8")
+    raw_lines = [line for line in text.splitlines() if not line.startswith("#")]
     i = 0
     while i < len(raw_lines):
         header = raw_lines[i].strip()
@@ -270,7 +271,7 @@ def read_points3d_txt(path: Path) -> tuple[np.ndarray, np.ndarray]:
     """Parse ``points3D.txt`` into (xyz float64 (P,3), rgb uint8 (P,3))."""
     xyz: list[list[float]] = []
     rgb: list[list[int]] = []
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         if not line or line.startswith("#"):
             continue
         parts = line.split()

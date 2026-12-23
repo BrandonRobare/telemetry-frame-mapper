@@ -3374,3 +3374,79 @@ def test_multi_session_run_applies_each_sessions_frame_selection(setup_test_db, 
         )
 
     assert sorted(enqueue.call_args.kwargs["payload"]["image_ids"]) == [north.id, south.id]
+
+
+@pytest.mark.parametrize("registered", [0, 1])
+def test_diagnostics_only_suggest_matchers_the_settings_accept(setup_test_db, tmp_path, registered):
+    from backend.db.models import Image
+    from backend.main import app
+    from backend.routers.settings import ReconstructionSettings
+    from backend.services.colmap_io import workspace_image_name
+    from backend.services.reconstruction import build_reconstruction_diagnostics
+
+    db = app.state.test_db_session
+    session = _make_session(db)
+    images = [
+        Image(session_id=session.id, filename=f"{i}.jpg", filepath=f"{i}.jpg", usable=True)
+        for i in range(2)
+    ]
+    db.add_all(images)
+    db.commit()
+    sparse = tmp_path / "sparse" / "0"
+    sparse.mkdir(parents=True)
+    (sparse / "images.txt").write_text(
+        "".join(
+            f"{i + 1} 1 0 0 0 0 0 0 1 {workspace_image_name(session.id, img.filename)}\n\n"
+            for i, img in enumerate(images[:registered])
+        )
+    )
+    rec = Reconstruction(
+        session_id=session.id, preset="quick", status="complete", frames_used=2,
+        colmap_dir=str(tmp_path),
+    )
+    db.add(rec)
+    db.commit()
+    db.add_all([ReconstructionFrame(reconstruction_id=rec.id, image_id=i.id) for i in images])
+    db.commit()
+
+    suggestions = build_reconstruction_diagnostics(db, rec)["suggestions"]
+
+    matchers = [
+        s["setting"]["matcher"] for s in suggestions if "matcher" in (s["setting"] or {})
+    ]
+    assert matchers
+    for matcher in matchers:
+        ReconstructionSettings(matcher=matcher)
+
+
+def test_colmap_text_is_read_as_utf8(setup_test_db, tmp_path, monkeypatch):
+    from backend.main import app
+    from backend.services import colmap_io
+    from backend.services.reconstruction import (
+        _count_registered_images,
+        _read_colmap_points3d,
+        _store_reprojection_errors,
+    )
+
+    real_read_text = Path.read_text
+
+    def ascii_locale(self, encoding=None, errors=None, **kwargs):
+        return real_read_text(self, encoding or "ascii", errors, **kwargs)
+
+    sparse = tmp_path / "sparse" / "0"
+    sparse.mkdir(parents=True)
+    images_txt = sparse / "images.txt"
+    images_txt.write_text("# é\n1 1 0 0 0 0 0 0 1 é.jpg\n1.0 2.0 1\n", encoding="utf-8")
+    (sparse / "points3D.txt").write_text(
+        "# é\n1 0 0 0 10 20 30 0.5 1 0\n", encoding="utf-8"
+    )
+    (sparse / "cameras.txt").write_text(
+        "# é\n1 PINHOLE 10 10 5 5 5 5\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(Path, "read_text", ascii_locale)
+
+    assert _count_registered_images(images_txt) == 1
+    assert len(_read_colmap_points3d(sparse / "points3D.txt")[0]) == 1
+    _store_reprojection_errors(app.state.test_db_session, 1, tmp_path)
+    model = colmap_io.read_model(sparse)
+    assert model.images[0].name == "é.jpg"

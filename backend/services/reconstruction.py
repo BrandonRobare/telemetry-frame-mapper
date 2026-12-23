@@ -437,7 +437,7 @@ def _count_registered_images(images_txt: Path) -> int:
     miscounts. Instead we count header lines whose first token is a valid int.
     """
     count = 0
-    for line in images_txt.read_text().splitlines():
+    for line in images_txt.read_text(encoding="utf-8").splitlines():
         if not line or line.startswith("#"):
             continue
         parts = line.split()
@@ -549,12 +549,12 @@ def build_reconstruction_diagnostics(db: DBSession, rec: Reconstruction) -> dict
         suggestions.extend([
             {
                 "code": "try_exhaustive_guided",
-                "title": "Run exhaustive guided matching",
+                "title": "Run exhaustive matching",
                 "detail": (
-                    "No images registered. Exhaustive guided matching often recovers weak "
+                    "No images registered. Exhaustive matching often recovers weak "
                     "overlap at the cost of runtime."
                 ),
-                "setting": {"matcher": "exhaustive_guided"},
+                "setting": {"matcher": "exhaustive"},
             },
             {
                 "code": "more_overlap",
@@ -569,12 +569,12 @@ def build_reconstruction_diagnostics(db: DBSession, rec: Reconstruction) -> dict
     elif unregistered_count:
         suggestions.append({
             "code": "retry_guided",
-            "title": "Retry with guided matching",
+            "title": "Retry with exhaustive matching",
             "detail": (
-                "Some frames did not register. Guided matching can add geometrically "
-                "consistent correspondences after the first match pass."
+                "Some frames did not register. Exhaustive matching compares every pair "
+                "of frames, so it can find overlaps that sequential matching misses."
             ),
-            "setting": {"matcher": "sequential_guided"},
+            "setting": {"matcher": "exhaustive"},
         })
         if registration_pct < 70.0:
             suggestions.append({
@@ -715,7 +715,7 @@ def _store_reprojection_errors(db: DBSession, reconstruction_id: int, colmap_dir
 
     # Build {point3d_id: error} from points3D.txt
     errors: dict[int, float] = {}
-    for line in points3d_txt.read_text().splitlines():
+    for line in points3d_txt.read_text(encoding="utf-8").splitlines():
         if not line or line.startswith("#"):
             continue
         parts = line.split()
@@ -724,7 +724,8 @@ def _store_reprojection_errors(db: DBSession, reconstruction_id: int, colmap_dir
 
     # Parse images.txt (two lines per image after comments)
     name_to_error: dict[str, float | None] = {}
-    raw_lines = [line for line in images_txt.read_text().splitlines() if not line.startswith("#")]
+    text = images_txt.read_text(encoding="utf-8")
+    raw_lines = [line for line in text.splitlines() if not line.startswith("#")]
     i = 0
     while i < len(raw_lines):
         header = raw_lines[i].strip()
@@ -995,7 +996,7 @@ def _read_colmap_points3d(points3d_txt: Path) -> tuple:
 
     xyz: list[list[float]] = []
     rgb: list[list[int]] = []
-    for line in points3d_txt.read_text().splitlines():
+    for line in points3d_txt.read_text(encoding="utf-8").splitlines():
         if not line or line.startswith("#"):
             continue
         parts = line.split()
