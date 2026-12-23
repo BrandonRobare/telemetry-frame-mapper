@@ -113,15 +113,18 @@ def _write_colmap_workspace(colmap_dir: Path, images: list) -> None:
         )
 
 
+# The matchers the settings accept: (COLMAP subcommand, guided matching enabled).
+COLMAP_MATCHERS = {
+    "exhaustive": ("exhaustive_matcher", False),
+    "exhaustive_guided": ("exhaustive_matcher", True),
+    "sequential": ("sequential_matcher", False),
+    "sequential_guided": ("sequential_matcher", True),
+}
+
+
 def _colmap_matcher_command(matcher_key: str) -> tuple[str, bool]:
     """Return (COLMAP matcher subcommand, guided_matching_enabled)."""
-    presets = {
-        "sequential": ("sequential_matcher", False),
-        "sequential_guided": ("sequential_matcher", True),
-        "exhaustive": ("exhaustive_matcher", False),
-        "exhaustive_guided": ("exhaustive_matcher", True),
-    }
-    return presets.get(matcher_key, presets["exhaustive"])
+    return COLMAP_MATCHERS.get(matcher_key, COLMAP_MATCHERS["exhaustive"])
 
 
 def _run_colmap(
