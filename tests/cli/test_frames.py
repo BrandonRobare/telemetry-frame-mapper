@@ -243,7 +243,7 @@ def test_cli_start_number_defaults_to_one_and_reaches_frame_timing(
         ),
         encoding="utf-8",
     )
-    monkeypatch.setattr(cli, "read_video_start", lambda *_: None)
+    monkeypatch.setattr(cli, "probe_video", lambda *_: "")
     monkeypatch.setattr(cli, "write_exif", lambda exiftool, tags, args_path: None)
 
     def seconds_for(*extra: str) -> list[str]:
