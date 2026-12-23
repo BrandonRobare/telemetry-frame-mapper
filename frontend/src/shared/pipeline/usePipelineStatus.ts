@@ -17,7 +17,9 @@ export interface PipelineStatus {
   coverage: ReturnType<typeof useCoverageResult>['data']
   latest: Job | null
   states: Record<StageKey, StageState>
+  /** The stage in progress, or the one that failed. */
   activeStage: PipelineStage | null
+  failed: boolean
   doneCount: number
   /** Whole-pipeline completion, 0..100. */
   progress: number
@@ -40,9 +42,10 @@ export function usePipelineStatus(sessionId: number | null): PipelineStatus {
   const latest =
     jobs.filter((j) => j.session_id === sessionId).sort((a, b) => b.id - a.id)[0] ?? null
   const states = deriveStageStates({ session, reconstruction: latest, coverage })
-  const activeStage = PIPELINE_STAGES.find((s) => states[s.key] === 'active') ?? null
+  const activeStage = PIPELINE_STAGES.find((s) => states[s.key] === 'active' || states[s.key] === 'failed') ?? null
+  const failed = activeStage !== null && states[activeStage.key] === 'failed'
   const doneCount = PIPELINE_STAGES.filter((s) => states[s.key] === 'done').length
   const progress = Math.round((doneCount / PIPELINE_STAGES.length) * 100)
 
-  return { session, coverage, latest, states, activeStage, doneCount, progress }
+  return { session, coverage, latest, states, activeStage, failed, doneCount, progress }
 }

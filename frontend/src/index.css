@@ -194,6 +194,25 @@ select {
   min-width: 24px;
 }
 
+/* The header wraps to a second row when it runs out of room. The minimum width above
+   would otherwise let the tabs shrink until their labels overlap. */
+.fm-top-nav > * {
+  min-height: 44px;
+}
+
+.fm-pipeline-nav {
+  flex: 1 0 auto;
+  max-width: 100%;
+}
+
+.fm-pipeline-nav > button {
+  flex-shrink: 0;
+}
+
+.fm-import-slot {
+  margin-left: auto;
+}
+
 /* Download links are button-shaped actions but not <button>s; min-height is
    inert on an inline box, so give them a flex box to grow. */
 a[download] {

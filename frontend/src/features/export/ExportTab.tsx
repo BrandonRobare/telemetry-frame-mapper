@@ -533,6 +533,10 @@ export default function ExportTab() {
 
   async function handleGeoJsonExport() {
     const result = await fetchImages()
+    if (result.error) {
+      addToast(`GeoJSON export failed: ${result.error.message}`, 'error')
+      return
+    }
     const images = result.data ?? []
 
     const gpsImages = images.filter(
@@ -667,8 +671,7 @@ export default function ExportTab() {
               style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}
             >
               Generate a revocable, time-limited share link for a completed reconstruction.
-              The public viewer is read-only — it shows geo-referenced splats and meshes
-              without exposing operator controls.
+              The shared page is read-only. It shows key figures and download links, not a 3D view.
             </p>
           </div>
 

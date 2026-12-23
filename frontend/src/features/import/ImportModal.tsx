@@ -1,5 +1,6 @@
 import { useState, useEffect, useEffectEvent, useRef, useCallback } from 'react'
-import { useImportSession } from '../../shared/api/mutations'
+import { useQueryClient } from '@tanstack/react-query'
+import { addImportedSession, useImportSession } from '../../shared/api/mutations'
 import {
   browserUploadDisplayPath,
   summarizeBrowserUpload,
@@ -84,7 +85,8 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
   const uploadAbortRef = useRef<AbortController | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { mutate, isPending, isImporting, progress, data: importedSession, isError, error, reset } = useImportSession()
-  const { setSession } = useMapStore()
+  const { selectedProjectId, setSession } = useMapStore()
+  const queryClient = useQueryClient()
   const nameRef = useRef<HTMLInputElement>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
   const prevFocusRef = useRef<HTMLElement | null>(null)
@@ -216,6 +218,7 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
     try {
       const result = await uploadBrowserImport({
         name: name.trim(),
+        projectId: selectedProjectId,
         files: browserFiles,
         signal: controller.signal,
         onProgress: setBrowserProgress,
@@ -224,6 +227,7 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
       // session now (rather than waiting for it to finish) lets the Map tab
       // pick up the live coverage-gap overlay while frames are still being
       // processed (#361).
+      addImportedSession(queryClient, result.session)
       setSession(result.session.id)
       setIsBrowserUploading(false)
       handleClose()
@@ -247,7 +251,7 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
     const pathProblem = validateImportPath(folderPath)
     setPathError(pathProblem)
     if (pathProblem) return
-    mutate({ name: name.trim(), folder_path: folderPath.trim() })
+    mutate({ name: name.trim(), folder_path: folderPath.trim(), project_id: selectedProjectId })
   }
 
   function cancelBrowserUpload() {

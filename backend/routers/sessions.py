@@ -395,6 +395,7 @@ def delete_session(session_id: int, db: DBSession = Depends(get_db)):
 class ImportRequest(BaseModel):
     folder_path: str
     name: str
+    project_id: int | None = Field(default=None, gt=0)
 
 
 @router.post("/import", response_model=SessionOut)
@@ -417,12 +418,15 @@ def import_session(req: ImportRequest, db: DBSession = Depends(get_db)):
         ) from exc
     if not folder.is_dir():
         raise HTTPException(status_code=400, detail=f"Folder not found: {raw}")
+    if req.project_id is not None and db.get(Project, req.project_id) is None:
+        raise HTTPException(status_code=404, detail="Project not found")
     s = SessionModel(
         name=req.name,
         folder_path=str(folder),
         imported_at=datetime.datetime.now(datetime.UTC),
         photo_count=0,
         usable_count=0,
+        project_id=req.project_id,
     )
     db.add(s)
     db.commit()

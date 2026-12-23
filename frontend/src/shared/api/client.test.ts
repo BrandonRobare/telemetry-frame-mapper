@@ -70,3 +70,27 @@ describe('api client errors', () => {
     expect(error).toMatchObject({ message: 'API error 502: gateway down', status: 502, code: null })
   })
 })
+
+describe('api client timeout', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('gives up when the response starts but its body never finishes', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => new Response(
+      new ReadableStream({
+        start(stream) {
+          init.signal!.addEventListener('abort', () => stream.error(init.signal!.reason))
+        },
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    )))
+
+    const settled = vi.fn()
+    get('/stalled').catch(settled)
+    await vi.advanceTimersByTimeAsync(121_000)
+    expect(settled).toHaveBeenCalledWith(expect.objectContaining({ name: 'TimeoutError' }))
+  })
+})

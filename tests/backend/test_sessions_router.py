@@ -782,3 +782,18 @@ def test_deleting_a_session_keeps_an_upload_an_image_spells_differently(
     with patch("backend.routers.sessions.get_config", return_value=_upload_cfg(tmp_path)):
         assert client.delete(f"/sessions/{owner}").status_code == 200
     assert (folder / "a.jpg").is_file()
+
+
+def test_folder_import_puts_the_session_in_its_project(client, tmp_path):
+    (tmp_path / "card").mkdir()
+    cfg = type("Cfg", (), {"imports_dir": str(tmp_path)})()
+    project_id = client.post("/projects/", json={"name": "Harbour"}).json()["id"]
+    body = {"folder_path": "card", "name": "Roof"}
+    with patch("backend.routers.sessions.get_config", return_value=cfg), \
+         patch("backend.routers.sessions.start_import") as start:
+        missing = client.post("/sessions/import", json={**body, "project_id": 999})
+        assert (missing.status_code, missing.json()["detail"]) == (404, "Project not found")
+        start.assert_not_called()
+        created = client.post("/sessions/import", json={**body, "project_id": project_id})
+        assert created.json()["project_id"] == project_id
+        assert client.post("/sessions/import", json=body).json()["project_id"] is None
