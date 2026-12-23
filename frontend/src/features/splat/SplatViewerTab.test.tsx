@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { Scene } from 'three'
 import { Color, Matrix4 } from 'three'
 import type { InstancedMesh, Line, MeshBasicMaterial, Points } from 'three'
-import type { PlyViewer } from './plyViewer'
+import type { SplatViewerHandle } from './plyViewer'
 import SplatViewerTab from './SplatViewerTab'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import { worldToGps } from './useViewerCoords'
@@ -15,12 +15,12 @@ import type { GeoTransform } from '../../types/api'
 import { useMapStore } from '../../shared/stores/mapStore'
 
 // Member names are checked against the real library in plyViewer.test.ts; typing the fake
-// as PlyViewer keeps it to those.
+// as SplatViewerHandle keeps it to those.
 const viewer = {
   threeScene: new Scene(),
   transitioningCameraTarget: false,
   forceRenderNextFrame: vi.fn(),
-} as unknown as PlyViewer
+} as unknown as SplatViewerHandle
 const drawn = () => viewer.threeScene.children.flatMap((group) => group.children)
 let canvas: HTMLElement
 type Point = { x: number; y: number; z: number }
@@ -31,7 +31,7 @@ let locateClick: LocatePoint | null = null
 let heldCasts: ((answer: Point | Error) => void)[] | null = null
 vi.mock('./plyViewer', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./plyViewer')>()),
-  mountPlyViewer: (container: HTMLElement, _url: string, { onReady }: { onReady: (viewer: PlyViewer) => void }) => {
+  mountPlyViewer: (container: HTMLElement, _url: string, { onReady }: { onReady: (viewer: SplatViewerHandle) => void }) => {
     canvas = container
     queueMicrotask(() => onReady(viewer))
     return () => {}
@@ -113,7 +113,7 @@ it('keeps both points when two measure clicks resolve before a re-render', async
 
   await waitFor(() => expect(drawn().find((o) => o.type === 'Line')).toBeTruthy())
   const line = drawn().find((o) => o.type === 'Line') as Line
-  expect(line.geometry.attributes.position.count).toBe(2)
+  expect(line.geometry.attributes.position!.count).toBe(2)
 })
 
 describe('profile and volume', () => {
@@ -126,7 +126,7 @@ describe('profile and volume', () => {
   // 12 m on a 4 m × 4 m block in the middle, 10 m around it.
   const block: Heights = (points) => jsonResponse({
     median_height_m: 10,
-    heights_m: points.map(([x, , z]) => (Math.abs(x) < 1 && Math.abs(z) < 1 ? 12 : 10)),
+    heights_m: points.map(([x, , z]) => (Math.abs(x!) < 1 && Math.abs(z!) < 1 ? 12 : 10)),
   })
 
   async function open(heights: Heights, geo: object | null = GEO, extra: Record<string, unknown> = {}) {
@@ -236,7 +236,7 @@ describe('profile and volume', () => {
   const settled = () => new Promise((resolve) => setTimeout(resolve, 20))
   const corners = () => {
     const dots = drawn().find((o) => o.type === 'Points') as Points | undefined
-    return dots ? Array.from(dots.geometry.attributes.position.array) : []
+    return dots ? Array.from(dots.geometry.attributes.position!.array) : []
   }
   const at = (x: number) => ({ x, y: -5, z: 0 })
 
@@ -248,10 +248,10 @@ describe('profile and volume', () => {
     expect(screen.getByText('Placing the point…')).toBeTruthy()
     fireEvent.click(canvas)
     expect(screen.getByText('Placing 2 points…')).toBeTruthy()
-    heldCasts[1](at(2))
+    heldCasts[1]!(at(2))
     await settled()
     expect(corners()).toEqual([])
-    heldCasts[0](at(1))
+    heldCasts[0]!(at(1))
     await waitFor(() => expect(corners()).toEqual([1, -5, 0, 2, -5, 0]))
     expect(screen.getByText('Point placed at a height of 10.0 m.')).toBeTruthy()
   })
@@ -262,10 +262,10 @@ describe('profile and volume', () => {
     heldCasts = []
     for (let i = 0; i < 4; i++) fireEvent.click(canvas, { detail: 1 })
     fireEvent.doubleClick(canvas)
-    heldCasts[0](at(1))
-    heldCasts[1](new Error('No point placed: nothing there.'))
-    heldCasts[2](at(3))
-    heldCasts[3](at(4))
+    heldCasts[0]!(at(1))
+    heldCasts[1]!(new Error('No point placed: nothing there.'))
+    heldCasts[2]!(at(3))
+    heldCasts[3]!(at(4))
     expect((await screen.findByRole('alert')).textContent)
       .toBe('No point placed: nothing there. The clicks after it were dropped too.')
     await settled()
@@ -274,7 +274,7 @@ describe('profile and volume', () => {
 
     // A double-click whose own corner failed must not close either.
     fireEvent.click(canvas, { detail: 1 })
-    heldCasts[4](new Error('No point placed: nothing there.'))
+    heldCasts[4]!(new Error('No point placed: nothing there.'))
     expect(await screen.findByText('No point placed: nothing there.')).toBeTruthy()
     fireEvent.click(canvas, { detail: 2 })
     fireEvent.doubleClick(canvas)
@@ -283,7 +283,7 @@ describe('profile and volume', () => {
 
     fireEvent.click(canvas, { detail: 1 })
     expect(screen.queryByRole('alert')).toBeNull()
-    heldCasts[5](at(6))
+    heldCasts[5]!(at(6))
     await waitFor(() => expect(corners()).toEqual([1, -5, 0, 6, -5, 0]))
   })
 
@@ -300,7 +300,7 @@ describe('profile and volume', () => {
     fireEvent.click(canvas)
     await userEvent.click(screen.getByRole('button', { name: button }))
     await waitFor(() => expect(corners()).toEqual([]))
-    heldCasts[0](at(7))
+    heldCasts[0]!(at(7))
     await settled()
     expect(corners()).toEqual([])
     expect(screen.queryByRole('button', { name: /Clear/ })).toBeNull()
@@ -387,7 +387,7 @@ describe('profile and volume', () => {
     fireEvent.doubleClick(canvas)
     await waitFor(() => expect(drawn().find((o) => o.type === 'Line')).toBeTruthy())
     const dots = drawn().find((o) => o.type === 'Points') as Points
-    expect(dots.geometry.attributes.position.count).toBe(2)
+    expect(dots.geometry.attributes.position!.count).toBe(2)
   })
 
   it('shows the first corner as a dot, and removes it on clear', async () => {
@@ -414,7 +414,7 @@ describe('profile and volume', () => {
     press(2)
     await waitFor(() => expect(drawn().length).toBeGreaterThan(0))
     await new Promise((resolve) => setTimeout(resolve, 20))
-    expect((drawn()[0] as Points).geometry.attributes.position.count).toBe(1)
+    expect((drawn()[0] as Points).geometry.attributes.position!.count).toBe(1)
   })
 
   it('holds the camera still while a tool is active and only then', async () => {
@@ -465,7 +465,7 @@ describe('profile and volume', () => {
       { color: 0xef4444, opacity: 0.4, cells: [[-3, 1, 2, 2]] },
       { color: 0xffffff, opacity: 0.35, cells: [[0.5, 0.5, 0.5, 1]] },
     ])
-    const dispose = vi.spyOn(boxes[0].geometry, 'dispose')
+    const dispose = vi.spyOn(boxes[0]!.geometry, 'dispose')
     const released = vi.fn()
     for (const box of boxes) box.addEventListener('dispose', released)
     await userEvent.click(screen.getByRole('button', { name: /Coverage Gaps/ }))
@@ -518,7 +518,7 @@ describe('profile and volume', () => {
     await waitFor(() => expect(gapMeshes()).toHaveLength(1))
     await settled()
     expect(add).toHaveBeenCalledOnce()
-    expect(describeCells(gapMeshes()[0]).cells).toEqual([[5.5, 0.5, 0.5, 1], [6.5, 0.5, 0.5, 1]])
+    expect(describeCells(gapMeshes()[0]!).cells).toEqual([[5.5, 0.5, 0.5, 1], [6.5, 0.5, 0.5, 1]])
   })
 
   it('draws nothing when the viewer is closed while three is loading', async () => {

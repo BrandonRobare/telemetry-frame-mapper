@@ -70,6 +70,8 @@ it('lets ESC close the modal once import progress becomes unavailable', async ()
   })
   const onClose = vi.fn()
   renderWithQuery(<ImportModal open onClose={onClose} />)
+  // The dialog focuses the name box shortly after opening; typing sooner would lose focus.
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Session name')))
   await userEvent.type(screen.getByLabelText('Session name'), 'Survey')
   await userEvent.click(screen.getByRole('button', { name: 'Server path' }))
   await userEvent.type(screen.getByLabelText('Path inside imports/ folder'), 'synthetic-frames')

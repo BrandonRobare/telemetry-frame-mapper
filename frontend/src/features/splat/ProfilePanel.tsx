@@ -41,11 +41,12 @@ export default function ProfilePanel({ samples, onClear }: ProfilePanelProps) {
   }
 
   // One line per unbroken run of heights, so missing surface data shows as a gap.
-  const runs: string[][] = [[]]
+  let run: string[] = []
+  const runs = [run]
   for (const s of samples) {
     const y = toSvgY(s.elevation)
-    if (y === null) runs.push([])
-    else runs[runs.length - 1].push(`${toSvgX(s.distance_m).toFixed(1)},${y.toFixed(1)}`)
+    if (y === null) runs.push((run = []))
+    else run.push(`${toSvgX(s.distance_m).toFixed(1)},${y.toFixed(1)}`)
   }
   const missing = samples.length - elevations.length
 
@@ -125,7 +126,7 @@ export default function ProfilePanel({ samples, onClear }: ProfilePanelProps) {
         </button>
       </div>
 
-      <div style={{ fontSize: 9, color: 'var(--text-muted)' }}>
+      <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
         {elevations.length === 0
           ? 'No surface data along this line.'
           : missing > 0
@@ -154,7 +155,7 @@ export default function ProfilePanel({ samples, onClear }: ProfilePanelProps) {
             x={pad.left - 3} y={t.y + 3}
             textAnchor="end"
             fill="var(--text-muted)"
-            fontSize="7"
+            fontSize="11"
             fontFamily="monospace"
           >
             {t.label}
@@ -167,7 +168,7 @@ export default function ProfilePanel({ samples, onClear }: ProfilePanelProps) {
             x={t.x} y={svgHeight - 2}
             textAnchor="middle"
             fill="var(--text-muted)"
-            fontSize="7"
+            fontSize="11"
             fontFamily="monospace"
           >
             {t.label}
@@ -198,14 +199,14 @@ export default function ProfilePanel({ samples, onClear }: ProfilePanelProps) {
       </svg>}
 
       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'space-between' }}>
-        <span style={{ fontSize: 9, color: 'var(--text-muted)' }}>
+        <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
           {samples.length} samples · {maxDist.toFixed(1)} m
         </span>
         <div style={{ display: 'flex', gap: 4 }}>
           <button
             onClick={triggerCsvDownload}
             style={{
-              padding: '2px 6px', borderRadius: 2, fontSize: 9,
+              padding: '2px 6px', borderRadius: 2, fontSize: 10,
               border: '1px solid var(--border)', background: 'var(--surface-2)',
               color: 'var(--text)', cursor: 'pointer', fontFamily: 'inherit',
             }}
@@ -217,7 +218,7 @@ export default function ProfilePanel({ samples, onClear }: ProfilePanelProps) {
             onClick={triggerSvgDownload}
             disabled={elevations.length === 0}
             style={{
-              padding: '2px 6px', borderRadius: 2, fontSize: 9,
+              padding: '2px 6px', borderRadius: 2, fontSize: 10,
               border: '1px solid var(--border)', background: 'var(--surface-2)',
               color: 'var(--text)', cursor: 'pointer', fontFamily: 'inherit',
             }}

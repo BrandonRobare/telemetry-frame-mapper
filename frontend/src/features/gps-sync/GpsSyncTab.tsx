@@ -7,7 +7,7 @@ import { Button } from '../../shared/components/Button'
 import TabHeader from '../../shared/components/TabHeader'
 import EmptyState from '../../shared/components/EmptyState'
 import InfoHint from '../../shared/components/InfoHint'
-import { apiUrl, get } from '../../shared/api/client'
+import { ApiError, get, postForm } from '../../shared/api/client'
 
 interface MatchPreviewRow {
   image_id: number
@@ -50,15 +50,14 @@ export function OffsetStepper({
 }) {
   const index = offsets.findIndex((offset) => Math.abs(offset - value) < 0.001)
   // Off-grid values (typed into the number field) step onto the nearest bar.
-  const nearest = offsets.reduce(
-    (best, offset, i) => (Math.abs(offset - value) < Math.abs(offsets[best] - value) ? i : best),
-    0,
-  )
+  const distances = offsets.map((offset) => Math.abs(offset - value))
+  const nearest = Math.max(0, distances.indexOf(Math.min(...distances)))
 
   function step(direction: -1 | 1) {
     const from = index === -1 ? nearest : index
     const next = index === -1 ? from : from + direction
-    onChange(offsets[Math.min(offsets.length - 1, Math.max(0, next))])
+    const offset = offsets[Math.min(offsets.length - 1, Math.max(0, next))]
+    if (offset !== undefined) onChange(offset)
   }
 
   const stepStyle: React.CSSProperties = {
@@ -161,36 +160,21 @@ export default function GpsSyncTab() {
     if (startTime) formData.append('start_time', startTime)
 
     try {
-      const res = await fetch(apiUrl('/flight-logs/upload'), {
-        method: 'POST',
-        body: formData,
-        credentials: 'include',
-      })
-      if (!res.ok) {
-        const text = await res.text()
-        let message = text
-        try {
-          const body = JSON.parse(text) as { detail?: unknown }
-          if (typeof body.detail === 'string') message = body.detail
-        } catch {
-          // Keep the text response as the fallback error message.
-        }
-        // The backend names start_time when the log's clock counts from takeoff
-        // (or the value sent is unusable): show it at the field that fixes it.
-        if (res.status === 422 && message.includes('start_time')) {
-          setFlightStartError(message)
-          addToast(message, 'error')
-          return
-        }
-        throw new Error(message || `Upload failed (${res.status})`)
-      }
+      await postForm('/flight-logs/upload', formData, { timeoutMs: null })
       setUploadSuccess(true)
       setPreviewEnabled(true)
-      matchPreviewQuery.refetch()
-      offsetPreviewQuery.refetch()
+      void matchPreviewQuery.refetch()
+      void offsetPreviewQuery.refetch()
       addToast('Flight log uploaded', 'success')
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Upload failed'
+      // The backend names start_time when the log's clock counts from takeoff
+      // (or the value sent is unusable): show it at the field that fixes it.
+      if (err instanceof ApiError && err.status === 422 && msg.includes('start_time')) {
+        setFlightStartError(msg)
+        addToast(msg, 'error')
+        return
+      }
       setUploadError(msg)
       addToast(msg, 'error')
     } finally {
@@ -284,7 +268,7 @@ export default function GpsSyncTab() {
               type="file"
               accept=".csv"
               className="hidden"
-              onChange={handleFileChange}
+              onChange={(e) => { void handleFileChange(e) }}
             />
             {uploadSuccess && !uploadError && (
               <span className="text-xs" style={{ color: 'var(--success)' }}>

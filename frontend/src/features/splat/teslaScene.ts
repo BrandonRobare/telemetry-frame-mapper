@@ -2,7 +2,7 @@ import {
   ArrowHelper, Box3, BufferGeometry, Group, Line, LineBasicMaterial, Matrix4,
   PerspectiveCamera, Quaternion, Scene, Vector3, type Vector3Tuple,
 } from 'three'
-import type { PlyCamera, PlyViewer } from './plyViewer'
+import type { PlyCamera, SplatViewerHandle } from './plyViewer'
 
 interface CameraPose {
   time_s: number
@@ -33,7 +33,7 @@ function frontCamera({ cameras, time_s }: TeslaManifest) {
   const b = cameras[next < 0 ? cameras.length - 1 : next]
   const a = next > 0 ? cameras[next - 1] : b
   // The last drive timestamp may round down by half a ten-thousandth of a second.
-  if (!b || time_s < a.time_s || time_s > b.time_s + 0.00005) {
+  if (!a || !b || time_s < a.time_s || time_s > b.time_s + 0.00005) {
     throw new Error('Snapshot time is outside the front camera path.')
   }
   const fraction = a === b ? 0 : (time_s - a.time_s) / (b.time_s - a.time_s)
@@ -46,7 +46,7 @@ function frontCamera({ cameras, time_s }: TeslaManifest) {
 
 // GaussianSplats3D 0.4.7 needs two corrections for small, axis-aligned scenes.
 // Keep both local to the inspection mesh.
-export function prepareSnapshotMesh(mesh: PlyViewer['splatMesh']) {
+export function prepareSnapshotMesh(mesh: SplatViewerHandle['splatMesh']) {
   // Use the longer of the two equivalent eigenvectors. The original is zero
   // for a horizontal major axis, which drops the splat in a head-on view.
   const { material } = mesh
@@ -100,7 +100,7 @@ export function createTeslaScene(manifest: TeslaManifest, aspect: number) {
   overlay.add(path, arrow)
   threeScene.add(overlay)
 
-  function setView(viewer: PlyViewer, view: PlyCamera) {
+  function setView(viewer: SplatViewerHandle, view: PlyCamera) {
     const { camera, controls } = viewer
     if (camera instanceof PerspectiveCamera) {
       camera.far = Math.max(camera.far, distance + 2 * radius)

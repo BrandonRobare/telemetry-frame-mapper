@@ -13,7 +13,7 @@ import { Badge } from '../../shared/components/Badge'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import TabHeader from '../../shared/components/TabHeader'
 import EmptyState from '../../shared/components/EmptyState'
-import { reconstructionStatusBadge } from '../../shared/jobStatus'
+import { formatDuration, reconstructionStatusBadge } from '../../shared/jobs/status'
 import { formatEta } from '../../shared/time'
 import type {
   Job,
@@ -214,14 +214,6 @@ function GcpAccuracyInline({ sessionId }: { sessionId: number }) {
 
 // ---- helpers ----
 
-function formatDuration(start: string, end: string | null): string {
-  const startMs = new Date(start).getTime()
-  const endMs = end ? new Date(end).getTime() : Date.now()
-  const sec = Math.round((endMs - startMs) / 1000)
-  if (sec < 60) return `${sec}s`
-  return `${Math.floor(sec / 60)}m ${sec % 60}s`
-}
-
 function StatusBadge({ status }: { status: Job['status'] }) {
   const { label, color } = reconstructionStatusBadge(status)
   return (
@@ -229,6 +221,12 @@ function StatusBadge({ status }: { status: Job['status'] }) {
       {label}
     </Badge>
   )
+}
+
+const PREFLIGHT_TONES: Record<string, { background: string; color: string }> = {
+  yes:     { background: 'var(--success-soft)', color: 'var(--success)' },
+  caution: { background: 'var(--warning-soft)', color: 'var(--warning)' },
+  no:      { background: 'var(--danger-soft)',  color: 'var(--danger)' },
 }
 
 // ---- main component ----
@@ -293,7 +291,7 @@ export default function ReconstructTab() {
     },
     onSuccess: () => {
       addToast('Reconstruction started', 'success')
-      qc.invalidateQueries({ queryKey: ['jobs'] })
+      void qc.invalidateQueries({ queryKey: ['jobs'] })
     },
     onError: (err: Error) =>
       addToast(err.message || 'Failed to start reconstruction', 'error'),
@@ -304,7 +302,7 @@ export default function ReconstructTab() {
       post(`/reconstruction/${id}/cancel`),
     onSuccess: () => {
       addToast('Cancellation requested', 'info')
-      qc.invalidateQueries({ queryKey: ['jobs'] })
+      void qc.invalidateQueries({ queryKey: ['jobs'] })
     },
     onError: (err: Error) =>
       addToast(err.message || 'Failed to cancel reconstruction', 'error'),
@@ -469,16 +467,7 @@ export default function ReconstructTab() {
                   style={{
                     alignSelf: 'flex-start',
                     padding: '2px 8px',
-                    background: preflightReport.safe_to_reconstruct === 'yes'
-                      ? 'var(--success-soft)'
-                      : preflightReport.safe_to_reconstruct === 'caution'
-                      ? 'var(--warning-soft)'
-                      : 'var(--danger-soft)',
-                    color: preflightReport.safe_to_reconstruct === 'yes'
-                      ? 'var(--success)'
-                      : preflightReport.safe_to_reconstruct === 'caution'
-                      ? 'var(--warning)'
-                      : 'var(--danger)',
+                    ...(PREFLIGHT_TONES[preflightReport.safe_to_reconstruct] ?? PREFLIGHT_TONES.no),
                     whiteSpace: 'nowrap',
                   }}
                 >
@@ -739,7 +728,7 @@ export default function ReconstructTab() {
                       </a>
                     )}
                     {job.status === 'failed' && job.error_msg && (
-                      <span className="text-xs" style={{ color: 'var(--danger, #f85149)', marginLeft: 'auto' }}>
+                      <span className="text-xs" style={{ color: 'var(--danger)', marginLeft: 'auto' }}>
                         {job.error_msg}
                       </span>
                     )}

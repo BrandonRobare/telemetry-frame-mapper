@@ -1,5 +1,5 @@
 import type { StartUploadResponse, CompleteUploadResponse } from '../../types/api'
-import { apiUrl } from './client'
+import { apiUrl, postForm, request } from './client'
 
 export interface BrowserUploadFilePlan {
   file: File
@@ -26,24 +26,8 @@ export interface BrowserUploadOptions {
   onProgress?: (progress: BrowserUploadProgress) => void
 }
 
-async function readError(res: Response): Promise<string> {
-  try {
-    const body = await res.json() as { detail?: unknown }
-    if (typeof body.detail === 'string') return body.detail
-  } catch {
-    // Fall back below.
-  }
-  return `Upload failed with API error ${res.status}`
-}
-
 function throwIfAborted(signal?: AbortSignal) {
   if (signal?.aborted) throw new DOMException('Upload cancelled', 'AbortError')
-}
-
-async function checkedFetch<T>(path: string, init: RequestInit): Promise<T> {
-  const res = await fetch(apiUrl(path), { credentials: 'include', ...init })
-  if (!res.ok) throw new Error(await readError(res))
-  return res.json() as Promise<T>
 }
 
 export function browserUploadDisplayPath(file: File): string {
@@ -63,7 +47,9 @@ export async function uploadBrowserImport({ name, projectId = null, files, signa
   const totalBytes = files.reduce((sum, item) => sum + item.file.size, 0)
   onProgress?.({ uploadId: '', uploadedBytes: 0, totalBytes, status: 'starting' })
 
-  const start = await checkedFetch<StartUploadResponse>('/uploads/imports/start', {
+  // No step of an upload has a time limit: large videos on a slow link take as long
+  // as they take, and the person can cancel.
+  const start = await request<StartUploadResponse>('/uploads/imports/start', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -73,7 +59,7 @@ export async function uploadBrowserImport({ name, projectId = null, files, signa
       files: files.map(({ file, path }) => ({ path, size: file.size })),
     }),
     signal,
-  })
+  }, null)
 
   let uploadedBytes = 0
   let completed = false
@@ -87,23 +73,20 @@ export async function uploadBrowserImport({ name, projectId = null, files, signa
         form.append('path', path)
         form.append('offset', String(offset))
         form.append('chunk', chunk, file.name)
-        await checkedFetch(`/uploads/imports/${start.upload_id}/chunk`, {
-          method: 'POST',
-          body: form,
-          signal,
-        })
+        await postForm(`/uploads/imports/${start.upload_id}/chunk`, form, { signal, timeoutMs: null })
         offset += chunk.size
         uploadedBytes += chunk.size
         onProgress?.({ uploadId: start.upload_id, uploadedBytes, totalBytes, status: 'uploading' })
       }
     }
 
-    const completedResponse = await checkedFetch<CompleteUploadResponse>(
+    const completedResponse = await request<CompleteUploadResponse>(
       `/uploads/imports/${start.upload_id}/complete`,
       {
         method: 'POST',
         signal,
       },
+      null,
     )
     completed = true
     if (!completedResponse.session) throw new Error('Imported session is no longer available')

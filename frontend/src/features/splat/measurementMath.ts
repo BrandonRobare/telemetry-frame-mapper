@@ -102,14 +102,14 @@ export function sampleProfile(
 ): ProfileSample[] {
   const surface = requireSurface(sampler, geo)
   requirePositive('sampleSpacingM', sampleSpacingM)
-  if (points.length < 2) return []
+  const [first, ...rest] = points
+  if (!first || rest.length === 0) return []
 
   const samples: ProfileSample[] = []
   let cumulativeDistanceM = 0
 
-  for (let i = 0; i < points.length - 1; i++) {
-    const a = points[i]
-    const b = points[i + 1]
+  let a = first
+  for (const [i, b] of rest.entries()) {
     const dx = b.x - a.x
     const dy = b.y - a.y
     const dz = b.z - a.z
@@ -134,6 +134,7 @@ export function sampleProfile(
     }
 
     cumulativeDistanceM += segLenM
+    a = b
   }
 
   return samples
@@ -213,7 +214,7 @@ export function computeVolume(
   function pointInPolygon(east: number, north: number): boolean {
     let inside = false
     corners.forEach((a, i) => {
-      const b = corners[(i + 1) % corners.length]
+      const b = corners[(i + 1) % corners.length]!
       if ((a.north > north) !== (b.north > north)) {
         const crossing = a.east + ((north - a.north) * (b.east - a.east)) / (b.north - a.north)
         if (east < crossing) inside = !inside
@@ -272,7 +273,7 @@ export function boundaryReferenceElevation(
 ): number | null {
   if (polygon.length < 3) return null
   // The closing sample repeats the first one.
-  const outline = sampleProfile([...polygon, polygon[0]], sampler, geo, spacingM).slice(0, -1)
+  const outline = sampleProfile([...polygon, ...polygon.slice(0, 1)], sampler, geo, spacingM).slice(0, -1)
   const heights = outline.map((s) => s.elevation).filter((h): h is number => h !== null)
   if (heights.length < MIN_SURFACE_COVERAGE * outline.length) return null
   return heights.reduce((sum, h) => sum + h, 0) / heights.length

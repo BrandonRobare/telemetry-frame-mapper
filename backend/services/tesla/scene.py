@@ -254,32 +254,33 @@ def _tile(
     )
 
 
-def _inspect_tiles(root: Path, entries: list, objects: list) -> tuple[Tile, ...]:
-    if not isinstance(entries, list) or not entries or not isinstance(objects, list):
-        raise ValueError("unsupported scene without map tiles")
-    if len(entries) + len(objects) > _MAX_FILES:
-        raise ValueError("scene file count exceeds limit")
-    tiles = []
-    seen = set()
-    remaining = _MAX_ROWS
+class _TileSet:
+    """The scene's PLY files, inspected one at a time against shared path and row limits."""
 
-    def add(name, tid, layer, count=None):
-        nonlocal remaining
+    def __init__(self, root: Path):
+        self.root = root
+        self.tiles: list[Tile] = []
+        self._seen: set[str] = set()
+        self._remaining = _MAX_ROWS
+
+    def add(self, name, tid: str, layer: str, count: int | None = None) -> Tile:
         folder = "tiles" if layer in ("objects", "ground") else "objects"
         if not isinstance(name, str) or not re.fullmatch(
             rf"{folder}/[\w.-]{{1,192}}\.ply", name, re.ASCII
         ):
             raise ValueError("unsupported tile path")
-        if name.casefold() in seen:
+        if name.casefold() in self._seen:
             raise ValueError("duplicate tile path")
-        if len(tiles) >= _MAX_FILES:
+        if len(self.tiles) >= _MAX_FILES:
             raise ValueError("scene file count exceeds limit")
-        seen.add(name.casefold())
-        tile = _tile(root, name, tid, layer, remaining, count)
-        remaining -= tile.count
-        tiles.append(tile)
+        self._seen.add(name.casefold())
+        tile = _tile(self.root, name, tid, layer, self._remaining, count)
+        self._remaining -= tile.count
+        self.tiles.append(tile)
         return tile
 
+
+def _add_map_tiles(found: _TileSet, entries: list) -> None:
     ids = set()
     for entry in entries:
         if (
@@ -295,11 +296,14 @@ def _inspect_tiles(root: Path, entries: list, objects: list) -> tuple[Tile, ...]
         count = entry.get("count")
         if type(count) is not int or not 0 < count <= _MAX_TILE_ROWS:
             raise ValueError("implausible map tile count")
-        tile = add(entry.get("file"), tid, entry["layer"], count)
+        tile = found.add(entry.get("file"), tid, entry["layer"], count)
         box = entry.get("bbox")
         if not _vector(box, 6) or tile.bounds != tuple(box):
             raise ValueError("map bounds disagree with PLY")
-    ids.clear()
+
+
+def _add_movers(found: _TileSet, objects: list) -> None:
+    ids = set()
     for obj in objects:
         if not isinstance(obj, dict) or not isinstance(obj.get("track"), dict):
             raise ValueError("unsupported moving object")
@@ -308,10 +312,20 @@ def _inspect_tiles(root: Path, entries: list, objects: list) -> tuple[Tile, ...]
         tid = str(obj["id"])
         ids.add(tid)
         _trajectory(obj["track"], ("x", "y", "z", "yaw"))
-        add(obj.get("file"), tid, "mover")
+        found.add(obj.get("file"), tid, "mover")
         if obj.get("predicted_file") is not None:
-            add(obj["predicted_file"], tid, "predicted")
-    return tuple(tiles)
+            found.add(obj["predicted_file"], tid, "predicted")
+
+
+def _inspect_tiles(root: Path, entries: list, objects: list) -> tuple[Tile, ...]:
+    if not isinstance(entries, list) or not entries or not isinstance(objects, list):
+        raise ValueError("unsupported scene without map tiles")
+    if len(entries) + len(objects) > _MAX_FILES:
+        raise ValueError("scene file count exceeds limit")
+    found = _TileSet(root)
+    _add_map_tiles(found, entries)
+    _add_movers(found, objects)
+    return tuple(found.tiles)
 
 
 def inspect_scene(root: Path) -> SceneInventory:

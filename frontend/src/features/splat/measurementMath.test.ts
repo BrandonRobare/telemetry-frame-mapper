@@ -53,8 +53,8 @@ describe('sampleProfile', () => {
     )
     // 3m long, spacing 1m → 4 samples (0, 1, 2, 3m)
     expect(samples.length).toBe(4)
-    expect(samples[0].distance_m).toBe(0)
-    expect(samples[3].distance_m).toBe(3)
+    expect(samples[0]!.distance_m).toBe(0)
+    expect(samples[3]!.distance_m).toBe(3)
     samples.forEach((s) => {
       expect(s.elevation).toBe(10)
     })
@@ -99,10 +99,10 @@ describe('sampleProfile', () => {
     // Segment 2: 2m → 3 samples (2, 3, 4) but last point of seg1 == first of seg2
     // Total: 5 samples with distances 0,1,2,3,4
     expect(samples.length).toBe(5)
-    expect(Math.abs(samples[4].distance_m - 4)).toBeLessThan(0.01)
+    expect(Math.abs(samples[4]!.distance_m - 4)).toBeLessThan(0.01)
     // Check Z changes in second segment
-    expect(samples[2].z).toBeCloseTo(0, 5)
-    expect(samples[3].z).toBeCloseTo(1, 5)
+    expect(samples[2]!.z).toBeCloseTo(0, 5)
+    expect(samples[3]!.z).toBeCloseTo(1, 5)
   })
 
   it('scales scene units by geo_transform.scale before reporting metres (#953)', () => {
@@ -114,8 +114,8 @@ describe('sampleProfile', () => {
       1.0,
     )
     expect(samples.length).toBe(7)
-    expect(samples[samples.length - 1].distance_m).toBeCloseTo(6, 9)
-    expect(samples[1].x).toBeCloseTo(0.5, 9) // 1 m step is half a scene unit
+    expect(samples[samples.length - 1]!.distance_m).toBeCloseTo(6, 9)
+    expect(samples[1]!.x).toBeCloseTo(0.5, 9) // 1 m step is half a scene unit
   })
 
   it('refuses to sample without a surface sampler (#953)', () => {
@@ -286,7 +286,7 @@ describe('boundaryReferenceElevation', () => {
   })
 
   it('does not lean towards a corner that a double-click recorded twice', () => {
-    const doubled = [...SQUARE_4, SQUARE_4[3], SQUARE_4[3]]
+    const doubled = [...SQUARE_4, SQUARE_4[3]!, SQUARE_4[3]!]
     expect(boundaryReferenceElevation(doubled, ({ x }) => 10 + x, LEVEL_GEO, 0.05))
       .toBeCloseTo(12, 1)
   })

@@ -111,9 +111,9 @@ function tiltedRotation(yaw: number, pitch: number, roll: number): GeoTransform[
   const [cy, cp, cr] = [yaw, pitch, roll].map(Math.cos)
   const [sy, sp, sr] = [yaw, pitch, roll].map(Math.sin)
   return [
-    [cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
-    [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr],
-    [-sp, cp * sr, cp * cr],
+    [cy! * cp!, cy! * sp! * sr! - sy! * cr!, cy! * sp! * cr! + sy! * sr!],
+    [sy! * cp!, sy! * sp! * sr! + cy! * cr!, sy! * sp! * cr! - cy! * sr!],
+    [-sp!, cp! * sr!, cp! * cr!],
   ]
 }
 
@@ -130,7 +130,7 @@ describe('sceneToMetres', () => {
 describe('groundPlane', () => {
   it('is level at height 0 m however the scene is tilted', () => {
     const { normal, constant } = groundPlane(TILTED)
-    for (const [east, north] of [[0, 0], [30, 5], [-12, 40]]) {
+    for (const [east, north] of [[0, 0], [30, 5], [-12, 40]] as const) {
       const p = metresToScene({ east, north, height: 0 }, TILTED)
       expect(normal[0] * p.x + normal[1] * p.y + normal[2] * p.z + constant).toBeCloseTo(0, 9)
     }

@@ -17,7 +17,7 @@ function statusBadge(safe: QuickReport['safe_to_reconstruct']): {
         label: 'Pass',
         bg: 'var(--success-soft)',
         fg: 'var(--success)',
-        border: 'var(--success-accent)',
+        border: 'var(--sage)',
       }
     case 'caution':
       return {

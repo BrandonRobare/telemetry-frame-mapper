@@ -308,7 +308,7 @@ it('exports frame GeoJSON with the public property keys and excludes missing GPS
   renderExportTab()
   await userEvent.click(await screen.findByRole('button', { name: 'Export GeoJSON' }))
   await waitFor(() => expect(parts).toHaveLength(1))
-  const geojson = JSON.parse(String(parts[0][0]))
+  const geojson = JSON.parse(String(parts[0]![0]))
   expect(geojson.type).toBe('FeatureCollection')
   expect(geojson.features).toHaveLength(1)
   expect(geojson.features[0].geometry).toEqual({ type: 'Point', coordinates: [2, 1] })
@@ -376,6 +376,22 @@ describe('ExportTab mesh and orthomosaic status', () => {
     expect(await screen.findByText('Cancelled by user')).toBeTruthy()
     for (const name of ['Generate Mesh', 'Generate Orthomosaic']) {
       expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(false)
+    }
+  })
+})
+
+describe('ExportTab export status', () => {
+  it('reads the status again after starting a mesh or orthomosaic', async () => {
+    const calls = stubApi(({ method }) => (method === 'POST' ? jsonResponse({}) : undefined))
+    renderExportTab()
+    const reads = (name: string) =>
+      calls.filter((c) => c.url === `/reconstruction/${REC_ID}/${name}/status`).length
+
+    for (const [button, name] of [['Generate Mesh', 'mesh'], ['Generate Orthomosaic', 'ortho']] as const) {
+      const start = await screen.findByRole('button', { name: button })
+      await waitFor(() => expect(reads(name)).toBe(1))
+      await userEvent.click(start)
+      await waitFor(() => expect(reads(name)).toBe(2))
     }
   })
 })

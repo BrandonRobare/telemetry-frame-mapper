@@ -19,7 +19,7 @@ export interface CameraPreset {
   fovVerticalDeg: number
 }
 
-export const CAMERA_PRESETS: CameraPreset[] = [
+export const CAMERA_PRESETS: [CameraPreset, ...CameraPreset[]] = [
   // Generic planner default — matches mission_planner.py fov_h/fov_v defaults.
   { name: 'Generic wide (planner default)', fovHorizontalDeg: 84.0, fovVerticalDeg: 64.0 },
   { name: 'DJI Mini 3/4 Pro wide camera', fovHorizontalDeg: 73.4, fovVerticalDeg: 52.2 },

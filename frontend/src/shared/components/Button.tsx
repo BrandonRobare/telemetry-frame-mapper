@@ -20,8 +20,8 @@ interface VariantStyle {
 
 const variantStyles: Record<ButtonVariant, VariantStyle> = {
   primary: {
-    bg: 'var(--grad-splat)',
-    hoverBg: 'var(--grad-splat-hover)',
+    bg: 'var(--accent-strong)',
+    hoverBg: 'var(--accent-hover)',
     color: 'var(--on-accent)',
     border: '1px solid var(--accent-hover)',
   },
@@ -34,7 +34,7 @@ const variantStyles: Record<ButtonVariant, VariantStyle> = {
   danger: {
     bg: 'transparent',
     hoverBg: 'var(--danger-soft)',
-    color: 'var(--danger-accent)',
+    color: 'var(--danger)',
     border: '1px solid var(--danger-accent)',
   },
 };

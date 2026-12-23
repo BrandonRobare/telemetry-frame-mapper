@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 import type { RefObject } from 'react'
 import proj4 from 'proj4'
 import type { GeoTransform } from '../../types/api'
-import type { PlyViewer } from './plyViewer'
+import type { SplatViewerHandle } from './plyViewer'
 
 // ---------------------------------------------------------------------------
 // Coordinate math: COLMAP world space ↔ GPS (WGS-84)
@@ -26,9 +26,9 @@ interface WorldPoint {
 }
 
 function parseUtmZone(utmZone: string): { zone: number; north: boolean } | null {
-  const m = utmZone.match(/^(\d+)([NS])$/i)
-  if (!m) return null
-  return { zone: parseInt(m[1], 10), north: m[2].toUpperCase() === 'N' }
+  const [, zone, hemisphere] = utmZone.match(/^(\d+)([NS])$/i) ?? []
+  if (!zone || !hemisphere) return null
+  return { zone: parseInt(zone, 10), north: hemisphere.toUpperCase() === 'N' }
 }
 
 function utmToLatLon(
@@ -194,7 +194,7 @@ export function pointOnPlane(
 }
 
 export function useRayCast(
-  viewerRef: RefObject<Pick<PlyViewer, 'camera'> | null>,
+  viewerRef: RefObject<Pick<SplatViewerHandle, 'camera'> | null>,
   containerRef: RefObject<HTMLDivElement | null>,
   locate: LocatePoint | null,
 ) {

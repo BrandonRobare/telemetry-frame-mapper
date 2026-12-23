@@ -94,3 +94,52 @@ describe('StorageTab unreadable folders', () => {
     expect(screen.queryByText(/totals are too low/)).toBeNull()
   })
 })
+
+describe('StorageTab executing a policy', () => {
+  it('reads the storage totals again afterwards', async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/storage/summary') return jsonResponse(storageSummary)
+      if (url === '/storage/backup-schedule') return jsonResponse({ enabled: false })
+      if (url === '/storage/files?directory=imports') return jsonResponse({ directory: 'imports', files: [] })
+      if (url === '/storage/apply-policy') {
+        const { execute } = JSON.parse(String(init?.body)) as { execute: boolean }
+        return jsonResponse({ ...dryRunResult, mode: execute ? 'execute' : 'dry-run' })
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const reads = () => fetchMock.mock.calls.filter(([url]) => url === '/storage/summary').length
+
+    renderStorageTab()
+    await screen.findByText('Lifecycle Policy')
+    await userEvent.click(screen.getByRole('button', { name: 'Dry Run' }))
+    const execute = screen.getByRole<HTMLButtonElement>('button', { name: 'Execute' })
+    await waitFor(() => expect(execute.disabled).toBe(false))
+    await userEvent.click(execute)
+    await userEvent.click(screen.getByRole('button', { name: 'Execute policy' }))
+
+    await waitFor(() => expect(reads()).toBe(2))
+  })
+})
+
+describe('StorageTab deleting a file', () => {
+  it('reads the folder and the totals again afterwards', async () => {
+    const file = { name: 'old.zip', path: 'imports/old.zip', size_bytes: 10, modified: 0 }
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/storage/summary') return jsonResponse(storageSummary)
+      if (url === '/storage/backup-schedule') return jsonResponse({ enabled: false })
+      if (url === '/storage/files?directory=imports') return jsonResponse({ directory: 'imports', files: [file] })
+      if (init?.method === 'DELETE') return jsonResponse({})
+      throw new Error(`Unexpected request: ${url}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const reads = (path: string) => fetchMock.mock.calls.filter(([url]) => url === path).length
+
+    renderStorageTab()
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Delete file' }))
+
+    await waitFor(() => expect(reads('/storage/summary')).toBe(2))
+    expect(reads('/storage/files?directory=imports')).toBe(2)
+  })
+})

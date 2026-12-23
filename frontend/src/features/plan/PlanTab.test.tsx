@@ -163,8 +163,8 @@ describe('PlanTab segment downloads', () => {
 
     const kmlButtons = screen.getAllByRole('button', { name: 'KML ↓' })
     const gpxButtons = screen.getAllByRole('button', { name: 'GPX ↓' })
-    await userEvent.click(kmlButtons[1])
-    await userEvent.click(gpxButtons[2])
+    await userEvent.click(kmlButtons[1]!)
+    await userEvent.click(gpxButtons[2]!)
 
     await waitFor(() => {
       expect(open).toHaveBeenCalledWith('/plans/42/segments/0/kml', '_blank')
@@ -199,14 +199,14 @@ describe('PlanTab terrain following', () => {
     renderPlanTab()
     await generate()
     await screen.findByText('Plan Summary')
-    expect(sent[0].terrain_follow).toBe(false)
+    expect(sent[0]!.terrain_follow).toBe(false)
     expect(screen.queryByText(/above sea level, not above takeoff/)).toBeNull()
 
     terrain = true
     await userEvent.click(screen.getByRole('checkbox', { name: 'Follow terrain' }))
     await userEvent.click(screen.getByRole('button', { name: 'Generate Plan' }))
     expect(await screen.findByText(/above sea level, not above takeoff/)).toBeTruthy()
-    expect(sent[1].terrain_follow).toBe(true)
+    expect(sent[1]!.terrain_follow).toBe(true)
   })
 
   it('shows why no terrain plan was made and drops the previous flat one', async () => {
@@ -299,5 +299,19 @@ describe('PlanTab gap coverage', () => {
       'Gap 1 (2.00000, 1.00000): 2462 m², 100% covered',
       'Gap 2 (4.00000, 3.00000): 80 m², 62% covered',
     ])
+  })
+})
+
+describe('PlanTab short coordinate arrays', () => {
+  it('shows a dash for a gap centre with a missing value', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({
+      ...plan,
+      gaps: [{ gap_index: 0, center: [1], area_m2: 80, covered_fraction: 1 }],
+    })))
+    renderPlanTab()
+    await userEvent.type(screen.getByRole('spinbutton', { name: 'Coverage run ID' }), '15')
+    await userEvent.click(screen.getByRole('button', { name: 'Re-fly' }))
+
+    expect((await screen.findByRole('listitem')).textContent).toBe('Gap 1 (—): 80 m², 100% covered')
   })
 })

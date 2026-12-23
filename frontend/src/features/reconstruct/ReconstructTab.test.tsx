@@ -111,6 +111,6 @@ describe('ReconstructTab cancel confirmation', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Cancel reconstruction' }))
     expect(screen.queryByRole('alertdialog')).toBeNull()
     await waitFor(() => expect(cancelCalls()).toHaveLength(1))
-    expect(cancelCalls()[0][1]).toMatchObject({ method: 'POST' })
+    expect(cancelCalls()[0]![1]).toMatchObject({ method: 'POST' })
   })
 })

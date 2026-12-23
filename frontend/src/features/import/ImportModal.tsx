@@ -35,9 +35,9 @@ function useBackendHealth(enabled: boolean): HealthStatus {
     const controller = new AbortController()
 
     queueMicrotask(() => setStatus('checking'))
-    const initialCheck = window.setTimeout(() => check(controller.signal), 0)
+    const initialCheck = window.setTimeout(() => { void check(controller.signal) }, 0)
     // Re-poll every 5 s while the modal is open so it auto-recovers
-    const interval = setInterval(() => check(controller.signal), 5_000)
+    const interval = setInterval(() => { void check(controller.signal) }, 5_000)
     return () => {
       controller.abort()
       window.clearTimeout(initialCheck)
@@ -112,9 +112,9 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
     const nodes = dialogRef.current.querySelectorAll<HTMLElement>(
       'button:not([disabled]), input:not([disabled]), [href], select, textarea, [tabindex]:not([tabindex="-1"])',
     )
-    if (nodes.length === 0) return
     const first = nodes[0]
     const last = nodes[nodes.length - 1]
+    if (!first || !last) return
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
   }

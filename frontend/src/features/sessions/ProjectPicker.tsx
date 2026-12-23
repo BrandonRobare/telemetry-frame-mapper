@@ -42,11 +42,12 @@ export default function ProjectPicker() {
 
   // When projects load for the first time and nothing is selected, pick the most recent.
   useEffect(() => {
-    if (!projects || projects.length === 0) return
+    const newest = projects?.[0]
+    if (!projects || !newest) return
     const isFirstLoad = prevProjectsLen.current === 0
     prevProjectsLen.current = projects.length
     if (isFirstLoad && selectedProjectId === null) {
-      setProject(projects[0].id)
+      setProject(newest.id)
     }
   }, [projects, selectedProjectId, setProject])
 
@@ -57,7 +58,7 @@ export default function ProjectPicker() {
   const createProject = useMutation({
     mutationFn: (projectName: string) => post<Project>('/projects/', { name: projectName }),
     onSuccess: (project) => {
-      queryClient.invalidateQueries({ queryKey: ['projects'] })
+      void queryClient.invalidateQueries({ queryKey: ['projects'] })
       setProject(project.id)
       setSession(null)
       setCreating(false)
@@ -71,8 +72,8 @@ export default function ProjectPicker() {
   const deleteProject = useMutation({
     mutationFn: (project: Project) => del(`/projects/${project.id}`),
     onSuccess: (_, deleted) => {
-      queryClient.invalidateQueries({ queryKey: ['projects'] })
-      queryClient.invalidateQueries({ queryKey: ['sessions'] })
+      void queryClient.invalidateQueries({ queryKey: ['projects'] })
+      void queryClient.invalidateQueries({ queryKey: ['sessions'] })
       setProject(projects?.find((project) => project.id !== deleted.id)?.id ?? null)
       setSession(null)
       setProjectToDelete(null)
@@ -149,7 +150,7 @@ export default function ProjectPicker() {
           Cancel
         </button>
         {error && (
-          <span className="text-xs" style={{ color: 'var(--danger, #b3261e)' }} role="alert">
+          <span className="text-xs" style={{ color: 'var(--danger)' }} role="alert">
             {error}
           </span>
         )}

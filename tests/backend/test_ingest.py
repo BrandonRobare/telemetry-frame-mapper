@@ -150,6 +150,21 @@ def test_extract_exif_no_gps():
     os.unlink(path)
 
 
+def test_extract_exif_southern_latitude_is_negative(tmp_path):
+    triplet = ((1, 1), (0, 1), (0, 1))
+    data = _extract_with_exif(
+        tmp_path,
+        {
+            "GPS": {
+                piexif.GPSIFD.GPSLatitudeRef: b"S",
+                piexif.GPSIFD.GPSLatitude: triplet,
+                piexif.GPSIFD.GPSLongitude: triplet,
+            }
+        },
+    )
+    assert (data["latitude"], data["longitude"]) == (-1.0, 1.0)
+
+
 def test_extract_exif_parses_dji_xmp_calibrated_focal_and_zoom():
     fd, path = tempfile.mkstemp(suffix=".jpg")
     os.close(fd)
@@ -327,3 +342,34 @@ def test_generate_thumbnail_creates_file():
         assert max(t.size) <= 200
     os.unlink(src)
     os.unlink(thumb)
+
+
+def _extract_with_exif(tmp_path, exif: dict) -> dict:
+    path = str(tmp_path / "a.jpg")
+    Image.new("RGB", (8, 8)).save(path, "JPEG", exif=piexif.dump({"0th": {}}))
+    with patch("backend.services.ingest.piexif.load", return_value=exif):
+        return extract_exif(path)
+
+
+def test_extract_exif_non_bytes_camera_tags_are_stringified(tmp_path):
+    data = _extract_with_exif(
+        tmp_path, {"0th": {piexif.ImageIFD.Make: 7, piexif.ImageIFD.Model: " "}}
+    )
+    assert data["camera_make"] == "7"
+    assert data["camera_model"] is None
+
+
+def test_extract_exif_drops_degenerate_gps_values(tmp_path):
+    triplet = ((1, 1), (0, 1), (0, 1))
+    data = _extract_with_exif(
+        tmp_path,
+        {
+            "GPS": {
+                piexif.GPSIFD.GPSLatitude: ((1, 0), (0, 1), (0, 1)),
+                piexif.GPSIFD.GPSLongitude: triplet,
+                piexif.GPSIFD.GPSAltitude: (5, 0),
+            }
+        },
+    )
+    assert (data["latitude"], data["longitude"], data["altitude_m"]) == (None, None, None)
+    assert data["gps_source"] == "none"

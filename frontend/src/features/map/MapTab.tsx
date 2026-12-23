@@ -36,15 +36,15 @@ export default function MapTab({ onImport }: Props) {
   const wasImporting = useRef(false)
   useEffect(() => {
     if (wasImporting.current && !isImporting) {
-      queryClient.invalidateQueries({ queryKey: ['footprints', selectedSessionId] })
-      queryClient.invalidateQueries({ queryKey: ['session', selectedSessionId] })
+      void queryClient.invalidateQueries({ queryKey: ['footprints', selectedSessionId] })
+      void queryClient.invalidateQueries({ queryKey: ['session', selectedSessionId] })
     }
     wasImporting.current = isImporting
   }, [isImporting, selectedSessionId, queryClient])
 
   const sidebarWidth = sidebarOpen ? 200 : 20
 
-  // No session yet → the 3D glass landing hero instead of an empty map.
+  // No session yet → the 3D landing hero instead of an empty map.
   if (!selectedSessionId) {
     return (
       <Suspense fallback={<div className="tg-topo-backdrop flex-1" />}>

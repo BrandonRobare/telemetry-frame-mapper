@@ -62,6 +62,11 @@ describe('computeCentroid', () => {
     expect(computeCentroid({ type: 'Point', coordinates: [1, 2] } as never)).toBeNull()
   })
 
+  it('skips a vertex with a missing coordinate', () => {
+    expect(computeCentroid({ type: 'Polygon', coordinates: [[[10, 20], [50]]] }))
+      .toEqual({ lat: 20, lon: 10 })
+  })
+
   it('returns null for an empty ring', () => {
     expect(computeCentroid({ type: 'Polygon', coordinates: [[]] })).toBeNull()
   })
@@ -87,7 +92,7 @@ describe('parseOpenMeteoForecast', () => {
       precipProbPct: 5,
       tempF: 75,
     })
-    expect(points[1].windMph).toBe(22)
+    expect(points[1]!.windMph).toBe(22)
   })
 
   it('returns an empty array when hourly data is missing', () => {
@@ -129,15 +134,15 @@ describe('evaluateFlightWeather', () => {
     const result = evaluateFlightWeather([point])
     expect(result.verdict).toBe('caution')
     expect(result.factors).toHaveLength(1)
-    expect(result.factors[0].label).toBe('Sustained wind')
-    expect(result.factors[0].verdict).toBe('caution')
+    expect(result.factors[0]!.label).toBe('Sustained wind')
+    expect(result.factors[0]!.verdict).toBe('caution')
   })
 
   it('flags "no-go" for sustained wind at/above the no-go threshold', () => {
     const point = { ...calmPoint, windMph: 25 }
     const result = evaluateFlightWeather([point])
     expect(result.verdict).toBe('no-go')
-    expect(result.factors[0].verdict).toBe('no-go')
+    expect(result.factors[0]!.verdict).toBe('no-go')
   })
 
   it('flags gusts independently of sustained wind', () => {
@@ -152,7 +157,7 @@ describe('evaluateFlightWeather', () => {
   it('flags high precipitation probability', () => {
     const cautionResult = evaluateFlightWeather([{ ...calmPoint, precipProbPct: 45 }])
     expect(cautionResult.verdict).toBe('caution')
-    expect(cautionResult.factors[0].label).toBe('Precipitation')
+    expect(cautionResult.factors[0]!.label).toBe('Precipitation')
 
     const noGoResult = evaluateFlightWeather([{ ...calmPoint, precipProbPct: 85 }])
     expect(noGoResult.verdict).toBe('no-go')
@@ -161,7 +166,7 @@ describe('evaluateFlightWeather', () => {
   it('flags cold temperatures', () => {
     const cautionResult = evaluateFlightWeather([{ ...calmPoint, tempF: 38 }])
     expect(cautionResult.verdict).toBe('caution')
-    expect(cautionResult.factors[0].label).toBe('Low temperature')
+    expect(cautionResult.factors[0]!.label).toBe('Low temperature')
 
     const noGoResult = evaluateFlightWeather([{ ...calmPoint, tempF: 20 }])
     expect(noGoResult.verdict).toBe('no-go')
@@ -170,7 +175,7 @@ describe('evaluateFlightWeather', () => {
   it('flags hot temperatures', () => {
     const cautionResult = evaluateFlightWeather([{ ...calmPoint, tempF: 98 }])
     expect(cautionResult.verdict).toBe('caution')
-    expect(cautionResult.factors[0].label).toBe('High temperature')
+    expect(cautionResult.factors[0]!.label).toBe('High temperature')
 
     const noGoResult = evaluateFlightWeather([{ ...calmPoint, tempF: 108 }])
     expect(noGoResult.verdict).toBe('no-go')
@@ -180,7 +185,7 @@ describe('evaluateFlightWeather', () => {
     const points = [calmPoint, { ...calmPoint, timeIso: '2026-07-11T17:00', windMph: 26 }]
     const result = evaluateFlightWeather(points)
     expect(result.verdict).toBe('no-go')
-    expect(result.factors[0].detail).toContain('17:00')
+    expect(result.factors[0]!.detail).toContain('17:00')
   })
 
   it('reports every triggered factor when several thresholds are crossed at once', () => {
@@ -253,7 +258,7 @@ describe('fetchWeatherForecast', () => {
     const points = await fetchWeatherForecast(40.5, -99.2, fetchImpl as unknown as typeof fetch)
 
     expect(points).toHaveLength(1)
-    expect(points[0].windMph).toBe(9)
+    expect(points[0]!.windMph).toBe(9)
 
     const calledUrl = new URL(capturedUrl)
     expect(calledUrl.origin + calledUrl.pathname).toBe('https://api.open-meteo.com/v1/forecast')

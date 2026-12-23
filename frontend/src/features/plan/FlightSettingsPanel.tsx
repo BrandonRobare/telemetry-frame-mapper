@@ -94,7 +94,7 @@ export default function FlightSettingsPanel({ settings, onChange, disabled }: Pr
             style={{
               width: 80,
               padding: '4px 8px',
-              border: `1px solid ${edgeOk ? 'var(--border)' : 'var(--error, #dc2626)'}`,
+              border: `1px solid ${edgeOk ? 'var(--border)' : 'var(--danger-accent)'}`,
               background: 'var(--surface-2)',
               color: 'var(--text)',
             }}
