@@ -761,20 +761,6 @@ def _store_reprojection_errors(db: DBSession, reconstruction_id: int, colmap_dir
     db.commit()
 
 
-_CHECKPOINT_RE = re.compile(
-    r"\[iter\s+(\d+)\]\s+PSNR:\s+([\d.]+)\s+SSIM:\s+([\d.]+)"
-)
-
-
-def _parse_checkpoint_metrics(output: str) -> list[dict]:
-    # Retained for log-replay compatibility: the in-process trainer (T3) returns
-    # metrics directly, but tests and historical training logs still use this format.
-    return [
-        {"iter": int(m.group(1)), "psnr": float(m.group(2)), "ssim": float(m.group(3))}
-        for m in _CHECKPOINT_RE.finditer(output)
-    ]
-
-
 def _compute_coverage_gaps(
     splat_path: Path, reconstruction_id: int, voxel_size_m: float = 0.5
 ) -> tuple[list[dict], Path]:
@@ -2052,7 +2038,7 @@ def _compute_voxel_diff(
     cfg = get_config()
     output_path = confine_path(output_path, Path(cfg.exports_dir))
     points_a, geo_a = _load_reconstruction_points_utm(rec_a)
-    points_b, geo_b = _load_reconstruction_points_utm(rec_b, target_geo=geo_a)
+    points_b, _ = _load_reconstruction_points_utm(rec_b, target_geo=geo_a)
     voxels_a = _voxelize_points(points_a, voxel_size_m)
     voxels_b = _voxelize_points(points_b, voxel_size_m)
 
@@ -2792,79 +2778,3 @@ register_handler(MESH_EXPORT, _run_mesh_export_job)
 register_handler(FLYTHROUGH_RENDER, _run_flythrough_job)
 register_handler(SEMANTIC_LABELING, _run_semantic_job)
 register_handler(SESSION_COMPARISON, _run_comparison_job)
-
-
-# ---------------------------------------------------------------------------
-# Backward-compatible wrappers — called directly by unit tests.
-# These construct a mock JobQueueEntry and delegate to the new handler
-# signature so existing tests don't need to change.
-# ---------------------------------------------------------------------------
-
-class _FakeEntry:
-    """Minimal duck-type so tests can call handlers directly."""
-    __slots__ = ("id", "job_type", "target_id", "payload_json", "status",
-                 "priority", "attempt", "max_attempts", "created_at",
-                 "started_at", "completed_at", "error_msg")
-
-    def __init__(self, **kw):
-        for k, v in kw.items():
-            setattr(self, k, v)
-
-
-def _run_pipeline_legacy(
-    reconstruction_id: int,
-    preset: str,
-    colmap_dir: Path,
-    image_ids: list[int],
-    cancel: threading.Event,
-) -> None:
-    db = SessionLocal()
-    try:
-        entry = _FakeEntry(
-            id=-1, job_type=RECONSTRUCTION, target_id=reconstruction_id,
-            payload_json=json.dumps({"preset": preset, "colmap_dir": str(colmap_dir),
-                                     "image_ids": image_ids}),
-            max_attempts=1, attempt=0,
-        )
-        _run_pipeline(entry, db, cancel)
-    except Exception:
-        # Target entity already updated; legacy caller just needs the side effect
-        logger.exception("Pipeline step failed for reconstruction %s", reconstruction_id)
-    finally:
-        db.close()
-
-
-def _run_mesh_export_job_legacy(reconstruction_id: int) -> None:
-    db = SessionLocal()
-    try:
-        entry = _FakeEntry(id=-1, job_type=MESH_EXPORT, target_id=reconstruction_id,
-                          max_attempts=1, attempt=0)
-        _run_mesh_export_job(entry, db, threading.Event())
-    except Exception:
-        # Target entity already updated; legacy caller just needs the side effect
-        logger.exception("Pipeline step failed for reconstruction %s", reconstruction_id)
-    finally:
-        db.close()
-
-
-def _run_flythrough_job_legacy(
-    reconstruction_id: int,
-    keyframes: list[dict],
-    fps: int,
-    width: int,
-    height: int,
-) -> None:
-    db = SessionLocal()
-    try:
-        entry = _FakeEntry(
-            id=-1, job_type=FLYTHROUGH_RENDER, target_id=reconstruction_id,
-            payload_json=json.dumps({"keyframes": keyframes, "fps": fps,
-                                     "width": width, "height": height}),
-            max_attempts=1, attempt=0,
-        )
-        _run_flythrough_job(entry, db, threading.Event())
-    except Exception:
-        # Target entity already updated; legacy caller just needs the side effect
-        logger.exception("Pipeline step failed for reconstruction %s", reconstruction_id)
-    finally:
-        db.close()

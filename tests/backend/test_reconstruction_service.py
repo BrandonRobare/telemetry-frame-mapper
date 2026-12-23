@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import tempfile
@@ -24,6 +25,46 @@ def _make_session(db):
     db.commit()
     db.refresh(s)
     return s
+
+
+def _run_job(handler, job_type, target_id, payload=None, cancel=None):
+    """Call a job-queue handler as the worker would; a failure lands on the row."""
+    from tests.conftest import TestSessionLocal
+
+    entry = SimpleNamespace(
+        id=-1, job_type=job_type, target_id=target_id,
+        payload_json=None if payload is None else json.dumps(payload),
+        max_attempts=1, attempt=0,
+    )
+    db = TestSessionLocal()
+    try:
+        with contextlib.suppress(Exception):
+            handler(entry, db, cancel or threading.Event())
+    finally:
+        db.close()
+
+
+def _run_pipeline(reconstruction_id, preset, colmap_dir, image_ids, cancel):
+    from backend.services.job_queue import RECONSTRUCTION
+    from backend.services.reconstruction import _run_pipeline as handler
+
+    payload = {"preset": preset, "colmap_dir": str(colmap_dir), "image_ids": image_ids}
+    _run_job(handler, RECONSTRUCTION, reconstruction_id, payload, cancel)
+
+
+def _run_mesh_export_job(reconstruction_id):
+    from backend.services.job_queue import MESH_EXPORT
+    from backend.services.reconstruction import _run_mesh_export_job as handler
+
+    _run_job(handler, MESH_EXPORT, reconstruction_id)
+
+
+def _run_flythrough_job(reconstruction_id, keyframes, fps, width, height):
+    from backend.services.job_queue import FLYTHROUGH_RENDER
+    from backend.services.reconstruction import _run_flythrough_job as handler
+
+    payload = {"keyframes": keyframes, "fps": fps, "width": width, "height": height}
+    _run_job(handler, FLYTHROUGH_RENDER, reconstruction_id, payload)
 
 
 def test_new_model_columns_exist(setup_test_db):
@@ -840,7 +881,6 @@ def test_cancel_during_colmap_terminates_subprocess_and_marks_cancelled(setup_te
         _kill_running_subprocess,
         _running_subprocess,
     )
-    from backend.services.reconstruction import _run_pipeline_legacy as _run_pipeline
     from tests.conftest import TestSessionLocal
 
     db = app.state.test_db_session
@@ -1089,7 +1129,6 @@ def test_run_pipeline_calls_generate_thumbnail(setup_test_db):
 
     from backend.db.models import Image as ImageModel
     from backend.main import app
-    from backend.services.reconstruction import _run_pipeline_legacy as _run_pipeline
     from tests.conftest import TestSessionLocal
 
     db = app.state.test_db_session
@@ -1163,7 +1202,6 @@ def _run_pipeline_with_gsplat(db, tmp, rec, img, colmap_dir, gsplat_mock, colmap
     import threading
     from unittest.mock import MagicMock, patch
 
-    from backend.services.reconstruction import _run_pipeline_legacy as _run_pipeline
     from tests.conftest import TestSessionLocal
 
     if colmap_mock is None:
@@ -1204,7 +1242,6 @@ def test_run_pipeline_unusable_backend_completes_colmap_only_before_training(set
     from unittest.mock import MagicMock, patch
 
     from backend.main import app
-    from backend.services.reconstruction import _run_pipeline_legacy as _run_pipeline
     from tests.conftest import TestSessionLocal
 
     db = app.state.test_db_session
@@ -1238,7 +1275,6 @@ def test_run_pipeline_records_the_effective_metal_training_settings(setup_test_d
     from unittest.mock import MagicMock, patch
 
     from backend.main import app
-    from backend.services.reconstruction import _run_pipeline_legacy as _run_pipeline
     from tests.conftest import TestSessionLocal
 
     db = app.state.test_db_session
@@ -1303,7 +1339,6 @@ def test_run_pipeline_cancel_before_colmap_marks_cancelled(setup_test_db):
     from unittest.mock import MagicMock, patch
 
     from backend.main import app
-    from backend.services.reconstruction import _run_pipeline_legacy as _run_pipeline
     from tests.conftest import TestSessionLocal
 
     db = app.state.test_db_session
@@ -1332,7 +1367,6 @@ def test_run_pipeline_cancel_after_colmap_marks_cancelled(setup_test_db):
     from unittest.mock import MagicMock, patch
 
     from backend.main import app
-    from backend.services.reconstruction import _run_pipeline_legacy as _run_pipeline
     from tests.conftest import TestSessionLocal
 
     db = app.state.test_db_session
@@ -1508,7 +1542,6 @@ def test_run_pipeline_trainer_result_persisted_and_lod_generated(setup_test_db):
 
     from backend.main import app
     from backend.services import ply_io
-    from backend.services.reconstruction import _run_pipeline_legacy as _run_pipeline
     from tests.conftest import TestSessionLocal
 
     db = app.state.test_db_session
@@ -1740,35 +1773,6 @@ def test_store_reprojection_errors_missing_dir_is_noop(setup_test_db, tmp_path):
     assert db.query(ReconstructionFrame).filter(
         ReconstructionFrame.reconstruction_id == 9999
     ).count() == 0
-
-
-# ---------------------------------------------------------------------------
-# _parse_checkpoint_metrics tests
-# ---------------------------------------------------------------------------
-
-def test_parse_checkpoint_metrics_extracts_all_checkpoints():
-    from backend.services.reconstruction import _parse_checkpoint_metrics
-
-    output = (
-        "some noise\n"
-        "[iter 1000] PSNR: 18.2 SSIM: 0.710\n"
-        "more noise\n"
-        "[iter 2000] PSNR: 21.5 SSIM: 0.800\n"
-        "[iter 7000] PSNR: 24.8 SSIM: 0.870\n"
-    )
-    metrics = _parse_checkpoint_metrics(output)
-
-    assert len(metrics) == 3
-    assert metrics[0] == {"iter": 1000, "psnr": pytest.approx(18.2), "ssim": pytest.approx(0.71)}
-    assert metrics[2]["iter"] == 7000
-    assert metrics[2]["psnr"] == pytest.approx(24.8)
-
-
-def test_parse_checkpoint_metrics_empty_output_returns_empty():
-    from backend.services.reconstruction import _parse_checkpoint_metrics
-
-    assert _parse_checkpoint_metrics("") == []
-    assert _parse_checkpoint_metrics("nothing here") == []
 
 
 def test_compute_coverage_gaps_classifies_levels(tmp_path, monkeypatch):
@@ -2388,7 +2392,6 @@ def test_mesh_job_success_updates_status(setup_test_db, tmp_path):
     from unittest.mock import patch
 
     from backend.main import app
-    from backend.services.reconstruction import _run_mesh_export_job_legacy as _run_mesh_export_job
     from tests.conftest import TestSessionLocal
 
     db = app.state.test_db_session
@@ -2426,7 +2429,6 @@ def test_mesh_job_failure_updates_error(setup_test_db):
     from unittest.mock import patch
 
     from backend.main import app
-    from backend.services.reconstruction import _run_mesh_export_job_legacy as _run_mesh_export_job
     from tests.conftest import TestSessionLocal
 
     db = app.state.test_db_session
@@ -2459,7 +2461,6 @@ def test_mesh_job_failure_keeps_long_error_unclipped(setup_test_db):
     from unittest.mock import patch
 
     from backend.main import app
-    from backend.services.reconstruction import _run_mesh_export_job_legacy as _run_mesh_export_job
     from tests.conftest import TestSessionLocal
 
     db = app.state.test_db_session
@@ -2496,7 +2497,6 @@ def test_mesh_job_failure_caps_very_long_error(setup_test_db):
 
     from backend.main import app
     from backend.services.reconstruction import _ERROR_MSG_MAX_CHARS
-    from backend.services.reconstruction import _run_mesh_export_job_legacy as _run_mesh_export_job
     from tests.conftest import TestSessionLocal
 
     db = app.state.test_db_session
@@ -2556,7 +2556,6 @@ def test_flythrough_job_success_updates_status(setup_test_db, tmp_path):
     from unittest.mock import patch
 
     from backend.main import app
-    from backend.services.reconstruction import _run_flythrough_job_legacy as _run_flythrough_job
     from tests.conftest import TestSessionLocal
 
     db = app.state.test_db_session
@@ -3018,7 +3017,7 @@ def test_semantic_job_success_updates_status_and_invalidates_las(setup_test_db, 
 
     from backend.main import app
     from backend.services.job_queue import SEMANTIC_LABELING
-    from backend.services.reconstruction import _FakeEntry, _run_semantic_job
+    from backend.services.reconstruction import _run_semantic_job
 
     db = app.state.test_db_session
     s = _make_session(db)
@@ -3045,8 +3044,8 @@ def test_semantic_job_success_updates_status_and_invalidates_las(setup_test_db, 
         _kwargs["log_cb"]("Semantic labels: processed view 1/1")
         return labels
 
-    entry = _FakeEntry(id=-1, job_type=SEMANTIC_LABELING, target_id=rec.id,
-                       payload_json=None, max_attempts=1, attempt=0)
+    entry = SimpleNamespace(id=-1, job_type=SEMANTIC_LABELING, target_id=rec.id,
+                            payload_json=None, max_attempts=1, attempt=0)
     with patch("backend.services.reconstruction.compute_semantic_labels", side_effect=fake_compute):
         _run_semantic_job(entry, db, threading.Event())
 
