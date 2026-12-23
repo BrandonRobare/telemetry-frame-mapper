@@ -533,6 +533,10 @@ export default function ExportTab() {
 
   async function handleGeoJsonExport() {
     const result = await fetchImages()
+    if (result.error) {
+      addToast(`GeoJSON export failed: ${result.error.message}`, 'error')
+      return
+    }
     const images = result.data ?? []
 
     const gpsImages = images.filter(
