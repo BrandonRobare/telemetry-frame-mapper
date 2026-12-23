@@ -25,8 +25,10 @@ import type {
   SemanticClassName,
 } from '../../types/api'
 import { SEMANTIC_CLASS_COLORS } from '../../types/api'
-import { geoOriginLatLon, gpsToWorld, groundPlane, worldToGps, useRayCast } from './useViewerCoords'
-import type { RayCastResult } from './useViewerCoords'
+import {
+  geoOriginLatLon, gpsToWorld, groundPlane, pointOnPlane, worldToGps, useRayCast,
+} from './useViewerCoords'
+import type { LocatePoint, RayCastResult } from './useViewerCoords'
 import { addOverlay, mountPlyViewer, setClickToFocus } from './plyViewer'
 import type { PlyViewer } from './plyViewer'
 import { smoothstep } from './smoothstep'
@@ -34,7 +36,9 @@ import { cleanupFlythroughRecording } from './flythroughRecording'
 import MiniLeafletPane from './MiniLeafletPane'
 import { resolveActiveJobId } from './activeJob'
 import { surfaceMeasurementGate } from './measurementMath'
-import { fetchSurfaceHeights, measureProfile, measureVolume, prefetchedSampler } from './surfaceHeights'
+import {
+  fetchSurfaceHeights, measureProfile, measureVolume, pickSurfacePoint, prefetchedSampler,
+} from './surfaceHeights'
 import type { ProfileSample } from './measurementMath'
 import type { VolumeResult } from './measurementMath'
 import ProfilePanel from './ProfilePanel'
@@ -438,7 +442,7 @@ function LabelPopover({ screenX, screenY, onSave, onCancel }: LabelPopoverProps)
 
 function makeLabelTexture(text: string): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
-  canvas.width = 256
+  canvas.width = Math.max(256, text.length * 13)
   canvas.height = 48
   const ctx = canvas.getContext('2d')!
   ctx.fillStyle = 'rgba(0,0,0,0.7)'
@@ -516,7 +520,9 @@ function useMeasurementLayer({ viewerRef, viewerReady, points, mode }: {
               { units: 'meters' },
             )
           )
-          labelText = distance >= 1000 ? `${(distance / 1000).toFixed(2)} km` : `${distance.toFixed(1)} m`
+          const slope = Math.hypot(distance, last.gps.alt - first.gps.alt)
+          const format = (m: number) => m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${m.toFixed(1)} m`
+          labelText = `${format(distance)} horizontal, ${format(slope)} slope`
         } else {
           const dx = last.worldPos.x - first.worldPos.x
           const dy = last.worldPos.y - first.worldPos.y
@@ -531,7 +537,7 @@ function useMeasurementLayer({ viewerRef, viewerReady, points, mode }: {
             coords.push(coords[0])
             return turfArea({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [coords] }, properties: {} })
           })
-          labelText = area >= 10000 ? `${(area / 10000).toFixed(2)} ha` : `${area.toFixed(0)} m²`
+          labelText = `${area >= 10000 ? `${(area / 10000).toFixed(2)} ha` : `${area.toFixed(0)} m²`} horizontal`
         } else {
           let doubleArea = 0
           for (let i = 0; i < points.length; i += 1) {
@@ -545,11 +551,12 @@ function useMeasurementLayer({ viewerRef, viewerReady, points, mode }: {
 
       if (labelText) {
         const mid = positions[Math.floor((positions.length - 1) / 2)]
-        const tex = new THREE.CanvasTexture(makeLabelTexture(labelText))
+        const label = makeLabelTexture(labelText)
+        const tex = new THREE.CanvasTexture(label)
         const spriteMat = new THREE.SpriteMaterial({ map: tex, depthTest: false })
         const sprite = new THREE.Sprite(spriteMat)
         sprite.position.copy(mid)
-        sprite.scale.set(0.6, 0.12, 1)
+        sprite.scale.set(0.6 * (label.width / 256), 0.12, 1)
         group.add(sprite)
       }
 
@@ -821,6 +828,13 @@ function PresentationOverlay({
 // SplatCanvas
 // ---------------------------------------------------------------------------
 
+interface ClickProgress {
+  /** The drawing these clicks belong to. */
+  drawing: number
+  placing: number
+  note: { kind: 'placed' | 'error'; text: string } | null
+}
+
 interface PendingAnnotation {
   worldPos: { x: number; y: number; z: number }
   screenPos: { x: number; y: number }
@@ -841,8 +855,10 @@ interface SplatCanvasProps {
   measureMode: 'measure-dist' | 'measure-area' | 'measure-profile' | 'measure-volume' | null
   onMeasurePoint: (pt: MeasurePoint) => void
   onMeasureClose: () => void
-  /** Height (m) of the level plane clicks land on; null while it is not known yet. */
-  clickHeightM: number | null
+  /** Changes whenever the drawing is cleared; clicks still being placed belong to the old one. */
+  drawing: number
+  /** Where a click lands; null while that is not known yet, and then clicks do nothing. */
+  locateClick: LocatePoint | null
   presenting: boolean
   onEnterPresentation: () => void
   onExitPresentation: () => void
@@ -863,7 +879,8 @@ function SplatCanvas({
   measureMode,
   onMeasurePoint,
   onMeasureClose,
-  clickHeightM,
+  drawing,
+  locateClick,
   presenting,
   onEnterPresentation,
   onExitPresentation,
@@ -892,10 +909,6 @@ function SplatCanvas({
   const queryClient = useQueryClient()
   const { addToast } = useToast()
   const { data: flythroughStatus } = useFlythroughStatus(reconstructionId)
-  const clickPlane = useMemo(
-    () => groundPlane(geoTransform, clickHeightM ?? 0),
-    [geoTransform, clickHeightM],
-  )
   const calloutPoints = useMemo<(NarrationPoint & PresentationCallout)[]>(() => {
     if (!geoTransform) return []
     const points: (NarrationPoint & PresentationCallout)[] = []
@@ -906,11 +919,7 @@ function SplatCanvas({
     }
     return points
   }, [annotations, geoTransform])
-  const { castRay } = useRayCast(
-    viewerRef,
-    containerRef,
-    clickPlane,
-  )
+  const { castRay } = useRayCast(viewerRef, containerRef, locateClick)
   const splitPaneActive = useMapStore((s) => s.splitPaneActive)
 
   useMeasurementLayer({ viewerRef, viewerReady, points: measurePoints, mode: measureMode })
@@ -1243,12 +1252,19 @@ function SplatCanvas({
   }, [activeTool, viewerReady])
 
   // Points are stored in click order after an async ray cast. Closing waits for them,
-  // and a cast that outlives its tool is dropped.
+  // and a cast that outlives its drawing is dropped.
   const pendingCasts = useRef<Promise<void>>(Promise.resolve())
-  const toolRun = useRef(0)
-  useEffect(() => {
-    toolRun.current += 1
-  }, [activeTool])
+  const castRun = useRef(0)
+  const lastClickFailed = useRef(false)
+  const [clicks, setClicks] = useState<ClickProgress>({ drawing, placing: 0, note: null })
+  function dropPendingCasts() {
+    castRun.current += 1
+    pendingCasts.current = Promise.resolve()
+  }
+  useEffect(() => () => {
+    dropPendingCasts()
+    lastClickFailed.current = false
+  }, [activeTool, drawing])
 
   // The browser also fires `click` after a drag that orbits the view.
   const dragged = useRef(false)
@@ -1287,7 +1303,7 @@ function SplatCanvas({
     const isMeasure = measureTools.includes(activeTool)
     const isAnnotate = activeTool === 'annotate'
 
-    if ((!isAnnotate && !isMeasure) || clickHeightM === null) {
+    if ((!isAnnotate && !isMeasure) || !locateClick) {
       container.style.cursor = ''
       return
     }
@@ -1295,36 +1311,61 @@ function SplatCanvas({
     container.style.cursor = 'crosshair'
 
     function whenCast(action: () => void) {
-      const run = toolRun.current
+      const run = castRun.current
       pendingCasts.current = pendingCasts.current.then(() => {
-        if (run === toolRun.current) action()
+        if (run === castRun.current) action()
       })
+    }
+
+    function settleClick(note: ClickProgress['note']) {
+      setClicks((c) => ({ drawing, placing: c.placing - 1, note }))
+    }
+
+    function place(hit: RayCastResult) {
+      const gps = geoTransform ? worldToGps(hit.worldPos, geoTransform) : null
+      settleClick(gps && { kind: 'placed', text: `Point placed at a height of ${gps.alt.toFixed(1)} m.` })
+      if (isAnnotate) setPendingAnnotation(hit)
+      else onMeasurePoint({ worldPos: hit.worldPos, gps })
+    }
+
+    // An outline must not close over a missing corner, so the clicks made after a failed
+    // one are dropped with it, including the double-click that ends the drawing.
+    function fail(error: unknown) {
+      dropPendingCasts()
+      lastClickFailed.current = true
+      const reason = error instanceof Error ? error.message : 'Could not place that point.'
+      setClicks((c) => ({
+        drawing,
+        placing: 0,
+        note: {
+          kind: 'error',
+          text: c.placing > 1 ? `${reason} The clicks after it were dropped too.` : reason,
+        },
+      }))
     }
 
     function handleClick(e: MouseEvent) {
       if (dragged.current) return
       // The second click of a double-click would repeat the point the first one placed.
       if (isMeasure && e.detail > 1) return
-      let result: RayCastResult | null = null
+      lastClickFailed.current = false
+      setClicks((c) => ({
+        drawing, placing: (c.drawing === drawing ? c.placing : 0) + 1, note: null,
+      }))
+      let settle = () => settleClick(null)
       const cast = castRay(e).then(
-        (hit) => { result = hit },
-        (error: unknown) => console.error('Could not place the clicked point', error),
+        (hit) => { if (hit) settle = () => place(hit) },
+        (error: unknown) => { settle = () => fail(error) },
       )
-      pendingCasts.current = pendingCasts.current.then(() => cast)
-      whenCast(() => {
-        if (!result) return
-        if (isAnnotate) {
-          setPendingAnnotation(result)
-          return
-        }
-        const gps = geoTransform ? worldToGps(result.worldPos, geoTransform) : null
-        onMeasurePoint({ worldPos: result.worldPos, gps })
-      })
+      const run = castRun.current
+      pendingCasts.current = pendingCasts.current
+        .then(() => cast)
+        .then(() => { if (run === castRun.current) settle() })
     }
 
     function handleDblClick(e: MouseEvent) {
       e.preventDefault()
-      if (dragged.current) return
+      if (dragged.current || lastClickFailed.current) return
       if (activeTool === 'measure-area' || activeTool === 'measure-profile' || activeTool === 'measure-volume') {
         whenCast(onMeasureClose)
       }
@@ -1337,7 +1378,7 @@ function SplatCanvas({
       container.removeEventListener('dblclick', handleDblClick)
       container.style.cursor = ''
     }
-  }, [activeTool, viewerReady, castRay, geoTransform, onMeasurePoint, onMeasureClose, clickHeightM])
+  }, [activeTool, viewerReady, castRay, geoTransform, onMeasurePoint, onMeasureClose, locateClick, drawing])
 
   // Coverage gap meshes
   useEffect(() => {
@@ -1350,17 +1391,21 @@ function SplatCanvas({
     import('three').then((THREE) => {
       if (cancelled) return
       const group = new THREE.Group()
-      for (const cell of coverageGaps) {
-        const geo = new THREE.BoxGeometry(cell.size, cell.size, cell.size)
+      const matrix = new THREE.Matrix4()
+      for (const level of new Set(coverageGaps.map((cell) => cell.level))) {
+        const cells = coverageGaps.filter((cell) => cell.level === level)
         const mat = new THREE.MeshBasicMaterial({
-          color: GAP_COLORS[cell.level] ?? 0xffffff,
+          color: GAP_COLORS[level] ?? 0xffffff,
           transparent: true,
-          opacity: GAP_OPACITY[cell.level] ?? 0.35,
+          opacity: GAP_OPACITY[level] ?? 0.35,
           depthWrite: false,
         })
-        const mesh = new THREE.Mesh(geo, mat)
-        // The cell's x, y, z are its lowest corner; a box is placed by its centre.
-        mesh.position.set(cell.x + cell.size / 2, cell.y + cell.size / 2, cell.z + cell.size / 2)
+        const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, cells.length)
+        cells.forEach(({ x, y, z, size }, i) => {
+          // The cell's x, y, z are its lowest corner; a box is placed by its centre.
+          matrix.makeScale(size, size, size).setPosition(x + size / 2, y + size / 2, z + size / 2)
+          mesh.setMatrixAt(i, matrix)
+        })
         group.add(mesh)
       }
       remove = addOverlay(viewer, group)
@@ -1460,6 +1505,12 @@ function SplatCanvas({
     }
   }, [annotations, geoTransform, viewerReady])
 
+  const clickNote = activeTool === 'none' || clicks.drawing !== drawing
+    ? null
+    : clicks.placing > 0
+      ? { kind: 'placing', text: clicks.placing === 1 ? 'Placing the point…' : `Placing ${clicks.placing} points…` }
+      : clicks.note
+
   if (error) {
     return (
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
@@ -1496,6 +1547,19 @@ function SplatCanvas({
         )}
       </AnimatePresence>
       <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
+      {clickNote && (
+        <p
+          role={clickNote.kind === 'error' ? 'alert' : 'status'}
+          style={{
+            position: 'absolute', left: 12, top: 12, zIndex: 20, margin: 0, maxWidth: 320,
+            padding: '6px 10px', borderRadius: 'var(--radius-md)', pointerEvents: 'none',
+            background: 'rgba(28,27,25,0.9)', border: '1px solid rgba(255,255,255,0.14)',
+            color: clickNote.kind === 'error' ? '#F0A18C' : '#D8D2C7', fontSize: 11,
+          }}
+        >
+          {clickNote.text}
+        </p>
+      )}
       {viewerReady && !presenting && (
         <FlythroughControls
           reconstructionId={reconstructionId}
@@ -1607,8 +1671,8 @@ export function ViewerToolbar({
   return (
     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 8 }}>
       {toolBtn('annotate', '⊕ Annotate', geoTransformAvailable ? 'Place GPS annotation' : noGeoHelp)}
-      {toolBtn('measure-dist', '↔ Distance', geoTransformAvailable ? 'Measure distance between two points' : `${noGeoHelp} Measuring in scene units.`, true)}
-      {toolBtn('measure-area', '⬡ Area', geoTransformAvailable ? 'Measure polygon area (double-click to close)' : `${noGeoHelp} Measuring in scene units.`, true)}
+      {toolBtn('measure-dist', '↔ Distance', geoTransformAvailable ? 'Measure horizontal and slope distance between two points' : `${noGeoHelp} Measuring in scene units.`, true)}
+      {toolBtn('measure-area', '⬡ Area', geoTransformAvailable ? 'Measure horizontal polygon area (double-click to close)' : `${noGeoHelp} Measuring in scene units.`, true)}
       {toolBtn('measure-profile', '〰 Profile', 'Draw line for elevation profile (double-click to sample)', false, surfaceToolsUnavailableReason)}
       {toolBtn('measure-volume', '◫ Volume', 'Draw polygon for cut/fill volume (double-click to compute)', false, surfaceToolsUnavailableReason)}
       {hasMeasurePoints && (
@@ -1755,14 +1819,15 @@ export default function SplatViewerTab() {
   // Bumped whenever the drawing or reconstruction changes; a measurement that comes
   // back under an older number is dropped.
   const surfaceRunId = useRef(0)
+  const [drawing, setDrawing] = useState(0)
   const [presenting, setPresenting] = useState(false)
 
   const jobs = allJobs ?? []
   const running = jobs.filter((j) => isLiveReconstructionStatus(j.status))
   const completed = jobs.filter((j) => j.status === 'complete')
   const activeId = resolveActiveJobId(selectedJobId, jobs, selectedSessionId)
-  const { data: reconstructionDetails } = useReconstructionDetails(activeId)
-  const { data: geoTransform } = useGeoTransform(activeId)
+  const { data: reconstructionDetails, isPending: detailsPending } = useReconstructionDetails(activeId)
+  const { data: geoTransform, isPending: geoPending } = useGeoTransform(activeId)
   const selectedJobComplete = completed.some((j) => j.id === activeId)
   const { data: coverageGaps, isFetching: gapsFetching } = useCoverageGaps(
     activeId,
@@ -1795,36 +1860,45 @@ export default function SplatViewerTab() {
     reconstructionDetails?.splat_path ? prefetchedSampler([], []) : null,
     geoTransform,
   )
-  const surfaceToolActive = activeTool === 'measure-profile' || activeTool === 'measure-volume'
-  // Clicks land on a level plane at the site's median surface height. A plane far above or
-  // below the ground would stretch every distance and area seen from an angle or above.
-  const needsSurface = activeTool !== 'none' && surfaceGate.available
+  const toolActive = activeTool !== 'none'
+  // Without a surface these would save or report a made-up height.
+  const toolNeedsHeight = toolActive && activeTool !== 'measure-dist' && activeTool !== 'measure-area'
+  const frameLoading = detailsPending || geoPending
+  // Reads the splat before the first click needs it, and says so when it cannot be read.
   const surfaceBase = useQuery({
     queryKey: ['surface-heights', activeId, 'median'],
     queryFn: () => fetchSurfaceHeights(activeId!, []),
-    enabled: activeId !== null && needsSurface,
+    enabled: activeId !== null && toolActive && surfaceGate.available,
     retry: false,
   })
-  const clickHeightM = !needsSurface
-    ? 0
-    : surfaceBase.data?.median_height_m ?? (surfaceBase.isError && !surfaceToolActive ? 0 : null)
-  const surfaceStatus = surfaceRun ?? (!needsSurface
+  const clicksOnPlane = !frameLoading &&
+    (!surfaceGate.available || (surfaceBase.isError && !toolNeedsHeight))
+  const surfaceReady = !frameLoading && surfaceBase.isSuccess
+  const locateClick = useMemo<LocatePoint | null>(() => {
+    if (clicksOnPlane) {
+      const plane = groundPlane(geoTransform)
+      return (ray) => pointOnPlane(ray, plane)
+    }
+    return activeId !== null && surfaceReady ? (ray) => pickSurfacePoint(activeId, ray) : null
+  }, [clicksOnPlane, activeId, geoTransform, surfaceReady])
+  const surfaceStatus = surfaceRun ?? (!toolActive
     ? null
-    : surfaceBase.isError
+    : clicksOnPlane
       ? {
           kind: 'error' as const,
-          text: surfaceToolActive
-            ? surfaceBase.error.message
-            : `${surfaceBase.error.message}. Clicks land at height 0 m instead of on the ground, ` +
-              'so positions, distances and areas can be wrong.',
+          text: `${surfaceBase.error ? `${surfaceBase.error.message}. ` : ''}` +
+            `Clicks land on a flat plane at ${geoAvailable ? 'height 0 m' : 'scene Y = 0'} instead of ` +
+            'on the ground, so positions, distances and areas can be wrong.',
         }
-      : clickHeightM === null
-        ? { kind: 'loading' as const, text: 'Reading surface heights…' }
-        : {
-            kind: 'ready' as const,
-            text: 'Clicks land on a level plane at the median surface height, not on the splat ' +
-              'itself. On slopes or raised objects, look straight down for the right position.',
-          })
+      : surfaceBase.isError
+        ? { kind: 'error' as const, text: surfaceBase.error.message }
+        : !locateClick
+          ? { kind: 'loading' as const, text: 'Reading surface heights…' }
+          : {
+              kind: 'ready' as const,
+              text: 'Clicks land on the reconstructed surface. Close to an edge, check the height ' +
+                'shown for the point: it can land on what is behind.',
+            })
 
   useEffect(() => {
     if (targetReconstructionId == null) return
@@ -1941,6 +2015,7 @@ export default function SplatViewerTab() {
 
   function handleClearMeasure() {
     surfaceRunId.current += 1
+    setDrawing((n) => n + 1)
     setSurfaceRun(null)
     measurePointsRef.current = []
     setMeasurePoints([])
@@ -2219,7 +2294,8 @@ export default function SplatViewerTab() {
               measureMode={measureMode}
               onMeasurePoint={handleMeasurePoint}
               onMeasureClose={handleMeasureClose}
-              clickHeightM={clickHeightM}
+              drawing={drawing}
+              locateClick={locateClick}
               presenting={presenting}
               onEnterPresentation={enterPresentationMode}
               onExitPresentation={exitPresentationMode}

@@ -196,6 +196,127 @@ def test_unreadable_splats_raise(tmp_path, damage):
         load_surface(path, GEO)
 
 
+# ---- Line of sight ----
+
+
+def slope(e, n):
+    return 25.0 + 0.1 * e - 0.05 * n
+
+
+def box_site(*, density=100, noise=0.0, half=12.0) -> np.ndarray:
+    """A 6 x 4 m box with walls and a level top at 28.5 m on a slope with a 2 m hole."""
+    rng = np.random.default_rng(3)
+    site = ground(slope, density=density, half=half, seed=4)
+    e, n = site[:, 0], site[:, 1]
+    site = site[~((np.abs(e) < 3) & (np.abs(n) < 2)) & (np.hypot(e + 7, n + 7) > 2)]
+    count = density * 24
+    parts = [site, np.column_stack([
+        rng.uniform(-3, 3, count), rng.uniform(-2, 2, count), np.full(count, 28.5)
+    ])]
+    for axis, (reach, offset) in ((0, (3, 2)), (1, (2, 3))):
+        for side in (-offset, offset):
+            wall = np.empty((density * 2 * reach * 4, 3))
+            wall[:, axis] = rng.uniform(-reach, reach, len(wall))
+            wall[:, 1 - axis] = side
+            wall[:, 2] = rng.uniform(24.5, 28.5, len(wall))
+            parts.append(wall[wall[:, 2] > slope(wall[:, 0], wall[:, 1])])
+    cloud = np.concatenate(parts)
+    return cloud + rng.normal(0, noise, cloud.shape)
+
+
+def pick(path, target, down_deg, azimuth_deg=35.0, away=60.0):
+    """Metres of the point picked by looking through *target* from *away* metres."""
+    down, azimuth = np.radians([down_deg, azimuth_deg])
+    towards = np.array([
+        np.cos(down) * np.cos(azimuth), np.cos(down) * np.sin(azimuth), -np.sin(down)
+    ])
+    origin = np.asarray(target, dtype=float) - away * towards
+    scene = to_scene([origin, origin + towards])
+    point = load_surface(path, GEO).first_hit(scene[0], scene[1] - scene[0], GEO)
+    return None if point is None else _world_points_to_utm(
+        np.array([point]), {**GEO, "utm_origin": [0.0, 0.0]}
+    )[0]
+
+
+def pick_error(path, target, *view) -> float:
+    return float(np.linalg.norm(pick(path, target, *view) - target))
+
+
+@pytest.mark.parametrize("down", [90, 60, 30])
+def test_clicks_land_on_slopes_and_the_box_top(tmp_path, down):
+    path = write_splat(tmp_path / "s.ply", box_site())
+    for e, n in [(-6, -2), (-5, 8), (9, -8), (0, -5)]:
+        assert pick_error(path, [e, n, slope(e, n)], down) < 0.01
+    # Up to 10 cm from the edges, where the ground behind is metres away.
+    for e, n in [(0, 0), (2.9, 0), (-2.9, 0.5), (1, 1.9), (2.8, 1.8), (-2.8, -1.8)]:
+        assert pick_error(path, [e, n, 28.5], down) < 0.25
+
+
+def test_clicks_land_on_walls_from_any_side(tmp_path):
+    path = write_splat(tmp_path / "s.ply", box_site())
+    for height in (26, 27, 28.2):
+        for target, azimuth in [([-3, 0.5], 0), ([3, 0.5], 180), ([1, -2], 90), ([1, 2], 270)]:
+            for turn in (-40, 0, 40):
+                assert pick_error(path, [*target, height], 30, azimuth + turn) < 0.1
+
+
+@pytest.mark.parametrize(("density", "tolerance"), [(100, 0.1), (15, 0.3), (5, 0.5)])
+def test_noisy_and_sparse_surfaces_keep_a_bounded_error(tmp_path, density, tolerance):
+    path = write_splat(tmp_path / "s.ply", box_site(density=density, noise=0.03))
+    rng = np.random.default_rng(8)
+    targets = [[e, -n, slope(e, -n)] for e, n in rng.uniform(4, 10, (20, 2))]
+    targets += [[e, n, 28.5] for e, n in rng.uniform(-1, 1, (20, 2))]
+    errors = [pick_error(path, target, down) for target in targets for down in (90, 30)]
+    assert np.median(errors) < tolerance / 2
+    assert np.quantile(errors, 0.95) < tolerance
+
+
+def test_clicks_pass_over_floaters_and_faint_gaussians(tmp_path):
+    rng = np.random.default_rng(6)
+    floaters = np.column_stack([rng.uniform(-12, 12, (60, 2)), rng.uniform(31, 40, 60)])
+    haze = np.column_stack([rng.uniform(-12, 12, (5000, 2)), rng.uniform(29, 34, 5000)])
+    site = box_site()
+    opacity = np.concatenate([np.full(len(site) + 60, 4.0), np.full(5000, -2.5)])
+    path = write_splat(
+        tmp_path / "s.ply", np.concatenate([site, floaters, haze]), opacity=opacity
+    )
+    for floater in floaters:
+        # Aim straight through each floater at the ground or the box under it.
+        e, n = floater[:2]
+        on_box = abs(e) < 3 and abs(n) < 2
+        near_edge = abs(e) < 3.5 and abs(n) < 2.5 and not (abs(e) < 2.5 and abs(n) < 1.5)
+        if near_edge or np.hypot(e + 7, n + 7) < 3 or max(abs(e), abs(n)) > 11:
+            continue
+        assert pick_error(path, [e, n, 28.5 if on_box else slope(e, n)], 90) < 0.05
+
+
+def test_no_point_in_a_hole_beside_the_site_or_behind_the_camera(tmp_path):
+    path = write_splat(tmp_path / "s.ply", box_site())
+    hole = [-7, -7, slope(-7, -7)]
+    assert pick(path, hole, 90) is None
+    assert pick(path, hole, 30) is None
+    assert pick(path, [20, 0, 25], 90) is None
+    assert pick(path, [6, 4, 45], -30) is None
+    # The box is behind a camera that looks away from it.
+    assert pick(path, [0, 0, 100], -90) is None
+
+
+def test_the_ground_under_an_overhang_is_reached_from_the_side(tmp_path):
+    floor = ground(lambda e, n: np.full_like(e, 10.0))
+    canopy = ground(lambda e, n: np.full_like(e, 16.0), half=3.0, seed=2)
+    path = write_splat(tmp_path / "s.ply", np.concatenate([floor, canopy]))
+    assert pick_error(path, [0, 0, 10], 30) < 0.01
+    assert pick_error(path, [0, 0, 16], 90) < 0.01
+
+
+def test_straight_down_agrees_with_the_heights_profile_and_volume_use(tmp_path):
+    path = write_splat(tmp_path / "s.ply", ground(slope, density=100))
+    points = lattice(half=6.0, step=3.0)
+    heights = heights_at(path, points)
+    for (e, n), height in zip(points, heights, strict=True):
+        assert pick(path, [e, n, 25], 90)[2] == pytest.approx(height, abs=0.03)
+
+
 # ---- Route ----
 
 
@@ -260,6 +381,27 @@ def test_route_bounds_its_input(client, make_reconstruction):
     assert _query(client, rec_id, [[0, 0, 0]] * (MAX_QUERY_POINTS + 1)).status_code == 422
     assert _query(client, rec_id, [[1e300, 0, 0]]).status_code == 422
     assert _query(client, rec_id, [[0, 0]]).status_code == 422
+
+
+def _look(client, rec_id, origin, direction):
+    return client.post(
+        f"/reconstruction/{rec_id}/surface-point", json={"origin": origin, "direction": direction}
+    )
+
+
+def test_point_route_returns_the_scene_point_or_null(client, make_reconstruction):
+    rec_id, _ = make_reconstruction()
+    above, below = to_scene([[5, 0, 80], [5, 0, 20]])
+    response = _look(client, rec_id, above.tolist(), (below - above).tolist())
+    assert response.status_code == 200, response.text
+    np.testing.assert_allclose(response.json()["point"], to_scene([5, 0, 25.5]), atol=0.01)
+
+    response = _look(client, rec_id, above.tolist(), (above - below).tolist())
+    assert (response.status_code, response.json()) == (200, {"point": None})
+    assert _look(client, rec_id, [0, 0, 0], [0, 0, 0]).status_code == 422
+    assert _look(client, 999_999, [0, 0, 0], [0, 0, 1]).status_code == 404
+    local = make_reconstruction(geo=None)[0]
+    assert _look(client, local, [0, 0, 0], [0, 0, 1]).status_code == 422
 
 
 def test_route_reports_missing_and_unreadable_splats(client, make_reconstruction):

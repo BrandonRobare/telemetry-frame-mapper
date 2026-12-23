@@ -8373,6 +8373,97 @@
         "title": "SurfaceHeightsOut",
         "type": "object"
       },
+      "SurfacePointIn": {
+        "description": "A line of sight in the splat's own frame.",
+        "properties": {
+          "direction": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "maximum": 1000000000.0,
+                "minimum": -1000000000.0,
+                "type": "number"
+              },
+              {
+                "maximum": 1000000000.0,
+                "minimum": -1000000000.0,
+                "type": "number"
+              },
+              {
+                "maximum": 1000000000.0,
+                "minimum": -1000000000.0,
+                "type": "number"
+              }
+            ],
+            "title": "Direction",
+            "type": "array"
+          },
+          "origin": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "maximum": 1000000000.0,
+                "minimum": -1000000000.0,
+                "type": "number"
+              },
+              {
+                "maximum": 1000000000.0,
+                "minimum": -1000000000.0,
+                "type": "number"
+              },
+              {
+                "maximum": 1000000000.0,
+                "minimum": -1000000000.0,
+                "type": "number"
+              }
+            ],
+            "title": "Origin",
+            "type": "array"
+          }
+        },
+        "required": [
+          "origin",
+          "direction"
+        ],
+        "title": "SurfacePointIn",
+        "type": "object"
+      },
+      "SurfacePointOut": {
+        "description": "``point`` is in the splat's own frame; null means the line meets no surface data.",
+        "properties": {
+          "point": {
+            "anyOf": [
+              {
+                "maxItems": 3,
+                "minItems": 3,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Point"
+          }
+        },
+        "required": [
+          "point"
+        ],
+        "title": "SurfacePointOut",
+        "type": "object"
+      },
       "SurveyReport": {
         "properties": {
           "annotations": {
@@ -15044,6 +15135,59 @@
           }
         },
         "summary": "Query Surface Heights",
+        "tags": [
+          "reconstruction"
+        ]
+      }
+    },
+    "/reconstruction/{reconstruction_id}/surface-point": {
+      "post": {
+        "description": "Where a line of sight first meets the surface, in scene coordinates.\n\nUses the same solid Gaussians as ``surface-heights``, so floaters are passed over, but\nalso finds walls and what is visible under an overhang. Changes nothing; it is a POST\nto match ``surface-heights``.",
+        "operationId": "query_surface_point_reconstruction__reconstruction_id__surface_point_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reconstruction_id",
+            "required": true,
+            "schema": {
+              "title": "Reconstruction Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SurfacePointIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurfacePointOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Query Surface Point",
         "tags": [
           "reconstruction"
         ]

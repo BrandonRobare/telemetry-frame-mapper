@@ -498,14 +498,26 @@ feature matching included, run identically under both (see §2b).
   - Volume is cut and fill against a level base at the mean surface height along the outline. Draw
     the outline on the ground around the object. On sloping ground the slope itself counts as cut
     on the high side and fill on the low side.
-  - Clicks for every measuring tool and for annotations land on a level plane at the site's median
-    surface height, not on the splat. Dragging still turns the view while you draw. On slopes
-    or raised objects, look straight down to place points correctly.
+  - Clicks for every measuring tool and for annotations land where the line of sight first meets the
+    reconstruction: slopes, box tops, walls, and the ground under a tree or bridge seen from the
+    side. They use the same solid Gaussians as the heights, so floaters are passed over. An
+    annotation is stored at the height of that point.
+  - Within about 10 cm of an edge a click can land on what is behind the object, which can be metres
+    away. The viewer shows the height of each placed point: check it there.
+  - Over a hole or beside the site no point is placed and the viewer says why. Clicks made after a
+    failed one are dropped with it, so an outline never misses a corner.
+  - **Distance** gives two lengths: horizontal, and slope (the straight line between the two points,
+    height included). **Area** is horizontal, as on a map, even when the corners differ in height.
+  - Without surface heights, Distance and Area place points on a flat plane instead (height 0 m, or
+    scene Y = 0 without a geo-transform) and the toolbar warns that the numbers can be wrong.
+    Without a geo-transform the units are scene units and Annotate is off.
   - This has been checked on synthetic splats of known shape, not against a surveyed site. Check a
     known object before relying on a number.
   - API: `POST /reconstruction/{id}/surface-heights` with `{"points": [[x, y, z], ...]}` in scene
     coordinates (at most 20,000) returns `heights_m` in the same order, with `null` where unknown,
-    and `median_height_m`. Reconstructions without a geo-transform get `422`.
+    and `median_height_m`. `POST /reconstruction/{id}/surface-point` with `origin` and `direction`
+    returns the `point` where that line first meets the surface, or `null`. Reconstructions without
+    a geo-transform get `422`.
 - **Presentation mode**: in the Splat Viewer, once you've captured at least two
   flythrough keyframes, click **▶ Present** to enter a chrome-free walkthrough —
   the sidebar, toolbar, and split-pane map hide and the camera flies the same

@@ -36,6 +36,8 @@ LAYER_GAP_M = 0.5  # a bigger vertical jump between neighbours separates two lay
 MIN_OPACITY = 0.5
 MAX_GAUSSIAN_SIZE_M = 1.0  # one-sigma extent; bigger ones are sky and background smears
 
+PICK_RADII_M = (0.25, 0.5, SEARCH_RADIUS_M)  # tried in turn around a line of sight
+
 MAX_QUERY_POINTS = 20_000
 MAX_GAUSSIANS = 5_000_000  # a bigger splat is read at an even stride
 _READ_ROWS = 250_000
@@ -82,6 +84,68 @@ class SplatSurface:
             for lo, hi, position in zip(starts, stops, metres[:, :2], strict=True)
         ]
 
+    def first_hit(
+        self, origin: np.ndarray, direction: np.ndarray, geo: dict
+    ) -> list[float] | None:
+        """Scene point where a scene-frame ray first meets the surface, None if it does not.
+
+        Works on the Gaussians around the ray, not on heights: a height is a median over a
+        patch of ground, which blurs walls and wears box edges away, so a ray to a roof's
+        edge would pass over it and land far behind.
+        """
+        unit = direction / np.linalg.norm(direction)
+        towards = np.array(geo["rotation"], dtype=np.float64) @ unit
+        distance = _distance_to_surface(
+            self.points, _scene_to_metres(origin[None], geo)[0], towards
+        )
+        return None if distance is None else (origin + unit * (distance / geo["scale"])).tolist()
+
+
+def _surrounds(x: np.ndarray, y: np.ndarray) -> bool:
+    """Whether the offsets lie on all sides of the origin and not in one half-plane."""
+    angles = np.sort(np.arctan2(y, x))
+    return max(np.diff(angles).max(), angles[0] + 2 * math.pi - angles[-1]) < math.pi
+
+
+def _distance_to_surface(
+    points: np.ndarray, origin: np.ndarray, towards: np.ndarray
+) -> float | None:
+    """Metres along a ray to the first Gaussians that surround it, seen along the ray."""
+    offsets = points - origin.astype(np.float32)
+    along = offsets @ towards.astype(np.float32)
+    length_sq = np.einsum("ij,ij->i", offsets, offsets)
+    # float32 is too coarse to decide far from the camera, so keep a margin here.
+    near = (along > 0) & (length_sq - along**2 <= SEARCH_RADIUS_M**2 + 1e-6 * length_sq)
+    offsets = points[near] - origin
+    along = offsets @ towards
+    offsets, along = offsets[np.argsort(along)], np.sort(along)
+    across = np.linalg.svd(towards[None])[2][1:]  # two axes perpendicular to the ray
+    x, y = across @ offsets.T
+    off_axis_sq = x**2 + y**2
+
+    hit = None
+    for radius in PICK_RADII_M:
+        inside = off_axis_sq <= radius**2
+        depth, u, v = along[inside], x[inside], y[inside]
+        stops = np.searchsorted(depth, depth + min(2 * radius, 1.0), side="right")
+        for first, stop in enumerate(stops):
+            if stop - first < MIN_NEIGHBOURS or not _surrounds(u[first:stop], v[first:stop]):
+                continue
+            # A plane through the group stays right on slopes, where a median leans to one side.
+            group = np.column_stack([np.ones(stop - first), u[first:stop], v[first:stop]])
+            fitted = np.linalg.lstsq(group, depth[first:stop], rcond=None)[0][0]
+            found = float(np.clip(fitted, depth[first], depth[stop - 1]))
+            break
+        else:
+            continue
+        # A narrow look places the point best. A wider one only counts for a surface with so
+        # few Gaussians that the narrow look went through it.
+        if hit is None or found < hit - SEARCH_RADIUS_M:
+            hit = found
+        if first == 0:
+            break  # nothing in front was passed over
+    return hit
+
 
 def _height_from_neighbours(candidates: np.ndarray, position: np.ndarray) -> float | None:
     offsets = candidates[:, :2] - position
@@ -99,8 +163,7 @@ def _height_from_neighbours(candidates: np.ndarray, position: np.ndarray) -> flo
         if len(closest.intersection(layer.tolist())) < MIN_NEIGHBOURS:
             continue
         # Interpolate only: data on one side of the point says nothing about it.
-        angles = np.sort(np.arctan2(offsets[layer, 1], offsets[layer, 0]))
-        if max(np.diff(angles).max(), angles[0] + 2 * math.pi - angles[-1]) >= math.pi:
+        if not _surrounds(offsets[layer, 0], offsets[layer, 1]):
             continue
         nearest = layer[np.argsort(distance_sq[layer])[:NEIGHBOURS]]
         return round(float(np.median(candidates[nearest, 2])), 4)
