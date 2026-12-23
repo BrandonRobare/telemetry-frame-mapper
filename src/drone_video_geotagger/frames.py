@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from drone_video_geotagger.telemetry import TelemetryPoint, interpolate, resolve_altitudes
+from drone_video_geotagger.telemetry import TelemetryPoint, make_interpolator, resolve_altitudes
 
 # The number ffmpeg's image2 muxer gives the first frame it writes unless it is run with
 # `-start_number` (the documented `ffmpeg -i flight.mp4 -vf fps=8:round=up frame_%05d.jpg` writes
@@ -174,6 +174,7 @@ def build_frame_tags(
     # altitude can be converted to height above launch.
     telemetry = resolve_altitudes(telemetry, takeoff_altitude_m)
 
+    locate = make_interpolator(telemetry)
     tags: list[FrameTag] = []
 
     for source, frame_index in frames:
@@ -187,7 +188,7 @@ def build_frame_tags(
                 "outside its recorded span (or set --start-number if ffmpeg did not number "
                 f"the frames from {start_number})."
             )
-        lat, lon, rel_alt_m = interpolate(telemetry, seconds)
+        lat, lon, rel_alt_m = locate(seconds)
         timestamp = video_start + timedelta(seconds=seconds) if video_start else None
         tags.append(
             FrameTag(

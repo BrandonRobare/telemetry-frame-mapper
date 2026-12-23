@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import re
 import warnings
+from bisect import bisect_left, bisect_right
+from collections.abc import Callable
 from dataclasses import dataclass, replace
+from itertools import accumulate
 from pathlib import Path
 
 
@@ -168,38 +171,56 @@ def _no_fix_error(seconds: float) -> ValueError:
     return ValueError(f"Cannot interpolate telemetry at {seconds:g}s: no GPS fix was recorded.")
 
 
-def interpolate(points: list[TelemetryPoint], seconds: float) -> tuple[float, float, float]:
-    if not points:
-        raise ValueError("telemetry points are required")
+def make_interpolator(
+    points: list[TelemetryPoint],
+) -> Callable[[float], tuple[float, float, float]]:
+    """Index a recording once and return its O(log n) position lookup."""
+    points = tuple(points)
+    # Running maximum, so the bisect finds the first point in file order to reach a
+    # time even when an SRT is out of order (parse_srt does not sort).
+    starts = list(accumulate((point.start_s for point in points), max))
+    # A time is inside some no-fix interval when the furthest end among those already
+    # started lies beyond it, however the intervals overlap.
+    no_fix = sorted(
+        (point.start_s, point.end_s) for point in points if not _has_gps_fix(point)
+    )
+    no_fix_starts = [start for start, _ in no_fix]
+    no_fix_ends = list(accumulate((end for _, end in no_fix), max))
 
-    for point in points:
-        if point.start_s <= seconds < point.end_s and not _has_gps_fix(point):
+    def position(point: TelemetryPoint, seconds: float) -> tuple[float, float, float]:
+        if not _has_gps_fix(point):
+            raise _no_fix_error(seconds)
+        return point.lat, point.lon, point.rel_alt_m
+
+    def lookup(seconds: float) -> tuple[float, float, float]:
+        if not points:
+            raise ValueError("telemetry points are required")
+
+        started = bisect_right(no_fix_starts, seconds)
+        if started and seconds < no_fix_ends[started - 1]:
             raise _no_fix_error(seconds)
 
-    if seconds <= points[0].start_s:
-        first = points[0]
-        if not _has_gps_fix(first):
-            raise _no_fix_error(seconds)
-        return first.lat, first.lon, first.rel_alt_m
+        if seconds <= points[0].start_s:
+            return position(points[0], seconds)
 
-    for previous, current in zip(points, points[1:], strict=False):
+        # Past the first start, index 0 only comes back for a NaN time: use the last point.
+        index = bisect_left(starts, seconds) or len(points)
+        if index == len(points):
+            return position(points[-1], seconds)
+        previous, current = points[index - 1], points[index]
         if seconds == current.start_s:
-            if not _has_gps_fix(current):
-                raise _no_fix_error(seconds)
-            return current.lat, current.lon, current.rel_alt_m
-        if previous.start_s < seconds < current.start_s:
-            if not _has_gps_fix(previous) or not _has_gps_fix(current):
-                raise _no_fix_error(seconds)
-            span = current.start_s - previous.start_s
-            if span <= 0:
-                return previous.lat, previous.lon, previous.rel_alt_m
-            ratio = (seconds - previous.start_s) / span
-            lat = previous.lat + (current.lat - previous.lat) * ratio
-            lon = previous.lon + (current.lon - previous.lon) * ratio
-            rel_alt_m = previous.rel_alt_m + (current.rel_alt_m - previous.rel_alt_m) * ratio
-            return lat, lon, rel_alt_m
+            return position(current, seconds)
+        if not _has_gps_fix(previous) or not _has_gps_fix(current):
+            raise _no_fix_error(seconds)
+        ratio = (seconds - previous.start_s) / (current.start_s - previous.start_s)
+        lat = previous.lat + (current.lat - previous.lat) * ratio
+        lon = previous.lon + (current.lon - previous.lon) * ratio
+        rel_alt_m = previous.rel_alt_m + (current.rel_alt_m - previous.rel_alt_m) * ratio
+        return lat, lon, rel_alt_m
 
-    last = points[-1]
-    if not _has_gps_fix(last):
-        raise _no_fix_error(seconds)
-    return last.lat, last.lon, last.rel_alt_m
+    return lookup
+
+
+def interpolate(points: list[TelemetryPoint], seconds: float) -> tuple[float, float, float]:
+    """One-off lookup; use make_interpolator() for many times in one recording."""
+    return make_interpolator(points)(seconds)
