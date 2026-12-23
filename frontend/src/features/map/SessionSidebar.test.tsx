@@ -8,7 +8,7 @@ import { ToastStack } from '../../shared/components/ToastStack'
 import { useToast } from '../../shared/hooks/useToast'
 import type { Session, CoverageResult } from '../../types/api'
 
-// framer-motion (via the glass panels + toast stack) reads matchMedia on mount.
+// framer-motion (via the toast stack) reads matchMedia on mount.
 beforeEach(() => {
   window.matchMedia ??= ((query: string) => ({
     matches: false, media: query, onchange: null,
@@ -78,9 +78,9 @@ describe('SessionSidebar — run coverage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Run coverage analysis' }))
 
     await waitFor(() => expect(calls).toHaveLength(1))
-    expect(calls[0].method).toBe('POST')
-    expect(calls[0].url).toContain('session_id=1')
-    expect(calls[0].url).toContain('target_area_id=7')
+    expect(calls[0]!.method).toBe('POST')
+    expect(calls[0]!.url).toContain('session_id=1')
+    expect(calls[0]!.url).toContain('target_area_id=7')
   })
 
   it('renders visible error feedback when the run fails', async () => {

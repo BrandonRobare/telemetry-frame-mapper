@@ -1,8 +1,20 @@
 // level: e2e; area: packaging-release
-import { expect } from '@playwright/test'
+import { expect, type Request } from '@playwright/test'
 import { importCapture, reconstruct, selectTab, test } from './fixtures'
 
 test('import a capture, review a frame, reconstruct, share and revoke', async ({ page, app }) => {
+  // A cold start stays on this host until a map opens.
+  const offHost: string[] = []
+  const record = (request: Request) => {
+    const url = new URL(request.url())
+    if (url.protocol.startsWith('http') && url.origin !== app.origin) offHost.push(url.href)
+  }
+  page.on('request', record)
+  await page.goto(app.origin, { waitUntil: 'networkidle' })
+  await page.evaluate(() => document.fonts.ready)
+  expect(offHost).toEqual([])
+  page.off('request', record)
+
   const sessionId = await importCapture(page, app)
 
   // The project, search and tag controls must not squeeze the tabs.

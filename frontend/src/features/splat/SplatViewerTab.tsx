@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { isLiveJobStatus } from '../../shared/jobStatus'
+import { RECONSTRUCTION_STEP_LABELS, isLiveJobStatus } from '../../shared/jobs/status'
 import { apiUrl, get, post, del } from '../../shared/api/client'
 import { isLiveReconstructionStatus } from '../../shared/api/reconstructionStatusEvents'
 import { useMapStore } from '../../shared/stores/mapStore'
@@ -220,14 +220,8 @@ function useFlythroughStatus(reconstructionId: number | null) {
 // Small UI components
 // ---------------------------------------------------------------------------
 
-const STATUS_STEP_LABEL: Record<string, string> = {
-  pending: 'Queued…',
-  running_colmap: 'COLMAP: feature extraction & matching',
-  running_gsplat: 'Gaussian Splatting',
-}
-
 function RunningCard({ job }: { job: Job }) {
-  const label = STATUS_STEP_LABEL[job.status] ?? job.step
+  const label = RECONSTRUCTION_STEP_LABELS[job.status] ?? job.step
   const barColor = job.status === 'pending' ? 'var(--tan)' : 'var(--accent)'
   return (
     <div
@@ -309,6 +303,7 @@ function TrainingMetricsPanel({ metrics }: { metrics: TrainingMetricPoint[] }) {
 
   const finalPsnr = psnrVals[psnrVals.length - 1]
   const finalSsim = ssimVals[ssimVals.length - 1]
+  if (finalPsnr === undefined || finalSsim === undefined) return null
 
   return (
     <div
@@ -323,27 +318,27 @@ function TrainingMetricsPanel({ metrics }: { metrics: TrainingMetricPoint[] }) {
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 2 }}>
-            <span style={{ color: 'var(--text-muted)', fontSize: 8 }}>PSNR</span>
-            <span style={{ color: '#4F6349', fontSize: 9, fontWeight: 700 }}>
+            <span style={{ color: 'var(--text-muted)', fontSize: 10 }}>PSNR</span>
+            <span style={{ color: 'var(--success)', fontSize: 10, fontWeight: 700 }}>
               {finalPsnr.toFixed(1)} dB
             </span>
           </div>
           <svg viewBox="0 0 72 28" style={{ width: '100%', height: 28, display: 'block' }}>
-            {toPolyline(psnrVals, '#4F6349')}
+            {toPolyline(psnrVals, 'var(--success)')}
           </svg>
-          <div style={{ color: 'var(--text-muted)', fontSize: 7, textAlign: 'center' }}>pixel accuracy</div>
+          <div style={{ color: 'var(--text-muted)', fontSize: 10, textAlign: 'center' }}>pixel accuracy</div>
         </div>
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 2 }}>
-            <span style={{ color: 'var(--text-muted)', fontSize: 8 }}>SSIM</span>
-            <span style={{ color: '#9A5E32', fontSize: 9, fontWeight: 700 }}>
+            <span style={{ color: 'var(--text-muted)', fontSize: 10 }}>SSIM</span>
+            <span style={{ color: 'var(--accent-strong)', fontSize: 10, fontWeight: 700 }}>
               {finalSsim.toFixed(2)}
             </span>
           </div>
           <svg viewBox="0 0 72 28" style={{ width: '100%', height: 28, display: 'block' }}>
-            {toPolyline(ssimVals, '#9A5E32')}
+            {toPolyline(ssimVals, 'var(--accent-strong)')}
           </svg>
-          <div style={{ color: 'var(--text-muted)', fontSize: 7, textAlign: 'center' }}>looks-like score</div>
+          <div style={{ color: 'var(--text-muted)', fontSize: 10, textAlign: 'center' }}>looks-like score</div>
         </div>
       </div>
     </div>
@@ -468,7 +463,7 @@ function useMeasurementLayer({ viewerRef, viewerReady, points, mode }: {
 
     let remove: (() => void) | null = null
     let cancelled = false
-    import('three').then(async (THREE) => {
+    void import('three').then(async (THREE) => {
       if (cancelled) return
 
       const group = new THREE.Group()
@@ -479,7 +474,7 @@ function useMeasurementLayer({ viewerRef, viewerReady, points, mode }: {
 
       // Line through all points
       if (positions.length >= 2) {
-        if (isPolygon) positions.push(positions[0]) // close the polygon
+        if (isPolygon) positions.push(positions[0]!) // close the polygon
         const geom = new THREE.BufferGeometry().setFromPoints(positions)
         const mat = new THREE.LineDashedMaterial({ color: 0xfacc15, dashSize: 0.1, gapSize: 0.05, linewidth: 1 })
         const line = new THREE.Line(geom, mat)
@@ -496,8 +491,9 @@ function useMeasurementLayer({ viewerRef, viewerReady, points, mode }: {
       if (isPolygon) {
         // Triangulate on the ground (lon/lat, or scene XZ without a geo-transform),
         // then place the corners where they were clicked.
-        const outline = points.map((p) => p.gps
-          ? new THREE.Vector2(p.gps.lon - points[0].gps!.lon, p.gps.lat - points[0].gps!.lat)
+        const origin = points[0]?.gps
+        const outline = points.map((p) => p.gps && origin
+          ? new THREE.Vector2(p.gps.lon - origin.lon, p.gps.lat - origin.lat)
           : new THREE.Vector2(p.worldPos.x, p.worldPos.z))
         const fillGeo = corners.clone()
         fillGeo.setIndex(THREE.ShapeUtils.triangulateShape(outline, []).flat())
@@ -509,9 +505,9 @@ function useMeasurementLayer({ viewerRef, viewerReady, points, mode }: {
 
       // Label sprite
       let labelText = ''
-      if (mode === 'measure-dist' && points.length >= 2) {
-        const first = points[0]
-        const last = points[points.length - 1]
+      const first = points[0]
+      const last = points.at(-1)
+      if (mode === 'measure-dist' && points.length >= 2 && first && last) {
         if (first.gps && last.gps) {
           const distance = await import('@turf/distance').then(({ default: turfDist }) =>
             turfDist(
@@ -534,23 +530,23 @@ function useMeasurementLayer({ viewerRef, viewerReady, points, mode }: {
         if (points.every((point) => point.gps)) {
           const area = await import('@turf/area').then(({ default: turfArea }) => {
             const coords = [...points.map((p): [number, number] => [p.gps!.lon, p.gps!.lat])]
-            coords.push(coords[0])
+            coords.push(coords[0]!)
             return turfArea({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [coords] }, properties: {} })
           })
           labelText = `${area >= 10000 ? `${(area / 10000).toFixed(2)} ha` : `${area.toFixed(0)} m²`} horizontal`
         } else {
           let doubleArea = 0
           for (let i = 0; i < points.length; i += 1) {
-            const current = points[i].worldPos
-            const next = points[(i + 1) % points.length].worldPos
+            const current = points[i]!.worldPos
+            const next = points[(i + 1) % points.length]!.worldPos
             doubleArea += current.x * next.z - next.x * current.z
           }
           labelText = `${(Math.abs(doubleArea) / 2).toFixed(0)} scene units² ⚠`
         }
       }
 
-      if (labelText) {
-        const mid = positions[Math.floor((positions.length - 1) / 2)]
+      const mid = positions[Math.floor((positions.length - 1) / 2)]
+      if (labelText && mid) {
         const label = makeLabelTexture(labelText)
         const tex = new THREE.CanvasTexture(label)
         const spriteMat = new THREE.SpriteMaterial({ map: tex, depthTest: false })
@@ -576,7 +572,7 @@ function useMeasurementLayer({ viewerRef, viewerReady, points, mode }: {
 // Coverage gap constants
 // ---------------------------------------------------------------------------
 
-const GAP_COLORS: Record<string, number> = {
+const GAP_COLORS: { sparse: number; thin: number; very_sparse: number; [level: string]: number } = {
   sparse: 0xeab308,
   thin: 0xf97316,
   very_sparse: 0xef4444,
@@ -615,14 +611,14 @@ function FlythroughControls({
 }: FlythroughControlsProps) {
   const canRun = keyframeCount >= 2 && !recording
   const serverRunning = isLiveJobStatus(status?.flythrough_status)
-  // This panel floats over the always-dark 3D canvas, so it uses an explicit
-  // dark-warm surface with light text rather than the light theme tokens.
+  // This panel floats over the always-dark 3D canvas, so it uses the scene
+  // tokens, which do not change with the theme.
   const btnStyle = {
     padding: '4px 8px',
     borderRadius: 2,
-    border: '1px solid rgba(255,255,255,0.18)',
-    background: 'rgba(255,255,255,0.06)',
-    color: '#D8D2C7',
+    border: '1px solid var(--scene-border)',
+    background: 'var(--scene-btn-bg)',
+    color: 'var(--scene-text-soft)',
     cursor: 'pointer',
     fontSize: 11,
     fontFamily: 'inherit',
@@ -638,16 +634,16 @@ function FlythroughControls({
         width: 220,
         padding: 10,
         borderRadius: 'var(--radius-md)',
-        background: 'rgba(28,27,25,0.9)',
-        border: '1px solid rgba(255,255,255,0.14)',
+        background: 'var(--scene-panel)',
+        border: '1px solid var(--scene-border)',
         display: 'flex',
         flexDirection: 'column',
         gap: 8,
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <span style={{ color: '#F2ECE0', fontSize: 11, fontWeight: 700 }}>Flythrough</span>
-        <span style={{ color: '#B9B2A6', fontSize: 10 }}>{keyframeCount} keyframes</span>
+        <span style={{ color: 'var(--scene-text)', fontSize: 11, fontWeight: 700 }}>Flythrough</span>
+        <span style={{ color: 'var(--scene-text-muted)', fontSize: 10 }}>{keyframeCount} keyframes</span>
       </div>
       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
         <button type="button" onClick={onAddKeyframe} style={btnStyle}>Add Keyframe</button>
@@ -673,9 +669,9 @@ function FlythroughControls({
           style={{
             ...btnStyle,
             opacity: canRun ? 1 : 0.5,
-            border: '1px solid rgba(226,168,119,0.5)',
-            background: 'rgba(226,168,119,0.14)',
-            color: '#E2A877',
+            border: '1px solid var(--scene-accent)',
+            background: 'var(--scene-accent-soft)',
+            color: 'var(--scene-accent)',
             fontWeight: 600,
           }}
         >
@@ -683,10 +679,10 @@ function FlythroughControls({
         </button>
       </div>
       {message && (
-        <p style={{ margin: 0, color: '#B9B2A6', fontSize: 10 }}>{message}</p>
+        <p style={{ margin: 0, color: 'var(--scene-text-muted)', fontSize: 10 }}>{message}</p>
       )}
       {status?.flythrough_status === 'failed' && status.flythrough_error && (
-        <p style={{ margin: 0, color: '#F0A18C', fontSize: 10 }}>
+        <p style={{ margin: 0, color: 'var(--scene-danger)', fontSize: 10 }}>
           {status.flythrough_error}
         </p>
       )}
@@ -694,7 +690,7 @@ function FlythroughControls({
         <a
           href={apiUrl(`/reconstruction/${reconstructionId}/flythrough`)}
           download={`flythrough_${reconstructionId}.mp4`}
-          style={{ color: '#E2A877', fontSize: 11, textDecoration: 'none' }}
+          style={{ color: 'var(--scene-accent)', fontSize: 11, textDecoration: 'none' }}
         >
           Download server MP4
         </a>
@@ -741,9 +737,9 @@ function PresentationOverlay({
   const btnStyle = {
     padding: '4px 8px',
     borderRadius: 2,
-    border: '1px solid rgba(255,255,255,0.18)',
-    background: 'rgba(255,255,255,0.06)',
-    color: '#D8D2C7',
+    border: '1px solid var(--scene-border)',
+    background: 'var(--scene-btn-bg)',
+    color: 'var(--scene-text-soft)',
     cursor: 'pointer',
     fontSize: 11,
     fontFamily: 'inherit',
@@ -759,16 +755,16 @@ function PresentationOverlay({
           zIndex: 20,
           padding: 10,
           borderRadius: 'var(--radius-md)',
-          background: 'rgba(28,27,25,0.9)',
-          border: '1px solid rgba(255,255,255,0.14)',
+          background: 'var(--scene-panel)',
+          border: '1px solid var(--scene-border)',
           display: 'flex',
           flexDirection: 'column',
           gap: 8,
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
-          <span style={{ color: '#F2ECE0', fontSize: 11, fontWeight: 700 }}>Presenting</span>
-          <span style={{ color: '#B9B2A6', fontSize: 10 }}>
+          <span style={{ color: 'var(--scene-text)', fontSize: 11, fontWeight: 700 }}>Presenting</span>
+          <span style={{ color: 'var(--scene-text-muted)', fontSize: 10 }}>
             {Math.min(keyframeIndex + 1, keyframeCount)} / {keyframeCount}
           </span>
         </div>
@@ -808,7 +804,7 @@ function PresentationOverlay({
               maxWidth: 420,
               padding: '10px 18px',
               borderRadius: 'var(--radius-md)',
-              background: 'rgba(28,27,25,0.92)',
+              background: 'var(--scene-panel)',
               border: `1px solid ${callout.color}`,
               display: 'flex',
               alignItems: 'center',
@@ -816,7 +812,7 @@ function PresentationOverlay({
             }}
           >
             <span style={{ width: 10, height: 10, borderRadius: 2, background: callout.color, flexShrink: 0 }} />
-            <span style={{ color: '#F2ECE0', fontSize: 13, fontWeight: 600 }}>{callout.label}</span>
+            <span style={{ color: 'var(--scene-text)', fontSize: 13, fontWeight: 600 }}>{callout.label}</span>
           </motion.div>
         )}
       </AnimatePresence>
@@ -928,7 +924,7 @@ function SplatCanvas({
     mutationFn: (body: { label: string; lat: number; lon: number; alt_m: number; color: string }) =>
       post<Annotation>(`/reconstruction/${reconstructionId}/annotations`, body),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['annotations', reconstructionId] })
+      void queryClient.invalidateQueries({ queryKey: ['annotations', reconstructionId] })
       onAnnotationCreated()
     },
     onError: (err: Error) => addToast(err.message || 'Could not add the annotation', 'error'),
@@ -939,7 +935,7 @@ function SplatCanvas({
       post<FlythroughStatus>(`/reconstruction/${reconstructionId}/render-video`, { keyframes }),
     onSuccess: () => {
       setFlythroughMessage('Server render queued.')
-      queryClient.invalidateQueries({ queryKey: ['flythrough-status', reconstructionId] })
+      void queryClient.invalidateQueries({ queryKey: ['flythrough-status', reconstructionId] })
     },
     onError: (err: Error) => setFlythroughMessage(err.message),
   })
@@ -1388,7 +1384,7 @@ function SplatCanvas({
 
     let remove: (() => void) | null = null
     let cancelled = false
-    import('three').then((THREE) => {
+    void import('three').then((THREE) => {
       if (cancelled) return
       const group = new THREE.Group()
       const matrix = new THREE.Matrix4()
@@ -1425,7 +1421,7 @@ function SplatCanvas({
     if (!semanticOverlay || !showSemanticOverlay || semanticOverlay.points.length === 0) return
     let remove: (() => void) | null = null
     let cancelled = false
-    import('three').then((THREE) => {
+    void import('three').then((THREE) => {
       if (cancelled) return
       const group = new THREE.Group()
       for (const [classIndex, className] of SEMANTIC_CLASS_NAMES.entries()) {
@@ -1466,7 +1462,7 @@ function SplatCanvas({
 
     let remove: (() => void) | null = null
     let cancelled = false
-    import('three').then(async (THREE) => {
+    void import('three').then(async (THREE) => {
       if (cancelled) return
       const group = new THREE.Group()
 
@@ -1514,11 +1510,11 @@ function SplatCanvas({
   if (error) {
     return (
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-        <p style={{ color: 'var(--danger, #f85149)', fontSize: 13 }}>Viewer error: {error}</p>
+        <p style={{ color: 'var(--scene-danger)', fontSize: 13 }}>Viewer error: {error}</p>
         <a
           href={apiUrl(`/reconstruction/${reconstructionId}/splat?lod=full`)}
           download={`splat_${reconstructionId}.ply`}
-          style={{ color: 'var(--accent-strong)', fontSize: 13 }}
+          style={{ color: 'var(--scene-accent)', fontSize: 13 }}
         >
           Download .ply instead
         </a>
@@ -1553,8 +1549,8 @@ function SplatCanvas({
           style={{
             position: 'absolute', left: 12, top: 12, zIndex: 20, margin: 0, maxWidth: 320,
             padding: '6px 10px', borderRadius: 'var(--radius-md)', pointerEvents: 'none',
-            background: 'rgba(28,27,25,0.9)', border: '1px solid rgba(255,255,255,0.14)',
-            color: clickNote.kind === 'error' ? '#F0A18C' : '#D8D2C7', fontSize: 11,
+            background: 'var(--scene-panel)', border: '1px solid var(--scene-border)',
+            color: clickNote.kind === 'error' ? 'var(--scene-danger)' : 'var(--scene-text-soft)', fontSize: 11,
           }}
         >
           {clickNote.text}
@@ -1569,7 +1565,7 @@ function SplatCanvas({
           status={flythroughStatus}
           onAddKeyframe={captureCurrentKeyframe}
           onPreview={() => {
-            previewFlythrough().then(() => setFlythroughMessage('Preview complete.'))
+            void previewFlythrough().then(() => setFlythroughMessage('Preview complete.'))
           }}
           onRecord={() => { void recordFlythrough() }}
           onServerRender={() => renderVideo.mutate(flythroughKeyframes)}
@@ -1689,7 +1685,7 @@ export function ViewerToolbar({
         </button>
       )}
       {surfaceToolsUnavailableReason && (
-        <p style={{ flexBasis: '100%', margin: '2px 0 0', fontSize: 9, color: 'var(--text-muted)' }}>
+        <p style={{ flexBasis: '100%', margin: '2px 0 0', fontSize: 10, color: 'var(--text-muted)' }}>
           {surfaceToolsUnavailableReason}
         </p>
       )}
@@ -1697,7 +1693,7 @@ export function ViewerToolbar({
         <p
           role={surfaceStatus.kind === 'error' ? 'alert' : 'status'}
           style={{
-            flexBasis: '100%', margin: '2px 0 0', fontSize: 9,
+            flexBasis: '100%', margin: '2px 0 0', fontSize: 10,
             color: surfaceStatus.kind === 'error' ? 'var(--danger)' : 'var(--text-muted)',
           }}
         >
@@ -1849,7 +1845,7 @@ export default function SplatViewerTab() {
   const semanticMutation = useMutation({
     mutationFn: () => post<SemanticStatus>(`/reconstruction/${activeId!}/semantic-labels`),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['semantic-status', activeId] })
+      void queryClient.invalidateQueries({ queryKey: ['semantic-status', activeId] })
     },
     onError: (err: Error) => addToast(err.message || 'Semantic labeling failed to start', 'error'),
   })
@@ -2183,13 +2179,13 @@ export default function SplatViewerTab() {
             </button>
             {showCoverageGaps && !gapsFetching && coverageGaps && coverageGaps.length > 0 && (
               <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 4, flexWrap: 'wrap' }}>
-                {[
-                  { color: '#eab308', label: 'sparse' },
-                  { color: '#f97316', label: 'thin' },
-                  { color: '#ef4444', label: 'very sparse' },
-                ].map(({ color, label }) => (
-                  <span key={label} style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: 9, color: 'var(--text-muted)' }}>
-                    <span style={{ width: 8, height: 8, background: color, borderRadius: 1, display: 'inline-block', opacity: 0.7 }} />
+                {([
+                  { level: 'sparse', label: 'sparse' },
+                  { level: 'thin', label: 'thin' },
+                  { level: 'very_sparse', label: 'very sparse' },
+                ] as const).map(({ level, label }) => (
+                  <span key={label} style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: 10, color: 'var(--text-muted)' }}>
+                    <span style={{ width: 8, height: 8, background: `#${GAP_COLORS[level].toString(16).padStart(6, '0')}`, borderRadius: 1, display: 'inline-block', opacity: 0.7 }} />
                     {label}
                   </span>
                 ))}
@@ -2226,7 +2222,7 @@ export default function SplatViewerTab() {
                   : 'Compute semantic labels'}
             </button>
             {semanticStatus?.semantic_error && (
-              <p style={{ color: 'var(--danger)', fontSize: 9, margin: '4px 0 0' }}>{semanticStatus.semantic_error}</p>
+              <p style={{ color: 'var(--danger)', fontSize: 10, margin: '4px 0 0' }}>{semanticStatus.semantic_error}</p>
             )}
             {showSemanticOverlay && semanticSummary && (
               <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
@@ -2239,7 +2235,7 @@ export default function SplatViewerTab() {
                       return next
                     })}
                     style={{
-                      display: 'flex', alignItems: 'center', gap: 3, fontSize: 9,
+                      display: 'flex', alignItems: 'center', gap: 3, fontSize: 10,
                       border: '1px solid var(--border)', borderRadius: 2, padding: '2px 4px',
                       background: visibleSemanticClasses.has(idx) ? 'var(--surface-2)' : 'transparent',
                       color: 'var(--text-muted)', cursor: 'pointer', fontFamily: 'inherit',
@@ -2272,7 +2268,7 @@ export default function SplatViewerTab() {
       )}
 
       {/* Viewer */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'row', background: '#0a0a0a', overflow: 'hidden' }}>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'row', background: 'var(--scene-bg)', overflow: 'hidden' }}>
         {splitPaneActive && !presenting && activeId !== null && (
           <MiniLeafletPane center={splitPaneCenter} />
         )}
@@ -2301,7 +2297,7 @@ export default function SplatViewerTab() {
               onExitPresentation={exitPresentationMode}
             />
           ) : (
-            <div className="flex-1 flex items-center justify-center" style={{ color: 'var(--text-muted)' }}>
+            <div className="flex-1 flex items-center justify-center" style={{ color: 'var(--scene-text-muted)' }}>
               {running.length > 0 ? 'Reconstruction in progress…' : 'Select a reconstruction'}
             </div>
           )}

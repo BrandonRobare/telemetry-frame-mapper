@@ -1,12 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useToast } from '../hooks/useToast'
+import type { ToastType } from '../hooks/useToast'
 import { easeOut } from '../motion'
-import { glassBackdrop } from '../motion/glassSupport'
 
-const styleByType: Record<string, { bg: string; color: string; bar: string }> = {
-  success: { bg: 'color-mix(in srgb, var(--success-soft) 76%, transparent)', color: 'var(--success)', bar: 'var(--sage)' },
-  error: { bg: 'color-mix(in srgb, var(--danger-soft) 76%, transparent)', color: 'var(--danger)', bar: 'var(--danger-accent)' },
-  info: { bg: 'color-mix(in srgb, var(--surface) 70%, transparent)', color: 'var(--text)', bar: 'var(--accent)' },
+const styleByType: Record<ToastType, { bg: string; color: string; bar: string }> = {
+  success: { bg: 'linear-gradient(var(--success-soft), var(--success-soft)), var(--surface)', color: 'var(--success)', bar: 'var(--sage)' },
+  error: { bg: 'linear-gradient(var(--danger-soft), var(--danger-soft)), var(--surface)', color: 'var(--danger)', bar: 'var(--danger-accent)' },
+  info: { bg: 'var(--surface)', color: 'var(--text)', bar: 'var(--accent)' },
 }
 
 export function ToastStack() {
@@ -15,7 +15,7 @@ export function ToastStack() {
     <div className="fixed bottom-4 right-4 flex flex-col gap-2 z-50" role="status" aria-live="polite" aria-relevant="additions" style={{ maxWidth: 340 }}>
       <AnimatePresence initial={false}>
         {toasts.map((t) => {
-          const s = styleByType[t.type] ?? styleByType.info
+          const s = styleByType[t.type]
           return (
             <motion.div
               key={t.id}
@@ -28,13 +28,11 @@ export function ToastStack() {
               style={{
                 background: s.bg,
                 color: s.color,
-                borderTop: '1px solid var(--glass-border)',
-                borderRight: '1px solid var(--glass-border)',
-                borderBottom: '1px solid var(--glass-border)',
+                borderTop: '1px solid var(--border)',
+                borderRight: '1px solid var(--border)',
+                borderBottom: '1px solid var(--border)',
                 borderLeft: `3px solid ${s.bar}`,
                 borderRadius: 'var(--radius-md)',
-                backdropFilter: glassBackdrop(true),
-                WebkitBackdropFilter: 'blur(var(--glass-blur)) saturate(1.35)',
                 boxShadow: 'var(--shadow-1)',
               }}
             >

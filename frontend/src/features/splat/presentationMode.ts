@@ -56,7 +56,7 @@ export function cycleSpeed(current: number, direction: 1 | -1): number {
   const idx = PRESENTATION_SPEEDS.indexOf(current as PresentationSpeed)
   const base = idx === -1 ? PRESENTATION_SPEEDS.indexOf(1) : idx
   const next = (base + direction + PRESENTATION_SPEEDS.length) % PRESENTATION_SPEEDS.length
-  return PRESENTATION_SPEEDS[next]
+  return PRESENTATION_SPEEDS[next] ?? 1
 }
 
 export function distance3(a: readonly [number, number, number], b: readonly [number, number, number]): number {

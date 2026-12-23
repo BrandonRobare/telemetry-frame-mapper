@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react'
-import type { Job, LiveJobStatus } from '../types/api'
-import type { Badge } from './components/Badge'
+import type { Job, LiveJobStatus } from '../../types/api'
+import type { Badge } from '../components/Badge'
 
 // Keyed by the generated types, so a status added or removed in the backend fails the
 // type check here until it is handled.
@@ -23,6 +23,35 @@ export const RECONSTRUCTION_STATUS_BADGES: Record<Job['status'], StatusBadge> = 
   complete:       { label: 'Complete',   color: 'sage' },
   failed:         { label: 'Failed',     color: 'red' },
   archived:       { label: 'Archived',   color: 'muted' },
+}
+
+/** The longer wording, for views that say what a job is doing. */
+export const RECONSTRUCTION_ACTIVITY_LABELS: Record<Job['status'], string> = {
+  pending: 'Queued',
+  running_colmap: 'Aligning',
+  running_gsplat: 'Training',
+  running_remote: 'Remote worker',
+  cancelling: 'Cancelling',
+  cancelled: 'Cancelled',
+  complete: 'Complete',
+  failed: 'Failed',
+  archived: 'Archived',
+}
+
+/** Headline for a running job's card. Statuses left out show the job's own step text. */
+export const RECONSTRUCTION_STEP_LABELS: Partial<Record<Job['status'], string>> = {
+  pending: 'Queued…',
+  running_colmap: 'COLMAP: feature extraction & matching',
+  running_gsplat: 'Gaussian Splatting',
+}
+
+/** Time from start to end, or to now while the job is still running. */
+export function formatDuration(start: string, end: string | null): string {
+  const startMs = new Date(start).getTime()
+  const endMs = end ? new Date(end).getTime() : Date.now()
+  const sec = Math.round((endMs - startMs) / 1000)
+  if (sec < 60) return `${sec}s`
+  return `${Math.floor(sec / 60)}m ${sec % 60}s`
 }
 
 /** Old rows can hold a status that is no longer in use; those show as they are. */

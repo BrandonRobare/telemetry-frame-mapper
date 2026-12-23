@@ -1,11 +1,10 @@
 import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence, MotionGlobalConfig, useReducedMotion } from 'framer-motion'
 import { useMapStore } from './shared/stores/mapStore'
 import { useSettingsStore } from './features/settings/settingsStore'
 import { ErrorBoundary } from './ErrorBoundary'
 import LogoMark from './shared/components/LogoMark'
 import { ToastStack } from './shared/components/ToastStack'
-import { GlassFilters } from './shared/components/GlassFilters'
 import ShareViewer from './features/share/ShareViewer'
 import MobileQuickCheck from './features/mobile/MobileQuickCheck'
 import { isMobileRoute } from './features/mobile/mobileRoute'
@@ -37,7 +36,7 @@ import { useJobCompletionNotifications } from './shared/notifications/useJobComp
 import ImportModal from './features/import/ImportModal'
 import SessionPicker from './features/sessions/SessionPicker'
 import ProjectPicker from './features/sessions/ProjectPicker'
-import { splatBloom, reducedFade, bloomTransition, easeOut } from './shared/motion'
+import { fade, tabTransition, easeOut } from './shared/motion'
 import { getUrlParam, setUrlParam } from './shared/hooks/useUrlState'
 
 type Tab =
@@ -161,11 +160,13 @@ export default function App() {
     })
   }, [requestedTab, selectTab, setRequestedTab])
 
-  // Reflect the in-app "Reduced motion" setting onto the root so CSS (and the
-  // glass effects) honor it, not just the OS-level prefers-reduced-motion.
+  // Carry the in-app "Reduced motion" setting to CSS (the root attribute) and to
+  // framer-motion, which otherwise animates regardless.
+  const systemReducedMotion = useReducedMotion()
   useEffect(() => {
     document.documentElement.setAttribute('data-reduced-motion', String(reducedMotion))
-  }, [reducedMotion])
+    MotionGlobalConfig.skipAnimations = reducedMotion || !!systemReducedMotion
+  }, [reducedMotion, systemReducedMotion])
 
   // Focus the first item when the Tools dropdown opens (keyboard menu pattern).
   useEffect(() => {
@@ -197,7 +198,6 @@ export default function App() {
         <MobileQuickCheck />
       ) : (
     <div className="fm-app flex flex-col" style={{ height: '100vh', background: 'var(--bg)' }}>
-      <GlassFilters />
       {/* Nav bar */}
       <nav
         className="fm-top-nav flex flex-wrap items-stretch shrink-0 relative z-20"
@@ -235,14 +235,12 @@ export default function App() {
                 {active && (
                   <motion.div
                     layoutId="activeTabPill"
-                    className="tg-glass"
                     style={{
                       position: 'absolute',
                       inset: '0 0',
                       borderRadius: 0,
                       zIndex: 0,
-                      background: 'var(--splat-soft), color-mix(in srgb, var(--accent-soft) 55%, transparent)',
-                      borderColor: 'transparent',
+                      background: 'var(--accent-soft)',
                       boxShadow: 'inset 0 -2px 0 var(--accent)',
                     }}
                     transition={{ duration: 0.3, ease: easeOut }}
@@ -272,7 +270,7 @@ export default function App() {
             {toolActive && (
               <span
                 aria-hidden="true"
-                style={{ position: 'absolute', inset: 0, zIndex: 0, background: 'var(--splat-soft), color-mix(in srgb, var(--accent-soft) 55%, transparent)', boxShadow: 'inset 0 -2px 0 var(--accent)' }}
+                style={{ position: 'absolute', inset: 0, zIndex: 0, background: 'var(--accent-soft)', boxShadow: 'inset 0 -2px 0 var(--accent)' }}
               />
             )}
           </button>
@@ -326,17 +324,14 @@ export default function App() {
         <div className="fm-import-slot flex items-center gap-2 shrink-0 pr-4">
           <button
             onClick={() => setShowImport(true)}
-            className="text-sm cursor-pointer transition-colors duration-150 active:scale-[0.98]"
+            className="text-sm cursor-pointer transition-colors duration-150 active:scale-[0.98] bg-[var(--accent-strong)] hover:bg-[var(--accent-hover)]"
             style={{
               padding: '5px 14px',
               borderRadius: 'var(--edge)',
-              background: 'var(--grad-splat)',
               color: 'var(--on-accent)',
               fontFamily: 'var(--font-display)',
               border: '1px solid var(--accent-hover)',
             }}
-            onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--grad-splat-hover)')}
-            onMouseLeave={(e) => (e.currentTarget.style.background = 'var(--grad-splat)')}
           >
             + Import
           </button>
@@ -354,11 +349,11 @@ export default function App() {
           <motion.div
             key={activeTab}
             className="flex flex-1 overflow-hidden"
-            variants={reducedMotion ? reducedFade : splatBloom}
+            variants={fade}
             initial="initial"
             animate="animate"
             exit="exit"
-            transition={reducedMotion ? { duration: 0.12 } : bloomTransition}
+            transition={tabTransition}
           >
             {/*
               Per-tab boundary (#649): a throw in one tab degrades to an inline

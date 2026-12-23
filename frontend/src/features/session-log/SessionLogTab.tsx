@@ -65,7 +65,7 @@ export default function SessionLogTab() {
     )
   } else if (error) {
     body = (
-      <div className="flex-1 flex items-center justify-center" style={{ color: 'var(--danger, #f85149)' }}>
+      <div className="flex-1 flex items-center justify-center" style={{ color: 'var(--danger)' }}>
         <p>Failed to load session log.</p>
       </div>
     )

@@ -117,3 +117,21 @@ describe('LeafletMap auto-fit', () => {
     expect(fitBounds).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('LeafletMap short footprint coordinates', () => {
+  it('never fits bounds to a pair with a missing value', () => {
+    // Three values per position leave an odd number of them after flattening.
+    const odd = {
+      ...footprint(1, 0),
+      geom_geojson: JSON.stringify({
+        type: 'Polygon',
+        coordinates: [[[0, 0, 5], [1, 0, 5], [1, 1, 5], [0, 1, 5], [0, 0, 5]]],
+      }),
+    }
+    useMapStore.setState({ selectedSessionId: 1 })
+    render(mapView([odd]))
+
+    expect(fitBounds).toHaveBeenCalled()
+    expect(JSON.stringify(fitBounds.mock.calls[0]![0])).not.toContain('null')
+  })
+})

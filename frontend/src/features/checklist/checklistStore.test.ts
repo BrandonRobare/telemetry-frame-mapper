@@ -30,7 +30,7 @@ describe('checklistStore', () => {
 
   it('toggle flips an item and persists to localStorage', () => {
     const { toggle } = useChecklistStore.getState()
-    const id = useChecklistStore.getState().items[0].id
+    const id = useChecklistStore.getState().items[0]!.id
     toggle(id)
     expect(useChecklistStore.getState().items.find((i) => i.id === id)?.checked).toBe(true)
 
@@ -57,7 +57,7 @@ describe('checklistStore', () => {
     add('Item B', 'pre-flight')
     const custom = useChecklistStore.getState().items.filter((i) => i.custom)
     expect(custom.length).toBe(2)
-    expect(custom[0].id).not.toBe(custom[1].id)
+    expect(custom[0]!.id).not.toBe(custom[1]!.id)
   })
 
   it('remove deletes an item and persists the change', () => {
@@ -75,7 +75,7 @@ describe('checklistStore', () => {
     const { toggle, add, reset } = useChecklistStore.getState()
     add('Custom check', 'pre-flight')
     const state = useChecklistStore.getState()
-    toggle(state.items[0].id)
+    toggle(state.items[0]!.id)
     toggle(state.items.find((i) => i.label === 'Custom check')!.id)
 
     reset()

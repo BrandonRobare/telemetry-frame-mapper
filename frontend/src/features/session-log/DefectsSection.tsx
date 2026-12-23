@@ -115,7 +115,7 @@ export default function DefectsSection({ sessionId }: { sessionId: number }) {
                               overflow: 'hidden',
                               background: 'var(--surface-2)',
                               border: '1px solid var(--border)',
-                              fontSize: 9,
+                              fontSize: 10,
                               color: 'var(--text-muted)',
                             }}
                           >

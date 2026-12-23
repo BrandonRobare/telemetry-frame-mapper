@@ -99,8 +99,8 @@ describe('ConfirmDialog', () => {
       </>,
     )
     const [firstDialog, secondDialog] = screen.getAllByRole('alertdialog')
-    const firstLabelledBy = firstDialog.getAttribute('aria-labelledby')
-    const secondLabelledBy = secondDialog.getAttribute('aria-labelledby')
+    const firstLabelledBy = firstDialog!.getAttribute('aria-labelledby')
+    const secondLabelledBy = secondDialog!.getAttribute('aria-labelledby')
 
     expect(firstLabelledBy).toBeTruthy()
     expect(secondLabelledBy).toBeTruthy()

@@ -29,7 +29,7 @@ describe('createDefaultChecklist', () => {
 describe('toggleItem', () => {
   it('flips the checked state of the matching item only', () => {
     const items = createDefaultChecklist()
-    const targetId = items[0].id
+    const targetId = items[0]!.id
     const toggled = toggleItem(items, targetId)
     expect(toggled.find((i) => i.id === targetId)?.checked).toBe(true)
     expect(toggled.filter((i) => i.checked).length).toBe(1)
@@ -47,7 +47,7 @@ describe('toggleItem', () => {
   it('does not mutate the input array', () => {
     const items = createDefaultChecklist()
     const snapshot = JSON.parse(JSON.stringify(items))
-    toggleItem(items, items[0].id)
+    toggleItem(items, items[0]!.id)
     expect(items).toEqual(snapshot)
   })
 })
@@ -93,7 +93,7 @@ describe('resetChecklist', () => {
   it('unchecks every item but keeps them all (including custom ones)', () => {
     let items = createDefaultChecklist()
     items = addItem(items, 'custom-1', 'Extra check', 'pre-flight')
-    items = toggleItem(items, items[0].id)
+    items = toggleItem(items, items[0]!.id)
     items = toggleItem(items, 'custom-1')
 
     const result = resetChecklist(items)
@@ -112,8 +112,8 @@ describe('computeProgress', () => {
 
   it('reports completed/total and rounds pct', () => {
     let items = createDefaultChecklist()
-    items = toggleItem(items, items[0].id)
-    items = toggleItem(items, items[1].id)
+    items = toggleItem(items, items[0]!.id)
+    items = toggleItem(items, items[1]!.id)
     const progress = computeProgress(items)
     expect(progress.completed).toBe(2)
     expect(progress.total).toBe(items.length)

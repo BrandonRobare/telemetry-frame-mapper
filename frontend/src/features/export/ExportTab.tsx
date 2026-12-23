@@ -1,6 +1,6 @@
 import { useRef, useState, type CSSProperties } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { isLiveJobStatus } from '../../shared/jobStatus'
+import { isLiveJobStatus } from '../../shared/jobs/status'
 import { apiUrl, get, post, shareUrl } from '../../shared/api/client'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { useToast } from '../../shared/hooks/useToast'
@@ -116,7 +116,7 @@ function MeshExportCard({ job }: { job: Job }) {
     mutationFn: () => post<MeshStatus>(`/reconstruction/${job.id}/mesh`),
     onSuccess: () => {
       addToast(`Mesh export started for reconstruction #${job.id}`, 'success')
-      qc.invalidateQueries({ queryKey: ['mesh-status', job.id] })
+      void qc.invalidateQueries({ queryKey: ['mesh-status', job.id] })
     },
     onError: (err: Error) => addToast(`Mesh export failed: ${err.message}`, 'error'),
   })
@@ -166,7 +166,7 @@ function MeshExportCard({ job }: { job: Job }) {
       )}
 
       {status === 'failed' && mesh?.mesh_error && (
-        <p className="text-xs" style={{ color: 'var(--danger, #f85149)', margin: 0 }}>
+        <p className="text-xs" style={{ color: 'var(--danger)', margin: 0 }}>
           {mesh.mesh_error}
         </p>
       )}
@@ -264,7 +264,7 @@ function OrthoExportCard({ job }: { job: Job }) {
     mutationFn: () => post<OrthoStatus>(`/export/reconstructions/${job.id}/orthomosaic`),
     onSuccess: () => {
       addToast(`Orthomosaic export started for reconstruction #${job.id}`, 'success')
-      qc.invalidateQueries({ queryKey: ['ortho-status', job.id] })
+      void qc.invalidateQueries({ queryKey: ['ortho-status', job.id] })
     },
     onError: (err: Error) => addToast(`Orthomosaic export failed: ${err.message}`, 'error'),
   })
@@ -313,7 +313,7 @@ function OrthoExportCard({ job }: { job: Job }) {
       )}
 
       {status === 'failed' && ortho?.ortho_error && (
-        <p className="text-xs" style={{ color: 'var(--danger, #f85149)', margin: 0 }}>
+        <p className="text-xs" style={{ color: 'var(--danger)', margin: 0 }}>
           {ortho.ortho_error}
         </p>
       )}
@@ -847,7 +847,7 @@ export default function ExportTab() {
           <Button
             variant="ghost"
             disabled={imagesFetching}
-            onClick={handleGeoJsonExport}
+            onClick={() => { void handleGeoJsonExport() }}
             style={{ alignSelf: 'flex-start' }}
           >
             {imagesFetching ? 'Fetching images…' : 'Export GeoJSON'}

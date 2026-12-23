@@ -209,3 +209,6 @@ images. `.gitignore` blocks them by default; run `git status --short` before pus
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+The web app bundles Space Grotesk and IBM Plex Mono under the SIL Open Font License; see
+[font-licenses.txt](frontend/public/font-licenses.txt).

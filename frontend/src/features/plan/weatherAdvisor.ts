@@ -93,7 +93,13 @@ interface WorstSample {
   point: WeatherPoint
 }
 
-function worstOf(points: WeatherPoint[], severityFn: (p: WeatherPoint) => Severity): WorstSample {
+type WeatherPoints = [WeatherPoint, ...WeatherPoint[]]
+
+function hasPoints(points: WeatherPoint[]): points is WeatherPoints {
+  return points.length > 0
+}
+
+function worstOf(points: WeatherPoints, severityFn: (p: WeatherPoint) => Severity): WorstSample {
   let worst: WorstSample = { severity: 0, point: points[0] }
   for (const point of points) {
     const severity = severityFn(point)
@@ -106,7 +112,7 @@ function formatTime(timeIso: string): string {
   // Open-Meteo "auto" timezone times look like "2026-07-11T17:00" — just
   // surface the time-of-day portion, no timezone math needed for display.
   const match = /T(\d{2}:\d{2})/.exec(timeIso)
-  return match ? match[1] : timeIso
+  return match?.[1] ?? timeIso
 }
 
 /**
@@ -118,7 +124,7 @@ export function evaluateFlightWeather(
   points: WeatherPoint[],
   thresholds: WeatherThresholds = DEFAULT_WEATHER_THRESHOLDS,
 ): WeatherAssessment {
-  if (points.length === 0) {
+  if (!hasPoints(points)) {
     return {
       verdict: 'caution',
       factors: [],
@@ -322,7 +328,7 @@ export function computeCentroid(geometry: CentroidGeometry | null | undefined): 
   let count = 0
   for (const vertex of ring) {
     const [lon, lat] = vertex
-    if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue
+    if (lon === undefined || lat === undefined || !Number.isFinite(lon) || !Number.isFinite(lat)) continue
     sumLon += lon
     sumLat += lat
     count += 1
