@@ -108,6 +108,7 @@ dvg-pipeline job.yml
 ```
 
 `--output-root` and `--log-dir` override the matching spec keys, and `-v` turns on debug logging.
+Each run writes `<job name>-<timestamp>.log` to the log directory (default `<output_root>/logs`).
 [docs/examples/pipeline-job-spec.yml](docs/examples/pipeline-job-spec.yml) is an annotated spec.
 
 ## The web app

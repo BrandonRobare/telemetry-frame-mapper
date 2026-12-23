@@ -12,7 +12,7 @@ DJI video ──CLI──> geotagged JPGs ──import──> backend DB/service
 
 ### CLI — `src/drone_video_geotagger/`
 
-A standalone geotagging tool (`drone-video-geotagger`). Pipeline order inside `cli.py::run()`:
+A standalone geotagging tool (`drone-video-geotagger`). Pipeline order inside `cli.py::geotag()`, which the `dvg-pipeline` geotag step also calls:
 
 | Stage | Module | What it does |
 |---|---|---|
