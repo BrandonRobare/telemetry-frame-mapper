@@ -1,5 +1,7 @@
 import { PIPELINE_STAGES, stageColor } from '../pipeline/stages'
 import type { PipelineStatus } from '../pipeline/usePipelineStatus'
+import { RECONSTRUCTION_ACTIVITY_LABELS } from '../jobs/status'
+import type { Job } from '../../types/api'
 
 interface StatusHudProps {
   status: PipelineStatus
@@ -17,10 +19,10 @@ export function StatusHud({ status, onGoToTab }: StatusHudProps) {
   const stageIndex = activeStage ? PIPELINE_STAGES.findIndex((s) => s.key === activeStage.key) + 1 : PIPELINE_STAGES.length
   const dot = stageColor(activeStage ? states[activeStage.key] : 'done')
   const covPct = coverage?.coverage_pct ?? null
-  const RECON_LABELS: Record<string, string> = {
-    pending: 'Queued', running_colmap: 'Aligning', running_gsplat: 'Training', complete: 'Complete', failed: 'Failed',
-  }
-  const recon = latest ? (RECON_LABELS[latest.status] ?? latest.status.replace('running_', '')) : 'none'
+  // Old rows can hold a status that is no longer in use.
+  const recon = latest
+    ? (RECONSTRUCTION_ACTIVITY_LABELS[latest.status as Job['status']] ?? latest.status.replace('running_', ''))
+    : 'none'
 
   const readout = (label: string, value: string, color?: string) => (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>

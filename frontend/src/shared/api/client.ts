@@ -84,18 +84,22 @@ async function apiError(res: Response): Promise<ApiError> {
 
 const DEFAULT_TIMEOUT_MS = 120_000
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+/** `timeoutMs: null` waits as long as the server takes. */
+export async function request<T>(
+  path: string,
+  init?: RequestInit,
+  timeoutMs: number | null = DEFAULT_TIMEOUT_MS,
+): Promise<T> {
   // A wedged backend must not leave UI requests pending forever; time out
   // while still honouring any caller-supplied signal (#868).
   const controller = new AbortController()
-  const timeout = setTimeout(() => {
+  const timeout = timeoutMs === null ? undefined : setTimeout(() => {
     controller.abort(new DOMException('Request timed out', 'TimeoutError'))
-  }, DEFAULT_TIMEOUT_MS)
+  }, timeoutMs)
   const outer = init?.signal
-  if (outer) {
-    if (outer.aborted) controller.abort()
-    else outer.addEventListener('abort', () => controller.abort(), { once: true })
-  }
+  const cancel = () => controller.abort()
+  if (outer?.aborted) cancel()
+  else outer?.addEventListener('abort', cancel, { once: true })
   try {
     const res = await fetch(apiUrl(path), { credentials: 'include', ...init, signal: controller.signal })
     if (!res.ok) throw await apiError(res)
@@ -103,6 +107,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     return (await res.json()) as T
   } finally {
     clearTimeout(timeout)
+    outer?.removeEventListener('abort', cancel)
   }
 }
 
@@ -112,3 +117,10 @@ export const post = <T>(path: string, body?: unknown) =>
 export const patch = <T>(path: string, body?: unknown) =>
   request<T>(path, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 export const del  = <T>(path: string) => request<T>(path, { method: 'DELETE' })
+
+/** Multipart upload. The browser sets the content type and its boundary. */
+export const postForm = <T>(
+  path: string,
+  body: FormData,
+  { signal, timeoutMs }: { signal?: AbortSignal; timeoutMs?: number | null } = {},
+) => request<T>(path, { method: 'POST', body, signal }, timeoutMs)
