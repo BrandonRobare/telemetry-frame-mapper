@@ -15,6 +15,7 @@ from backend.services.ply_io import (
     write_3dgs_ply,
     write_splat,
 )
+from tests.conftest import set_reconstruction_config
 
 _SH_C0 = 0.28209479177387814
 
@@ -132,14 +133,10 @@ def test_prune_keeps_at_least_one(tmp_path):
 
 
 def test_written_ply_readable_by_existing_loader(tmp_path, monkeypatch):
-    from backend.services.reconstruction import (
-        _compute_coverage_gaps,
-        _load_ply_positions_and_colors,
-    )
+    from backend.services.reconstruction.pointcloud import _load_ply_positions_and_colors
+    from backend.services.reconstruction.splat_artifacts import _compute_coverage_gaps
 
-    monkeypatch.setattr(
-        "backend.services.reconstruction.get_config",
-        lambda: MagicMock(exports_dir=str(tmp_path)),
+    set_reconstruction_config(monkeypatch, lambda: MagicMock(exports_dir=str(tmp_path)),
     )
 
     n = 50
@@ -205,6 +202,15 @@ def test_write_splat_scales_are_exponentiated(tmp_path):
     assert scales == pytest.approx((1.0, 1.0, 1.0))
 
 
+def test_write_splat_packs_the_quaternion_w_first(tmp_path):
+    cloud = _known_cloud(n=1)
+    cloud.quats = np.array([[0.8, 0.0, -0.6, 0.0]], dtype=np.float32)
+
+    dst = write_splat(cloud, tmp_path / "out.splat", tmp_path)
+
+    assert list(dst.read_bytes()[28:32]) == [230, 128, 51, 128]
+
+
 def test_write_splat_drops_higher_order_sh(tmp_path):
     # Two clouds identical except shN (which must be ignored) produce identical bytes.
     cloud_a = _known_cloud(n=2, num_rest_coeffs=3)
@@ -242,3 +248,147 @@ def test_write_splat_rejects_path_outside_output_root(tmp_path):
             tmp_path / "exports" / ".." / "exports2" / "out.splat",
             tmp_path / "exports",
         )
+
+
+# ---------------------------------------------------------------------------
+# Scalar vertex PLY reading for point-cloud export and coverage gaps
+# ---------------------------------------------------------------------------
+
+_STRUCT = {"float": "f", "double": "d", "uchar": "B", "int": "i"}
+
+
+def _vertex_ply(path, fmt, properties, rows, newline="\n", declared=None):
+    header = ["ply", f"format {fmt} 1.0", f"element vertex {declared or len(rows)}"]
+    header += [f"property {kind} {name}" for name, kind in properties]
+    header += ["end_header", ""]
+    if fmt == "ascii":
+        body = "".join(" ".join(str(v) for v in row) + "\n" for row in rows).encode()
+    else:
+        order = "<" if fmt == "binary_little_endian" else ">"
+        code = order + "".join(_STRUCT[kind] for _name, kind in properties)
+        body = b"".join(struct.pack(code, *row) for row in rows)
+    path.write_bytes(newline.join(header).encode("ascii") + body)
+    return path
+
+
+_XYZ = [("x", "float"), ("y", "float"), ("z", "float")]
+_POINTS = [(0.0, 1.0, 2.0), (3.5, -4.0, 5.0)]
+
+
+def _load(path):
+    from backend.services.reconstruction.pointcloud import _load_ply_positions_and_colors
+
+    return _load_ply_positions_and_colors(path)
+
+
+@pytest.mark.parametrize("fmt", ["ascii", "binary_little_endian"])
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_loader_positions_without_colour(tmp_path, fmt, newline):
+    xyz, rgb = _load(_vertex_ply(tmp_path / "a.ply", fmt, _XYZ, _POINTS, newline))
+
+    assert xyz.dtype == np.float64
+    np.testing.assert_array_equal(xyz, np.array(_POINTS))
+    assert rgb is None
+
+
+@pytest.mark.parametrize("fmt", ["ascii", "binary_little_endian"])
+def test_loader_rgb_beside_extra_properties(tmp_path, fmt):
+    properties = [("quality", "int"), ("x", "double"), ("y", "double"), ("z", "double")]
+    properties += [("red", "uchar"), ("green", "uchar"), ("blue", "uchar")]
+    rows = [(7, 1.0, 2.0, 3.0, 10, 20, 255)]
+
+    xyz, rgb = _load(_vertex_ply(tmp_path / "a.ply", fmt, properties, rows))
+
+    np.testing.assert_array_equal(xyz, [[1.0, 2.0, 3.0]])
+    assert rgb.dtype == np.uint8
+    np.testing.assert_array_equal(rgb, [[10, 20, 255]])
+
+
+@pytest.mark.parametrize("fmt", ["ascii", "binary_little_endian"])
+def test_loader_gaussian_dc_colour(tmp_path, fmt):
+    properties = _XYZ + [(f"f_dc_{i}", "float") for i in range(3)]
+    rows = [(0.0, 0.0, 0.0, 0.0, 10.0, -10.0)]
+
+    _xyz, rgb = _load(_vertex_ply(tmp_path / "a.ply", fmt, properties, rows))
+
+    np.testing.assert_allclose(rgb, [[127.5, 255.0, 0.0]])
+
+
+def test_loader_ignores_later_elements(tmp_path):
+    path = tmp_path / "a.ply"
+    path.write_bytes(
+        b"ply\nformat ascii 1.0\nelement vertex 1\nproperty float x\nproperty float y\n"
+        b"property float z\nelement face 1\nproperty list uchar int vertex_indices\n"
+        b"end_header\n1 2 3\n3 0 0 0\n"
+    )
+
+    xyz, _rgb = _load(path)
+
+    np.testing.assert_array_equal(xyz, [[1.0, 2.0, 3.0]])
+
+
+@pytest.mark.parametrize(
+    "content, message",
+    [
+        (b"ply\nformat ascii 1.0\n", "end_header"),
+        (b"ply\nformat ascii 1.0\nelement vertex 0\nend_header\n", "no vertices"),
+        (
+            b"ply\nformat ascii 1.0\nelement vertex 1\nproperty list uchar int a\nend_header\n",
+            "list properties",
+        ),
+        (b"ply\nformat ascii 1.0\nelement vertex 1\nproperty half x\nend_header\n1\n", "half"),
+        (
+            b"ply\nformat ascii 1.0\nelement vertex 1\nproperty float x\nend_header\n1\n",
+            "missing y",
+        ),
+    ],
+)
+def test_loader_rejects_malformed_files(tmp_path, content, message):
+    path = tmp_path / "bad.ply"
+    path.write_bytes(content)
+
+    with pytest.raises(RuntimeError, match=message):
+        _load(path)
+
+
+def test_loader_rejects_big_endian(tmp_path):
+    path = _vertex_ply(tmp_path / "a.ply", "binary_big_endian", _XYZ, _POINTS)
+
+    with pytest.raises(RuntimeError, match="Big-endian"):
+        _load(path)
+
+
+@pytest.mark.parametrize(
+    "fmt, keep",
+    [("binary_little_endian", _POINTS), ("binary_little_endian", None), ("ascii", _POINTS[:1])],
+    ids=["partial-row", "missing-row", "missing-line"],
+)
+def test_loader_rejects_truncated_files(tmp_path, fmt, keep):
+    path = _vertex_ply(tmp_path / "a.ply", fmt, _XYZ, keep or _POINTS[:1], declared=2)
+    if keep == _POINTS and fmt.startswith("binary"):
+        path.write_bytes(path.read_bytes()[:-3])
+
+    with pytest.raises(RuntimeError, match="truncated"):
+        _load(path)
+
+
+@pytest.mark.parametrize("fmt", ["ascii", "binary_little_endian"])
+def test_coverage_gaps_cells_for_known_points(tmp_path, fmt):
+    from backend.services.reconstruction.splat_artifacts import _compute_coverage_gaps
+
+    rows = [(0.0, 0.0, 0.0)] * 10 + [(2.0, 0.0, 0.0)]
+
+    cells, _path = _compute_coverage_gaps(_vertex_ply(tmp_path / "a.ply", fmt, _XYZ, rows), 1)
+
+    assert cells == [{"x": 2.0, "y": 0.0, "z": 0.0, "size": 0.5, "level": "thin"}]
+
+
+def test_coverage_gaps_reads_past_non_float_properties(tmp_path):
+    from backend.services.reconstruction.splat_artifacts import _compute_coverage_gaps
+
+    rows = [(0.0, 0.0, 0.0, 9)] * 10 + [(2.0, 0.0, 0.0, 9)]
+    path = _vertex_ply(tmp_path / "a.ply", "binary_little_endian", _XYZ + [("n", "uchar")], rows)
+
+    cells, _path = _compute_coverage_gaps(path, 1)
+
+    assert [cell["x"] for cell in cells] == [2.0]

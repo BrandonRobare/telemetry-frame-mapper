@@ -120,7 +120,7 @@ def test_units_avoid_db_and_transitive_db_fixtures_keep_isolation_and_logs(suite
 import pytest
 from sqlalchemy import event
 from backend.db.models import Session
-from backend.services.reconstruction import _log_rec, get_rec_log
+from backend.services.reconstruction.state import _log_rec, get_rec_log
 
 @pytest.fixture(autouse=True)
 def watch_database(request):

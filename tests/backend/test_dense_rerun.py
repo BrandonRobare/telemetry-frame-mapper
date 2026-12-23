@@ -6,7 +6,7 @@ import pytest
 
 from backend.db.models import Image, Reconstruction, ReconstructionFrame, SessionFrameSelection
 from backend.db.models import Session as SessionModel
-from backend.services.reconstruction import plan_dense_rerun
+from backend.services.reconstruction.diagnostics import plan_dense_rerun
 
 
 def _db(client):

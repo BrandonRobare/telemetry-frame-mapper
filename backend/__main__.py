@@ -85,7 +85,7 @@ def _check_reconstruction_capabilities() -> int:
     actually do: resolve an EPSG code through PROJ and round-trip a tiny
     GeoTIFF through a GDAL driver (as backend/services/orthomosaic_export.py
     does), then write a LAZ point cloud through the lazrs native backend (as
-    backend/services/reconstruction.py's LAZ export does).
+    backend/services/reconstruction/pointcloud.py's LAZ export does).
     """
     import io
 

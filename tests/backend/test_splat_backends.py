@@ -107,7 +107,7 @@ def test_unknown_backend_override_is_rejected() -> None:
 
 
 def test_reconstruction_delegates_the_complete_training_boundary(monkeypatch, tmp_path) -> None:
-    from backend.services import reconstruction
+    from backend.services.reconstruction import pipeline as reconstruction
 
     expected = {"gaussian_count": 11, "psnr": 22.0, "ssim": 0.81, "training_metrics": []}
     backend = SimpleNamespace(is_available=lambda: True, train=MagicMock(return_value=expected))
@@ -136,7 +136,7 @@ def test_reconstruction_delegates_the_complete_training_boundary(monkeypatch, tm
 def test_reconstruction_rejects_unusable_backend_before_progress_or_training(
     monkeypatch, tmp_path
 ) -> None:
-    from backend.services import reconstruction
+    from backend.services.reconstruction import pipeline as reconstruction
 
     backend = SimpleNamespace(is_available=lambda: False, train=MagicMock())
     monkeypatch.setattr(reconstruction, "get_training_backend", lambda: backend)

@@ -4,8 +4,8 @@ import tracemalloc
 
 import numpy as np
 
-from backend.services import reconstruction
-from backend.services.reconstruction import _nearest_gaussian_indices
+from backend.services.reconstruction import pointcloud
+from backend.services.reconstruction.pointcloud import _nearest_gaussian_indices
 
 
 def _brute_force(points_xyz, gaussian_xyz):
@@ -26,7 +26,7 @@ def test_matches_brute_force_on_fixture_cloud():
 
 
 def test_matches_brute_force_across_block_boundaries(monkeypatch):
-    monkeypatch.setattr(reconstruction, "_NEAREST_BLOCK", 5)
+    monkeypatch.setattr(pointcloud, "_NEAREST_BLOCK", 5)
     rng = np.random.default_rng(99)
     points = rng.random((23, 3)) * 10.0
     gaussians = rng.random((17, 3)) * 10.0
@@ -54,7 +54,7 @@ def test_matches_brute_force_for_a_tight_cloud_far_from_origin():
 
 
 def test_duplicate_gaussians_resolve_to_the_lowest_index(monkeypatch):
-    monkeypatch.setattr(reconstruction, "_NEAREST_BLOCK", 2)
+    monkeypatch.setattr(pointcloud, "_NEAREST_BLOCK", 2)
     points = np.array([[0.0, 0.0, 0.0], [5.0, 0.0, 0.0]])
     # Index 1 and 4 are the same point, and land in different blocks.
     gaussians = np.array([

@@ -2,10 +2,12 @@ from __future__ import annotations
 
 # ruff: noqa: E402, I001
 
+import contextlib
 import os
 import shutil
 import tempfile
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -33,7 +35,7 @@ os.environ["DATABASE_URL"] = TEST_DB_URL
 
 from backend.db.database import Base, get_db
 from backend.main import app
-from backend.services.reconstruction import clear_rec_logs
+from backend.services.reconstruction.state import clear_rec_logs
 
 
 test_engine = create_engine(
@@ -49,6 +51,28 @@ if test_engine.dialect.name == "sqlite":
         dbapi_connection.execute("PRAGMA foreign_keys=ON")
 
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
+
+
+# Every reconstruction module that reads get_config; a test that misses one reads real paths.
+_RECONSTRUCTION_CONFIG_READERS = [
+    f"backend.services.reconstruction.{name}.get_config"
+    for name in ("colmap", "comparisons", "paths", "pipeline", "pointcloud")
+]
+
+
+@contextlib.contextmanager
+def patch_reconstruction_config():
+    """Yield one get_config mock installed in every reconstruction module that reads it."""
+    mock = MagicMock()
+    with contextlib.ExitStack() as stack:
+        for target in _RECONSTRUCTION_CONFIG_READERS:
+            stack.enter_context(patch(target, mock))
+        yield mock
+
+
+def set_reconstruction_config(monkeypatch, get_config):
+    for target in _RECONSTRUCTION_CONFIG_READERS:
+        monkeypatch.setattr(target, get_config)
 
 
 def override_get_db():

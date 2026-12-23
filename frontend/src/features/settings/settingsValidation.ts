@@ -107,8 +107,8 @@ export function validateReconstructionSettings(form: ReconstructionSettings) {
   }
   put(errors, 'colmap_threads', numberError(form.colmap_threads, 'COLMAP threads', 0, undefined, true))
   put(errors, 'sift_max_features', numberError(form.sift_max_features, 'SIFT max features', 0, undefined, true))
-  if (!['exhaustive', 'sequential'].includes(form.matcher)) {
-    errors.matcher = 'Feature matcher must be exhaustive or sequential'
+  if (!['exhaustive', 'exhaustive_guided', 'sequential', 'sequential_guided'].includes(form.matcher)) {
+    errors.matcher = 'Feature matcher must be exhaustive or sequential, with or without guided matching'
   }
   if (!['PINHOLE', 'SIMPLE_PINHOLE'].includes(form.camera_model)) {
     errors.camera_model = 'Camera model must be PINHOLE or SIMPLE_PINHOLE'

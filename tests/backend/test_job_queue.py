@@ -1074,7 +1074,7 @@ def test_output_that_finishes_despite_a_cancel_is_completed(
 def test_semantic_retry_waits_for_a_cancelled_run_to_stop(setup_test_db, monkeypatch):
     from backend.main import app
     from backend.services import job_queue as jq
-    from backend.services import reconstruction as svc
+    from backend.services.reconstruction import semantic as svc
 
     db = app.state.test_db_session
     rec, entry = _output_job(db, SEMANTIC_LABELING, "semantic", "running")

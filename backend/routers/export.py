@@ -72,7 +72,7 @@ def _atomic_zip(zip_path: Path, root: Path, compression: int = zipfile.ZIP_STORE
 @router.get("/reconstructions/{reconstruction_id}/usd")
 def export_usd_handoff(reconstruction_id: int, db: DBSession = Depends(get_db)):
     """Download a self-contained USDA mesh and georeferencing handoff ZIP."""
-    from ..services.reconstruction import _load_geo_transform_for_reconstruction
+    from ..services.reconstruction.georef import _load_geo_transform_for_reconstruction
     from ..services.usd_export import write_usda_handoff
 
     rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
@@ -343,7 +343,7 @@ def _coverage_gap_records(reconstruction: Reconstruction) -> tuple[list[dict], s
         import numpy as np
 
         cells = json.loads(Path(reconstruction.coverage_gaps_path).read_text(encoding="utf-8"))
-        from ..services.reconstruction import (
+        from ..services.reconstruction.georef import (
             _load_geo_transform_for_reconstruction,
             _utm_epsg,
             _world_points_to_utm,
@@ -382,7 +382,7 @@ def _comparison_records(
     if comparison_id is None:
         return [], "EPSG:4326"
     from ..db.models import SessionComparison
-    from ..services.reconstruction import _utm_epsg
+    from ..services.reconstruction.georef import _utm_epsg
 
     comparison = db.query(SessionComparison).filter(SessionComparison.id == comparison_id).first()
     if comparison is None:
@@ -501,7 +501,7 @@ def export_reconstruction_share_bundle(reconstruction_id: int, db: DBSession = D
 def upload_reconstruction_to_cesium_ion(reconstruction_id: int, db: DBSession = Depends(get_db)):
     """Publish the existing Cesium-ready 3D Tiles share bundle to Cesium ion."""
     from ..services.cesium_ion import CesiumIonError, upload_tileset
-    from ..services.reconstruction import _require_geo_transform
+    from ..services.reconstruction.georef import _require_geo_transform
     from ..services.share_bundle import build_share_bundle
 
     rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()

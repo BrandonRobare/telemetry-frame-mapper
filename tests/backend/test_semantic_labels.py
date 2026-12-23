@@ -21,7 +21,7 @@ from backend.services.semantic_labels import (
 
 
 def test_render_expected_depth_resolves_non_cuda_default_through_accelerator() -> None:
-    from backend.services import reconstruction
+    from backend.services.reconstruction import semantic as reconstruction
 
     depth = MagicMock()
     depth.detach.return_value.cpu.return_value.numpy.return_value = np.array([[1.0]])

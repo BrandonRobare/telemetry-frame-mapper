@@ -95,6 +95,7 @@ describe('settings validation', () => {
     expect(validateIngestSettings({ ...ingest, thumbnail_jpeg_quality: 101 }).thumbnail_jpeg_quality).toMatch(/at most 100/)
     expect(validateIngestSettings({ ...ingest, accepted_extensions: ['jpg'] }).accepted_extensions).toMatch(/start with a dot/)
     expect(validateReconstructionSettings({ ...reconstruction, matcher: 'spatial' }).matcher).toMatch(/exhaustive/)
+    expect(validateReconstructionSettings({ ...reconstruction, matcher: 'exhaustive_guided' }).matcher).toBeUndefined()
     expect(validatePresetConfig({ ...preset, sh_degree: 0 }).sh_degree).toMatch(/at least 1/)
     expect(validateRenderSettings({ ...render, flythrough_fps: 120 }).flythrough_fps).toMatch(/at most 60/)
   })
