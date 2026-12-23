@@ -11,7 +11,6 @@ import PipelineOverview from './PipelineOverview'
 import RapidQACard from './RapidQACard'
 import ReconstructionLogo3D from '../hero/ReconstructionLogo3D'
 import LogoMark from '../../shared/components/LogoMark'
-import GlassSurface from '../../shared/components/GlassSurface'
 import CornerTicks from '../../shared/components/CornerTicks'
 import Button from '../../shared/components/Button'
 
@@ -88,7 +87,7 @@ export default function OverviewTab({ onImport }: Props) {
         )}
 
         {/* The pipeline */}
-        <GlassSurface interactive={false} refraction={false} radius={0} className="mt-5" style={{ padding: '20px 22px', border: '1px solid var(--border)' }}>
+        <div className="mt-5" style={{ padding: '20px 22px', background: 'var(--surface)', border: '1px solid var(--border)' }}>
           <div className="flex items-baseline justify-between mb-4">
             <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 16, color: 'var(--text)', margin: 0 }}>
               The pipeline
@@ -98,7 +97,7 @@ export default function OverviewTab({ onImport }: Props) {
             </span>
           </div>
           <PipelineOverview stageStates={states} variant="full" onImport={onImport} />
-        </GlassSurface>
+        </div>
 
         {/* Session summary or import CTA */}
         {session ? (

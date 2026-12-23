@@ -166,7 +166,7 @@ function MeshExportCard({ job }: { job: Job }) {
       )}
 
       {status === 'failed' && mesh?.mesh_error && (
-        <p className="text-xs" style={{ color: 'var(--danger, #f85149)', margin: 0 }}>
+        <p className="text-xs" style={{ color: 'var(--danger)', margin: 0 }}>
           {mesh.mesh_error}
         </p>
       )}
@@ -313,7 +313,7 @@ function OrthoExportCard({ job }: { job: Job }) {
       )}
 
       {status === 'failed' && ortho?.ortho_error && (
-        <p className="text-xs" style={{ color: 'var(--danger, #f85149)', margin: 0 }}>
+        <p className="text-xs" style={{ color: 'var(--danger)', margin: 0 }}>
           {ortho.ortho_error}
         </p>
       )}

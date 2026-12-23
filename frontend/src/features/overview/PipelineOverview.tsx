@@ -71,7 +71,7 @@ export default function PipelineOverview({ stageStates, variant = 'full', onImpo
                 onMouseEnter={() => setFocus(i)}
                 onFocus={() => setFocus(i)}
                 aria-label={`${stage.name} — ${stage.description}`}
-                className={`cursor-pointer border-none bg-transparent flex flex-col items-center ${active ? 'pl-step-active' : ''}`}
+                className={`cursor-pointer border-none bg-transparent flex flex-col items-center`}
                 style={{ zIndex: 1, padding: 0 }}
               >
                 <span
@@ -85,7 +85,7 @@ export default function PipelineOverview({ stageStates, variant = 'full', onImpo
                     fontFamily: 'var(--font-mono)',
                     fontSize: compact ? 12 : 13,
                     fontWeight: 500,
-                    color: filled ? 'var(--on-accent)' : 'var(--text-faint)',
+                    color: failed ? 'var(--on-stage-failed)' : filled ? 'var(--on-stage)' : 'var(--text-faint)',
                     background: filled ? color : 'var(--surface)',
                     border: `2px solid ${filled ? color : 'var(--border-strong)'}`,
                     boxShadow: filled ? 'var(--shadow-1)' : 'none',

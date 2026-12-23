@@ -51,7 +51,7 @@ export function StatusHud({ status, onGoToTab }: StatusHudProps) {
         style={{ gap: 7, color: 'var(--text)', fontFamily: 'inherit', fontSize: 'inherit', padding: 0 }}
         title={failed ? 'Go to the failed reconstruction' : activeStage ? `Go to ${activeStage.name}` : 'Pipeline complete'}
       >
-        <span style={{ width: 7, height: 7, borderRadius: '50%', background: dot, boxShadow: `0 0 0 3px color-mix(in srgb, ${dot} 28%, transparent)` }} />
+        <span style={{ width: 7, height: 7, borderRadius: '50%', background: dot }} />
         <span style={{ color: 'var(--text-faint)', letterSpacing: '0.06em' }}>STAGE</span>
         <span style={{ fontWeight: 500 }}>{stageIndex}/{PIPELINE_STAGES.length}</span>
         <span style={{ color: failed ? 'var(--danger)' : 'var(--accent-strong)', fontWeight: 500 }}>

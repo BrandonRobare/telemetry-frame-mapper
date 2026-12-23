@@ -546,7 +546,7 @@ export default function JobsTab() {
                       <td
                         style={{
                           padding: '8px 10px',
-                          color: job.status === 'failed' ? 'var(--danger, #f85149)' : 'var(--text-muted)',
+                          color: job.status === 'failed' ? 'var(--danger)' : 'var(--text-muted)',
                           maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                         }}
                       >

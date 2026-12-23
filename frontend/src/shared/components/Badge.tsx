@@ -8,9 +8,6 @@ interface BadgeProps {
   className?: string;
   style?: React.CSSProperties;
   title?: string;
-  /** Opt-in glossy sheen. Off by default: the flat tint reads cleaner and the
-   *  white highlight looks too bright over dark-theme surfaces. */
-  sheen?: boolean;
 }
 
 // Warm-light token pairs: readable text on a soft tint of the same family.
@@ -23,7 +20,7 @@ const colorMap: Record<BadgeColor, { text: string; bg: string }> = {
   muted:      { text: 'var(--text-muted)', bg: 'var(--surface-2)' },
 };
 
-export function Badge({ color, children, className = '', style, title, sheen = false }: BadgeProps) {
+export function Badge({ color, children, className = '', style, title }: BadgeProps) {
   const c = colorMap[color];
   return (
     <span
@@ -32,9 +29,6 @@ export function Badge({ color, children, className = '', style, title, sheen = f
       style={{
         color: c.text,
         background: c.bg,
-        ...(sheen
-          ? { backgroundImage: 'radial-gradient(110% 150% at 28% -10%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 55%)' }
-          : {}),
         ...style,
       }}
     >

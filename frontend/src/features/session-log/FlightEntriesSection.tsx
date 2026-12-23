@@ -113,7 +113,7 @@ export default function FlightEntriesSection({ sessionId }: { sessionId: number 
         </button>
       </div>
       {formError && (
-        <div className="text-xs" style={{ color: 'var(--danger, #f85149)', marginBottom: 8 }}>
+        <div className="text-xs" style={{ color: 'var(--danger)', marginBottom: 8 }}>
           {formError}
         </div>
       )}
