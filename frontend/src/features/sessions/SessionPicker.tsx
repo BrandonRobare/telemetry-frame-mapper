@@ -40,13 +40,14 @@ export default function SessionPicker({ onImport, projectId }: SessionPickerProp
   // or the first match when the current selection is filtered out.
   useEffect(() => {
     if (!sessions) return
-    if (visibleSessions.length === 0) {
+    const [first] = visibleSessions
+    if (!first) {
       // This project has no sessions, so the selection belongs to another one.
       if (selectedSessionId !== null) setSession(null)
       return
     }
     if (selectedSessionId === null || !visibleSessions.some((s) => s.id === selectedSessionId)) {
-      setSession(visibleSessions[0].id)
+      setSession(first.id)
     }
   }, [sessions, visibleSessions, selectedSessionId, setSession])
 

@@ -135,10 +135,11 @@ export default function CompareTab() {
   const { data: trends, isLoading: trendsLoading } = useProjectTrends(selectedProjectId)
 
   useEffect(() => {
-    if (reconstructionAId !== null || completedJobs.length === 0) return
-    const preferred = completedJobs.find((job) => job.session_id === selectedSessionId)
+    if (reconstructionAId !== null) return
+    const preferred = completedJobs.find((job) => job.session_id === selectedSessionId) ?? completedJobs[0]
+    if (!preferred) return
 
-    queueMicrotask(() => setReconstructionAId((preferred ?? completedJobs[0]).id))
+    queueMicrotask(() => setReconstructionAId(preferred.id))
   }, [completedJobs, reconstructionAId, selectedSessionId])
 
   useEffect(() => {
@@ -161,8 +162,8 @@ export default function CompareTab() {
     onSuccess: (created) => {
       setComparisonId(created.id)
       addToast('Comparison started', 'success')
-      qc.invalidateQueries({ queryKey: ['comparison', created.id] })
-      qc.invalidateQueries({ queryKey: ['comparisons'] })
+      void qc.invalidateQueries({ queryKey: ['comparison', created.id] })
+      void qc.invalidateQueries({ queryKey: ['comparisons'] })
     },
     onError: (err: Error) => addToast(err.message, 'error'),
   })
@@ -179,7 +180,7 @@ export default function CompareTab() {
     onSuccess: (_, id) => {
       if (id === comparisonId) setComparisonId(null)
       setToDelete(null)
-      qc.invalidateQueries({ queryKey: ['comparisons'] })
+      void qc.invalidateQueries({ queryKey: ['comparisons'] })
       addToast('Comparison deleted', 'success')
     },
     onError: (err: Error) => addToast(err.message, 'error'),

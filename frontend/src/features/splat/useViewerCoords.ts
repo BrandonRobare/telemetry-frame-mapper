@@ -26,9 +26,9 @@ interface WorldPoint {
 }
 
 function parseUtmZone(utmZone: string): { zone: number; north: boolean } | null {
-  const m = utmZone.match(/^(\d+)([NS])$/i)
-  if (!m) return null
-  return { zone: parseInt(m[1], 10), north: m[2].toUpperCase() === 'N' }
+  const [, zone, hemisphere] = utmZone.match(/^(\d+)([NS])$/i) ?? []
+  if (!zone || !hemisphere) return null
+  return { zone: parseInt(zone, 10), north: hemisphere.toUpperCase() === 'N' }
 }
 
 function utmToLatLon(

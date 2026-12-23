@@ -41,11 +41,12 @@ export default function ProfilePanel({ samples, onClear }: ProfilePanelProps) {
   }
 
   // One line per unbroken run of heights, so missing surface data shows as a gap.
-  const runs: string[][] = [[]]
+  let run: string[] = []
+  const runs = [run]
   for (const s of samples) {
     const y = toSvgY(s.elevation)
-    if (y === null) runs.push([])
-    else runs[runs.length - 1].push(`${toSvgX(s.distance_m).toFixed(1)},${y.toFixed(1)}`)
+    if (y === null) runs.push((run = []))
+    else run.push(`${toSvgX(s.distance_m).toFixed(1)},${y.toFixed(1)}`)
   }
   const missing = samples.length - elevations.length
 

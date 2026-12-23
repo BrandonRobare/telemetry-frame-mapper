@@ -57,9 +57,9 @@ it('uses the normal PLY loader, tears down the static overlay and reopens DJI in
   expect(screen.queryByText(/map|geo|height|measure/i)).toBeNull()
   expect(screen.getByText('Omitted · mover, ground atlas')).toBeTruthy()
   expect(fetchMock).not.toHaveBeenCalled()
-  const [{ threeScene }, viewer] = created.mock.calls[0]
+  const [{ threeScene }, viewer] = created.mock.calls[0]!
   expect(threeScene.children).toHaveLength(1)
-  expect(created.mock.calls[0][0].sceneRevealMode).toBe(2)
+  expect(created.mock.calls[0]![0].sceneRevealMode).toBe(2)
   expect(viewer.splatMesh.material.vertexShader).toContain('vec2(eigenValue1 - d, b)')
   const quad = viewer.splatMesh.geometry
   quad.setIndex([0, 1, 2, 0, 2, 3])
@@ -92,7 +92,7 @@ it('uses the normal PLY loader, tears down the static overlay and reopens DJI in
   expect(load).toHaveBeenLastCalledWith('/reconstruction/8/splat?lod=preview', {
     streamView: true, format: 7,
   })
-  const [options, secondViewer] = created.mock.calls[1]
+  const [options, secondViewer] = created.mock.calls[1]!
   expect(secondViewer).not.toBe(viewer)
   expect(secondViewer.splatMesh.material.vertexShader).toBe(shaderLine)
   expect(options.threeScene).toBeUndefined()

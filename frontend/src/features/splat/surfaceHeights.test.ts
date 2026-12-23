@@ -48,7 +48,7 @@ describe('measureVolume', () => {
     expect(volume.fill_m3).toBeCloseTo(0, 6)
     expect(volume.sampleCount).toBe(volume.cellCount)
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(fetchMock.mock.calls[0][0]).toBe('/reconstruction/7/surface-heights')
+    expect(fetchMock.mock.calls[0]![0]).toBe('/reconstruction/7/surface-heights')
   })
 
   it('balances cut and fill on a plain slope', async () => {
@@ -63,7 +63,7 @@ describe('measureVolume', () => {
     const fetchMock = serve(() => 10)
     const volume = await measureVolume(7, square(500), GEO)
     expect(volume.gridSpacingM).toBeCloseTo(10, 6)
-    const { points } = JSON.parse(String(fetchMock.mock.calls[0][1].body))
+    const { points } = JSON.parse(String(fetchMock.mock.calls[0]![1].body))
     expect(points.length).toBeLessThan(20_000)
   })
 
@@ -91,7 +91,7 @@ describe('measureProfile', () => {
     serve((e) => (e > 4 && e < 6 ? null : 10 + e))
     const samples = await measureProfile(7, [ground(0, 0), ground(10, 0)], GEO)
     expect(samples.at(-1)!.distance_m).toBeCloseTo(10, 9)
-    expect(samples[0].elevation).toBeCloseTo(10, 9)
+    expect(samples[0]!.elevation).toBeCloseTo(10, 9)
     expect(samples.at(-1)!.elevation).toBeCloseTo(20, 9)
     const missing = samples.filter((p) => p.elevation === null)
     expect(missing.length).toBeGreaterThan(15)
@@ -106,7 +106,7 @@ describe('pickSurfacePoint', () => {
     const fetchMock = vi.fn<typeof fetch>(async () => jsonResponse({ point: [4, 5, 6] }))
     vi.stubGlobal('fetch', fetchMock)
     expect(await pickSurfacePoint(7, ray)).toEqual({ x: 4, y: 5, z: 6 })
-    const [url, init] = fetchMock.mock.calls[0]
+    const [url, init] = fetchMock.mock.calls[0]!
     expect(url).toBe('/reconstruction/7/surface-point')
     expect(JSON.parse(String(init?.body))).toEqual({ origin: [1, 2, 3], direction: [0, 0.6, 0.8] })
   })

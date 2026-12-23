@@ -308,7 +308,7 @@ it('exports frame GeoJSON with the public property keys and excludes missing GPS
   renderExportTab()
   await userEvent.click(await screen.findByRole('button', { name: 'Export GeoJSON' }))
   await waitFor(() => expect(parts).toHaveLength(1))
-  const geojson = JSON.parse(String(parts[0][0]))
+  const geojson = JSON.parse(String(parts[0]![0]))
   expect(geojson.type).toBe('FeatureCollection')
   expect(geojson.features).toHaveLength(1)
   expect(geojson.features[0].geometry).toEqual({ type: 'Point', coordinates: [2, 1] })

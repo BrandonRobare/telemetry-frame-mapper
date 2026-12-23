@@ -1,8 +1,9 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useToast } from '../hooks/useToast'
+import type { ToastType } from '../hooks/useToast'
 import { easeOut } from '../motion'
 
-const styleByType: Record<string, { bg: string; color: string; bar: string }> = {
+const styleByType: Record<ToastType, { bg: string; color: string; bar: string }> = {
   success: { bg: 'linear-gradient(var(--success-soft), var(--success-soft)), var(--surface)', color: 'var(--success)', bar: 'var(--sage)' },
   error: { bg: 'linear-gradient(var(--danger-soft), var(--danger-soft)), var(--surface)', color: 'var(--danger)', bar: 'var(--danger-accent)' },
   info: { bg: 'var(--surface)', color: 'var(--text)', bar: 'var(--accent)' },
@@ -14,7 +15,7 @@ export function ToastStack() {
     <div className="fixed bottom-4 right-4 flex flex-col gap-2 z-50" role="status" aria-live="polite" aria-relevant="additions" style={{ maxWidth: 340 }}>
       <AnimatePresence initial={false}>
         {toasts.map((t) => {
-          const s = styleByType[t.type] ?? styleByType.info
+          const s = styleByType[t.type]
           return (
             <motion.div
               key={t.id}
