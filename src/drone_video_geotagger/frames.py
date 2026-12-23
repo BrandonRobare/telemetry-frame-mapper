@@ -84,7 +84,7 @@ def _sparse_rate(
     with round=near, so duration / N lies strictly between count - 1 and count + 0.5. Both the
     telemetry and the video length are allowed for. None when no N or several N fit.
     """
-    # ponytail: a non-whole interval (e.g. 7.5 s) on a short flight can look like a whole
+    # A non-whole interval (e.g. 7.5 s) on a short flight can look like a whole
     # one; --frame-rate is the way to state it exactly.
     if count < 2:
         return None

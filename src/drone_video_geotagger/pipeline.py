@@ -90,7 +90,7 @@ class IngestSpec:
 class CoverageSpec:
     target_geojson: str  # raw GeoJSON string
     # Flown footprints to measure the target against, each a raw GeoJSON string.
-    # ponytail: inline GeoJSON only; read them from an ingested session when the
+    # Inline GeoJSON only; read them from an ingested session when the
     # headless pipeline gains a database.
     footprints: list[str] = field(default_factory=list)
 

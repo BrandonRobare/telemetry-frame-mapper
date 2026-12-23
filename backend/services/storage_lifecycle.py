@@ -383,7 +383,7 @@ def list_orphaned_uploads(db: DBSession, cfg: AppConfig) -> list[Path]:
         # either still in flight here or already committed for the query.
         if owned is None or _upload_still_in_flight(owned):
             continue
-        # ponytail: two table scans per folder, behind the summary's 30s cache;
+        # Two table scans per folder, behind the summary's 30s cache;
         # collect the ids in one pass if libraries ever make that slow.
         if not upload_is_referenced(owned.name, db):
             orphans.append(owned)

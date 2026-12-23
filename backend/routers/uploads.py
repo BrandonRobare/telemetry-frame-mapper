@@ -354,7 +354,7 @@ def start_browser_import_upload(req: StartUploadRequest):
     by_path = _validate_plan(req, limits)
     # Sweep, measure and reserve in one critical section, so two concurrent starts
     # cannot both pass the quota check against the same measurement (#601).
-    # ponytail: one process-wide lock serializes every start and rescans the staging
+    # One process-wide lock serializes every start and rescans the staging
     # tree each time; shard per upload root if a second staging root ever exists.
     with _UPLOADS_GUARD:
         _cleanup_old_uploads(root, limits["cleanup_after_hours"])

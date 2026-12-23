@@ -619,7 +619,7 @@ def get_slope_overlay(reconstruction_id: int, db: DBSession = Depends(get_db)):
     )
 
 
-# ponytail: flat {name: keep_ratio} dict, not a preset framework — add
+# Flat {name: keep_ratio} dict, not a preset framework — add
 # structure only when a preset needs more than an opacity keep-ratio knob.
 _SPLAT_EXPORT_PRESETS = {
     "web": 1.0,

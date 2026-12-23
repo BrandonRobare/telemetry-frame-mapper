@@ -28,7 +28,7 @@ import numpy as np
 
 from .ply_io import _split_header
 
-# ponytail: fixed knobs, chosen on synthetic clouds. Tune them against a surveyed site.
+# Fixed knobs, chosen on synthetic clouds. Tune them against a surveyed site.
 SEARCH_RADIUS_M = 1.0  # a Gaussian further away than this says nothing about a point
 NEIGHBOURS = 16  # heights are the median of at most this many nearest Gaussians
 MIN_NEIGHBOURS = 4
@@ -251,7 +251,7 @@ def _cached_surface(path: Path, _mtime_ns: int, _size: int, geo_json: str) -> Sp
     return _build_surface(path, json.loads(geo_json))
 
 
-# ponytail: one lock and one cached surface, so two sites queried in turn rebuild each
+# One lock and one cached surface, so two sites queried in turn rebuild each
 # time. Raise maxsize if that shows up; each entry can hold about 100 MB.
 _build_lock = threading.Lock()
 

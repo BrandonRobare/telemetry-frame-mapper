@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 
 # Reject a fit whose source camera centres do not span a plane: a single
 # straight flight line (rank-1 spread) cannot constrain roll about the track.
-# ponytail: fixed ratio on the 2nd singular value — revisit only if real flights
+# Fixed ratio on the 2nd singular value — revisit only if real flights
 # with genuine 2D extent get wrongly rejected.
 _MIN_COLLINEARITY_RATIO = 1e-3
 _MIN_CORRESPONDENCES = 3
@@ -88,7 +88,7 @@ def _solve_with_trim(
     if sigma <= 0.0:
         return solution, 0
     keep = np.abs(residual - np.median(residual)) <= _TRIM_SIGMA * sigma
-    # ponytail: single trim pass — full RANSAC if flight GPS proves noisier than this.
+    # Single trim pass — full RANSAC if flight GPS proves noisier than this.
     if keep.all() or keep.sum() < 4:
         return solution, 0
     retried = umeyama(src[keep], dst[keep])

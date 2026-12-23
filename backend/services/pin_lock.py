@@ -36,7 +36,7 @@ def session_is_valid(sessions: MutableMapping[str, float], token: str | None) ->
 
 
 # Failed-unlock throttle state is passed in by each authentication surface.
-# ponytail: in-memory per-process counter — single-process deployment only;
+# In-memory per-process counter — single-process deployment only;
 # move to DB if multi-worker ever ships.
 _BACKOFF_THRESHOLD = 5  # consecutive failures before backoff starts
 _LOCKOUT_THRESHOLD = 10  # consecutive failures before the long lockout

@@ -42,8 +42,25 @@ All notable changes to this project are documented here. The format follows [Kee
   30-minute recording took under 0.01 s instead of about 4.5 s ([#976](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/976), [#1117](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1117)).
 - Listing projects, checking an import for duplicates and exporting a GeoPackage use a fixed
   number of database queries, however much data there is ([#974](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/974), [#1116](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1116)).
-- Measurement and annotation clicks in the Splat Viewer land on a level plane at the site's
-  median surface height. Distances and areas measured before this may be wrong ([#1009](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1009), [#1119](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1119)).
+- Measurement and annotation clicks in the Splat Viewer land on the reconstructed surface,
+  including slopes, roofs and walls. A click with no surface under it places no point. Within
+  about 10 cm of an edge a click can land on what is behind, so check the height shown.
+  Distances and areas measured in earlier versions may be wrong ([#1009](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1009), [#1125](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1125)).
+- **Distance** in the Splat Viewer shows horizontal and slope length, and **Area** is labelled
+  as horizontal ([#1009](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1009), [#1125](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1125)).
+- Coverage overlap and change detection between reconstructions are faster, with the same
+  results. Overlap for 2,000 photos on a survey grid takes 0.5 s instead of 4.5 s
+  ([#975](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/975), [#1122](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1122)).
+- Splat cleanup finds stray points with an exact search. 200,000 points take about 0.4 s
+  instead of over 4 minutes ([#975](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/975), [#1123](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1123)).
+- CUDA training sizes its first neighbour search to the free GPU memory. Starting sizes can
+  differ slightly from earlier versions. This has not been run on a CUDA device
+  ([#975](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/975), [#1123](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1123)).
+- Imports read each photo once for quality scoring, which makes scoring about 1.7 times faster.
+  Repeated quick reports reuse feature matching until an image file changes ([#975](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/975), [#1124](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1124)).
+- Tool versions in the resource panel are checked once a minute instead of on every refresh
+  ([#975](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/975), [#1121](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1121)).
+- Coverage gaps in the Splat Viewer draw much faster on large sites ([#976](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/976), [#1125](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1125)).
 - A new `processed_dir` takes effect after a restart. Until then the app keeps using the
   current folder ([#966](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/966), [#1112](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1112)).
 - Resetting settings keeps `data_dir`, because it also locates the database ([#966](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/966), [#1112](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1112)).
@@ -64,6 +81,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- Splat cleanup no longer removes good points from long, narrow scenes. One invalid position or
+  size no longer empties the whole model ([#975](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/975), [#1123](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1123)).
+- A slow disk no longer holds up the rest of the app during a browser upload, and a failed
+  chunk can be sent again ([#975](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/975), [#1121](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1121)).
 - Measurement outlines, annotations, coverage gaps and semantic labels are drawn in the Splat
   Viewer. They were never shown before. Placing a point no longer moves the camera, and
   turning the view no longer adds a point ([#1009](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1009), [#1119](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1119)).

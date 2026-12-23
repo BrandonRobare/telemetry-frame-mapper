@@ -25,7 +25,7 @@ _MAX_LANES = 10_000
 # Clipped lane pieces shorter than this (~0.1 mm) are floating-point noise from a sweep
 # grazing a vertex, not something to fly.
 _MIN_LANE_DEG = 1e-9
-# ponytail: fixed 10 m sampling of the flown line; make it follow the DEM resolution if a
+# Fixed 10 m sampling of the flown line; make it follow the DEM resolution if a
 # finer terrain model ever needs it.
 _TERRAIN_STEP_M = 10.0
 _MAX_TERRAIN_SAMPLES = 500_000
