@@ -142,7 +142,7 @@ export default function CompareTab() {
   }, [completedJobs, reconstructionAId, selectedSessionId])
 
   useEffect(() => {
-    if (reconstructionBId !== null || completedJobs.length < 2) return
+    if (reconstructionAId === null || reconstructionBId !== null || completedJobs.length < 2) return
     const firstDifferent = completedJobs.find((job) => job.id !== reconstructionAId)
 
     if (firstDifferent) queueMicrotask(() => setReconstructionBId(firstDifferent.id))
@@ -319,6 +319,11 @@ export default function CompareTab() {
                 {compareMutation.isPending ? 'Starting…' : 'Compare'}
               </Button>
             </div>
+            {recA && recB && recA.id === recB.id && (
+              <p className="text-xs" style={{ color: 'var(--text-muted)', margin: '8px 0 0' }}>
+                Choose two different reconstructions to compare.
+              </p>
+            )}
             <div>
               <p className="text-xs" style={{ color: 'var(--text-muted)', margin: '0 0 8px' }}>
                 Add up to two completed reconstructions for a 3–4-up synchronized map-context review. The first two remain the backend diff pair.

@@ -11,6 +11,7 @@ const { fitBounds } = vi.hoisted(() => ({ fitBounds: vi.fn() }))
 vi.mock('react-leaflet', () => ({
   MapContainer: ({ children }: { children: React.ReactNode }) => <div data-testid="map">{children}</div>,
   TileLayer: () => null,
+  ZoomControl: () => null,
   GeoJSON: () => <div data-testid="geojson" />,
   useMap: () => ({ fitBounds }),
 }))

@@ -200,8 +200,8 @@ export default function App() {
       <GlassFilters />
       {/* Nav bar */}
       <nav
-        className="fm-top-nav flex items-stretch shrink-0 relative z-20"
-        style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)', height: 44 }}
+        className="fm-top-nav flex flex-wrap items-stretch shrink-0 relative z-20"
+        style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}
       >
         {/* Logo — a live pipeline hex meter; click to open Overview */}
         <button
@@ -217,7 +217,7 @@ export default function App() {
         </button>
 
         {/* Pipeline tabs — the always-visible spine */}
-        <div className="fm-pipeline-nav flex flex-1 items-stretch min-w-0 overflow-x-auto tg-noscrollbar">
+        <div className="fm-pipeline-nav flex items-stretch overflow-x-auto tg-noscrollbar">
           {PIPELINE_TABS.map((tab) => {
             const active = activeTab === tab.id
             return (

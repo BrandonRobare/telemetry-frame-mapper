@@ -39,11 +39,16 @@ export default function SessionPicker({ onImport, projectId }: SessionPickerProp
   // Auto-select the most recent session (index 0 — backend returns desc order),
   // or the first match when the current selection is filtered out.
   useEffect(() => {
-    if (visibleSessions.length === 0) return
+    if (!sessions) return
+    if (visibleSessions.length === 0) {
+      // This project has no sessions, so the selection belongs to another one.
+      if (selectedSessionId !== null) setSession(null)
+      return
+    }
     if (selectedSessionId === null || !visibleSessions.some((s) => s.id === selectedSessionId)) {
       setSession(visibleSessions[0].id)
     }
-  }, [visibleSessions, selectedSessionId, setSession])
+  }, [sessions, visibleSessions, selectedSessionId, setSession])
 
   if (isLoading) {
     return (

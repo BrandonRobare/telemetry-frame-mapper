@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { MapContainer, TileLayer, GeoJSON, ImageOverlay, useMap } from 'react-leaflet'
+import { MapContainer, TileLayer, GeoJSON, ImageOverlay, ZoomControl, useMap } from 'react-leaflet'
 import type { LatLngBoundsExpression, Layer } from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { Footprint, CoverageResult } from '../../types/api'
@@ -130,7 +130,7 @@ export default function LeafletMapView({ footprints, coverage, isLoading, error,
   return (
     <div className="relative w-full h-full">
       <label
-        className="absolute z-20 flex items-center gap-2 text-xs"
+        className="absolute z-[1000] flex items-center gap-2 text-xs"
         style={{
           top: 12,
           right: 12,
@@ -187,7 +187,10 @@ export default function LeafletMapView({ footprints, coverage, isLoading, error,
         center={[39.5, -98.35]}
         zoom={4}
         style={{ height: '100%', width: '100%' }}
+        zoomControl={false}
       >
+        {/* The layer controls cover the default corner. */}
+        <ZoomControl position="bottomright" />
         <TileLayer
           url={basemap.url}
           attribution={basemap.attribution}

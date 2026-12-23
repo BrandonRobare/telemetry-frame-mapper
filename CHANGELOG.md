@@ -120,6 +120,15 @@ All notable changes to this project are documented here. The format follows [Kee
 - A training error is no longer recorded as a finished reconstruction because of its wording,
   and runs on a remote worker are labelled in the Reconstruct tab ([#967](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/967), [#1111](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1111)).
 - The held-out parity benchmark loads on Windows and removes the files it unpacks ([#973](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/973), [#1108](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1108)).
+- The header wraps to a second row instead of overlapping its tabs, and Review shows every
+  button on each photo when there are many ([#1129](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1129)).
+- A session imported while a project is selected now belongs to that project and stays selected.
+  Sessions lost this way can be found with **Search sessions** and moved with **Bulk**. A project
+  without sessions no longer shows a session from another project ([#1129](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1129)).
+- A failed reconstruction shows **Failed** in the status bar and on the phone page, not
+  "Complete" ([#1129](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1129)).
+- **Go to Import** opens the import dialog, the map's zoom buttons and basemap list can be
+  clicked, and Compare starts with two different runs ([#1129](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1129)).
 
 ## [3.2.0] — 2026-12-22
 
