@@ -2,6 +2,41 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Text and buttons in both themes meet the WCAG AA contrast level, and viewer panels no longer use
+  very small text. Glass, tilt and glow effects are gone. The reduced-motion setting now also
+  covers panel and tab animations ([#1130](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1130), [#1145](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1145)).
+- Fonts ship with the app, so opening it no longer contacts Google ([#1130](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1130), [#1145](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1145)).
+- **Settings** accepts guided feature matching, which the app already suggested when photos did
+  not register but refused to save ([#977](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/977), [#1149](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1149)).
+- The status strip names the remote worker, cancelling, cancelled and archived states in plain
+  words, and upload errors read like other API errors ([#982](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/982), [#1144](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1144)).
+- Geotagging without `--frame-rate` runs FFmpeg once per video instead of twice ([#980](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/980), [#1143](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1143)).
+
+### Fixed
+
+- The Splat Viewer says so when the library that draws annotations, measurements and coverage gaps
+  cannot load. They used to be missing without a message ([#981](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/981), [#1150](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1150)).
+- Point-cloud export and coverage gaps refuse a truncated or big-endian PLY file with a clear
+  message instead of reading it wrongly ([#977](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/977), [#1149](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1149)).
+- COLMAP text files are read as UTF-8 on every system, so accented photo names no longer
+  depend on the computer's own text encoding ([#977](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/977), [#1149](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1149)).
+- A coverage gap or waypoint with missing coordinates no longer crashes the plan panel ([#983](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/983), [#1147](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1147)).
+- Survey reports no longer claim that a PDF tool is missing ([#978](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/978), [#1146](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1146)).
+
+### Internal
+
+- The reconstruction service and routes are packages with one module per stage or subresource.
+  API paths and responses are unchanged. Import from the submodule, such as
+  `backend.services.reconstruction.pipeline` ([#977](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/977), [#1149](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1149), [#1151](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1151)).
+- The Splat Viewer tab is split into components and hooks around a typed `SplatViewerHandle` ([#981](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/981), [#1150](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1150)).
+- Ruff rejects functions over complexity 15 ([#979](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/979), [#1148](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1148)), and the frontend builds with
+  strict types, checked indexed access and promise lint rules ([#983](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/983), [#1147](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1147)).
+- Unused backend code and duplicate map-coordinate helpers are gone ([#978](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/978), [#1146](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1146)).
+
 ## [3.5.0] — 2026-12-23
 
 ### Upgrade actions
