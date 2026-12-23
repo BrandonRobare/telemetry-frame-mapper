@@ -2346,3 +2346,52 @@ def test_cleanup_does_not_name_the_missing_file(client, tmp_path):
     assert (response.status_code, response.json()["detail"]) == (
         404, "Splat file not found on disk"
     )
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("GET", "status"), ("GET", "diagnostics"), ("GET", "dense-rerun-plan"),
+        ("GET", "lineage"), ("GET", "status/events"), ("POST", "cancel"), ("DELETE", ""),
+        ("GET", "splat"), ("GET", "pointcloud"), ("POST", "potree"), ("GET", "mesh/status"),
+        ("GET", "mesh"), ("GET", "download-bundle"), ("GET", "flythrough/status"),
+        ("GET", "flythrough"), ("GET", "semantic-labels/status"), ("GET", "semantic-labels"),
+        ("GET", "semantic-labels/overlay"), ("GET", "geo-transform"), ("GET", "ortho/status"),
+        ("GET", "ortho"), ("GET", "log"), ("POST", "cleanup"), ("GET", "coverage-gaps"),
+        ("GET", "quality-scorecard"), ("GET", "calibration-drift-report"),
+        ("POST", "splat-transform-cleanup"), ("POST", "splat-transform-compress"),
+    ],
+)
+def test_every_lookup_route_answers_404_for_an_unknown_id(client, method, path):
+    url = f"/reconstruction/999999/{path}".rstrip("/")
+
+    response = client.request(method, url)
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Reconstruction not found"}
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("GET", "splat?lod=x", None),
+        ("GET", "pointcloud?format=x", None),
+        ("GET", "mesh?format=x", None),
+        ("GET", "semantic-labels?lod=x", None),
+        ("GET", "semantic-labels/overlay?lod=x", None),
+        ("GET", "log?limit=0", None),
+        ("POST", "dense-rerun", {"confirm": "maybe"}),
+        ("POST", "dense-rerun", {"confirm": False}),
+        ("POST", "render-video", {}),
+        ("POST", "surface-heights", {}),
+        ("POST", "surface-point", {}),
+        ("POST", "cleanup", {"outlier_k": -1}),
+        ("POST", "validate-checkpoints", {"points": []}),
+        ("POST", "splat-transform-cleanup", {"sh_bands": 9}),
+        ("POST", "splat-transform-compress", {"format": "x"}),
+    ],
+)
+def test_invalid_input_wins_over_an_unknown_id(client, method, path, body):
+    response = client.request(method, f"/reconstruction/999999/{path}", json=body)
+
+    assert response.status_code == 422
