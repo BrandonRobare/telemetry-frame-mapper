@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import os
 import re
 import shutil
 import threading
@@ -10,6 +11,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session as DBSession
 
@@ -318,9 +320,12 @@ def _remember_state(state: dict[str, Any]) -> dict[str, Any]:
 def _state(upload_id: str) -> dict[str, Any]:
     state = _UPLOADS.get(upload_id)
     if state is None:
-        state = _load_state_from_manifest(upload_id)
-        if state is not None:
-            _remember_state(state)
+        # Load and remember in one step: two requests must not end up with separate
+        # copies, and a copy read before /cancel must not be kept after it.
+        with _UPLOADS_GUARD:
+            state = _UPLOADS.get(upload_id) or _load_state_from_manifest(upload_id)
+            if state is not None:
+                _UPLOADS[upload_id] = state
     if state is None:
         raise HTTPException(status_code=404, detail="Upload not found")
     if state.get("status") == "cancelled":
@@ -397,14 +402,21 @@ async def upload_import_chunk(
     offset: int = Form(...),
     chunk: UploadFile = File(...),
 ):
-    state = _state(upload_id)
+    # Manifest and file work runs in the thread pool so a slow disk stalls only the
+    # requests for this upload. The upload lock is never taken on the event loop.
+    await run_in_threadpool(_state, upload_id)
     limits = _limits()
     data = await read_upload_with_limit(
         chunk,
         limits["chunk_size_bytes"],
         too_large_detail="Chunk exceeds configured size",
     )
+    return await run_in_threadpool(_append_chunk, upload_id, path, offset, data)
+
+
+def _append_chunk(upload_id: str, path: str, offset: int, data: bytes) -> UploadProgress:
     with _lock_for(upload_id):
+        state = _state(upload_id)
         if state["status"] != "uploading":
             raise HTTPException(status_code=409, detail="Upload is not accepting chunks")
         rel_path = _safe_upload_path(path)
@@ -422,12 +434,19 @@ async def upload_import_chunk(
             raise HTTPException(status_code=409, detail="Chunk offset does not match server state")
 
         dest.parent.mkdir(parents=True, exist_ok=True)
-        with dest.open("ab") as f:
-            f.write(data)
-
-        planned["received"] += len(data)
-        state["uploaded_bytes"] += len(data)
-        _persist_state(state)
+        uploaded = state["uploaded_bytes"]
+        try:
+            with dest.open("ab") as f:
+                f.write(data)
+            planned["received"] += len(data)
+            state["uploaded_bytes"] += len(data)
+            _persist_state(state)
+        except BaseException:
+            # A longer file than the manifest records would refuse every later chunk.
+            planned["received"], state["uploaded_bytes"] = offset, uploaded
+            if dest.exists():
+                os.truncate(dest, offset)
+            raise
         return _progress(state)
 
 

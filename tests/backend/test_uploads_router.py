@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import json
 import os
 import threading
@@ -10,8 +12,13 @@ from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
+import httpx
+import pytest
 from PIL import Image as PILImage
 from starlette.datastructures import UploadFile
+
+from backend.main import app
+from backend.routers import uploads
 
 
 def test_browser_upload_plan_rejects_oversized_total(client, tmp_path):
@@ -155,7 +162,6 @@ def test_browser_chunk_endpoint_reads_only_one_byte_beyond_limit(client, tmp_pat
 def test_browser_upload_imports_nested_webkit_relative_path(client, tmp_path):
     """The browser uploader preserves a nested path which shared ingest then imports."""
     from backend.db.models import Image
-    from backend.main import app
     from backend.services.ingest_orchestrator import _run
     from tests.conftest import TestSessionLocal
 
@@ -289,8 +295,6 @@ def test_browser_upload_cancel_removes_staging_dir(client, tmp_path):
 
 
 def test_browser_upload_progress_survives_in_memory_state_loss(client, tmp_path):
-    from backend.routers import uploads
-
     cfg = type("Cfg", (), {"imports_dir": str(tmp_path / "imports")})()
     limits = {
         "chunk_size_bytes": 4,
@@ -390,8 +394,6 @@ def _upload_one_file(client, name: str) -> str:
 def test_browser_upload_complete_is_idempotent(client, db_session, tmp_path):
     """A retried /complete returns the first session instead of importing twice (#602)."""
     from backend.db.models import Session as SessionModel
-    from backend.routers import uploads
-
     cfg = type("Cfg", (), {"imports_dir": str(tmp_path / "imports")})()
     with patch("backend.routers.uploads.get_config", return_value=cfg), \
          patch("backend.routers.uploads.get_browser_upload_config",
@@ -456,8 +458,6 @@ def _quota_plan() -> dict:
 
 def test_browser_upload_concurrent_starts_do_not_overcommit_quota(client, tmp_path):
     """Two simultaneous starts must not both reserve against the same measurement (#601)."""
-    from backend.routers import uploads
-
     cfg = type("Cfg", (), {"imports_dir": str(tmp_path / "imports")})()
     barrier = threading.Barrier(2)
     real_dir_size = uploads._dir_size
@@ -491,8 +491,6 @@ def test_browser_upload_concurrent_starts_do_not_overcommit_quota(client, tmp_pa
 
 def test_browser_upload_reservation_survives_state_loss_and_releases_on_cancel(client, tmp_path):
     """A started upload holds its whole plan against the quota until cancelled (#601)."""
-    from backend.routers import uploads
-
     cfg = type("Cfg", (), {"imports_dir": str(tmp_path / "imports")})()
     with patch("backend.routers.uploads.get_config", return_value=cfg), \
          patch("backend.routers.uploads.get_browser_upload_config",
@@ -530,7 +528,6 @@ def _age_tree(root, hours: int) -> None:
 def test_staging_sweep_keeps_imported_images_and_removes_abandoned_upload(client, tmp_path):
     """A completed upload keeps its images past the sweep; an abandoned one goes (#944)."""
     from backend.db.models import Image
-    from backend.main import app
     from backend.services.ingest_orchestrator import _run
     from tests.conftest import TestSessionLocal
 
@@ -675,8 +672,6 @@ def test_browser_upload_cancel_after_complete_is_rejected_and_keeps_files(
     client, db_session, tmp_path
 ):
     """/cancel on an importing upload is a 409 no-op, even after state loss (#944)."""
-    from backend.routers import uploads
-
     cfg = type("Cfg", (), {"imports_dir": str(tmp_path / "imports")})()
     with patch("backend.routers.uploads.get_config", return_value=cfg), \
          patch("backend.routers.uploads.get_browser_upload_config",
@@ -701,3 +696,219 @@ def test_browser_upload_cancel_after_complete_is_rejected_and_keeps_files(
     assert progress_after_restart.json()["status"] == "importing"
     assert progress_after_restart.json()["session_id"] == done.json()["session_id"]
     assert (folder / "a.jpg").read_bytes() == b"abcd"
+
+
+_CHUNK_URL = "/uploads/imports/{}/chunk"
+
+
+@pytest.fixture
+def one_upload(client, tmp_path):
+    """A started one-file upload of 8 bytes, taken in chunks of 4."""
+    cfg = type("Cfg", (), {"imports_dir": str(tmp_path / "imports")})()
+    limits = {**_quota_limits(), "chunk_size_bytes": 4}
+    with patch("backend.routers.uploads.get_config", return_value=cfg), \
+         patch("backend.routers.uploads.get_browser_upload_config", return_value=limits), \
+         patch("backend.routers.uploads.start_import"):
+        upload_id = client.post(
+            "/uploads/imports/start",
+            json={"name": "Slow", "total_bytes": 8, "files": [{"path": "a.jpg", "size": 8}]},
+        ).json()["upload_id"]
+        yield upload_id, tmp_path / "imports" / ".browser_uploads" / upload_id
+
+
+def _send(http, upload_id: str, data: bytes = b"abcd", offset: int = 0):
+    return http.post(
+        _CHUNK_URL.format(upload_id),
+        data={"path": "a.jpg", "offset": str(offset)},
+        files={"chunk": ("chunk", data, "application/octet-stream")},
+    )
+
+
+class _SlowDisk:
+    """Hold the first manifest write until released, noting the thread it ran on."""
+
+    def __init__(self) -> None:
+        self.entered = threading.Event()
+        self.release = threading.Event()
+        self.released_in_time = None
+        self._real = uploads._persist_state
+
+    def __call__(self, state):
+        if not self.entered.is_set():
+            self.entered.set()
+            self.released_in_time = self.release.wait(timeout=5)
+        self._real(state)
+
+
+async def _while_disk_is_slow(disk: _SlowDisk, during):
+    """Run *during(http)* on the server's event loop while one chunk is mid-write."""
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as http:
+        with patch("backend.routers.uploads._persist_state", disk):
+            try:
+                return await during(http)
+            finally:
+                disk.release.set()
+
+
+async def _wait_for(event: threading.Event) -> None:
+    for _ in range(500):
+        if event.is_set():
+            return
+        await asyncio.sleep(0.01)
+    raise AssertionError("the chunk never reached the disk")
+
+
+def _assert_consistent(upload_dir: Path, content: bytes) -> None:
+    dest = upload_dir / "a.jpg"
+    assert (dest.read_bytes() if dest.exists() else b"") == content
+    manifest = json.loads((upload_dir / ".upload.json").read_text())
+    assert manifest["files"]["a.jpg"]["received"] == len(content)
+    assert manifest["uploaded_bytes"] == len(content)
+    assert not uploads._UPLOAD_LOCKS[upload_dir.name].locked()
+
+
+def test_slow_chunk_write_does_not_block_other_requests(one_upload):
+    upload_id, upload_dir = one_upload
+    disk = _SlowDisk()
+
+    async def during(http):
+        first = asyncio.create_task(_send(http, upload_id))
+        await _wait_for(disk.entered)
+        other = await http.get("/health")
+        rival = asyncio.create_task(_send(http, upload_id))
+        await asyncio.sleep(0.05)
+        assert not first.done() and not rival.done()
+        disk.release.set()
+        return other, await first, await rival
+
+    other, first, rival = asyncio.run(_while_disk_is_slow(disk, during))
+
+    assert disk.released_in_time, "the event loop was stuck behind the disk write"
+    assert other.status_code == 200
+    assert sorted([first.status_code, rival.status_code]) == [200, 409]
+    _assert_consistent(upload_dir, b"abcd")
+
+
+def test_cancelled_chunk_request_finishes_the_write_and_frees_the_lock(one_upload):
+    """A client that goes away mid-write leaves a whole chunk behind, never half of one."""
+    upload_id, upload_dir = one_upload
+    disk = _SlowDisk()
+
+    async def during(http):
+        first = asyncio.create_task(_send(http, upload_id))
+        await _wait_for(disk.entered)
+        first.cancel()
+        disk.release.set()
+        with contextlib.suppress(asyncio.CancelledError):
+            await first
+        return await _send(http, upload_id, b"efgh", offset=4)
+
+    second = asyncio.run(_while_disk_is_slow(disk, during))
+
+    assert disk.released_in_time
+    assert second.status_code == 200
+    _assert_consistent(upload_dir, b"abcdefgh")
+
+
+@pytest.mark.parametrize("racer", ["cancel", "complete"])
+def test_cancel_or_complete_waits_for_the_chunk_being_written(one_upload, racer):
+    upload_id, upload_dir = one_upload
+    disk = _SlowDisk()
+
+    async def during(http):
+        assert (await _send(http, upload_id)).status_code == 200
+        disk.entered.clear()
+        last = asyncio.create_task(_send(http, upload_id, b"efgh", offset=4))
+        await _wait_for(disk.entered)
+        other = asyncio.create_task(http.post(f"/uploads/imports/{upload_id}/{racer}"))
+        await asyncio.sleep(0.05)
+        assert not other.done()
+        disk.release.set()
+        return await last, await other
+
+    # The first chunk must not be the one that gets held.
+    disk.entered.set()
+    last, other = asyncio.run(_while_disk_is_slow(disk, during))
+
+    assert disk.released_in_time
+    assert (last.status_code, other.status_code) == (200, 200)
+    if racer == "cancel":
+        assert not upload_dir.exists()
+        assert upload_id not in uploads._UPLOADS
+    else:
+        folder = Path(other.json()["session"]["folder_path"])
+        assert (folder / "a.jpg").read_bytes() == b"abcdefgh"
+
+
+@pytest.mark.parametrize("failing", ["append", "manifest"])
+def test_failed_chunk_write_is_rolled_back_and_can_be_retried(client, one_upload, failing):
+    upload_id, upload_dir = one_upload
+    assert _send(client, upload_id).status_code == 200
+    real_open = Path.open
+
+    class HalfWrite:
+        def __init__(self, f):
+            self.f = f
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            self.f.close()
+
+        def write(self, data):
+            self.f.write(data[:2])
+            raise OSError("disk full")
+
+    def open_(path, mode="r", *args, **kwargs):
+        f = real_open(path, mode, *args, **kwargs)
+        return HalfWrite(f) if mode == "ab" else f
+
+    fault = (
+        patch.object(Path, "open", open_)
+        if failing == "append"
+        else patch("backend.routers.uploads._persist_state", side_effect=OSError("disk full"))
+    )
+    with fault, pytest.raises(OSError, match="disk full"):
+        _send(client, upload_id, b"efgh", offset=4)
+
+    _assert_consistent(upload_dir, b"abcd")
+    assert uploads._UPLOADS[upload_id]["uploaded_bytes"] == 4
+    assert _send(client, upload_id, b"efgh", offset=4).status_code == 200
+    _assert_consistent(upload_dir, b"abcdefgh")
+
+
+def test_first_chunk_after_restart_does_not_revive_a_cancelled_upload(client, one_upload):
+    """A state load that overlaps /cancel must not be kept after the files are gone."""
+    upload_id, upload_dir = one_upload
+    uploads._UPLOADS.clear()
+    uploads._UPLOAD_LOCKS.clear()
+    real_load = uploads._load_state_from_manifest
+    loaded, cancelled = threading.Event(), threading.Event()
+
+    def load_then_stall(uid):
+        state = real_load(uid)
+        if not loaded.is_set():
+            loaded.set()
+            cancelled.wait(timeout=0.5)
+        return state
+
+    with patch("backend.routers.uploads._load_state_from_manifest", load_then_stall):
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            progress = pool.submit(client.get, f"/uploads/imports/{upload_id}")
+            assert loaded.wait(timeout=5)
+            assert client.post(f"/uploads/imports/{upload_id}/cancel").status_code == 200
+            cancelled.set()
+            progress.result()
+
+    assert _send(client, upload_id).status_code == 404
+    assert not upload_dir.exists()
+
+
+def test_chunk_over_the_limit_is_refused_and_writes_nothing(client, one_upload):
+    upload_id, upload_dir = one_upload
+
+    assert _send(client, upload_id, b"abcde").status_code == 413
+    assert not (upload_dir / "a.jpg").exists()
+    assert _send(client, "0" * 32).status_code == 404
