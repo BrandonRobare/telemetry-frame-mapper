@@ -3,7 +3,7 @@
 // These run the installed library's own Viewer: mocks with made-up member names hid
 // that overlays were added to a property it does not have.
 import { Viewer } from '@mkkellogg/gaussian-splats-3d'
-import { Group, Mesh, BufferGeometry, MeshBasicMaterial, Object3D, Scene, Vector3 } from 'three'
+import { Group, InstancedMesh, Mesh, BufferGeometry, MeshBasicMaterial, Object3D, Scene, Vector3 } from 'three'
 import type { Vector2 } from 'three'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { addOverlay, drawOverlaysOnTop, setClickToFocus } from './plyViewer'
@@ -84,6 +84,15 @@ it('adds overlays to the scene the library renders and repaints for each change'
   expect(viewer.threeScene.children).not.toContain(group)
   expect(viewer.renderNextFrame).toBe(true)
   for (const spy of disposed) expect(spy).toHaveBeenCalledOnce()
+})
+
+it('releases the instance buffers of an overlay', () => {
+  const mesh = new InstancedMesh(new BufferGeometry(), new MeshBasicMaterial(), 3)
+  // The renderer deletes the instance matrix buffer when this event fires.
+  const released = vi.fn()
+  mesh.addEventListener('dispose', released)
+  addOverlay(viewer, new Group().add(mesh))()
+  expect(released).toHaveBeenCalledOnce()
 })
 
 it('draws overlays after the splat, which would otherwise cover them', () => {

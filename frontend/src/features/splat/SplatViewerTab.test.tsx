@@ -1,9 +1,11 @@
 // level: component; area: reconstruction-splat
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { defaultScheduler, notifyManager } from '@tanstack/react-query'
 import userEvent from '@testing-library/user-event'
 import { Scene } from 'three'
-import type { Line, Mesh, Points } from 'three'
+import { Color, Matrix4 } from 'three'
+import type { InstancedMesh, Line, MeshBasicMaterial, Points } from 'three'
 import type { PlyViewer } from './plyViewer'
 import SplatViewerTab from './SplatViewerTab'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
@@ -145,8 +147,9 @@ describe('profile and volume', () => {
       if (url.endsWith('/surface-heights')) return heights(JSON.parse(String(init?.body)).points)
       return new Response('nope', { status: 404 })
     })
-    renderWithQuery(<SplatViewerTab />)
+    const view = renderWithQuery(<SplatViewerTab />)
     await userEvent.click(await screen.findByText('#8 · quick'))
+    return view
   }
 
   async function start(tool: RegExp) {
@@ -436,7 +439,12 @@ describe('profile and volume', () => {
     const at = { x: 3, y: -2, z: 4 }
     const gps = worldToGps(at, tilted)!
     await open(block, tilted, {
-      '/coverage-gaps': [{ x: 1, y: 2, z: 3, size: 0.5, level: 'thin' }],
+      '/coverage-gaps': [
+        { x: 1, y: 2, z: 3, size: 0.5, level: 'thin' },
+        { x: -4, y: 0, z: 1, size: 2, level: 'very_sparse' },
+        { x: 6, y: 7, z: 8, size: 1, level: 'thin' },
+        { x: 0, y: 0, z: 0, size: 1, level: 'new-level' },
+      ],
       '/annotations': [{ id: 1, label: 'Tank', color: '#ff0000', lat: gps.lat, lon: gps.lon, alt_m: gps.alt }],
     })
     const sprite = await waitFor(() => {
@@ -447,15 +455,79 @@ describe('profile and volume', () => {
     for (const axis of ['x', 'y', 'z'] as const) expect(sprite.position[axis]).toBeCloseTo(at[axis], 4)
 
     await userEvent.click(await screen.findByRole('button', { name: /Coverage Gaps/ }))
-    const box = await waitFor(() => {
-      const found = drawn().find((o) => o.type === 'Mesh') as Mesh | undefined
-      expect(found).toBeTruthy()
-      return found!
+    const boxes = await waitFor(() => {
+      const found = gapMeshes()
+      expect(found).toHaveLength(3)
+      return found
     })
-    expect(box.position.toArray()).toEqual([1.25, 2.25, 3.25])
-    const dispose = vi.spyOn(box.geometry, 'dispose')
+    expect(boxes.map(describeCells)).toEqual([
+      { color: 0xf97316, opacity: 0.35, cells: [[1.25, 2.25, 3.25, 0.5], [6.5, 7.5, 8.5, 1]] },
+      { color: 0xef4444, opacity: 0.4, cells: [[-3, 1, 2, 2]] },
+      { color: 0xffffff, opacity: 0.35, cells: [[0.5, 0.5, 0.5, 1]] },
+    ])
+    const dispose = vi.spyOn(boxes[0].geometry, 'dispose')
+    const released = vi.fn()
+    for (const box of boxes) box.addEventListener('dispose', released)
     await userEvent.click(screen.getByRole('button', { name: /Coverage Gaps/ }))
     await waitFor(() => expect(dispose).toHaveBeenCalled())
+    expect(released).toHaveBeenCalledTimes(3)
     expect(drawn().map((o) => o.type)).toEqual(['Sprite'])
+  })
+
+  const gapMeshes = () => drawn().filter((o) => (o as InstancedMesh).isInstancedMesh) as InstancedMesh[]
+  function describeCells(mesh: InstancedMesh) {
+    const { color, opacity } = mesh.material as MeshBasicMaterial
+    const cells = Array.from({ length: mesh.count }, (_, i) => {
+      const m = new Matrix4()
+      mesh.getMatrixAt(i, m)
+      return [m.elements[12], m.elements[13], m.elements[14], m.elements[0]]
+    })
+    return { color: new Color(color).getHex(), opacity, cells }
+  }
+  const cell = (x: number, level = 'thin') => ({ x, y: 0, z: 0, size: 1, level })
+
+  it('draws one object per gap level however many cells there are', async () => {
+    const levels = ['sparse', 'thin', 'very_sparse']
+    await open(block, GEO, {
+      '/coverage-gaps': Array.from({ length: 900 }, (_, i) => cell(i, levels[i % 3])),
+    })
+    await userEvent.click(await screen.findByRole('button', { name: /Coverage Gaps/ }))
+    await waitFor(() => expect(gapMeshes().map((mesh) => mesh.count)).toEqual([300, 300, 300]))
+  })
+
+  // three is imported on demand; each case acts before that import has resolved.
+  it('draws nothing when gaps are hidden while three is loading', async () => {
+    await open(block, GEO, { '/coverage-gaps': [cell(1)] })
+    const toggle = await screen.findByRole('button', { name: /○ Coverage Gaps/ })
+    const add = vi.spyOn(viewer.threeScene, 'add')
+    fireEvent.click(toggle)
+    fireEvent.click(toggle)
+    await settled()
+    expect(add).not.toHaveBeenCalled()
+  })
+
+  it('draws only the new cells when gaps are refreshed while three is loading', async () => {
+    const { client } = await open(block, GEO, { '/coverage-gaps': [cell(1)] })
+    const toggle = await screen.findByRole('button', { name: /○ Coverage Gaps/ })
+    const add = vi.spyOn(viewer.threeScene, 'add')
+    fireEvent.click(toggle)
+    // Query results are normally announced a timer later, after the import.
+    notifyManager.setScheduler((announce) => announce())
+    act(() => { client.setQueryData(['coverage-gaps', 8], [cell(5), cell(6)]) })
+    notifyManager.setScheduler(defaultScheduler)
+    await waitFor(() => expect(gapMeshes()).toHaveLength(1))
+    await settled()
+    expect(add).toHaveBeenCalledOnce()
+    expect(describeCells(gapMeshes()[0]).cells).toEqual([[5.5, 0.5, 0.5, 1], [6.5, 0.5, 0.5, 1]])
+  })
+
+  it('draws nothing when the viewer is closed while three is loading', async () => {
+    const { unmount } = await open(block, GEO, { '/coverage-gaps': [cell(1)] })
+    const toggle = await screen.findByRole('button', { name: /○ Coverage Gaps/ })
+    const add = vi.spyOn(viewer.threeScene, 'add')
+    fireEvent.click(toggle)
+    unmount()
+    await settled()
+    expect(add).not.toHaveBeenCalled()
   })
 })

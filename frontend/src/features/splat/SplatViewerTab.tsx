@@ -1391,17 +1391,21 @@ function SplatCanvas({
     import('three').then((THREE) => {
       if (cancelled) return
       const group = new THREE.Group()
-      for (const cell of coverageGaps) {
-        const geo = new THREE.BoxGeometry(cell.size, cell.size, cell.size)
+      const matrix = new THREE.Matrix4()
+      for (const level of new Set(coverageGaps.map((cell) => cell.level))) {
+        const cells = coverageGaps.filter((cell) => cell.level === level)
         const mat = new THREE.MeshBasicMaterial({
-          color: GAP_COLORS[cell.level] ?? 0xffffff,
+          color: GAP_COLORS[level] ?? 0xffffff,
           transparent: true,
-          opacity: GAP_OPACITY[cell.level] ?? 0.35,
+          opacity: GAP_OPACITY[level] ?? 0.35,
           depthWrite: false,
         })
-        const mesh = new THREE.Mesh(geo, mat)
-        // The cell's x, y, z are its lowest corner; a box is placed by its centre.
-        mesh.position.set(cell.x + cell.size / 2, cell.y + cell.size / 2, cell.z + cell.size / 2)
+        const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, cells.length)
+        cells.forEach(({ x, y, z, size }, i) => {
+          // The cell's x, y, z are its lowest corner; a box is placed by its centre.
+          matrix.makeScale(size, size, size).setPosition(x + size / 2, y + size / 2, z + size / 2)
+          mesh.setMatrixAt(i, matrix)
+        })
         group.add(mesh)
       }
       remove = addOverlay(viewer, group)
