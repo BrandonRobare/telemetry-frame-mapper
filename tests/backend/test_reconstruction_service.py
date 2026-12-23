@@ -3349,3 +3349,29 @@ def test_reconstruction_says_which_photos_are_missing(tmp_path):
     with pytest.raises(ValueError, match="2 of 3 original photos .*b.jpg") as error:
         _write_colmap_workspace(tmp_path / "colmap", images)
     assert str(tmp_path) not in str(error.value)
+
+
+def test_multi_session_run_applies_each_sessions_frame_selection(setup_test_db, tmp_path):
+    from unittest.mock import patch
+
+    from backend.db.models import Image, SessionFrameSelection
+    from backend.main import app
+    from backend.services.reconstruction import start_reconstruction
+
+    db = app.state.test_db_session
+    north, south = _two_sessions_with_the_same_filename(db, tmp_path)
+    extra = Image(session_id=north.session_id, filename="DJI_0002.JPG", usable=True,
+                  filepath=str(tmp_path / "north" / "DJI_0002.JPG"))
+    db.add(extra)
+    db.add(SessionFrameSelection(session_id=north.session_id, image_id=north.id))
+    db.commit()
+
+    with patch("backend.services.reconstruction.enqueue") as enqueue:
+        start_reconstruction(
+            north.session_id,
+            "quick",
+            db,
+            source_session_ids=[north.session_id, south.session_id],
+        )
+
+    assert sorted(enqueue.call_args.kwargs["payload"]["image_ids"]) == [north.id, south.id]

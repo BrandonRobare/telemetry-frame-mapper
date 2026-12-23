@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 
 from backend.db.models import Footprint, Image
 from backend.db.models import Session as SessionModel
+from backend.services import preflight_quality
 from backend.services.preflight_quality import build_preflight_quality_report
 
 
@@ -220,3 +221,9 @@ def test_failed_image_match_is_logged_and_does_not_stop_the_report(monkeypatch, 
 
     assert _match_density_diagnostics(images) is None
     assert "bad pixels" in caplog.text
+
+
+def test_gps_lock_check_comes_from_the_installed_cli_package():
+    from drone_video_geotagger import gps_quality
+
+    assert preflight_quality.assess_gps_lock is gps_quality.assess_gps_lock

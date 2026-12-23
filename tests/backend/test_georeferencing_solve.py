@@ -12,8 +12,10 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from pyproj.exceptions import CRSError
 
 from backend.services import colmap_io
+from backend.services.geometry import utm_crs_for
 from backend.services.georeferencing_solve import (
     _solve_with_trim,
     _utm_zone_str,
@@ -318,3 +320,37 @@ def _rotmat_to_qvec(rot: np.ndarray) -> np.ndarray:
     y = (rot[0, 2] - rot[2, 0]) / (4 * w)
     z = (rot[1, 0] - rot[0, 1]) / (4 * w)
     return np.array([w, x, y, z])
+
+
+# ---------------------------------------------------------------------------
+# UTM zone derivation
+# ---------------------------------------------------------------------------
+
+
+# Plain 6-degree bands: the Norway (32V) and Svalbard (31X-37X) grid exceptions
+# are not applied, so (5, 60) is 31N and (9, 78) is 32N.
+@pytest.mark.parametrize(
+    ("lon", "lat", "label"),
+    [
+        (-180.0, 10.0, "1N"),
+        (-174.000001, 10.0, "1N"),
+        (-174.0, 10.0, "2N"),
+        (0.0, 0.0, "31N"),
+        (0.0, -1e-9, "31S"),
+        (5.0, 60.0, "31N"),
+        (9.0, 78.0, "32N"),
+        (20.0, 78.0, "34N"),
+        (174.0, -40.0, "60S"),
+        (179.999, -40.0, "60S"),
+    ],
+)
+def test_utm_zone_boundaries_hemispheres_and_northern_latitudes(lon, lat, label):
+    zone, transformer = _utm_zone_str(lon, lat)
+
+    assert zone == label == utm_crs_for(lon, lat).utm_zone
+    assert transformer.target_crs == utm_crs_for(lon, lat)
+
+
+def test_utm_zone_rejects_plus_180_longitude():
+    with pytest.raises(CRSError):
+        _utm_zone_str(180.0, 10.0)

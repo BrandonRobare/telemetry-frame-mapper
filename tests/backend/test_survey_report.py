@@ -341,3 +341,22 @@ def test_survey_report_endpoint_survives_unavailable_preflight(client, monkeypat
     assert html_resp.status_code == 200
     assert "Preflight quality check could not run" in html_resp.text
     assert "Coverage data is not available" in html_resp.text
+
+
+def test_survey_report_html_escapes_text_and_keeps_the_print_hint_off_paper(client):
+    from backend.main import app
+    from backend.services.survey_report import build_survey_report
+
+    db = app.state.test_db_session
+    session = _make_session(db)
+    session.name = """<b> & "north" 'yard'"""
+    db.commit()
+
+    html = build_survey_report(session.id, db)["html"]
+
+    assert "&lt;b&gt; &amp; &quot;north&quot; &#x27;yard&#x27;</title>" in html
+    assert "<b> &" not in html
+    assert "not installed" not in html
+    assert '<p class="print-hint">' in html
+    assert "@media print {{" not in html
+    assert ".print-hint { display:none; }" in html
