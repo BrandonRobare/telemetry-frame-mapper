@@ -161,7 +161,7 @@ async def lifespan(app: FastAPI):
         shutdown_worker(timeout=10.0)
 
 
-app = FastAPI(title="Telemetry Frame Mapper API", version="3.2.0", lifespan=lifespan)
+app = FastAPI(title="Telemetry Frame Mapper API", version="3.5.0", lifespan=lifespan)
 
 
 def _json_safe(value: object) -> object:
