@@ -58,6 +58,20 @@ ingest, analysis, planning, reconstruction, and export.
   Battery estimates include the horizontal route distance and use the configured
   range. Each segment keeps its survey lanes intact, even when one lane alone
   exceeds that range. Check the return path and reserve separately.
+- **Follow terrain.** Tick this in the Plan tab (`terrain_follow` in the API) to
+  keep the set height above the ground. It is off by default. It needs a GeoTIFF
+  terrain model, named in the `TERRAIN_DEM_PATH` environment variable, with
+  heights in **metres above sea level**. The height unit is not checked, so a
+  model in feet gives badly wrong altitudes. The route is sampled about every
+  10 m, and the KML and GPX files carry those points as metres **above sea level,
+  not above takeoff**. Check how your flight app reads them before flying. If any
+  sampled point has no elevation, no plan is made. The model describes the ground:
+  it does not necessarily include trees, wires or buildings. Estimated distance
+  and batteries count horizontal distance only, not climbing.
+- **Gap coverage.** A re-fly plan lists each gap's area and the share of it under
+  the planned lanes. A lane counts as a strip as wide as one photo on the ground
+  at the set altitude, ending where the lane ends. Transits between lanes are not
+  counted. It is a plan estimate, not a check of what was photographed.
 - **Flight-log sync:** upload a supported telemetry CSV, preview timing deltas, then
   match positions to frames. Supported header contracts are DJI FlightRecord
   (`time(millisecond)`, `OSD.latitude`, `OSD.longitude`, optional

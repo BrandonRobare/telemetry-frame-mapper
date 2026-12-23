@@ -170,3 +170,81 @@ describe('PlanTab segment downloads', () => {
     })
   })
 })
+
+describe('PlanTab terrain following', () => {
+  function stubGenerate(reply: () => Response) {
+    const sent: Record<string, unknown>[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/target-areas/')) return jsonResponse({ id: 7 })
+      if (url.endsWith('/plans/generate')) {
+        sent.push(JSON.parse(init!.body as string))
+        return reply()
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    }))
+    return sent
+  }
+
+  async function generate() {
+    await userEvent.click(screen.getByRole('button', { name: 'Draw area' }))
+    await screen.findByText(/Target area saved/)
+    await userEvent.click(screen.getByRole('button', { name: 'Generate Plan' }))
+  }
+
+  it('is off by default, is sent when ticked, and says what the altitudes mean', async () => {
+    let terrain = false
+    const sent = stubGenerate(() => jsonResponse({ ...plan, terrain_follow: terrain }))
+    renderPlanTab()
+    await generate()
+    await screen.findByText('Plan Summary')
+    expect(sent[0].terrain_follow).toBe(false)
+    expect(screen.queryByText(/above sea level, not above takeoff/)).toBeNull()
+
+    terrain = true
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Follow terrain' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Generate Plan' }))
+    expect(await screen.findByText(/above sea level, not above takeoff/)).toBeTruthy()
+    expect(sent[1].terrain_follow).toBe(true)
+  })
+
+  it('shows why no terrain plan was made and drops the previous flat one', async () => {
+    let fail = false
+    stubGenerate(() => fail
+      ? new Response(JSON.stringify({ detail: 'No plan was made: 4 points have no elevation.' }), {
+        status: 422,
+        headers: { 'content-type': 'application/json' },
+      })
+      : jsonResponse(plan))
+    renderPlanTab()
+    await generate()
+    await screen.findByText('Plan Summary')
+
+    fail = true
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Follow terrain' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Generate Plan' }))
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(/no elevation/)
+    expect(screen.queryByRole('button', { name: 'KML ↓' })).toBeNull()
+  })
+})
+
+describe('PlanTab gap coverage', () => {
+  it('lists the area and covered share of each gap', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({
+      ...plan,
+      gaps: [
+        { gap_index: 0, center: [1, 2], area_m2: 2462.4, covered_fraction: 1 },
+        { gap_index: 1, center: [3, 4], area_m2: 80, covered_fraction: 0.625 },
+      ],
+    })))
+    renderPlanTab()
+    await userEvent.type(screen.getByRole('spinbutton', { name: 'Coverage run ID' }), '15')
+    await userEvent.click(screen.getByRole('button', { name: 'Re-fly' }))
+
+    const rows = await screen.findAllByRole('listitem')
+    expect(rows.map(row => row.textContent)).toEqual([
+      'Gap 1 (2.00000, 1.00000): 2462 m², 100% covered',
+      'Gap 2 (4.00000, 3.00000): 80 m², 62% covered',
+    ])
+  })
+})

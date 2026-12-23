@@ -10,10 +10,12 @@ from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
+import pyproj
 import shapely
-from shapely.geometry import mapping, shape
-from shapely.ops import unary_union
+from shapely.geometry import LineString, mapping, shape
+from shapely.ops import transform, unary_union
 
+from .geometry import utm_crs_for
 from .terrain import TerrainService, get_terrain_service
 from .usd_export import _atomic_write_text
 
@@ -23,6 +25,10 @@ _MAX_LANES = 10_000
 # Clipped lane pieces shorter than this (~0.1 mm) are floating-point noise from a sweep
 # grazing a vertex, not something to fly.
 _MIN_LANE_DEG = 1e-9
+# ponytail: fixed 10 m sampling of the flown line; make it follow the DEM resolution if a
+# finer terrain model ever needs it.
+_TERRAIN_STEP_M = 10.0
+_MAX_TERRAIN_SAMPLES = 500_000
 
 
 def _usable_elevations(results: list) -> list[float]:
@@ -46,14 +52,15 @@ def generate_lawnmower(
     on the way to the next lane. Outside transits are indexed by departure lane
     (zero-based). *side_overlap* and *forward_overlap* are fractions in [0, 1).
 
-    When *terrain_follow* is True, waypoints embed per-point ground elevation
-    sampled from *terrain_service* so that the requested AGL is maintained
-    across varying terrain.  The lanes GeoJSON includes a 3rd coordinate
-    (altitude in metres above sea level) set to ``requested_agl_m + ground_elevation_m``
-    for each vertex.  OOB / missing DEM points fall back to the requested AGL
-    (i.e. ground elevation = 0).  When *no* vertex got usable terrain data the
-    returned ``terrain_degraded`` flag is True: the altitudes are plain AGL above
-    the takeoff point and the plan is not really terrain-following.
+    When *terrain_follow* is True, every coordinate gets a 3rd value: metres above
+    sea level, ``requested_agl_m + ground_elevation_m``.  Each geometry also gets
+    ``track`` (its flown line sampled about every 10 m, which the writers export) and
+    ``join`` (the samples on the way to the next lane), so ground between the lane
+    ends is followed too.
+
+    OOB / missing DEM points fall back to the requested AGL (ground elevation = 0),
+    so a caller must refuse the plan when ``terrain_missing_points`` is non-zero.
+    ``terrain_degraded`` is True when *no* point got usable terrain data.
     """
     if not 0.0 <= side_overlap < 1.0:
         raise ValueError(f"side_overlap must be in [0, 1), got {side_overlap}")
@@ -93,10 +100,13 @@ def generate_lawnmower(
 
     # ---- terrain-following altitude enrichment ---------------------------
     terrain_degraded = False
+    missing = 0
+    geometries = [{"type": "LineString", "coordinates": ln} for ln in lanes]
     if terrain_follow:
         svc = terrain_service or get_terrain_service()
-        # Build altitude-enriched lane coordinates
-        lanes, terrain_degraded = _enrich_lanes_with_terrain(lanes, altitude_m, svc)
+        geometries, missing, terrain_degraded = _follow_terrain(
+            lanes, altitude_m, svc, meters_per_deg_lon
+        )
         if terrain_degraded:
             logger.warning(
                 "Terrain following was requested but no usable terrain data was returned "
@@ -105,7 +115,7 @@ def generate_lawnmower(
 
     lanes_geojson = json.dumps({
         "type": "GeometryCollection",
-        "geometries": [{"type": "LineString", "coordinates": ln} for ln in lanes],
+        "geometries": geometries,
         "outside_transits": outside,
         "meters_per_deg_lon": meters_per_deg_lon,
     })
@@ -116,6 +126,7 @@ def generate_lawnmower(
         "total_distance_m": round(total_dist, 1),
         "waypoint_spacing_m": round(waypoint_spacing_m, 2),
         "terrain_degraded": terrain_degraded,
+        "terrain_missing_points": missing,
     }
 
 
@@ -349,46 +360,67 @@ def _route_transits(area, lanes: list, meters_per_deg_lon: float) -> list[int]:
     return outside
 
 
-def _enrich_lanes_with_terrain(
+def _sampled(a: list, b: list, meters_per_deg_lon: float) -> list:
+    """Points after *a* up to and including *b*, at most ``_TERRAIN_STEP_M`` apart."""
+    n = max(1, math.ceil(_path_distance_m([a, b], meters_per_deg_lon) / _TERRAIN_STEP_M))
+    between = [
+        [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n] for i in range(1, n)
+    ]
+    return [*between, b]
+
+
+def _follow_terrain(
     lanes: list,
     requested_agl_m: float,
     svc: TerrainService,
-) -> tuple[list, bool]:
-    """Insert per-vertex ground-elevation-based MSL altitudes into lane coords.
+    meters_per_deg_lon: float,
+) -> tuple[list[dict], int, bool]:
+    """Give the lanes, and samples along everything flown, altitudes above sea level.
 
-    Each lane vertex gets a 3rd coordinate: ``requested_agl_m + ground_elevation_m``.
-    OOB / missing DEM points default to ``requested_agl_m`` (ground elevation = 0).
-
-    Returns ``(enriched_lanes, terrain_degraded)`` where *terrain_degraded* is True
-    when no vertex got usable terrain data — an unreadable DEM, no DEM at all, or
-    the whole area outside DEM coverage — so the caller can tell that the plan is
-    not actually terrain-following.  Usability is decided by the same predicate the
-    RTH terrain check uses, so the two never disagree about the same DEM.
+    Returns ``(geometries, missing, degraded)``: *missing* counts the points with no
+    usable terrain (their ground elevation is taken as 0), and *degraded* is True when
+    that is all of them. Usability is decided by the same predicate the RTH terrain
+    check uses, so the two never disagree about the same DEM.
     """
-    point_set: dict[tuple[float, float], int] = {}
-    all_points: list[tuple[float, float]] = []
-    for ln in lanes:
-        for pt in ln:
-            key = (pt[1], pt[0])  # (lat, lon)
-            if key not in point_set:
-                point_set[key] = len(all_points)
-                all_points.append(key)
+    flown = [point for lane in lanes for point in lane]
+    if _path_distance_m(flown, meters_per_deg_lon) / _TERRAIN_STEP_M > _MAX_TERRAIN_SAMPLES:
+        raise ValueError("Route is too long for terrain following. Plan a smaller area.")
 
-    elev_results = svc.elevation_batch(all_points)
+    geometries = []
+    for i, lane in enumerate(lanes):
+        track = [lane[0]]
+        lane_end = 0
+        for j, (a, b) in enumerate(pairwise(lane)):
+            track += _sampled(a, b, meters_per_deg_lon)
+            if j == 0:
+                lane_end = len(track) - 1
+        join = _sampled(lane[-1], lanes[i + 1][0], meters_per_deg_lon)[:-1] if (
+            i + 1 < len(lanes)
+        ) else []
+        geometries.append({
+            "type": "LineString",
+            "coordinates": lane,
+            "track": track,
+            "lane_end": lane_end,
+            "join": join,
+        })
 
-    altitude_map: dict[tuple[float, float], float] = {}
-    for (lat, lon), result in zip(all_points, elev_results, strict=True):
-        ground = result.elevation_m if not result.out_of_bounds else 0.0
-        altitude_map[(lat, lon)] = requested_agl_m + ground
-
-    enriched: list = []
-    for ln in lanes:
-        enriched_ln = []
-        for pt in ln:
-            msl = altitude_map.get((pt[1], pt[0]), requested_agl_m)
-            enriched_ln.append([pt[0], pt[1], round(msl, 2)])
-        enriched.append(enriched_ln)
-    return enriched, not _usable_elevations(elev_results)
+    keys = ("coordinates", "track", "join")
+    points = list(dict.fromkeys(
+        (lat, lon) for g in geometries for key in keys for lon, lat in g[key]
+    ))
+    results = svc.elevation_batch(points)
+    altitude = {
+        point: round(
+            requested_agl_m + (0.0 if result.out_of_bounds else result.elevation_m), 2
+        )
+        for point, result in zip(points, results, strict=True)
+    }
+    for geometry in geometries:
+        for key in keys:
+            geometry[key] = [[lon, lat, altitude[lat, lon]] for lon, lat in geometry[key]]
+    usable = len(_usable_elevations(results))
+    return geometries, len(points) - usable, not usable
 
 
 def _has_msl_altitudes(coords: list) -> bool:
@@ -407,17 +439,25 @@ def _outside_warning(geo: dict, departure: int) -> str:
     return f"Transit outside the survey area from lane {lane} to lane {lane + 1}"
 
 
+def _track(geometry: dict) -> list:
+    """The line to export: terrain-following samples if present, else the waypoints."""
+    return geometry.get("track", geometry["coordinates"])
+
+
 def _kml_paths(geo: dict):
     """Draw the complete route with a separate named line for each outside leg."""
     lanes = geo.get("geometries", [])
     outside = set(geo.get("outside_transits", []))
     path = []
     for i, lane in enumerate(lanes):
-        path.extend(lane["coordinates"])
+        path.extend(_track(lane))
+        join = lane.get("join", [])
         if i in outside:
             yield "", path
-            yield _outside_warning(geo, i), [path[-1], lanes[i + 1]["coordinates"][0]]
+            yield _outside_warning(geo, i), [path[-1], *join, _track(lanes[i + 1])[0]]
             path = []
+        else:
+            path.extend(join)
     if path:
         yield _legacy_warning(geo), path
 
@@ -461,12 +501,13 @@ def write_gpx(plan_id: int, lanes_geojson: str, exports_dir: Path, suffix: str =
     trkseg_points = ""
     outside = set(geo.get("outside_transits", []))
     for i, geom in enumerate(geo.get("geometries", [])):
-        points = geom["coordinates"]
+        departure = len(_track(geom)) - 1
+        points = [*_track(geom), *geom.get("join", [])]
         with_ele = _has_msl_altitudes(points)
         for j, c in enumerate(points):
             ele = f"<ele>{c[2]}</ele>" if with_ele else ""
             name = ""
-            if i in outside and j == len(points) - 1:
+            if i in outside and j == departure:
                 name = f"<name>{_outside_warning(geo, i)}</name>"
             trkseg_points += f'<trkpt lat="{c[1]}" lon="{c[0]}">{ele}{name}</trkpt>\n'
     warning = _legacy_warning(geo)
@@ -700,9 +741,13 @@ def evaluate_rth_terrain_safety(
             f"consider raising the RTH height"
         )
 
-    # Check 2: home-point elevation vs. highest terrain in the survey area.
+    # Check 2: home-point elevation vs. highest terrain in the survey area. It assumes one
+    # cruise altitude, which a terrain-following plan does not have.
+    follows_terrain = _has_msl_altitudes(
+        [c for geom in geo["geometries"] for c in geom["coordinates"]]
+    )
     relief_m = max_survey_terrain_m - home_elev_m
-    if relief_m > 0:
+    if relief_m > 0 and not follows_terrain:
         cruise_msl_m = home_elev_m + altitude_ft * 0.3048
         cruise_clearance_m = cruise_msl_m - max_survey_terrain_m
         if cruise_clearance_m < 0:
@@ -791,7 +836,11 @@ def segment_plan(
             end += 1
 
         subset = geometries[start : end + 1]
-        subset[-1] = {**subset[-1], "coordinates": lanes[end][:2]}
+        last = {**subset[-1], "coordinates": lanes[end][:2]}
+        if "track" in last:  # a segment stops at its last lane end: drop the way onward
+            last["track"] = last["track"][: last["lane_end"] + 1]
+            last["join"] = []
+        subset[-1] = last
         segment_geo = {
             **geo,
             "first_lane": start,
@@ -820,23 +869,10 @@ def segment_plan(
 # ---------------------------------------------------------------------------
 
 
-def generate_lawnmower_from_gaps(
-    gap_geojson: str,
-    altitude_ft: float,
-    side_overlap: float,
-    forward_overlap: float,
-    fov_h_deg: float = 84.0,
-    fov_v_deg: float = 64.0,
-) -> dict | None:
-    """Generate a lawnmower plan covering every gap polygon, and only the gaps.
-
-    Reuses generate_lawnmower against the union of the gap polygons instead of
-    the full TargetArea; its lanes are clipped to each gap, so the covered area
-    between gaps is not re-flown. Returns None if gap_geojson is empty/null or
-    holds no polygon.
-    """
+def _gap_polygons(gap_geojson: str) -> list:
+    """Every polygon in a coverage run's gap geometry, in stored order."""
     if not gap_geojson or gap_geojson.strip() in ("", "null", "{}"):
-        return None
+        return []
 
     gap = json.loads(gap_geojson)
 
@@ -852,12 +888,32 @@ def generate_lawnmower_from_gaps(
     else:
         geometries = [gap]
 
-    polygons = [
+    return [
         polygon
         for geom in geometries
         if isinstance(geom, dict) and geom.get("type") in ("Polygon", "MultiPolygon")
         for polygon in _parts_of_type(_as_valid(shape(geom)), "Polygon")
     ]
+
+
+def generate_lawnmower_from_gaps(
+    gap_geojson: str,
+    altitude_ft: float,
+    side_overlap: float,
+    forward_overlap: float,
+    fov_h_deg: float = 84.0,
+    fov_v_deg: float = 64.0,
+    terrain_follow: bool = False,
+    terrain_service: TerrainService | None = None,
+) -> dict | None:
+    """Generate a lawnmower plan covering every gap polygon, and only the gaps.
+
+    Reuses generate_lawnmower against the union of the gap polygons instead of
+    the full TargetArea; its lanes are clipped to each gap, so the covered area
+    between gaps is not re-flown. Returns None if gap_geojson is empty/null or
+    holds no polygon.
+    """
+    polygons = _gap_polygons(gap_geojson)
     if not polygons:
         return None
 
@@ -871,7 +927,50 @@ def generate_lawnmower_from_gaps(
         forward_overlap=forward_overlap,
         fov_h_deg=fov_h_deg,
         fov_v_deg=fov_v_deg,
+        terrain_follow=terrain_follow,
+        terrain_service=terrain_service,
     )
 
     result["source"] = "gap_re_fly"
+    return result
+
+
+def gap_coverage(
+    gap_geojson: str,
+    lanes_geojson: str,
+    altitude_ft: float,
+    fov_h_deg: float = 84.0,
+) -> list[dict]:
+    """Area of each gap polygon, and the fraction of it under the planned lanes' swaths.
+
+    Computed in metres in the gaps' UTM zone. A swath is the survey leg of a lane (not
+    the transit to the next one) widened to the camera's ground width at *altitude_ft*,
+    with square-cut ends, so ground seen only beyond a lane end is not counted. It
+    assumes the height above ground is the requested altitude.
+    """
+    gaps = _gap_polygons(gap_geojson)
+    if not gaps:
+        return []
+    centre = unary_union(gaps).centroid
+    to_metres = pyproj.Transformer.from_crs(
+        "EPSG:4326", utm_crs_for(centre.x, centre.y), always_xy=True
+    ).transform
+    half_width = altitude_ft * 0.3048 * math.tan(math.radians(fov_h_deg / 2))
+    swaths = unary_union([
+        transform(to_metres, LineString([c[:2] for c in lane["coordinates"][:2]])).buffer(
+            half_width, cap_style="flat"
+        )
+        for lane in json.loads(lanes_geojson)["geometries"]
+    ])
+
+    result = []
+    for index, gap in enumerate(gaps):
+        metric = transform(to_metres, gap)
+        fraction = metric.intersection(swaths).area / metric.area if metric.area else 0.0
+        result.append({
+            "gap_index": index,
+            "center": [gap.centroid.x, gap.centroid.y],
+            "area_m2": round(metric.area, 1),
+            "covered_fraction": round(min(fraction, 1.0), 4),
+        })
     return result

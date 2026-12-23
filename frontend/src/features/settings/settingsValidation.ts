@@ -9,13 +9,26 @@ import type {
 
 export type ValidationErrors<T extends string = string> = Partial<Record<T, string>>
 
-function numberError(value: number, label: string, min?: number, max?: number, minExclusive = false) {
+function numberError(
+  value: number,
+  label: string,
+  min?: number,
+  max?: number,
+  minExclusive = false,
+  maxExclusive = false,
+) {
   if (!Number.isFinite(value)) return `${label} must be a number`
   if (min !== undefined && (minExclusive ? value <= min : value < min)) {
     return `${label} must be ${minExclusive ? 'greater than' : 'at least'} ${min}`
   }
-  if (max !== undefined && value > max) return `${label} must be at most ${max}`
+  if (max !== undefined && (maxExclusive ? value >= max : value > max)) {
+    return `${label} must be ${maxExclusive ? 'less than' : 'at most'} ${max}`
+  }
   return null
+}
+
+function wholeNumberError(value: number, label: string) {
+  return Number.isInteger(value) && value > 0 ? null : `${label} must be a whole number greater than 0`
 }
 
 function pathError(value: string, label: string) {
@@ -51,10 +64,21 @@ export function validateMissionSettings(form: MissionSettings) {
   type Field = keyof MissionSettings
   const errors: ValidationErrors<Field> = {}
 
-  put(errors, 'desired_side_overlap', numberError(form.desired_side_overlap, 'Side overlap', 0, 1))
-  put(errors, 'desired_forward_overlap', numberError(form.desired_forward_overlap, 'Forward overlap', 0, 1))
+  // Keep in step with MissionSettings in backend/routers/settings.py.
+  const positive = (key: Field, label: string) => put(errors, key, numberError(form[key], label, 0, undefined, true))
+  const fraction = (key: Field, label: string) => put(errors, key, numberError(form[key], label, 0, 1, false, true))
+  positive('altitude_ft', 'Altitude')
+  put(errors, 'fov_horizontal_deg', numberError(form.fov_horizontal_deg, 'Horizontal FOV', 1, 179))
+  put(errors, 'fov_vertical_deg', numberError(form.fov_vertical_deg, 'Vertical FOV', 1, 179))
+  put(errors, 'image_width_px', wholeNumberError(form.image_width_px, 'Image width'))
+  put(errors, 'image_height_px', wholeNumberError(form.image_height_px, 'Image height'))
+  fraction('desired_side_overlap', 'Side overlap')
+  fraction('desired_forward_overlap', 'Forward overlap')
+  positive('lane_spacing_ft', 'Lane spacing')
   put(errors, 'default_video_fps', numberError(form.default_video_fps, 'Default video FPS', 1, 60))
-  put(errors, 'mission_buffer_pct', numberError(form.mission_buffer_pct, 'Mission buffer', 0, 1))
+  positive('battery_range_m', 'Battery range')
+  fraction('mission_buffer_pct', 'Mission buffer')
+  put(errors, 'flight_log_match_tolerance_sec', numberError(form.flight_log_match_tolerance_sec, 'Flight log tolerance', 0))
 
   return errors
 }

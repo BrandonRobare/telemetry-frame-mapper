@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -135,7 +136,8 @@ class GeoTiffTerrainService(TerrainService):
             data = ds.read(1, window=window, boundless=False)
             # data shape: (1, 1) -> scalar
             val = data[0, 0]
-            if ds.nodata is not None and val == ds.nodata:
+            # NaN never equals anything, so a NaN nodata value needs its own check.
+            if not math.isfinite(val) or (ds.nodata is not None and val == ds.nodata):
                 return None
             return float(val)
         except _SAMPLE_ERRORS as exc:
