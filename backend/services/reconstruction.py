@@ -1990,22 +1990,48 @@ def _load_reconstruction_points_utm(rec: Reconstruction, target_geo: dict | None
     return points, geo
 
 
-def _voxelize_points(points, voxel_size_m: float) -> set[tuple[int, int, int]]:
+def _sort_voxel_rows(rows) -> tuple:
+    """Sort Nx3 integer rows by (x, y, z); flag each row equal to the one before.
+
+    Sorting by column avoids packing three coordinates into one integer key, which
+    could overflow and collide.
+    """
+    import numpy as np
+
+    order = np.lexsort((rows[:, 2], rows[:, 1], rows[:, 0]))
+    rows = rows[order]
+    repeat = np.zeros(len(rows), dtype=bool)
+    repeat[1:] = (rows[1:] == rows[:-1]).all(axis=1)
+    return rows, repeat, order
+
+
+def _voxelize_points(points, voxel_size_m: float):
+    """Occupied voxel indices as distinct, sorted Nx3 int64 rows."""
     import numpy as np
 
     if len(points) == 0:
-        return set()
-    coords = np.floor(points / voxel_size_m).astype(np.int64)
-    return {tuple(int(v) for v in row) for row in coords}
+        return np.empty((0, 3), dtype=np.int64)
+    rows, repeat, _ = _sort_voxel_rows(np.floor(points / voxel_size_m).astype(np.int64))
+    return rows[~repeat]
 
 
-def _cells_from_voxels(
-    voxels: set[tuple[int, int, int]],
-    voxel_size_m: float,
-    change_type: str,
-) -> list[dict]:
+def _diff_voxels(voxels_a, voxels_b) -> tuple:
+    """Return (new, removed) rows. Both inputs must already be distinct."""
+    import numpy as np
+
+    rows, repeat, order = _sort_voxel_rows(np.concatenate([voxels_a, voxels_b]))
+    alone = ~repeat
+    alone[:-1] &= ~repeat[1:]
+    from_a = order < len(voxels_a)
+    return rows[alone & ~from_a], rows[alone & from_a]
+
+
+def _cells_from_voxels(voxels, voxel_size_m: float, change_type: str) -> list[dict]:
+    import numpy as np
+
     cells = []
-    for vx, vy, vz in sorted(voxels):
+    # One row at a time: converting the whole array would hold a second copy.
+    for vx, vy, vz in map(np.ndarray.tolist, voxels):
         cells.append({
             "x": (vx + 0.5) * voxel_size_m,
             "y": (vy + 0.5) * voxel_size_m,
@@ -2030,8 +2056,7 @@ def _compute_voxel_diff(
     voxels_a = _voxelize_points(points_a, voxel_size_m)
     voxels_b = _voxelize_points(points_b, voxel_size_m)
 
-    new_voxels = voxels_b - voxels_a
-    removed_voxels = voxels_a - voxels_b
+    new_voxels, removed_voxels = _diff_voxels(voxels_a, voxels_b)
     diff = {
         "comparison": {
             "session_a_id": rec_a.session_id,

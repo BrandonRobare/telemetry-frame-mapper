@@ -4,6 +4,8 @@ import importlib.util
 import logging
 import shutil
 import subprocess
+import threading
+import time
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -103,23 +105,55 @@ def _first_line(text: str) -> str | None:
     return None
 
 
+# How long a tool's version answer, good or bad, is reused. The UI polls every few
+# seconds and each check starts a process. Whether the tool is on PATH is not cached.
+VERSION_TTL_S = 60.0
+# key -> (path, expiry, version, error)
+_versions: dict[str, tuple[str, float, str | None, str | None]] = {}
+_version_locks = {check.key: threading.Lock() for check in BINARY_CHECKS}
+
+
+def _probe_version(check: BinaryCheck, path: str) -> tuple[str | None, str | None]:
+    try:
+        completed = subprocess.run(
+            [path, *check.version_args],
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
+        )
+    except Exception:  # noqa: BLE001 - logged once
+        error = f"{check.label} version check failed"
+        _warn_once(error)
+        return None, error
+    return _first_line(completed.stdout) or _first_line(completed.stderr), None
+
+
+def _tool_version(check: BinaryCheck, path: str) -> tuple[str | None, str | None]:
+    cached = _versions.get(check.key)
+    if cached and cached[0] != path:
+        cached = None
+    if cached and time.monotonic() < cached[1]:
+        return cached[2], cached[3]
+    lock = _version_locks[check.key]
+    # One poll refreshes. The others keep the previous answer, and wait only when
+    # there is none yet.
+    if not lock.acquire(blocking=cached is None):
+        return cached[2], cached[3]
+    try:
+        fresh = _versions.get(check.key)
+        if fresh and fresh[0] == path and time.monotonic() < fresh[1]:
+            return fresh[2], fresh[3]
+        version, error = _probe_version(check, path)
+        _versions[check.key] = (path, time.monotonic() + VERSION_TTL_S, version, error)
+        return version, error
+    finally:
+        lock.release()
+
+
 def _binary_status(check: BinaryCheck) -> dict[str, object]:
     path = shutil.which(check.executable)
-    version = None
-    error = None
-    if path:
-        try:
-            completed = subprocess.run(
-                [path, *check.version_args],
-                capture_output=True,
-                text=True,
-                timeout=2,
-                check=False,
-            )
-            version = _first_line(completed.stdout) or _first_line(completed.stderr)
-        except Exception:  # noqa: BLE001 - logged once
-            error = f"{check.label} version check failed"
-            _warn_once(error)
+    version, error = _tool_version(check, path) if path else (None, None)
     return {
         "key": check.key,
         "label": check.label,

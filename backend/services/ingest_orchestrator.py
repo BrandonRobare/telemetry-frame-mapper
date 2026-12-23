@@ -15,7 +15,7 @@ from ..db.models import Footprint, Image, SessionLogEntry
 from ..db.models import Session as SessionModel
 from .geometry import compute_footprint
 from .ingest import UnreadableImageError, extract_exif, generate_thumbnail
-from .quality import flag_image, score_brightness, score_sharpness
+from .quality import flag_image, read_grayscale, score_brightness, score_sharpness
 from .storage_summary_cache import invalidate_storage_summary_cache
 
 logger = logging.getLogger(__name__)
@@ -314,8 +314,10 @@ def _run(session_id: int, folder: Path, db_factory) -> None:
             img.thumb_path = thumb_path
 
             try:
-                sharpness = score_sharpness(str(accepted_file))
-                brightness = score_brightness(str(accepted_file))
+                gray = read_grayscale(str(accepted_file))
+                sharpness = score_sharpness(gray)
+                brightness = score_brightness(gray)
+                del gray  # a full-size frame; not needed for the rest of this one
                 has_gps = exif.get("latitude") is not None and exif.get("longitude") is not None
                 flag = flag_image(sharpness, brightness, has_gps)
                 img.sharpness_score = sharpness
