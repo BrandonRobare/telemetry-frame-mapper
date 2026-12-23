@@ -1,10 +1,19 @@
 from __future__ import annotations
 
 import io
+import itertools
 import json
+import random
 import zipfile
 
+import pyproj
+import pytest
+import shapely
+from shapely.geometry import box, mapping, shape
+from shapely.ops import transform, unary_union
+
 from backend.services.coverage import run_coverage
+from backend.services.geometry import utm_crs_for
 
 _POLYGON = '{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]]}'
 
@@ -182,3 +191,78 @@ def test_export_coverage_kml(client):
     assert resp.headers["content-type"].startswith("application/vnd.google-earth.kml+xml")
     assert "coverage_gap" in resp.text
     assert "<Polygon>" in resp.text
+
+
+def _pairwise_overlap(footprints: list[str], target: str) -> str | None:
+    """Reference: intersect every pair, in the order itertools yields them."""
+    centroid = shape(json.loads(target)).centroid
+    utm = utm_crs_for(centroid.x, centroid.y)
+    to_utm = pyproj.Transformer.from_crs("EPSG:4326", utm, always_xy=True).transform
+    to_wgs84 = pyproj.Transformer.from_crs(utm, "EPSG:4326", always_xy=True).transform
+    polys = [transform(to_utm, shape(json.loads(g))) for g in footprints]
+    pieces = [a.intersection(b) for a, b in itertools.combinations(polys, 2)]
+    pieces = [p for p in pieces if not p.is_empty]
+    if not pieces:
+        return None
+    return json.dumps(mapping(transform(to_wgs84, unary_union(pieces))))
+
+
+def _rect(x: float, y: float, w: float = 5e-4, h: float = 3e-4) -> str:
+    """Rectangle with its corner x, y ten-thousandths of a degree from (10, 45)."""
+    x, y = 10 + x * 1e-4, 45 + y * 1e-4
+    return json.dumps(mapping(box(x, y, x + w, y + h)))
+
+
+def _random_rects(seed: int, n: int, spread: float) -> list[str]:
+    r = random.Random(seed)
+    return [
+        _rect(r.uniform(0, spread), r.uniform(0, spread), r.uniform(1e-4, 8e-4),
+              r.uniform(1e-4, 8e-4))
+        for _ in range(n)
+    ]
+
+
+@pytest.mark.parametrize(
+    "footprints",
+    [
+        pytest.param([_rect(0, 0)], id="single"),
+        pytest.param([_rect(0, 0), _rect(50, 50)], id="disjoint"),
+        pytest.param([_rect(0, 0), _rect(5, 0)], id="shared-edge"),
+        pytest.param([_rect(0, 0), _rect(5, 3)], id="shared-corner"),
+        pytest.param([_rect(0, 0)] * 4, id="identical"),
+        pytest.param([_rect(0, 0), '{"type":"Polygon","coordinates":[]}', _rect(1, 1)], id="empty"),
+        # Self-touching ring along one edge: invalid, but GEOS can still overlay it.
+        pytest.param(
+            [
+                '{"type":"Polygon","coordinates":[[[10,45],[10.0004,45],[10.0002,45],'
+                "[10.0002,45.0003],[10,45.0003],[10,45]]]}",
+                _rect(1, 1),
+            ],
+            id="invalid",
+        ),
+        pytest.param(_random_rects(0, 60, 20), id="random-sparse"),
+        pytest.param(_random_rects(1, 40, 2), id="random-dense"),
+    ],
+)
+def test_overlap_matches_pairwise_reference(footprints):
+    target = _rect(0, 0, 3e-3, 3e-3)
+
+    result = run_coverage(footprints, target)
+
+    assert result["overlap_geojson"] == _pairwise_overlap(footprints, target)
+
+
+def test_overlap_only_intersects_neighbouring_footprints(monkeypatch):
+    pairs = []
+    real = shapely.intersection
+
+    def counting(a, b, **kwargs):
+        out = real(a, b, **kwargs)
+        pairs.append(getattr(out, "size", 1))
+        return out
+
+    monkeypatch.setattr(shapely, "intersection", counting)
+    # A strip in which each footprint reaches only its two neighbours.
+    run_coverage([_rect(i * 4, 0) for i in range(100)], _rect(0, 0, 4e-2, 3e-4))
+
+    assert sum(pairs) < 3 * 100
