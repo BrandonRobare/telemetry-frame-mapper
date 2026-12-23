@@ -301,13 +301,12 @@ function BackupSchedule() {
   if (!data) return null
 
   const result = data.result?.status
-  const resultCopy = result === 'success'
-    ? `Last backup succeeded${data.result?.snapshot_id ? ` (${data.result.snapshot_id})` : ''}.`
-    : result === 'failed'
-      ? 'Last backup failed. Check the server log and backup configuration.'
-      : result === 'configuration_error'
-        ? 'Scheduled backup configuration needs attention.'
-        : 'No backup has run since this server started.'
+  const resultCopies: Record<string, string> = {
+    success: `Last backup succeeded${data.result?.snapshot_id ? ` (${data.result.snapshot_id})` : ''}.`,
+    failed: 'Last backup failed. Check the server log and backup configuration.',
+    configuration_error: 'Scheduled backup configuration needs attention.',
+  }
+  const resultCopy = resultCopies[result ?? ''] ?? 'No backup has run since this server started.'
 
   return (
     <section

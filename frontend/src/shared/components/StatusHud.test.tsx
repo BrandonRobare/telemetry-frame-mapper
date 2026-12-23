@@ -26,3 +26,13 @@ it('says a failed run failed and links to it, not that the pipeline is complete'
   await userEvent.click(stage)
   expect(onGoToTab).toHaveBeenCalledWith('reconstruct')
 })
+
+it('names a remote run as the mobile view does', async () => {
+  mockApi((url) => {
+    if (url === '/sessions/4') return jsonResponse({ id: 4, name: 'Roof', photo_count: 32, usable_count: 25 })
+    if (url === '/jobs/') return jsonResponse([{ id: 3, session_id: 4, status: 'running_remote' }])
+    return jsonResponse(null)
+  })
+  renderWithQuery(<Hud onGoToTab={() => {}} />)
+  expect(await screen.findByText('Remote worker')).toBeTruthy()
+})
