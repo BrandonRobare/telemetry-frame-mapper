@@ -324,17 +324,14 @@ export default function App() {
         <div className="fm-import-slot flex items-center gap-2 shrink-0 pr-4">
           <button
             onClick={() => setShowImport(true)}
-            className="text-sm cursor-pointer transition-colors duration-150 active:scale-[0.98]"
+            className="text-sm cursor-pointer transition-colors duration-150 active:scale-[0.98] bg-[var(--accent-strong)] hover:bg-[var(--accent-hover)]"
             style={{
               padding: '5px 14px',
               borderRadius: 'var(--edge)',
-              background: 'var(--accent-strong)',
               color: 'var(--on-accent)',
               fontFamily: 'var(--font-display)',
               border: '1px solid var(--accent-hover)',
             }}
-            onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--accent-hover)')}
-            onMouseLeave={(e) => (e.currentTarget.style.background = 'var(--accent-strong)')}
           >
             + Import
           </button>
