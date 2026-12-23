@@ -18,6 +18,7 @@ import sys
 import threading
 from collections.abc import Callable
 from datetime import UTC, datetime
+from enum import StrEnum
 from pathlib import Path
 
 from backend.db.database import SessionLocal
@@ -53,15 +54,47 @@ _lock_fh = None  # OS file lock guaranteeing a single drain worker across proces
 # Configurable caps
 _max_concurrent_gpu: int = 1  # Only one GPU job at a time
 
-# Reconstruction.status values that mean a run is still in flight (queued, local
-# COLMAP/training, on a remote worker, or waiting for a cancel to land). The single
-# source for the reconstruction service's duplicate-run guard and for terminalizing
-# a reconstruction when its queue entry ends.
-LIVE_RECONSTRUCTION_STATUSES = frozenset(
-    {"pending", "running_colmap", "running_gsplat", "running_remote", "cancelling"}
-)
 
-LIVE_COMPARISON_STATUSES = frozenset({"pending", "running"})
+# The status vocabulary. These enums are the only place it is written down: the sets
+# below come from them, and response_schemas publishes them in OpenAPI, where the
+# frontend's types come from. The live-session index in db/models.py and its migration
+# keep SQL copies, which test_database.py checks against LIVE_RECONSTRUCTION_STATUSES.
+class LiveReconstructionStatus(StrEnum):
+    """A run still in flight: queued, training here or remotely, or stopping."""
+
+    PENDING = "pending"
+    RUNNING_COLMAP = "running_colmap"
+    RUNNING_GSPLAT = "running_gsplat"
+    RUNNING_REMOTE = "running_remote"
+    CANCELLING = "cancelling"
+
+
+class FinishedReconstructionStatus(StrEnum):
+    """A run nothing is working on; 'archived' means a storage policy moved its splat."""
+
+    COMPLETE = "complete"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+    ARCHIVED = "archived"
+
+
+class LiveJobStatus(StrEnum):
+    """Unfinished queue entries, comparisons, and mesh/flythrough/semantic/ortho outputs."""
+
+    PENDING = "pending"
+    RUNNING = "running"
+
+
+class FinishedJobStatus(StrEnum):
+    """Finished queue entries. Their targets say 'complete' instead of 'completed'."""
+
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+LIVE_RECONSTRUCTION_STATUSES = frozenset(s.value for s in LiveReconstructionStatus)
+LIVE_JOB_STATUSES = frozenset(s.value for s in LiveJobStatus)
 
 # Jobs that track their state in ``<prefix>_status`` and ``<prefix>_error`` on the
 # reconstruction, not in its own status.
@@ -377,15 +410,15 @@ def _fail_unqueued_targets(now: datetime, db) -> None:
     # Orthomosaic exports have their own pass, ``reset_dangling_ortho_status``.
     for job_type, column, live in (
         (RECONSTRUCTION, Reconstruction.status, LIVE_RECONSTRUCTION_STATUSES),
-        (SESSION_COMPARISON, SessionComparison.status, LIVE_COMPARISON_STATUSES),
-        (MESH_EXPORT, Reconstruction.mesh_status, ("pending", "running")),
-        (FLYTHROUGH_RENDER, Reconstruction.flythrough_status, ("pending", "running")),
-        (SEMANTIC_LABELING, Reconstruction.semantic_status, ("pending", "running")),
+        (SESSION_COMPARISON, SessionComparison.status, LIVE_JOB_STATUSES),
+        (MESH_EXPORT, Reconstruction.mesh_status, LIVE_JOB_STATUSES),
+        (FLYTHROUGH_RENDER, Reconstruction.flythrough_status, LIVE_JOB_STATUSES),
+        (SEMANTIC_LABELING, Reconstruction.semantic_status, LIVE_JOB_STATUSES),
     ):
         model = column.class_
         queued = db.query(JobQueueEntry.target_id).filter(
             JobQueueEntry.job_type == job_type,
-            JobQueueEntry.status.in_(("pending", "running")),
+            JobQueueEntry.status.in_(LIVE_JOB_STATUSES),
         )
         for (target_id,) in db.query(model.id).filter(
             column.in_(live), model.id.not_in(queued)
@@ -678,7 +711,7 @@ def _terminalize_target(entry, status: str, error: str | None, now: datetime, db
         # Comparisons have no 'cancelled' status.
         db.query(SessionComparison).filter(
             SessionComparison.id == entry.target_id,
-            SessionComparison.status.in_(LIVE_COMPARISON_STATUSES),
+            SessionComparison.status.in_(LIVE_JOB_STATUSES),
         ).update(
             {"status": "failed", "error_msg": error or "Cancelled by user", "completed_at": now},
             synchronize_session=False,
@@ -689,7 +722,7 @@ def _terminalize_target(entry, status: str, error: str | None, now: datetime, db
             status, error = "failed", "Cancelled by user"
         db.query(Reconstruction).filter(
             Reconstruction.id == entry.target_id,
-            getattr(Reconstruction, f"{prefix}_status").in_(("pending", "running")),
+            getattr(Reconstruction, f"{prefix}_status").in_(LIVE_JOB_STATUSES),
         ).update(
             {f"{prefix}_status": status, f"{prefix}_error": error},
             synchronize_session=False,

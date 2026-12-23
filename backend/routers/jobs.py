@@ -10,7 +10,7 @@ from backend.db.models import Reconstruction
 from backend.services.job_queue import cancel_job, get_job
 from backend.services.job_queue import list_jobs as list_queue_jobs
 
-from ..response_schemas import Job
+from ..response_schemas import Job, QueueEntry
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
@@ -60,7 +60,7 @@ def list_jobs(
     ]
 
 
-@router.get("/queue")
+@router.get("/queue", responses={200: {"model": list[QueueEntry]}})
 def list_queue_entries(
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),
@@ -71,7 +71,7 @@ def list_queue_entries(
     return list_queue_jobs(skip=skip, limit=limit, status=status, job_type=job_type)
 
 
-@router.get("/queue/{job_id}")
+@router.get("/queue/{job_id}", responses={200: {"model": QueueEntry}})
 def get_queue_entry(job_id: int):
     """Get a single job queue entry by id."""
     entry = get_job(job_id)

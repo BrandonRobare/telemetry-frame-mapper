@@ -1,20 +1,20 @@
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { apiUrl } from './client'
-import type { Job, Reconstruction } from '../../types/api'
+import type { Job, LiveReconstructionStatus, Reconstruction } from '../../types/api'
 
-// The backend's live set (backend/routers/reconstruction.py). This is the ONLY
-// place it is spelled out — every call site imports isLiveReconstructionStatus.
-const LIVE_STATUSES = new Set<Job['status']>([
-  'pending',
-  'running_colmap',
-  'running_gsplat',
-  'running_remote',
-  'cancelling',
-])
+// Keyed by the generated type, so this must name exactly the backend's live statuses to
+// pass the type check. Every call site imports isLiveReconstructionStatus.
+const LIVE_STATUSES: Record<LiveReconstructionStatus, true> = {
+  pending: true,
+  running_colmap: true,
+  running_gsplat: true,
+  running_remote: true,
+  cancelling: true,
+}
 
 export function isLiveReconstructionStatus(status: Job['status']) {
-  return LIVE_STATUSES.has(status)
+  return Object.hasOwn(LIVE_STATUSES, status)
 }
 
 function applyReconstructionStatus(job: Job, status: Reconstruction): Job {

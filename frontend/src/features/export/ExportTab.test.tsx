@@ -329,3 +329,38 @@ it('says so instead of downloading an empty GeoJSON when no image has GPS', asyn
   await waitFor(() => expect(useToast.getState().toasts.some((toast) => toast.message === 'No GPS images to export')).toBe(true))
   expect(click).not.toHaveBeenCalled()
 })
+
+describe('ExportTab mesh and orthomosaic status', () => {
+  function stubStatuses(mesh: object, ortho: object) {
+    stubApi(({ method, url }) => {
+      if (method !== 'GET') return undefined
+      if (url === `/reconstruction/${REC_ID}/mesh/status`) return jsonResponse({ id: REC_ID, ...mesh })
+      if (url === `/reconstruction/${REC_ID}/ortho/status`) return jsonResponse({ id: REC_ID, ...ortho })
+      return undefined
+    })
+  }
+
+  it('blocks a second start while an export is queued or running', async () => {
+    stubStatuses({ mesh_status: 'pending' }, { ortho_status: 'running' })
+    renderExportTab()
+
+    await waitFor(() => {
+      const busy = screen.getAllByRole<HTMLButtonElement>('button', { name: 'Generating…' })
+      expect(busy.map((button) => button.disabled)).toEqual([true, true])
+    })
+  })
+
+  it('shows why an export failed and lets it be started again', async () => {
+    stubStatuses(
+      { mesh_status: 'failed', mesh_error: 'No surface found' },
+      { ortho_status: 'failed', ortho_error: 'Cancelled by user' },
+    )
+    renderExportTab()
+
+    expect(await screen.findByText('No surface found')).toBeTruthy()
+    expect(await screen.findByText('Cancelled by user')).toBeTruthy()
+    for (const name of ['Generate Mesh', 'Generate Orthomosaic']) {
+      expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(false)
+    }
+  })
+})

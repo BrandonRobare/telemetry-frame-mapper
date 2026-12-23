@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.db.models import Reconstruction
+from backend.db.models import JobQueueEntry, Reconstruction
 from backend.db.models import Session as SessionModel
 from backend.main import app
 
@@ -122,3 +122,17 @@ def test_list_jobs_supports_skip_limit_and_status_filter(client):
 def test_list_jobs_validates_pagination_params(client):
     resp = client.get("/jobs/?skip=-1&limit=0")
     assert resp.status_code == 422
+
+
+def test_rows_with_a_status_no_longer_in_use_are_still_served(client):
+    db = _get_db(client)
+    rec = Reconstruction(session_id=_make_session(db).id, status="running", ortho_status="done")
+    job = JobQueueEntry(job_type="retired_job", target_id=1, status="done")
+    db.add_all([rec, job])
+    db.commit()
+
+    assert client.get("/jobs/").json()[0]["status"] == "running"
+    assert client.get("/jobs/queue").json()[0]["status"] == "done"
+    assert client.get(f"/jobs/queue/{job.id}").json()["status"] == "done"
+    assert client.get(f"/reconstruction/{rec.id}/status").json()["status"] == "running"
+    assert client.get(f"/reconstruction/{rec.id}/ortho/status").json()["ortho_status"] == "done"

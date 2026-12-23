@@ -1,5 +1,6 @@
 import { useRef, useState, type CSSProperties } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { isLiveJobStatus } from '../../shared/jobStatus'
 import { apiUrl, get, post, shareUrl } from '../../shared/api/client'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { useToast } from '../../shared/hooks/useToast'
@@ -46,7 +47,7 @@ function useMeshStatus(reconstructionId: number) {
     queryFn: () => get<MeshStatus>(`/reconstruction/${reconstructionId}/mesh/status`),
     refetchInterval: (query) => {
       const status = query.state.data?.mesh_status
-      return status === 'pending' || status === 'running' ? 2000 : false
+      return isLiveJobStatus(status) ? 2000 : false
     },
   })
 }
@@ -57,7 +58,7 @@ function useOrthoStatus(reconstructionId: number) {
     queryFn: () => get<OrthoStatus>(`/reconstruction/${reconstructionId}/ortho/status`),
     refetchInterval: (query) => {
       const status = query.state.data?.ortho_status
-      return status === 'pending' || status === 'running' ? 2000 : false
+      return isLiveJobStatus(status) ? 2000 : false
     },
   })
 }
@@ -121,7 +122,7 @@ function MeshExportCard({ job }: { job: Job }) {
   })
 
   const status = mesh?.mesh_status ?? null
-  const running = status === 'pending' || status === 'running'
+  const running = isLiveJobStatus(status)
   const complete = status === 'complete'
 
   return (
@@ -269,7 +270,7 @@ function OrthoExportCard({ job }: { job: Job }) {
   })
 
   const status = ortho?.ortho_status ?? null
-  const running = status === 'pending' || status === 'running'
+  const running = isLiveJobStatus(status)
   const complete = status === 'complete'
 
   return (

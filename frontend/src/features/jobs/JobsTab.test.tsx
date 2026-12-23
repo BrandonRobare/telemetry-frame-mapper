@@ -237,6 +237,21 @@ describe('JobsTab reconstruction statuses', () => {
     expect(screen.queryByText('Render error. Check console for details')).toBeNull()
   })
 
+  it('offers every finished status in the History filter, and no live one', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.startsWith('/jobs/?')) return jsonResponse([cancellingJob])
+      if (url === '/system/resources') return jsonResponse(resources)
+      throw new Error(`Unexpected request: ${url}`)
+    }))
+
+    renderJobsTab()
+
+    const filter = await screen.findByLabelText<HTMLSelectElement>('Filter job history by status')
+    expect([...filter.options].map((option) => option.value).sort()).toEqual(
+      ['all', 'archived', 'cancelled', 'complete', 'failed']
+    )
+  })
+
   it('renders a running_remote job in the Active list, not History', async () => {
     const remoteJob: Job = { ...cancellingJob, id: 900, status: 'running_remote', step: 'Remote worker: training' }
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
@@ -247,8 +262,7 @@ describe('JobsTab reconstruction statuses', () => {
 
     renderJobsTab()
 
-    // `selector` skips the same-labelled <option> in the History status filter.
-    expect(await screen.findByText('Remote', { selector: 'span' })).toBeTruthy()
+    expect(await screen.findByText('Remote')).toBeTruthy()
     expect(screen.getByText('Active (1)')).toBeTruthy()
     expect(screen.queryByText('Render error. Check console for details')).toBeNull()
   })

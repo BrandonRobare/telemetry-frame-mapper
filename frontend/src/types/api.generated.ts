@@ -3414,6 +3414,18 @@ export interface components {
             /** Ssim Lambda */
             ssim_lambda?: number;
         };
+        /**
+         * FinishedJobStatus
+         * @description Finished queue entries. Their targets say 'complete' instead of 'completed'.
+         * @enum {string}
+         */
+        FinishedJobStatus: "completed" | "failed" | "cancelled";
+        /**
+         * FinishedReconstructionStatus
+         * @description A run nothing is working on; 'archived' means a storage policy moved its splat.
+         * @enum {string}
+         */
+        FinishedReconstructionStatus: "complete" | "failed" | "cancelled" | "archived";
         /** FlightEntryIn */
         FlightEntryIn: {
             /** Battery Id */
@@ -3833,11 +3845,8 @@ export interface components {
             source_session_ids: number[] | null;
             /** Started At */
             started_at: string | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "pending" | "running_colmap" | "running_gsplat" | "running_remote" | "cancelling" | "cancelled" | "complete" | "failed";
+            /** Status */
+            status: components["schemas"]["LiveReconstructionStatus"] | components["schemas"]["FinishedReconstructionStatus"];
             /** Step */
             step: string;
             /**
@@ -3846,6 +3855,18 @@ export interface components {
              */
             type: "reconstruction";
         };
+        /**
+         * LiveJobStatus
+         * @description Unfinished queue entries, comparisons, and mesh/flythrough/semantic/ortho outputs.
+         * @enum {string}
+         */
+        LiveJobStatus: "pending" | "running";
+        /**
+         * LiveReconstructionStatus
+         * @description A run still in flight: queued, training here or remotely, or stopping.
+         * @enum {string}
+         */
+        LiveReconstructionStatus: "pending" | "running_colmap" | "running_gsplat" | "running_remote" | "cancelling";
         /** LogEntryOut */
         LogEntryOut: {
             /** Coverage Pct */
@@ -4009,7 +4030,7 @@ export interface components {
             /** Ortho Path */
             ortho_path: string | null;
             /** Ortho Status */
-            ortho_status: ("pending" | "running" | "complete" | "failed") | null;
+            ortho_status: components["schemas"]["LiveJobStatus"] | ("complete" | "failed") | null;
         };
         /** PlanGenerateFromGapsIn */
         PlanGenerateFromGapsIn: {
@@ -4419,6 +4440,33 @@ export interface components {
             /** Std Px */
             std_px: number | null;
         };
+        /** QueueEntry */
+        QueueEntry: {
+            /** Attempt */
+            attempt: number;
+            /** Completed At */
+            completed_at: string | null;
+            /** Created At */
+            created_at: string | null;
+            /** Error Msg */
+            error_msg: string | null;
+            /** Id */
+            id: number;
+            /** Job Type */
+            job_type: string;
+            /** Max Attempts */
+            max_attempts: number;
+            /** Priority */
+            priority: number;
+            /** Remote Job Id */
+            remote_job_id: string | null;
+            /** Started At */
+            started_at: string | null;
+            /** Status */
+            status: components["schemas"]["LiveJobStatus"] | components["schemas"]["FinishedJobStatus"];
+            /** Target Id */
+            target_id: number;
+        };
         /** QuickReportOut */
         QuickReportOut: {
             /** Blur Pct */
@@ -4515,11 +4563,8 @@ export interface components {
             splat_path: string | null;
             /** Ssim */
             ssim: number | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "pending" | "running_colmap" | "running_gsplat" | "running_remote" | "cancelling" | "cancelled" | "complete" | "failed";
+            /** Status */
+            status: components["schemas"]["LiveReconstructionStatus"] | components["schemas"]["FinishedReconstructionStatus"];
             /** Step */
             step: string;
             /** Training Metrics */
@@ -7204,7 +7249,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["QueueEntry"][];
                 };
             };
             /** @description Validation Error */
@@ -7235,7 +7280,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["QueueEntry"];
                 };
             };
             /** @description Validation Error */

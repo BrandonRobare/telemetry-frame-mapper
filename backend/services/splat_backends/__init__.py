@@ -7,6 +7,7 @@ from backend.services.splat_backends.base import (
     SplatRendererBackend,
     SplatTrainerBackend,
     TrainerConfig,
+    TrainerUnavailableError,
     TrainingResult,
 )
 from backend.services.splat_backends.cuda_gsplat import (
@@ -43,6 +44,7 @@ __all__ = [
     "SplatRendererBackend",
     "SplatTrainerBackend",
     "TrainerConfig",
+    "TrainerUnavailableError",
     "TrainingResult",
     "get_renderer_backend",
     "get_training_backend",
