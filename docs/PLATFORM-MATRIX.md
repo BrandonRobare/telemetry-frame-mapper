@@ -1,4 +1,4 @@
-# Platform feature matrix (v3.2)
+# Platform feature matrix (v3.5)
 
 One-table capabilities across distribution and hardware boundaries, per #791/#818.
 

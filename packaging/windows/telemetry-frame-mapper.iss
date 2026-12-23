@@ -1,5 +1,5 @@
 #define AppName "Telemetry Frame Mapper"
-#define AppVersion "3.2.0"
+#define AppVersion "3.5.0"
 #define AppExeName "Telemetry Frame Mapper.exe"
 
 [Setup]
