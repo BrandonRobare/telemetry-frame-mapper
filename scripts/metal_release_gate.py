@@ -11,7 +11,6 @@ invalid row. Run as ``python -m scripts.metal_release_gate`` from the repo root.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import platform
 import subprocess
@@ -23,12 +22,15 @@ import time
 from dataclasses import asdict
 from pathlib import Path
 
+if __package__:
+    from scripts import _evidence
+else:  # `python scripts/x.py`: only this directory is on sys.path
+    import _evidence
+
+_sha256 = _evidence.sha256
+
 FIXTURE_DIR = Path("tests/fixtures/benchmarks/aukerman-v1")
 PRESET = "quick"
-
-
-def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def _verify_fixture(fixture_dir: Path, source: Path) -> tuple[dict, Path]:
