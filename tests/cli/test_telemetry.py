@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import random
 from pathlib import Path
 
 import pytest
@@ -10,7 +11,9 @@ from drone_video_geotagger import cli, telemetry
 from drone_video_geotagger.cli import warn_gps_lock
 from drone_video_geotagger.frames import build_frame_tags
 from drone_video_geotagger.telemetry import (
+    TelemetryPoint,
     interpolate,
+    make_interpolator,
     parse_srt_text,
     parse_srt_time,
     resolve_altitudes,
@@ -345,3 +348,91 @@ def test_parse_srt_text_error_distinguishes_unrecognized_gps_shape() -> None:
 def test_parse_srt_text_error_reports_no_gps_lines_found() -> None:
     with pytest.raises(ValueError, match="no GPS lines were found.*Supported DJI formats"):
         parse_srt_text("1\n00:00:00,000 --> 00:00:01,000\nno gps")
+
+
+def _linear_interpolate(
+    points: list[TelemetryPoint], seconds: float
+) -> tuple[float, float, float]:
+    """The original full-scan lookup, frozen as the reference for the indexed one (#976)."""
+
+    def has_fix(point: TelemetryPoint) -> bool:
+        return abs(point.lat) > 0.001 or abs(point.lon) > 0.001
+
+    def position(point: TelemetryPoint) -> tuple[float, float, float]:
+        if not has_fix(point):
+            raise no_fix
+        return point.lat, point.lon, point.rel_alt_m
+
+    no_fix = ValueError(f"Cannot interpolate telemetry at {seconds:g}s: no GPS fix was recorded.")
+    if not points:
+        raise ValueError("telemetry points are required")
+    for point in points:
+        if point.start_s <= seconds < point.end_s and not has_fix(point):
+            raise no_fix
+    if seconds <= points[0].start_s:
+        return position(points[0])
+    for previous, current in zip(points, points[1:], strict=False):
+        if seconds == current.start_s:
+            return position(current)
+        if previous.start_s < seconds < current.start_s:
+            if not has_fix(previous) or not has_fix(current):
+                raise no_fix
+            span = current.start_s - previous.start_s
+            if span <= 0:
+                return position(previous)
+            ratio = (seconds - previous.start_s) / span
+            return (
+                previous.lat + (current.lat - previous.lat) * ratio,
+                previous.lon + (current.lon - previous.lon) * ratio,
+                previous.rel_alt_m + (current.rel_alt_m - previous.rel_alt_m) * ratio,
+            )
+    return position(points[-1])
+
+
+def _outcome(lookup, *args) -> str:
+    """repr, so results must match to the last bit (and the sign of zero)."""
+    try:
+        return repr(lookup(*args))
+    except ValueError as exc:
+        return f"{type(exc).__name__}: {exc}"
+
+
+def _random_recording(rng: random.Random, ordered: bool) -> list[TelemetryPoint]:
+    points = []
+    for _ in range(rng.choice([1, 2, 3, rng.randint(4, 30)])):
+        # A coarse time grid forces duplicate starts, shared boundaries, gaps and overlaps.
+        start = rng.randint(0, 40) / 4
+        end = start + rng.choice([-0.25, 0.0, 0.25, 0.5, 1.0, 5.0])
+        if rng.random() < 0.25:
+            lat = lon = 0.0
+        else:
+            lat, lon = rng.uniform(-2, 2), rng.uniform(-2, 2)
+        points.append(TelemetryPoint(start, end, lat, lon, rng.uniform(-5, 120)))
+    # parse_srt keeps file order, so an out-of-order SRT reaches the lookup unsorted.
+    return sorted(points, key=lambda point: point.start_s) if ordered else points
+
+
+@pytest.mark.parametrize("ordered", [True, False])
+def test_indexed_lookup_matches_the_linear_scan_exactly(ordered: bool) -> None:
+    rng = random.Random(976)
+    seen_errors = seen_results = 0
+    for case in range(1500):
+        points = _random_recording(rng, ordered)
+        lookup = make_interpolator(points)
+        edges = [edge for point in points for edge in (point.start_s, point.end_s)]
+        queries = edges + [edge + nudge for edge in edges for nudge in (-1e-9, 1e-9)]
+        queries += [rng.uniform(-3, 18) for _ in range(20)]
+        queries += [-1.0, 100.0, float("inf"), float("-inf"), float("nan")]
+        for seconds in queries:
+            expected = _outcome(_linear_interpolate, points, seconds)
+            assert _outcome(lookup, seconds) == expected, (case, seconds, points)
+            seen_errors += expected.startswith("ValueError")
+            seen_results += not expected.startswith("ValueError")
+    assert seen_errors > 1000 and seen_results > 1000
+
+
+def test_lookup_requires_points_only_when_queried() -> None:
+    lookup = make_interpolator([])
+
+    assert _outcome(lookup, 0.0) == _outcome(_linear_interpolate, [], 0.0)
+    assert _outcome(interpolate, [], 0.0) == _outcome(_linear_interpolate, [], 0.0)

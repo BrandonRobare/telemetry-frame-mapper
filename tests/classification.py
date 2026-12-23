@@ -14,6 +14,7 @@ AREA_FILES = {
         cli/test_audit.py cli/test_exiftool.py cli/test_external_tools.py cli/test_frames.py
         cli/test_gps_quality.py cli/test_import_resolution.py cli/test_paths.py
         cli/test_pipeline.py cli/test_pipeline_cli.py cli/test_telemetry.py
+        perf/test_telemetry_scaling.py
     """,
     "ingest-import": """
         backend/test_api_sessions.py backend/test_auto_import.py
