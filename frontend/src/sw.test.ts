@@ -56,7 +56,7 @@ const request = (url: string, init: { method?: string; mode?: string } = {}) =>
 const dispatchFetch = async (req: Request) => {
   let served: Promise<Response> | Response | null = null
   const pending: Promise<unknown>[] = []
-  listeners.fetch({
+  listeners.fetch!({
     request: req,
     respondWith: (r) => void (served = r),
     waitUntil: (w) => void pending.push(w),

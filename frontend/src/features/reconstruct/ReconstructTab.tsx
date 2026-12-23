@@ -291,7 +291,7 @@ export default function ReconstructTab() {
     },
     onSuccess: () => {
       addToast('Reconstruction started', 'success')
-      qc.invalidateQueries({ queryKey: ['jobs'] })
+      void qc.invalidateQueries({ queryKey: ['jobs'] })
     },
     onError: (err: Error) =>
       addToast(err.message || 'Failed to start reconstruction', 'error'),
@@ -302,7 +302,7 @@ export default function ReconstructTab() {
       post(`/reconstruction/${id}/cancel`),
     onSuccess: () => {
       addToast('Cancellation requested', 'info')
-      qc.invalidateQueries({ queryKey: ['jobs'] })
+      void qc.invalidateQueries({ queryKey: ['jobs'] })
     },
     onError: (err: Error) =>
       addToast(err.message || 'Failed to cancel reconstruction', 'error'),

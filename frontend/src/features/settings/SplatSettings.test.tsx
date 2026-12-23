@@ -56,7 +56,7 @@ describe('SplatSettings save payload', () => {
     // document order) and edit max_gaussians only — `quick.iterations`
     // (1,250, the Metal-policy-derived value) is never touched.
     await screen.findByText('quick preset')
-    await userEvent.click(screen.getAllByRole('button', { name: 'Advanced' })[0])
+    await userEvent.click(screen.getAllByRole('button', { name: 'Advanced' })[0]!)
     const maxGaussiansInput = await screen.findByDisplayValue('350000')
     await userEvent.clear(maxGaussiansInput)
     await userEvent.type(maxGaussiansInput, '400000')

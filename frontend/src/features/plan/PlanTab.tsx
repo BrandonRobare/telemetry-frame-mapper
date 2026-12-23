@@ -26,6 +26,11 @@ function fmt(n: number | null | undefined, unit: string, decimals = 0) {
   return `${n.toFixed(decimals)} ${unit}`
 }
 
+function coordPair(first: number | undefined, second: number | undefined, digits: number) {
+  if (first === undefined || second === undefined) return '—'
+  return `${first.toFixed(digits)}, ${second.toFixed(digits)}`
+}
+
 function routeGeoJSON(plan: PlanOut | null) {
   const data = parseRenderableGeoJSON(plan?.lanes_geojson)
   if (
@@ -347,7 +352,7 @@ export default function PlanTab() {
                 <ul>
                   {gaps.map(gap => (
                     <li key={gap.gap_index}>
-                      Gap {gap.gap_index + 1} ({gap.center[1].toFixed(5)}, {gap.center[0].toFixed(5)}):{' '}
+                      Gap {gap.gap_index + 1} ({coordPair(gap.center[1], gap.center[0], 5)}):{' '}
                       {gap.area_m2.toFixed(0)} m², {Math.floor(gap.covered_fraction * 100)}% covered
                     </li>
                   ))}
@@ -511,12 +516,12 @@ export default function PlanTab() {
                 </div>
                 {seg.landing_wpt && (
                   <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                    Land: [{seg.landing_wpt[0].toFixed(4)}, {seg.landing_wpt[1].toFixed(4)}]
+                    Land: [{coordPair(seg.landing_wpt[0], seg.landing_wpt[1], 4)}]
                   </div>
                 )}
                 {seg.resume_wpt && (
                   <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                    Resume: [{seg.resume_wpt[0].toFixed(4)}, {seg.resume_wpt[1].toFixed(4)}]
+                    Resume: [{coordPair(seg.resume_wpt[0], seg.resume_wpt[1], 4)}]
                   </div>
                 )}
                 <div className="flex gap-2" style={{ marginTop: 6 }}>

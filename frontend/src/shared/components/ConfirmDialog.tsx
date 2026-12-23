@@ -67,13 +67,13 @@ export function ConfirmDialog({
 
     const dialog = dialogRef.current
     const focusable = dialog ? Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)) : []
-    if (focusable.length === 0) {
+    const first = focusable[0]
+    const last = focusable[focusable.length - 1]
+    if (!first || !last) {
       event.preventDefault()
       return
     }
 
-    const first = focusable[0]
-    const last = focusable[focusable.length - 1]
     if (event.shiftKey && document.activeElement === first) {
       event.preventDefault()
       last.focus()

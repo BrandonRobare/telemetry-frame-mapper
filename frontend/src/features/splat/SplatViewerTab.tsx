@@ -303,6 +303,7 @@ function TrainingMetricsPanel({ metrics }: { metrics: TrainingMetricPoint[] }) {
 
   const finalPsnr = psnrVals[psnrVals.length - 1]
   const finalSsim = ssimVals[ssimVals.length - 1]
+  if (finalPsnr === undefined || finalSsim === undefined) return null
 
   return (
     <div
@@ -462,7 +463,7 @@ function useMeasurementLayer({ viewerRef, viewerReady, points, mode }: {
 
     let remove: (() => void) | null = null
     let cancelled = false
-    import('three').then(async (THREE) => {
+    void import('three').then(async (THREE) => {
       if (cancelled) return
 
       const group = new THREE.Group()
@@ -473,7 +474,7 @@ function useMeasurementLayer({ viewerRef, viewerReady, points, mode }: {
 
       // Line through all points
       if (positions.length >= 2) {
-        if (isPolygon) positions.push(positions[0]) // close the polygon
+        if (isPolygon) positions.push(positions[0]!) // close the polygon
         const geom = new THREE.BufferGeometry().setFromPoints(positions)
         const mat = new THREE.LineDashedMaterial({ color: 0xfacc15, dashSize: 0.1, gapSize: 0.05, linewidth: 1 })
         const line = new THREE.Line(geom, mat)
@@ -490,8 +491,9 @@ function useMeasurementLayer({ viewerRef, viewerReady, points, mode }: {
       if (isPolygon) {
         // Triangulate on the ground (lon/lat, or scene XZ without a geo-transform),
         // then place the corners where they were clicked.
-        const outline = points.map((p) => p.gps
-          ? new THREE.Vector2(p.gps.lon - points[0].gps!.lon, p.gps.lat - points[0].gps!.lat)
+        const origin = points[0]?.gps
+        const outline = points.map((p) => p.gps && origin
+          ? new THREE.Vector2(p.gps.lon - origin.lon, p.gps.lat - origin.lat)
           : new THREE.Vector2(p.worldPos.x, p.worldPos.z))
         const fillGeo = corners.clone()
         fillGeo.setIndex(THREE.ShapeUtils.triangulateShape(outline, []).flat())
@@ -503,9 +505,9 @@ function useMeasurementLayer({ viewerRef, viewerReady, points, mode }: {
 
       // Label sprite
       let labelText = ''
-      if (mode === 'measure-dist' && points.length >= 2) {
-        const first = points[0]
-        const last = points[points.length - 1]
+      const first = points[0]
+      const last = points.at(-1)
+      if (mode === 'measure-dist' && points.length >= 2 && first && last) {
         if (first.gps && last.gps) {
           const distance = await import('@turf/distance').then(({ default: turfDist }) =>
             turfDist(
@@ -528,23 +530,23 @@ function useMeasurementLayer({ viewerRef, viewerReady, points, mode }: {
         if (points.every((point) => point.gps)) {
           const area = await import('@turf/area').then(({ default: turfArea }) => {
             const coords = [...points.map((p): [number, number] => [p.gps!.lon, p.gps!.lat])]
-            coords.push(coords[0])
+            coords.push(coords[0]!)
             return turfArea({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [coords] }, properties: {} })
           })
           labelText = `${area >= 10000 ? `${(area / 10000).toFixed(2)} ha` : `${area.toFixed(0)} m²`} horizontal`
         } else {
           let doubleArea = 0
           for (let i = 0; i < points.length; i += 1) {
-            const current = points[i].worldPos
-            const next = points[(i + 1) % points.length].worldPos
+            const current = points[i]!.worldPos
+            const next = points[(i + 1) % points.length]!.worldPos
             doubleArea += current.x * next.z - next.x * current.z
           }
           labelText = `${(Math.abs(doubleArea) / 2).toFixed(0)} scene units² ⚠`
         }
       }
 
-      if (labelText) {
-        const mid = positions[Math.floor((positions.length - 1) / 2)]
+      const mid = positions[Math.floor((positions.length - 1) / 2)]
+      if (labelText && mid) {
         const label = makeLabelTexture(labelText)
         const tex = new THREE.CanvasTexture(label)
         const spriteMat = new THREE.SpriteMaterial({ map: tex, depthTest: false })
@@ -570,7 +572,7 @@ function useMeasurementLayer({ viewerRef, viewerReady, points, mode }: {
 // Coverage gap constants
 // ---------------------------------------------------------------------------
 
-const GAP_COLORS: Record<string, number> = {
+const GAP_COLORS: { sparse: number; thin: number; very_sparse: number; [level: string]: number } = {
   sparse: 0xeab308,
   thin: 0xf97316,
   very_sparse: 0xef4444,
@@ -922,7 +924,7 @@ function SplatCanvas({
     mutationFn: (body: { label: string; lat: number; lon: number; alt_m: number; color: string }) =>
       post<Annotation>(`/reconstruction/${reconstructionId}/annotations`, body),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['annotations', reconstructionId] })
+      void queryClient.invalidateQueries({ queryKey: ['annotations', reconstructionId] })
       onAnnotationCreated()
     },
     onError: (err: Error) => addToast(err.message || 'Could not add the annotation', 'error'),
@@ -933,7 +935,7 @@ function SplatCanvas({
       post<FlythroughStatus>(`/reconstruction/${reconstructionId}/render-video`, { keyframes }),
     onSuccess: () => {
       setFlythroughMessage('Server render queued.')
-      queryClient.invalidateQueries({ queryKey: ['flythrough-status', reconstructionId] })
+      void queryClient.invalidateQueries({ queryKey: ['flythrough-status', reconstructionId] })
     },
     onError: (err: Error) => setFlythroughMessage(err.message),
   })
@@ -1382,7 +1384,7 @@ function SplatCanvas({
 
     let remove: (() => void) | null = null
     let cancelled = false
-    import('three').then((THREE) => {
+    void import('three').then((THREE) => {
       if (cancelled) return
       const group = new THREE.Group()
       const matrix = new THREE.Matrix4()
@@ -1419,7 +1421,7 @@ function SplatCanvas({
     if (!semanticOverlay || !showSemanticOverlay || semanticOverlay.points.length === 0) return
     let remove: (() => void) | null = null
     let cancelled = false
-    import('three').then((THREE) => {
+    void import('three').then((THREE) => {
       if (cancelled) return
       const group = new THREE.Group()
       for (const [classIndex, className] of SEMANTIC_CLASS_NAMES.entries()) {
@@ -1460,7 +1462,7 @@ function SplatCanvas({
 
     let remove: (() => void) | null = null
     let cancelled = false
-    import('three').then(async (THREE) => {
+    void import('three').then(async (THREE) => {
       if (cancelled) return
       const group = new THREE.Group()
 
@@ -1563,7 +1565,7 @@ function SplatCanvas({
           status={flythroughStatus}
           onAddKeyframe={captureCurrentKeyframe}
           onPreview={() => {
-            previewFlythrough().then(() => setFlythroughMessage('Preview complete.'))
+            void previewFlythrough().then(() => setFlythroughMessage('Preview complete.'))
           }}
           onRecord={() => { void recordFlythrough() }}
           onServerRender={() => renderVideo.mutate(flythroughKeyframes)}
@@ -1843,7 +1845,7 @@ export default function SplatViewerTab() {
   const semanticMutation = useMutation({
     mutationFn: () => post<SemanticStatus>(`/reconstruction/${activeId!}/semantic-labels`),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['semantic-status', activeId] })
+      void queryClient.invalidateQueries({ queryKey: ['semantic-status', activeId] })
     },
     onError: (err: Error) => addToast(err.message || 'Semantic labeling failed to start', 'error'),
   })
@@ -2177,11 +2179,11 @@ export default function SplatViewerTab() {
             </button>
             {showCoverageGaps && !gapsFetching && coverageGaps && coverageGaps.length > 0 && (
               <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 4, flexWrap: 'wrap' }}>
-                {[
+                {([
                   { level: 'sparse', label: 'sparse' },
                   { level: 'thin', label: 'thin' },
                   { level: 'very_sparse', label: 'very sparse' },
-                ].map(({ level, label }) => (
+                ] as const).map(({ level, label }) => (
                   <span key={label} style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: 10, color: 'var(--text-muted)' }}>
                     <span style={{ width: 8, height: 8, background: `#${GAP_COLORS[level].toString(16).padStart(6, '0')}`, borderRadius: 1, display: 'inline-block', opacity: 0.7 }} />
                     {label}

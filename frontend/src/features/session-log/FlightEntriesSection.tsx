@@ -49,7 +49,7 @@ export default function FlightEntriesSection({ sessionId }: { sessionId: number 
     onSuccess: () => {
       setForm(EMPTY_FORM)
       setFormError(null)
-      invalidate()
+      void invalidate()
     },
     onError: (err: Error) => setFormError(err.message),
   })

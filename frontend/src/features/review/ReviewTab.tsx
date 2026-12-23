@@ -42,8 +42,8 @@ function useSetFrameSelection(sessionId: number | null) {
 
 // The session's usable count is shown outside this tab.
 function invalidateUsableCount(qc: QueryClient, sessionId: number | null) {
-  qc.invalidateQueries({ queryKey: ['sessions'] })
-  qc.invalidateQueries({ queryKey: ['session', sessionId] })
+  void qc.invalidateQueries({ queryKey: ['sessions'] })
+  void qc.invalidateQueries({ queryKey: ['session', sessionId] })
 }
 
 // Bulk flag/usable edit over many images in a single request (backend /images/bulk).
@@ -73,19 +73,18 @@ function useBulkPatch(sessionId: number | null) {
       if (ctx?.previous) qc.setQueryData(['images', sessionId], ctx.previous)
     },
     onSettled: (_d, _e, body) => {
-      qc.invalidateQueries({ queryKey: ['images', sessionId] })
+      void qc.invalidateQueries({ queryKey: ['images', sessionId] })
       if (body.usable != null) invalidateUsableCount(qc, sessionId)
     },
   })
 }
 
 // ---- flag cycling ----
-const FLAG_CYCLE: string[] = ['good', 'blurry', 'no_gps']
+const FLAG_CYCLE: [string, ...string[]] = ['good', 'blurry', 'no_gps']
 
-function nextFlag(current: Image['flag']): string {
-  const idx = FLAG_CYCLE.indexOf(current ?? '')
-  if (idx === -1) return 'good'
-  return FLAG_CYCLE[(idx + 1) % FLAG_CYCLE.length]
+function nextFlag(current: string): string {
+  // indexOf is -1 off the cycle, so those restart at the first flag.
+  return FLAG_CYCLE[(FLAG_CYCLE.indexOf(current) + 1) % FLAG_CYCLE.length] ?? FLAG_CYCLE[0]
 }
 
 // ---- badge colour ----
@@ -123,22 +122,21 @@ interface StatsBarProps {
 }
 
 function StatsBar({ images, activeFlag, onFlagClick, visibleCount, selectedCount, sortBy, onSortChange }: StatsBarProps) {
-  const counts: Record<string, number> = {
-    good: 0, blurry: 0, no_gps: 0, dark: 0, bright: 0, unscored: 0,
-  }
-  for (const img of images) if (img.flag) counts[img.flag] = (counts[img.flag] ?? 0) + 1
+  const counts = new Map<string, number>()
+  for (const img of images) if (img.flag) counts.set(img.flag, (counts.get(img.flag) ?? 0) + 1)
+  const countOf = (flag: string) => counts.get(flag) ?? 0
   const usableCount = images.filter((img) => img.usable).length
 
   const items: { label: string; flag: Image['flag']; count: number; color: string }[] = [
-    { label: 'Good',   flag: 'good',   count: counts.good,   color: 'var(--success)' },
-    { label: 'Blurry', flag: 'blurry', count: counts.blurry, color: 'var(--warning)' },
-    { label: 'No GPS', flag: 'no_gps', count: counts.no_gps, color: 'var(--tan-text)' },
-    { label: 'Dark',   flag: 'dark',   count: counts.dark,   color: 'var(--text-faint)' },
-    { label: 'Bright', flag: 'bright', count: counts.bright, color: 'var(--text-faint)' },
+    { label: 'Good',   flag: 'good',   count: countOf('good'),   color: 'var(--success)' },
+    { label: 'Blurry', flag: 'blurry', count: countOf('blurry'), color: 'var(--warning)' },
+    { label: 'No GPS', flag: 'no_gps', count: countOf('no_gps'), color: 'var(--tan-text)' },
+    { label: 'Dark',   flag: 'dark',   count: countOf('dark'),   color: 'var(--text-faint)' },
+    { label: 'Bright', flag: 'bright', count: countOf('bright'), color: 'var(--text-faint)' },
   ]
   // Scoring failures are rare, so only offer that filter when there is something to show.
-  if (counts.unscored > 0 || activeFlag === 'unscored') {
-    items.push({ label: 'Unscored', flag: 'unscored', count: counts.unscored, color: 'var(--danger)' })
+  if (countOf('unscored') > 0 || activeFlag === 'unscored') {
+    items.push({ label: 'Unscored', flag: 'unscored', count: countOf('unscored'), color: 'var(--danger)' })
   }
 
   return (
@@ -264,7 +262,7 @@ function ImageCard({ img, sessionId, isSelected, onSelect }: CardProps) {
       if (context?.previous) qc.setQueryData(['images', sessionId], context.previous)
     },
     onSettled: () => {
-      qc.invalidateQueries({ queryKey: ['images', sessionId] })
+      void qc.invalidateQueries({ queryKey: ['images', sessionId] })
       invalidateUsableCount(qc, sessionId)
     },
   })
@@ -273,7 +271,7 @@ function ImageCard({ img, sessionId, isSelected, onSelect }: CardProps) {
     mutationFn: (body: { category: DefectCategory; severity: DefectSeverity | null; note: string | null }) =>
       post<Defect>(`/sessions/${sessionId}/defects`, { ...body, image_ids: [img.id] }),
     onSuccess: (defect) => {
-      qc.invalidateQueries({ queryKey: ['defects', sessionId] })
+      void qc.invalidateQueries({ queryKey: ['defects', sessionId] })
       setShowDefectForm(false)
       addToast(`${img.filename} → flagged as ${defect.category}`, 'success')
     },
@@ -335,7 +333,7 @@ function ImageCard({ img, sessionId, isSelected, onSelect }: CardProps) {
             { id: img.id, flag: next },
             {
               onSuccess: () =>
-                addToast(`${img.filename} → ${FLAG_BADGE[next].label}`, 'info', {
+                addToast(`${img.filename} → ${FLAG_BADGE[next]?.label ?? next}`, 'info', {
                   label: 'Undo',
                   onClick: () => flagMutation.mutate({ id: img.id, flag: prev }),
                 }),

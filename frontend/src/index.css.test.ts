@@ -8,7 +8,7 @@ const css = readFileSync(new URL('./index.css', import.meta.url), 'utf8')
 const declarations = (selector: string) => {
   const start = css.indexOf(`${selector} {`)
   const block = css.slice(start, css.indexOf('\n}', start)).replace(/\/\*[\s\S]*?\*\//g, '')
-  return Object.fromEntries([...block.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]))
+  return Object.fromEntries([...block.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]!.trim()]))
 }
 
 const light = declarations(':root')
@@ -20,28 +20,28 @@ function colour(tokens: Record<string, string>, token: string): Rgba {
   const value = tokens[token]
   if (!value) throw new Error(`${token} is not defined`)
   const alias = value.match(/^var\((--[\w-]+)\)$/)
-  if (alias) return colour(tokens, alias[1])
+  if (alias) return colour(tokens, alias[1]!)
   const hex = value.match(/^#([0-9a-f]{6})$/i)
-  if (hex) return [0, 2, 4].map((i) => parseInt(hex[1].slice(i, i + 2), 16)).concat(1) as Rgba
+  if (hex) return [0, 2, 4].map((i) => parseInt(hex[1]!.slice(i, i + 2), 16)).concat(1) as Rgba
   const rgba = value.match(/^rgba\(([^)]+)\)$/)
-  if (rgba) return rgba[1].split(',').map(Number) as Rgba
+  if (rgba) return rgba[1]!.split(',').map(Number) as Rgba
   throw new Error(`${token}: cannot read ${value}`)
 }
 
 const over = (top: Rgba, bottom: Rgba): Rgba =>
-  [0, 1, 2].map((i) => top[i] * top[3] + bottom[i] * (1 - top[3])).concat(1) as Rgba
+  [0, 1, 2].map((i) => top[i]! * top[3] + bottom[i]! * (1 - top[3])).concat(1) as Rgba
 
 function luminance([r, g, b]: Rgba) {
   const [x, y, z] = [r, g, b].map((c) => {
     const s = c / 255
     return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
   })
-  return 0.2126 * x + 0.7152 * y + 0.0722 * z
+  return 0.2126 * x! + 0.7152 * y! + 0.0722 * z!
 }
 
 function contrast(a: Rgba, b: Rgba) {
   const [lo, hi] = [luminance(a), luminance(b)].sort((x, y) => x - y)
-  return (hi + 0.05) / (lo + 0.05)
+  return (hi! + 0.05) / (lo! + 0.05)
 }
 
 /** [text, background, minimum]. A background list is painted last-over-first. */

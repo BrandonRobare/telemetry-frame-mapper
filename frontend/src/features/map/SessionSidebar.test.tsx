@@ -78,9 +78,9 @@ describe('SessionSidebar — run coverage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Run coverage analysis' }))
 
     await waitFor(() => expect(calls).toHaveLength(1))
-    expect(calls[0].method).toBe('POST')
-    expect(calls[0].url).toContain('session_id=1')
-    expect(calls[0].url).toContain('target_area_id=7')
+    expect(calls[0]!.method).toBe('POST')
+    expect(calls[0]!.url).toContain('session_id=1')
+    expect(calls[0]!.url).toContain('target_area_id=7')
   })
 
   it('renders visible error feedback when the run fails', async () => {

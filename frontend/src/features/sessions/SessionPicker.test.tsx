@@ -22,3 +22,12 @@ it('keeps the selection while the sessions are still loading', async () => {
   await Promise.resolve()
   expect(useMapStore.getState().selectedSessionId).toBe(9)
 })
+
+it('selects the first session when nothing is selected', async () => {
+  mockApi(() => jsonResponse([{
+    id: 4, name: 'Bridge', folder_path: null, imported_at: '2026-09-01T10:00:00+00:00',
+    photo_count: 1, usable_count: 1, notes: null, tags: [], project_id: 1,
+  }]))
+  renderWithQuery(<SessionPicker projectId={1} />)
+  await waitFor(() => expect(useMapStore.getState().selectedSessionId).toBe(4))
+})

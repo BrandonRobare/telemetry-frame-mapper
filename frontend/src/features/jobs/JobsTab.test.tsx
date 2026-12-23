@@ -107,6 +107,7 @@ afterEach(() => {
 
 describe('JobsTab system accelerator', () => {
   it('formats a single platform install as a runnable command', () => {
+    expect(formatInstallCommands({})).toBe('')
     expect(formatInstallCommands({ macos: 'uv pip install torch torchvision' })).toBe(
       'uv pip install torch torchvision',
     )

@@ -29,8 +29,8 @@ it('loads timeline entries newest first alongside flight and defect sections', a
   await screen.findByText('Coverage ready')
   const table = screen.getByRole('table')
   const rows = within(table).getAllByRole('row')
-  expect(rows[1].textContent).toContain('Coverage ready')
-  expect(rows[2].textContent).toContain('Imported images')
+  expect(rows[1]!.textContent).toContain('Coverage ready')
+  expect(rows[2]!.textContent).toContain('Imported images')
   expect(screen.getByText('89.0%')).toBeTruthy()
 })
 

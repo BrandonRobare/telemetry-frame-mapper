@@ -116,7 +116,7 @@ function MeshExportCard({ job }: { job: Job }) {
     mutationFn: () => post<MeshStatus>(`/reconstruction/${job.id}/mesh`),
     onSuccess: () => {
       addToast(`Mesh export started for reconstruction #${job.id}`, 'success')
-      qc.invalidateQueries({ queryKey: ['mesh-status', job.id] })
+      void qc.invalidateQueries({ queryKey: ['mesh-status', job.id] })
     },
     onError: (err: Error) => addToast(`Mesh export failed: ${err.message}`, 'error'),
   })
@@ -264,7 +264,7 @@ function OrthoExportCard({ job }: { job: Job }) {
     mutationFn: () => post<OrthoStatus>(`/export/reconstructions/${job.id}/orthomosaic`),
     onSuccess: () => {
       addToast(`Orthomosaic export started for reconstruction #${job.id}`, 'success')
-      qc.invalidateQueries({ queryKey: ['ortho-status', job.id] })
+      void qc.invalidateQueries({ queryKey: ['ortho-status', job.id] })
     },
     onError: (err: Error) => addToast(`Orthomosaic export failed: ${err.message}`, 'error'),
   })
@@ -847,7 +847,7 @@ export default function ExportTab() {
           <Button
             variant="ghost"
             disabled={imagesFetching}
-            onClick={handleGeoJsonExport}
+            onClick={() => { void handleGeoJsonExport() }}
             style={{ alignSelf: 'flex-start' }}
           >
             {imagesFetching ? 'Fetching images…' : 'Export GeoJSON'}

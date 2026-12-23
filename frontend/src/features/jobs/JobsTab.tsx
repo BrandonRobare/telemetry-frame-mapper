@@ -135,7 +135,7 @@ function ToolStatusCard({ tool }: { tool: SystemTool }) {
           type="button"
           variant="ghost"
           size="sm"
-          onClick={copyInstallCommands}
+          onClick={() => { void copyInstallCommands() }}
           style={{
             marginTop: 8,
             padding: '4px 8px',
@@ -274,7 +274,7 @@ function LogPanel({ recId, isActive }: { recId: number; isActive: boolean }) {
                 padding: '4px 6px',
               }}
             />
-            <Button size="sm" variant="ghost" onClick={copyLog} disabled={filteredLines.length === 0}>
+            <Button size="sm" variant="ghost" onClick={() => { void copyLog() }} disabled={filteredLines.length === 0}>
               Copy {hasFilter ? 'filtered' : 'log'}
             </Button>
           </div>

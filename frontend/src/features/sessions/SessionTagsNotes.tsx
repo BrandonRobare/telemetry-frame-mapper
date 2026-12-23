@@ -28,8 +28,8 @@ export default function SessionTagsNotes({ session }: Props) {
     onSuccess: (data, variables) => {
       // Align the draft with what the server actually stored (trimming etc.).
       if (variables.notes !== undefined) setNotesDraft(data.notes ?? '')
-      qc.invalidateQueries({ queryKey: ['session', session.id] })
-      qc.invalidateQueries({ queryKey: ['sessions'] })
+      void qc.invalidateQueries({ queryKey: ['session', session.id] })
+      void qc.invalidateQueries({ queryKey: ['sessions'] })
     },
     onError: (err: Error) => addToast(err.message || 'Save failed', 'error'),
   })
