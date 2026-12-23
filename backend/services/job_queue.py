@@ -433,12 +433,6 @@ def _fail_unqueued_targets(now: datetime, db) -> None:
 _make_session = SessionLocal
 
 
-def _set_session_factory(factory) -> None:
-    """Replace the session factory (for test injection)."""
-    global _make_session
-    _make_session = factory
-
-
 def _claim_pending(db, entry_id: int, now: datetime) -> bool:
     """Atomically move one pending row to running. True iff this caller won it."""
     rows = (

@@ -1,4 +1,5 @@
 import errno
+import hashlib
 import os
 import subprocess
 from pathlib import Path
@@ -7,7 +8,7 @@ from urllib.parse import quote
 import pytest
 
 import backend.services.reproducibility_manifest as manifest_service
-from backend.services.reproducibility_manifest import build_reproducibility_manifest, sha256_file
+from backend.services.reproducibility_manifest import build_reproducibility_manifest
 
 
 def test_manifest_hashes_artifacts(tmp_path):
@@ -22,7 +23,7 @@ def test_manifest_hashes_artifacts(tmp_path):
     )
     assert manifest["manifest_version"] == 1
     assert manifest["dataset"]["session_id"] == 1
-    assert manifest["artifacts"][0]["sha256"] == sha256_file(artifact)
+    assert manifest["artifacts"][0]["sha256"] == hashlib.sha256(artifact.read_bytes()).hexdigest()
     assert "ffmpeg" in manifest["external_binaries"]
 
 
@@ -187,7 +188,7 @@ def test_manifest_hashes_in_root_symlink_target_and_preserves_missing_path(tmp_p
         artifact_roots=[root],
     )
     assert result["artifacts"][0]["path"] == os.path.normcase(str(real_file))
-    assert result["artifacts"][0]["sha256"] == sha256_file(real_file)
+    assert result["artifacts"][0]["sha256"] == hashlib.sha256(real_file.read_bytes()).hexdigest()
     assert result["artifacts"][1] == {
         "path": os.path.normcase(str(root / "missing.txt")),
         "exists": False,
@@ -248,7 +249,7 @@ def test_windows_manifest_hashes_nested_file_and_inspects_directory(tmp_path):
         workflow="export", settings={}, artifacts=[artifact, folder], artifact_roots=[tmp_path]
     )
     file_entry, directory_entry = manifest["artifacts"]
-    assert file_entry["sha256"] == sha256_file(artifact)
+    assert file_entry["sha256"] == hashlib.sha256(artifact.read_bytes()).hexdigest()
     assert file_entry["size_bytes"] == artifact.stat().st_size
     assert directory_entry["exists"] is True
     assert "sha256" not in directory_entry

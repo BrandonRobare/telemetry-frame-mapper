@@ -33,20 +33,6 @@ def _reconstruction_export_dir(reconstruction_id: int) -> Path:
     return Path(cfg.exports_dir) / str(reconstruction_id)
 
 
-def _load_geo_transform_for_reconstruction(rec: Reconstruction) -> dict:
-    import json as _json
-
-    from backend.services.reconstruction import _LOCAL_FRAME_GEO
-
-    if rec.geo_transform:
-        return _json.loads(rec.geo_transform)
-    if rec.colmap_dir:
-        from backend.services.reconstruction import _extract_geo_transform
-
-        return _extract_geo_transform(Path(rec.colmap_dir)) or _LOCAL_FRAME_GEO
-    return dict(_LOCAL_FRAME_GEO)
-
-
 def _load_points_utm(rec: Reconstruction) -> tuple:
     """Return (Nx6 float64 UTM points + RGB, geo dict).
 
@@ -57,6 +43,7 @@ def _load_points_utm(rec: Reconstruction) -> tuple:
     import numpy as np
 
     from backend.services.reconstruction import (
+        _load_geo_transform_for_reconstruction,
         _load_las_positions_and_colors,
         _load_ply_positions_and_colors,
         _pick_best_submodel,
@@ -187,7 +174,7 @@ def _write_geotiff(output_path: Path, image, geotransform: tuple,
     except ImportError as err:
         raise ImportError(
             "rasterio is not installed. Orthomosaic export requires rasterio. "
-            "Install it with: uv add rasterio"
+            "Install it with: uv sync --group backend --group reconstruction"
         ) from err
 
     rows, cols = image.shape[0], image.shape[1]

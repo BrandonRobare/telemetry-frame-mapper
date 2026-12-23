@@ -117,14 +117,6 @@ def _windows_artifact_entry(path: Path, root: Path, entry: dict) -> dict:
             close_handle(handle)
 
 
-def sha256_file(path: str | Path) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1024 * 1024), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
 def binary_version(name: str) -> dict:
     path = shutil.which(name)
     if not path:
