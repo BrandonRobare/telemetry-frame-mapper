@@ -91,7 +91,7 @@ def test_start_router_forwards_and_exposes_parent_reconstruction_id(client):
     db = _get_db(client)
     s = _make_session_with_image(db)
 
-    with patch("backend.routers.reconstruction.start_reconstruction") as mock_start:
+    with patch("backend.routers.reconstruction.runs.start_reconstruction") as mock_start:
         rec = Reconstruction(
             id=1,
             session_id=s.id,

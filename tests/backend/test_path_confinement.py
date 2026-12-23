@@ -72,7 +72,7 @@ def test_user_influenced_filesystem_boundaries_use_public_guard():
     expected_importers = {
         "backend/routers/export.py",
         "backend/routers/projects.py",
-        "backend/routers/reconstruction.py",
+        "backend/routers/reconstruction/_common.py",
         "backend/routers/sessions.py",
         "backend/routers/share_links.py",
         "backend/routers/storage.py",
@@ -96,9 +96,7 @@ def test_user_influenced_filesystem_boundaries_use_public_guard():
 
     for relative in expected_importers:
         source = (root / relative).read_text()
-        assert "from backend.core.paths import confine_path" in source or (
-            "from ..core.paths import confine_path" in source
-        ), relative
+        assert "core.paths import confine_path" in source, relative
         assert "_safe_export_path" not in source, relative
         assert "confine_path(" in source, relative
 

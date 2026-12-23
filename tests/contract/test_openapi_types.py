@@ -3,7 +3,7 @@
 import sys
 
 import pytest
-from fastapi.routing import APIRoute
+from fastapi.routing import iter_route_contexts
 
 from tools.openapi_snapshot import SNAPSHOT, rendered_schema
 
@@ -63,9 +63,9 @@ def test_public_dict_responses_have_documentation_without_runtime_filtering():
     for route in [
         route
         for module in (jobs, storage, system, export, reconstruction, comparisons, georeferencing)
-        for route in module.router.routes
+        for route in iter_route_contexts(module.router.routes)
     ]:
-        if isinstance(route, APIRoute) and route.path in paths and 200 in route.response_fields:
+        if route.path in paths and 200 in route.response_fields:
             assert route.response_model is None, route.path
             assert 200 in route.response_fields, route.path
             seen.add(route.path)
@@ -99,7 +99,8 @@ def test_documented_models_preserve_real_json_responses_and_sparse_reports(
         SurveyReportQualityAssessment,
     )
     from backend.routers import settings
-    from backend.routers.reconstruction import PreflightReportContract, ReconstructionContract
+    from backend.routers.reconstruction.runs import PreflightReportContract
+    from backend.routers.reconstruction.schemas import ReconstructionContract
     from backend.services.job_queue import ORTHOMOSAIC_EXPORT, enqueue
     from backend.services.survey_report import _coverage_section, _quality_section
 
