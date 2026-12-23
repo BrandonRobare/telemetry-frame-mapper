@@ -820,3 +820,90 @@ def test_restore_fails_rows_that_were_live_when_archived(client, tmp_path):
     )
     assert [r.status for r in rows] == ["failed", "failed", "complete"]
     assert rows[0].error_msg
+
+
+@pytest.mark.parametrize("live", ["pending", "running"])
+def test_restore_fails_live_outputs_so_they_can_be_started_again(client, tmp_path, live):
+    """No job comes with the archive, so a live output status would never finish."""
+    from backend.services import orthomosaic_export, reconstruction
+
+    cfg = _cfg(tmp_path)
+    db = _db(client)
+    session = SessionModel(name="s", folder_path=str(tmp_path))
+    db.add(session)
+    db.commit()
+    splat = tmp_path / "splat.ply"
+    splat.write_bytes(b"splat")
+    outputs = ("mesh", "flythrough", "semantic", "ortho")
+    db.add(
+        Reconstruction(
+            session_id=session.id,
+            status="complete",
+            splat_path=str(splat),
+            **{f"{name}_status": live for name in outputs},
+        )
+    )
+    db.commit()
+
+    zip_path = _archive(client, cfg, session.id).json()["bundle_path"]
+    resp = _restore(client, cfg, zip_path)
+
+    assert resp.status_code == 200
+    rec = (
+        db.query(Reconstruction)
+        .filter(Reconstruction.session_id == resp.json()["session_id"])
+        .one()
+    )
+    keyframes = [
+        {"position": [0, 0, z], "target": [0, 0, 0], "time_s": z} for z in (0, 1)
+    ]
+    starts = {
+        "mesh": lambda: reconstruction.start_mesh_export(rec.id, db),
+        "flythrough": lambda: reconstruction.start_flythrough_render(rec.id, db, keyframes),
+        "semantic": lambda: reconstruction.start_semantic_labeling(rec.id, db),
+        "ortho": lambda: orthomosaic_export.start_orthomosaic_export(rec.id, db),
+    }
+    restored = {name: getattr(rec, f"{name}_status") for name in outputs}
+    errors = {name: getattr(rec, f"{name}_error") for name in outputs}
+    refused = []
+    with patch.object(reconstruction, "enqueue"):
+        for name, start in starts.items():
+            try:
+                start()
+            except reconstruction.AlreadyRunningError:
+                refused.append(name)
+
+    assert refused == []
+    assert restored == dict.fromkeys(outputs, "failed")
+    assert errors == dict.fromkeys(outputs, "Archived while still running; start it again")
+
+
+def test_restore_leaves_finished_and_absent_output_statuses_alone(client, tmp_path):
+    cfg = _cfg(tmp_path)
+    db = _db(client)
+    finished = {
+        "mesh_status": "complete",
+        "flythrough_status": "cancelled",
+        "semantic_status": "failed",
+        "semantic_error": "no labels",
+    }
+    zip_path = _crafted_bundle(
+        tmp_path,
+        reconstructions=[
+            {"id": 1, "status": "complete", **finished},
+            {"id": 2, "status": "complete"},  # older bundle without the output columns
+        ],
+    )
+
+    resp = _restore(client, cfg, str(zip_path))
+
+    assert resp.status_code == 200
+    done, old = (
+        db.query(Reconstruction)
+        .filter(Reconstruction.session_id == resp.json()["session_id"])
+        .order_by(Reconstruction.id)
+        .all()
+    )
+    assert {key: getattr(done, key) for key in finished} == finished
+    assert done.mesh_error is None
+    assert (old.mesh_status, old.ortho_status, old.ortho_error) == (None, None, None)

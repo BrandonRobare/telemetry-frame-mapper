@@ -29,7 +29,11 @@ from backend.db.models import (
     SessionFrameSelection,
     SessionLogEntry,
 )
-from backend.services.job_queue import LIVE_RECONSTRUCTION_STATUSES
+from backend.services.job_queue import (
+    _OUTPUT_COLUMN_PREFIXES,
+    LIVE_JOB_STATUSES,
+    LIVE_RECONSTRUCTION_STATUSES,
+)
 
 # Paths bundled as files (not directories — e.g. colmap_dir is skipped, too large).
 _IMAGE_PATH_FIELDS = ("filepath", "thumb_path")
@@ -398,6 +402,11 @@ def _restore_session_archive(zip_path: Path, db: DBSession, staging_root: Path) 
             if data.get("status") in LIVE_RECONSTRUCTION_STATUSES:
                 data["status"] = data["step"] = "failed"
                 data["error_msg"] = "Archived while still running; start the reconstruction again"
+            # Same for each output: a live one would refuse a new export until restart.
+            for prefix in _OUTPUT_COLUMN_PREFIXES.values():
+                if data.get(f"{prefix}_status") in LIVE_JOB_STATUSES:
+                    data[f"{prefix}_status"] = "failed"
+                    data[f"{prefix}_error"] = "Archived while still running; start it again"
             for field in _RECONSTRUCTION_PATH_FIELDS:
                 restored = _restore_artifact(
                     zf, manifest, "reconstructions", old_id, field, staging_root, restore_root
