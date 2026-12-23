@@ -1,10 +1,12 @@
 """Read, write, and prune Gaussian-splat PLY files in the INRIA 3DGS layout.
 
+:func:`read_vertex_columns` also reads the looser scalar-vertex PLYs that the
+point-cloud export and coverage-gap analysis accept.
+
 This is the exact binary layout produced by the original INRIA 3D Gaussian
 Splatting trainer and consumed by ``@mkkellogg/gaussian-splats-3d`` (the
-frontend viewer), the LAS export (``_load_ply_positions_and_colors``), and the
-coverage-gap analysis (``_compute_coverage_gaps``) in
-``backend/services/reconstruction.py``. The layout written here is a hard
+frontend viewer), the LAS export, and the coverage-gap analysis in
+``backend/services/reconstruction/``. The layout written here is a hard
 compatibility contract: changing field order or the channel-major ``f_rest``
 packing silently corrupts what those consumers read.
 
@@ -34,8 +36,7 @@ import numpy as np
 
 from ..core.paths import confine_path
 
-# Accept both Unix (\n) and Windows (\r\n) line endings in the PLY header,
-# mirroring _load_ply_positions_and_colors in reconstruction.py.
+# Accept both Unix (\n) and Windows (\r\n) line endings in the PLY header.
 _HEADER_END_MARKERS = (b"\nend_header\r\n", b"\nend_header\n")
 
 # Property count before f_rest_* (x y z nx ny nz f_dc_0..2) plus after
@@ -141,6 +142,84 @@ def _split_header(data: bytes) -> tuple[str, bytes]:
             header_end = index + len(marker)
             return data[:header_end].decode("ascii", errors="replace"), data[header_end:]
     raise RuntimeError("PLY end_header marker not found")
+
+
+_SCALAR_TYPES = {
+    "char": np.int8,
+    "int8": np.int8,
+    "uchar": np.uint8,
+    "uint8": np.uint8,
+    "short": np.int16,
+    "int16": np.int16,
+    "ushort": np.uint16,
+    "uint16": np.uint16,
+    "int": np.int32,
+    "int32": np.int32,
+    "uint": np.uint32,
+    "uint32": np.uint32,
+    "float": np.float32,
+    "float32": np.float32,
+    "double": np.float64,
+    "float64": np.float64,
+}
+
+
+def _parse_vertex_header(header_text: str) -> tuple[str, int, list[tuple[str, type]]]:
+    """Return (format name, vertex count, [(property name, numpy type)])."""
+    fmt = "ascii"
+    vertex_count = 0
+    properties: list[tuple[str, type]] = []
+    in_vertex = False
+    for line in header_text.splitlines():
+        if line.startswith("format "):
+            fmt = line.split()[1]
+        elif line.startswith("element "):
+            in_vertex = line.startswith("element vertex")
+            if in_vertex:
+                vertex_count = int(line.split()[-1])
+        elif in_vertex and line.startswith("property "):
+            parts = line.split()
+            if parts[1] == "list":
+                raise RuntimeError("PLY list properties are not supported for point cloud export")
+            if parts[1] not in _SCALAR_TYPES:
+                raise RuntimeError(f"Unsupported PLY property type: {parts[1]}")
+            properties.append((parts[2], _SCALAR_TYPES[parts[1]]))
+    return fmt, vertex_count, properties
+
+
+def read_vertex_columns(path: Path) -> dict[str, np.ndarray]:
+    """Read the scalar vertex properties of an ASCII or binary little-endian PLY.
+
+    Returns one array per property. x, y and z are always present, and empty when
+    the file declares no vertices. Malformed or truncated files raise RuntimeError.
+    """
+    header_text, body = _split_header(path.read_bytes())
+    fmt, vertex_count, properties = _parse_vertex_header(header_text)
+    if vertex_count == 0:
+        return {axis: np.empty(0, dtype=np.float32) for axis in "xyz"}
+    if fmt == "binary_big_endian":
+        raise RuntimeError("Big-endian PLY files are not supported")
+
+    if fmt == "binary_little_endian":
+        dtype = np.dtype(properties)
+        if len(body) < vertex_count * dtype.itemsize:
+            raise RuntimeError(f"PLY body truncated: expected {vertex_count} vertices")
+        vertices = np.frombuffer(body, dtype=dtype, count=vertex_count)
+        columns = {name: vertices[name] for name, _type in properties}
+    else:
+        lines = body.decode("ascii", errors="replace").splitlines()[:vertex_count]
+        rows = [line.split() for line in lines]
+        if len(rows) < vertex_count or any(len(row) < len(properties) for row in rows):
+            raise RuntimeError(f"PLY body truncated: expected {vertex_count} vertices")
+        columns = {
+            name: np.array([row[index] for row in rows], dtype=scalar)
+            for index, (name, scalar) in enumerate(properties)
+        }
+
+    for required in ("x", "y", "z"):
+        if required not in columns:
+            raise RuntimeError(f"PLY is missing {required} vertex property")
+    return columns
 
 
 def read_3dgs_ply(path: Path) -> GaussianCloud:

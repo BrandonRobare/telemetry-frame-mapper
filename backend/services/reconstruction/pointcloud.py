@@ -7,6 +7,7 @@ from pathlib import Path
 
 from backend.core.config import get_config
 from backend.core.paths import confine_path
+from backend.services import ply_io
 from backend.services.colmap_io import _pick_best_submodel
 from backend.services.reconstruction.georef import (
     _LOCAL_FRAME_GEO,
@@ -41,92 +42,13 @@ def _read_colmap_points3d(points3d_txt: Path) -> tuple:
     return np.array(xyz, dtype=np.float64), np.array(rgb, dtype=np.uint8)
 
 
-def _ply_dtype_for(property_type: str):
-    import numpy as np
-
-    type_map = {
-        "char": np.int8,
-        "int8": np.int8,
-        "uchar": np.uint8,
-        "uint8": np.uint8,
-        "short": np.int16,
-        "int16": np.int16,
-        "ushort": np.uint16,
-        "uint16": np.uint16,
-        "int": np.int32,
-        "int32": np.int32,
-        "uint": np.uint32,
-        "uint32": np.uint32,
-        "float": np.float32,
-        "float32": np.float32,
-        "double": np.float64,
-        "float64": np.float64,
-    }
-    try:
-        return type_map[property_type]
-    except KeyError as exc:
-        raise RuntimeError(f"Unsupported PLY property type: {property_type}") from exc
-
-
 def _load_ply_positions_and_colors(ply_path: Path) -> tuple:
     """Load Gaussian positions and optional RGB colors from a scalar vertex PLY."""
     import numpy as np
 
-    data = ply_path.read_bytes()
-    # Accept both Unix (\n) and Windows (\r\n) line endings in the PLY header.
-    for _marker in (b"\nend_header\r\n", b"\nend_header\n"):
-        try:
-            header_end = data.index(_marker) + len(_marker)
-            break
-        except ValueError:
-            continue
-    else:
-        raise RuntimeError("PLY end_header marker not found")
-    header_text = data[:header_end].decode("ascii", errors="replace")
-
-    vertex_count = 0
-    vertex_properties: list[tuple[str, str]] = []
-    in_vertex = False
-    is_binary_little = False
-    for line in header_text.splitlines():
-        if line.startswith("format binary_little_endian"):
-            is_binary_little = True
-        elif line.startswith("element vertex"):
-            vertex_count = int(line.split()[-1])
-            in_vertex = True
-        elif line.startswith("element "):
-            in_vertex = False
-        elif in_vertex and line.startswith("property "):
-            parts = line.split()
-            if parts[1] == "list":
-                raise RuntimeError("PLY list properties are not supported for point cloud export")
-            vertex_properties.append((parts[2], parts[1]))
-
-    if vertex_count == 0:
+    columns = ply_io.read_vertex_columns(ply_path)
+    if len(columns["x"]) == 0:
         raise RuntimeError("PLY contains no vertices")
-
-    body = data[header_end:]
-    names = [name for name, _type in vertex_properties]
-
-    if is_binary_little:
-        dtype = np.dtype([
-            (name, _ply_dtype_for(prop_type)) for name, prop_type in vertex_properties
-        ])
-        vertices = np.frombuffer(body[: vertex_count * dtype.itemsize], dtype=dtype)
-        columns = {name: vertices[name] for name in names}
-    else:
-        rows = [
-            r.split()
-            for r in body.decode("ascii", errors="replace").splitlines()[:vertex_count]
-        ]
-        columns = {
-            name: np.array([row[index] for row in rows], dtype=_ply_dtype_for(prop_type))
-            for index, (name, prop_type) in enumerate(vertex_properties)
-        }
-
-    for required in ("x", "y", "z"):
-        if required not in columns:
-            raise RuntimeError(f"PLY is missing {required} vertex property")
 
     xyz = np.column_stack([columns["x"], columns["y"], columns["z"]]).astype(np.float64)
 

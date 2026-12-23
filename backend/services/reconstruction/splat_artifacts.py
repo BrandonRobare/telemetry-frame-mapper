@@ -27,43 +27,10 @@ def _compute_coverage_gaps(
     output_path = splat_path.resolve().parent / f"coverage_gaps_{rec_id_segment}.json"
     import numpy as np
 
-    data = splat_path.read_bytes()
-
-    header_marker = b"\nend_header\n"
-    header_end = data.index(header_marker) + len(header_marker)
-    header_text = data[:header_end].decode("ascii", errors="replace")
-
-    vertex_count = 0
-    properties: list[str] = []
-    is_binary_little = False
-    for line in header_text.splitlines():
-        if line.startswith("element vertex"):
-            vertex_count = int(line.split()[-1])
-        elif line.startswith("property float"):
-            properties.append(line.split()[-1])
-        elif "binary_little_endian" in line:
-            is_binary_little = True
-
-    if vertex_count == 0:
+    columns = ply_io.read_vertex_columns(splat_path)
+    x, y, z = (columns[axis].astype(np.float64) for axis in "xyz")
+    if x.size == 0:
         return [], output_path
-
-    body = data[header_end:]
-
-    if is_binary_little:
-        dtype = np.dtype([(p, np.float32) for p in properties])
-        vertices = np.frombuffer(body[: vertex_count * dtype.itemsize], dtype=dtype)
-        x = vertices["x"].astype(np.float64)
-        y = vertices["y"].astype(np.float64)
-        z = vertices["z"].astype(np.float64)
-    else:
-        rows = body.decode("ascii", errors="replace").splitlines()[:vertex_count]
-        idx = {p: i for i, p in enumerate(properties)}
-        arr = np.array(
-            [[float(r.split()[idx["x"]]), float(r.split()[idx["y"]]),
-              float(r.split()[idx["z"]])] for r in rows if r.strip()],
-            dtype=np.float64,
-        )
-        x, y, z = arr[:, 0], arr[:, 1], arr[:, 2]
 
     xi = ((x - x.min()) / voxel_size_m).astype(int)
     yi = ((y - y.min()) / voxel_size_m).astype(int)

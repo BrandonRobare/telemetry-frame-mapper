@@ -345,15 +345,21 @@ def test_loader_rejects_malformed_files(tmp_path, content, message):
 def test_loader_rejects_big_endian(tmp_path):
     path = _vertex_ply(tmp_path / "a.ply", "binary_big_endian", _XYZ, _POINTS)
 
-    with pytest.raises((RuntimeError, ValueError, IndexError)):
+    with pytest.raises(RuntimeError, match="Big-endian"):
         _load(path)
 
 
-def test_loader_rejects_a_partial_binary_row(tmp_path):
-    path = _vertex_ply(tmp_path / "a.ply", "binary_little_endian", _XYZ, _POINTS)
-    path.write_bytes(path.read_bytes()[:-3])
+@pytest.mark.parametrize(
+    "fmt, keep",
+    [("binary_little_endian", _POINTS), ("binary_little_endian", None), ("ascii", _POINTS[:1])],
+    ids=["partial-row", "missing-row", "missing-line"],
+)
+def test_loader_rejects_truncated_files(tmp_path, fmt, keep):
+    path = _vertex_ply(tmp_path / "a.ply", fmt, _XYZ, keep or _POINTS[:1], declared=2)
+    if keep == _POINTS and fmt.startswith("binary"):
+        path.write_bytes(path.read_bytes()[:-3])
 
-    with pytest.raises((RuntimeError, ValueError)):
+    with pytest.raises(RuntimeError, match="truncated"):
         _load(path)
 
 
@@ -366,3 +372,14 @@ def test_coverage_gaps_cells_for_known_points(tmp_path, fmt):
     cells, _path = _compute_coverage_gaps(_vertex_ply(tmp_path / "a.ply", fmt, _XYZ, rows), 1)
 
     assert cells == [{"x": 2.0, "y": 0.0, "z": 0.0, "size": 0.5, "level": "thin"}]
+
+
+def test_coverage_gaps_reads_past_non_float_properties(tmp_path):
+    from backend.services.reconstruction.splat_artifacts import _compute_coverage_gaps
+
+    rows = [(0.0, 0.0, 0.0, 9)] * 10 + [(2.0, 0.0, 0.0, 9)]
+    path = _vertex_ply(tmp_path / "a.ply", "binary_little_endian", _XYZ + [("n", "uchar")], rows)
+
+    cells, _path = _compute_coverage_gaps(path, 1)
+
+    assert [cell["x"] for cell in cells] == [2.0]
