@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
+import pytest
+
 from backend.db.models import Footprint, Image
 from backend.db.models import Session as SessionModel
 from backend.services import preflight_quality
@@ -227,3 +229,78 @@ def test_gps_lock_check_comes_from_the_installed_cli_package():
     from drone_video_geotagger import gps_quality
 
     assert preflight_quality.assess_gps_lock is gps_quality.assess_gps_lock
+
+
+def _report_for(monkeypatch, usable=3, density=None, **overrides):
+    parts = {
+        "gps": {"completeness_pct": 100, "missing": 0},
+        "gps_lock": {"warnings": []},
+        "timestamps": {
+            "completeness_pct": 100, "missing": 0, "duplicate_frames": 0,
+            "duplicate_groups": 0, "gap_count": 0,
+        },
+        "quality": {
+            "blur_pct": 0, "dark_pct": 0, "bright_pct": 0, "lighting": {"inconsistent": False},
+        },
+        "coverage": {"warnings": []},
+    }
+    for key, value in overrides.items():
+        parts[key] = {**parts[key], **value}
+    for helper, key in (
+        ("_gps_quality", "gps"),
+        ("_gps_lock_quality", "gps_lock"),
+        ("_timestamp_quality", "timestamps"),
+        ("_image_quality", "quality"),
+    ):
+        monkeypatch.setattr(preflight_quality, helper, lambda _i, k=key: parts[k])
+    monkeypatch.setattr(preflight_quality, "_coverage_quality", lambda _d, _i: parts["coverage"])
+    monkeypatch.setattr(preflight_quality, "_match_density_diagnostics", lambda _i: density)
+
+    from backend.main import app
+
+    db = app.state.test_db_session
+    session = _make_session(db)
+    for index in range(usable):
+        _add_image(db, session.id, index, timestamp=None)
+    return build_preflight_quality_report(session.id, db)
+
+
+@pytest.mark.parametrize(
+    ("overrides", "score", "safe", "warnings"),
+    [
+        ({}, 100, "yes", []),
+        ({"usable": 2}, 55, "no", ["At least 3"]),
+        ({"gps": {"completeness_pct": 89}}, 75, "caution", ["GPS completeness"]),
+        ({"gps": {"missing": 1}}, 90, "yes", ["Some usable frames are missing GPS"]),
+        ({"gps_lock": {"warnings": ["lock a", "lock b"]}}, 80, "yes", ["lock a", "lock b"]),
+        ({"timestamps": {"completeness_pct": 89}}, 80, "yes", ["Timestamp completeness"]),
+        ({"timestamps": {"missing": 1}}, 92, "yes", ["Some usable frames are missing time"]),
+        (
+            {"timestamps": {"duplicate_frames": 9, "duplicate_groups": 9, "gap_count": 9}},
+            65, "caution", ["Duplicate timestamps", "Timestamp gaps"],
+        ),
+        ({"quality": {"blur_pct": 20}}, 85, "yes", ["Many frames are below"]),
+        ({"quality": {"dark_pct": 10, "bright_pct": 10}}, 88, "yes", ["Exposure issues"]),
+        ({"quality": {"lighting": {"inconsistent": True}}}, 90, "yes", ["Lighting varies"]),
+        ({"coverage": {"warnings": ["thin"]}}, 88, "yes", ["thin"]),
+        ({"density": {"weak_ratio": 1.0}}, 85, "yes", ["Weak-texture"]),
+        (
+            {
+                "usable": 0,
+                "gps": {"completeness_pct": 0},
+                "gps_lock": {"warnings": ["lock"]},
+                "timestamps": {"completeness_pct": 0},
+                "coverage": {"warnings": ["thin"]},
+            },
+            0, "no", ["At least 3", "GPS completeness", "lock", "Timestamp completeness", "thin"],
+        ),
+    ],
+)
+def test_preflight_scoring_rules(client, monkeypatch, overrides, score, safe, warnings):
+    report = _report_for(monkeypatch, **overrides)
+
+    assert (report["score"], report["safe_to_reconstruct"]) == (score, safe)
+    assert len(report["warnings"]) == len(warnings)
+    assert all(got.startswith(want) for got, want in zip(report["warnings"], warnings, strict=True))
+    action = {"yes": "Start reconstruction", "caution": "Review warnings", "no": "Fix GPS"}[safe]
+    assert report["recommended_action"].startswith(action)

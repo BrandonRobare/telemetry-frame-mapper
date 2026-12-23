@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import json
 import zipfile
 from pathlib import Path
 from unittest.mock import patch
@@ -907,3 +908,160 @@ def test_restore_leaves_finished_and_absent_output_statuses_alone(client, tmp_pa
     assert {key: getattr(done, key) for key in finished} == finished
     assert done.mesh_error is None
     assert (old.mesh_status, old.ortho_status, old.ortho_error) == (None, None, None)
+
+
+_MANIFEST_TABLES = (
+    "images", "footprints", "flight_logs", "flight_log_points", "flight_entries", "log_entries",
+    "reconstructions", "reconstruction_frames", "annotations", "measurements",
+    "frame_selections", "defects", "defect_images", "artifacts",
+)
+
+
+def _write_bundle(tmp_path, members: dict | None = None, **tables) -> Path:
+    manifest = {"session": {"id": 1, "name": "crafted"}, **{t: [] for t in _MANIFEST_TABLES}}
+    manifest.update(tables)
+    path = tmp_path / "crafted.zip"
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("manifest.json", json.dumps(manifest))
+        for name, data in (members or {}).items():
+            zf.writestr(name, data)
+    return path
+
+
+def _restore_direct(tmp_path, db, path):
+    from backend.services.session_bundle import restore_session_archive
+
+    with patch("backend.services.session_bundle.get_config", return_value=_cfg(tmp_path)):
+        return restore_session_archive(path, db)
+
+
+def _assert_nothing_restored(tmp_path, db):
+    db.rollback()
+    for model in (SessionModel, Image, Reconstruction, Defect):
+        assert db.query(model).count() == 0
+    restored = tmp_path / "imports" / "restored_sessions"
+    assert not restored.exists() or not [p for p in restored.rglob("*") if p.is_file()]
+
+
+def _artifact(row_id: int, archive_path: str, table: str = "images") -> dict:
+    return {"table": table, "row_id": row_id, "field": "filepath", "archive_path": archive_path}
+
+
+def test_restore_drops_orphan_rows_and_resets_live_work(client, tmp_path):
+    db = _db(client)
+    bundle = _write_bundle(
+        tmp_path,
+        images=[{"id": 5, "filename": "../../a.jpg", "filepath": "/etc/passwd"}],
+        footprints=[{"id": 1, "image_id": 99}],
+        flight_logs=[{"id": 2, "filename": "log.bin", "format": "dji"}],
+        flight_log_points=[{"id": 1, "flight_log_id": 99, "latitude": 1.0, "longitude": 2.0}],
+        reconstructions=[{"id": 3, "status": "running_colmap", "mesh_status": "running"}],
+        reconstruction_frames=[{"reconstruction_id": 3, "image_id": 99}],
+        annotations=[{"id": 1, "reconstruction_id": 99}],
+        measurements=[{"id": 1, "reconstruction_id": 99}],
+        frame_selections=[{"image_id": 99}],
+        defect_images=[{"defect_id": 99, "image_id": 5}],
+    )
+
+    result = _restore_direct(tmp_path, db, bundle)
+
+    assert (result["image_count"], result["reconstruction_count"]) == (1, 1)
+    image = db.query(Image).one()
+    root = tmp_path / "imports" / "restored_sessions" / str(result["session_id"])
+    assert image.filepath == str(root / "missing" / "a.jpg")
+    rec = db.query(Reconstruction).one()
+    assert (rec.status, rec.step) == ("failed", "failed")
+    assert rec.error_msg == "Archived while still running; start the reconstruction again"
+    assert (rec.mesh_status, rec.mesh_error) == (
+        "failed", "Archived while still running; start it again",
+    )
+    for model in (Footprint, FlightLogPoint, Annotation, Measurement, SessionFrameSelection):
+        assert db.query(model).count() == 0
+    assert db.query(DefectImage).count() == 0
+
+
+@pytest.mark.parametrize(
+    ("tables", "members", "error"),
+    [
+        (
+            {"artifacts": [_artifact(5, "artifacts/images/5/filepath/a.jpg")]},
+            {},
+            KeyError,
+        ),
+        (
+            {"artifacts": [_artifact(5, "artifacts/../../escape.bin")]},
+            {"artifacts/../../escape.bin": b"x"},
+            ValueError,
+        ),
+        (
+            {
+                "artifacts": [
+                    _artifact(5, "artifacts/images/5/filepath/a.jpg"),
+                    _artifact(6, "artifacts/images/6/filepath/b.jpg"),
+                ]
+            },
+            {"artifacts/images/5/filepath/a.jpg": b"x"},
+            KeyError,
+        ),
+        ({"defects": [{}]}, {}, KeyError),
+    ],
+    ids=["missing-member", "zip-slip", "half-way", "last-table-bad"],
+)
+def test_failed_restore_leaves_no_rows_or_files(client, tmp_path, tables, members, error):
+    db = _db(client)
+    images = [{"id": 5, "filename": "a.jpg"}, {"id": 6, "filename": "b.jpg"}]
+    bundle = _write_bundle(tmp_path, members, images=images, **tables)
+
+    with pytest.raises(error):
+        _restore_direct(tmp_path, db, bundle)
+
+    _assert_nothing_restored(tmp_path, db)
+
+
+@pytest.mark.parametrize("missing", ["manifest.json", "defects"])
+def test_restore_rejects_an_incomplete_bundle(client, tmp_path, missing):
+    db = _db(client)
+    bundle = tmp_path / "partial.zip"
+    manifest = {"session": {"name": "p"}, **{t: [] for t in _MANIFEST_TABLES if t != "defects"}}
+    with zipfile.ZipFile(bundle, "w") as zf:
+        if missing != "manifest.json":
+            zf.writestr("manifest.json", json.dumps(manifest))
+
+    with pytest.raises(KeyError, match=missing):
+        _restore_direct(tmp_path, db, bundle)
+
+    _assert_nothing_restored(tmp_path, db)
+
+
+def test_restore_refuses_an_existing_destination_and_removes_the_session(client, tmp_path):
+    db = _db(client)
+    bundle = _write_bundle(tmp_path)
+    taken = tmp_path / "taken"
+    taken.mkdir()
+
+    with (
+        patch("backend.services.session_bundle._restore_root", return_value=taken),
+        pytest.raises(ValueError, match="Restore destination already exists"),
+    ):
+        _restore_direct(tmp_path, db, bundle)
+
+    _assert_nothing_restored(tmp_path, db)
+
+
+@pytest.mark.parametrize(
+    ("declared", "message"), [(1, "exceeds declared size"), (9, "truncated")]
+)
+def test_copy_zip_entry_removes_a_mis_sized_file(tmp_path, declared, message):
+    import io
+
+    from backend.services.session_bundle import _copy_zip_entry
+
+    source = type("Zip", (), {"open": lambda self, info: io.BytesIO(b"four")})()
+    info = zipfile.ZipInfo("a")
+    info.file_size = declared
+    dest = tmp_path / "out"
+
+    with pytest.raises(zipfile.BadZipFile, match=message):
+        _copy_zip_entry(source, info, dest)
+
+    assert not dest.exists()

@@ -612,3 +612,49 @@ def test_share_bundle_rejects_artifact_outside_configured_roots(tmp_path):
         with pytest.raises(ValueError, match="outside authorized artifact roots"):
             share_bundle.build_share_bundle(exports / "share.zip", rec, exports)
     assert not (exports / "share.zip").exists()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX paths")
+@pytest.mark.parametrize("platform", ["posix", "nt"])
+def test_artifact_source_outcomes(tmp_path, monkeypatch, platform):
+    from types import SimpleNamespace
+
+    from backend.services import share_bundle
+
+    exports = tmp_path / "exports"
+    (exports / "dir").mkdir(parents=True)
+    (exports / "ok.ply").write_bytes(b"ok")
+    monkeypatch.setattr(
+        share_bundle,
+        "get_config",
+        lambda: SimpleNamespace(processed_dir=str(tmp_path / "gone"), data_dir=str(tmp_path)),
+    )
+    if platform == "nt":
+        monkeypatch.setattr(
+            share_bundle,
+            "os",
+            SimpleNamespace(
+                name="nt", path=os.path, open=os.open, fdopen=os.fdopen, O_RDONLY=os.O_RDONLY,
+                fstat=os.fstat,
+            ),
+        )
+
+    def read(path):
+        with share_bundle._artifact_source(str(path), exports, None) as source:
+            return None if source is None else source.read()
+
+    assert read(exports / "ok.ply") == b"ok"
+    for missing in (exports / "no.ply", exports / "no" / "a.ply", tmp_path / "gone" / "a.ply"):
+        assert read(missing) is None
+    for path, message in (
+        (exports / ".." / "a.ply", "outside authorized"),
+        (exports, "outside authorized"),
+        (tmp_path / "elsewhere.ply", "outside authorized"),
+        (exports / "a:b.ply", "Unsafe artifact name"),
+        (exports / "a\x01.ply", "Unsafe artifact name"),
+    ):
+        with pytest.raises(ValueError, match=message):
+            read(path)
+    # fdopen refuses a directory before the non-file check is reached.
+    with pytest.raises(IsADirectoryError):
+        read(exports / "dir")
