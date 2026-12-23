@@ -202,6 +202,15 @@ def test_write_splat_scales_are_exponentiated(tmp_path):
     assert scales == pytest.approx((1.0, 1.0, 1.0))
 
 
+def test_write_splat_packs_the_quaternion_w_first(tmp_path):
+    cloud = _known_cloud(n=1)
+    cloud.quats = np.array([[0.8, 0.0, -0.6, 0.0]], dtype=np.float32)
+
+    dst = write_splat(cloud, tmp_path / "out.splat", tmp_path)
+
+    assert list(dst.read_bytes()[28:32]) == [230, 128, 51, 128]
+
+
 def test_write_splat_drops_higher_order_sh(tmp_path):
     # Two clouds identical except shN (which must be ignored) produce identical bytes.
     cloud_a = _known_cloud(n=2, num_rest_coeffs=3)
