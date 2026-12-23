@@ -386,7 +386,6 @@ def _record_completed_import(db: DBSession, session_id: int, imported: int, skip
 
 
 def _record_crashed_import(db: DBSession, session_id: int, exc: Exception) -> None:
-    logger.exception("Import failed for session %s", session_id)
     with _progress_lock:
         _progress[session_id]["status"] = "error"
         _progress[session_id]["error"] = str(exc)
@@ -423,6 +422,7 @@ def _run(session_id: int, folder: Path, db_factory) -> None:
             _progress[session_id]["status"] = "done"
         invalidate_storage_summary_cache()
     except Exception as exc:
+        logger.exception("Import failed for session %s", session_id)
         _record_crashed_import(db, session_id, exc)
     finally:
         db.close()
