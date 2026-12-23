@@ -4,15 +4,45 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## Unreleased
 
+### Upgrade actions
+
+- `config.yaml` is checked at startup. A value of the wrong type, such as text where a number
+  belongs, stops the app with a message that names the setting. Some of these used to be
+  ignored. Unknown, retired and blank settings are still accepted ([#966](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/966), [#1112](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1112)).
+- New databases are created in `data_dir`. A database already in the app's own `data/` folder
+  stays in use, with a warning in the log if `data_dir` points elsewhere. `DATABASE_URL` still
+  wins. If your database is in a custom `data_dir`, move the file before changing that
+  setting, or the app starts with an empty one ([#966](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/966), [#1112](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1112)).
+- A `dvg-pipeline` geotag job without `frame_rate` now fails if its frames do not match the
+  video's length, as `drone-video-geotagger` already did. Set `frame_rate` to the rate you
+  extracted at ([#972](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/972), [#1109](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1109)).
+
+### Added
+
+- **Follow terrain** in the Plan tab, and `terrain_follow` in the plan API, keep the set height
+  above the ground. This needs a terrain model in metres that covers the whole route; without
+  one, no plan is made. KML and GPX heights are then metres above sea level, not above takeoff,
+  so check how your flight app reads them. It has not been tested with a real terrain model,
+  flight app or drone ([#1011](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1011), [#1110](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1110)).
+- Re-fly plans list each gap's area and how much of it the planned lanes cover ([#1011](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1011), [#1110](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1110)).
+- Each `dvg-pipeline` run writes a log file to `--log-dir`, which used to stay empty ([#972](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/972), [#1109](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1109)).
+
 ### Changed
 
+- A new `processed_dir` takes effect after a restart. Until then the app keeps using the
+  current folder ([#966](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/966), [#1112](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1112)).
+- Resetting settings keeps `data_dir`, because it also locates the database ([#966](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/966), [#1112](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1112)).
+- The Settings tab checks mission values against the backend's limits before saving ([#1011](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1011), [#1110](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1110)).
+- Job and reconstruction statuses are published in the API schema, and job history can be
+  filtered by Cancelled and Archived ([#967](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/967), [#1111](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1111)).
+- The Metal preset benchmark runs each candidate in its own process, so memory figures are per
+  candidate. New results are not directly comparable with earlier ones ([#973](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/973), [#1108](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1108)).
 - The **COLMAP** storage cleanup rule now deletes only the feature database of finished runs.
   It used to look in a folder nothing writes to, so it never freed space ([#969](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/969)).
 - `PATCH /images` rejects flags other than `good`, `blurry`, `dark`, `bright`, `no_gps` and
   `unscored` with HTTP 422 ([#969](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/969)).
 - Unexpected errors return a short message and an error ID to look up in `logs/backend.jsonl`,
   not the raw exception text ([#1004](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1004), [#1105](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1105)).
-
 - `GET /images` adds `timestamp_has_zone`. When it is `false`, `timestamp` is the camera's
   local time and has no offset. Photos already imported keep their times. Migration 0020 adds
   the column ([#969](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/969)).
@@ -31,6 +61,14 @@ All notable changes to this project are documented here. The format follows [Kee
   been removed ([#969](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/969)).
 - An unreadable file no longer breaks the Storage page, and failures that used to be hidden
   are logged with their cause ([#965](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/965), [#1105](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1105)).
+- `config.yaml` is read as UTF-8, so folder names with accents work on Windows ([#966](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/966), [#1112](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1112)).
+- `dvg-pipeline` gives the same tags and GPS warnings as `drone-video-geotagger`, and its import
+  check no longer counts photos that lack a latitude or longitude ([#972](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/972), [#1109](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1109)).
+- Frames extracted several seconds apart are no longer rejected as not matching the video's
+  length ([#972](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/972), [#1109](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1109)).
+- A training error is no longer recorded as a finished reconstruction because of its wording,
+  and runs on a remote worker are labelled in the Reconstruct tab ([#967](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/967), [#1111](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1111)).
+- The held-out parity benchmark loads on Windows and removes the files it unpacks ([#973](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/973), [#1108](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1108)).
 
 ## [3.2.0] — 2026-12-22
 
