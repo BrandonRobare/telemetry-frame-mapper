@@ -31,6 +31,7 @@ AREA_FILES = {
     """,
     "coverage-planning": """
         backend/test_coverage_router.py backend/test_footprints_router.py backend/test_geometry.py
+        perf/test_coverage_scaling.py
         backend/test_mission_planner.py backend/test_mission_planner_ext.py
         backend/test_plan_edge_distance.py
         backend/test_plans_router.py
