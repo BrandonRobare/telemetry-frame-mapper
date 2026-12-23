@@ -244,6 +244,31 @@ def cancel_reconstruction(reconstruction_id: int) -> None:
     _kill_running_subprocess(reconstruction_id)
 
 
+def _log_camera_calibration(reconstruction_id: int, images: list, recon_cfg: dict) -> None:
+    calibration = calibration_profile_for_images(
+        images,
+        recon_cfg.get("camera_profiles", []),
+        get_config().image_width_px,
+        get_config().image_height_px,
+        get_config().fov_horizontal_deg,
+        get_config().fov_vertical_deg,
+        recon_cfg.get("camera_model", "PINHOLE"),
+    )
+    profile = calibration.get("profile")
+    if profile:
+        _log_rec(reconstruction_id, f"Camera calibration profile: {profile.get('name')}")
+    suggested_model = calibration["suggested_colmap_camera_model"]
+    configured_model = calibration["configured_colmap_camera_model"]
+    if suggested_model != configured_model:
+        _log_rec(
+            reconstruction_id,
+            "COLMAP camera model suggestion: "
+            f"{suggested_model} (configured {configured_model})",
+        )
+    for warning in calibration["warnings"]:
+        _log_rec(reconstruction_id, f"Camera calibration warning: {warning}")
+
+
 def _run_pipeline(entry, db, cancel: threading.Event) -> None:
     """Job queue handler for reconstruction pipeline."""
     reconstruction_id = entry.target_id
@@ -277,28 +302,7 @@ def _run_pipeline(entry, db, cancel: threading.Event) -> None:
             effective_splat_settings=json.dumps(effective_splat_settings, sort_keys=True),
         )
         _log_rec(reconstruction_id, "COLMAP: starting")
-        calibration = calibration_profile_for_images(
-            images,
-            recon_cfg.get("camera_profiles", []),
-            get_config().image_width_px,
-            get_config().image_height_px,
-            get_config().fov_horizontal_deg,
-            get_config().fov_vertical_deg,
-            recon_cfg.get("camera_model", "PINHOLE"),
-        )
-        profile = calibration.get("profile")
-        if profile:
-            _log_rec(reconstruction_id, f"Camera calibration profile: {profile.get('name')}")
-        suggested_model = calibration["suggested_colmap_camera_model"]
-        configured_model = calibration["configured_colmap_camera_model"]
-        if suggested_model != configured_model:
-            _log_rec(
-                reconstruction_id,
-                "COLMAP camera model suggestion: "
-                f"{suggested_model} (configured {configured_model})",
-            )
-        for warning in calibration["warnings"]:
-            _log_rec(reconstruction_id, f"Camera calibration warning: {warning}")
+        _log_camera_calibration(reconstruction_id, images, recon_cfg)
         _write_colmap_workspace(colmap_dir, images)
 
         if cancel.is_set():
