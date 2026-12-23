@@ -172,7 +172,7 @@ def _height_from_neighbours(candidates: np.ndarray, position: np.ndarray) -> flo
 
 def _scene_to_metres(points: np.ndarray, geo: dict) -> np.ndarray:
     """Scene points as [east, north, height] m, east and north from the UTM origin."""
-    from .reconstruction import _world_points_to_utm
+    from .reconstruction.georef import _world_points_to_utm
 
     # Leaving the UTM origin out keeps float32 storage precise to well under 1 mm.
     return _world_points_to_utm(

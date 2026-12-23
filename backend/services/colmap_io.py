@@ -1,6 +1,6 @@
 """Pure-numpy loader for COLMAP sparse reconstruction models.
 
-Reads the sparse model that ``_run_colmap`` (backend/services/reconstruction.py)
+Reads the sparse model that ``_run_colmap`` (backend/services/reconstruction/colmap.py)
 leaves in ``colmap_dir/sparse/0/``. The COLMAP mapper writes a BIN model there
 and ``model_converter`` adds TXT copies alongside it, so :func:`read_model`
 prefers BIN and falls back to TXT.
@@ -216,7 +216,7 @@ def read_points3d_bin(path: Path) -> tuple[np.ndarray, np.ndarray]:
 
 # ---------------------------------------------------------------------------
 # TXT readers (line conventions mirror _read_colmap_points3d and
-# _store_reprojection_errors in backend/services/reconstruction.py)
+# _store_reprojection_errors in backend/services/reconstruction/diagnostics.py)
 # ---------------------------------------------------------------------------
 
 

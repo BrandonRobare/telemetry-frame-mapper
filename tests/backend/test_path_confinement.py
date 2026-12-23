@@ -84,7 +84,8 @@ def test_user_influenced_filesystem_boundaries_use_public_guard():
         "backend/services/ingest_orchestrator.py",
         "backend/services/ply_io.py",
         "backend/services/potree_export.py",
-        "backend/services/reconstruction.py",
+        "backend/services/reconstruction/comparisons.py",
+        "backend/services/reconstruction/pointcloud.py",
         "backend/services/reproducibility_manifest.py",
         "backend/services/session_bundle.py",
         "backend/services/share_bundle.py",
@@ -101,8 +102,8 @@ def test_user_influenced_filesystem_boundaries_use_public_guard():
         assert "_safe_export_path" not in source, relative
         assert "confine_path(" in source, relative
 
-    reconstruction = (root / "backend/services/reconstruction.py").read_text()
-    assert "def _safe_export_path" not in reconstruction
+    for module in (root / "backend/services/reconstruction").glob("*.py"):
+        assert "def _safe_export_path" not in module.read_text(), module.name
 
 
 @pytest.mark.parametrize("escaping", ["../escape.zip", "../../escape.zip"])

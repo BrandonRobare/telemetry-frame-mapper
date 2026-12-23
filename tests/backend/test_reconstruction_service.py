@@ -17,6 +17,7 @@ from backend.db.models import Reconstruction, ReconstructionFrame, SessionCompar
 from backend.db.models import Session as SessionModel
 from backend.services.errors import AlreadyRunningError
 from backend.services.splat_backends import TrainerUnavailableError
+from tests.conftest import patch_reconstruction_config, set_reconstruction_config
 
 
 def _make_session(db):
@@ -46,7 +47,7 @@ def _run_job(handler, job_type, target_id, payload=None, cancel=None):
 
 def _run_pipeline(reconstruction_id, preset, colmap_dir, image_ids, cancel):
     from backend.services.job_queue import RECONSTRUCTION
-    from backend.services.reconstruction import _run_pipeline as handler
+    from backend.services.reconstruction.pipeline import _run_pipeline as handler
 
     payload = {"preset": preset, "colmap_dir": str(colmap_dir), "image_ids": image_ids}
     _run_job(handler, RECONSTRUCTION, reconstruction_id, payload, cancel)
@@ -54,14 +55,14 @@ def _run_pipeline(reconstruction_id, preset, colmap_dir, image_ids, cancel):
 
 def _run_mesh_export_job(reconstruction_id):
     from backend.services.job_queue import MESH_EXPORT
-    from backend.services.reconstruction import _run_mesh_export_job as handler
+    from backend.services.reconstruction.mesh import _run_mesh_export_job as handler
 
     _run_job(handler, MESH_EXPORT, reconstruction_id)
 
 
 def _run_flythrough_job(reconstruction_id, keyframes, fps, width, height):
     from backend.services.job_queue import FLYTHROUGH_RENDER
-    from backend.services.reconstruction import _run_flythrough_job as handler
+    from backend.services.reconstruction.flythrough import _run_flythrough_job as handler
 
     payload = {"keyframes": keyframes, "fps": fps, "width": width, "height": height}
     _run_job(handler, FLYTHROUGH_RENDER, reconstruction_id, payload)
@@ -230,7 +231,7 @@ def test_update_rec_sets_duration_when_completed_at_is_written(setup_test_db):
 
     from backend.db.models import Reconstruction
     from backend.main import app
-    from backend.services.reconstruction import _update_rec
+    from backend.services.reconstruction.state import _update_rec
 
     db = app.state.test_db_session
     s = _make_session(db)
@@ -261,7 +262,7 @@ def test_update_rec_clamps_negative_duration_to_zero(setup_test_db):
 
     from backend.db.models import Reconstruction
     from backend.main import app
-    from backend.services.reconstruction import _update_rec
+    from backend.services.reconstruction.state import _update_rec
 
     db = app.state.test_db_session
     s = _make_session(db)
@@ -302,7 +303,7 @@ def _make_mock_image(filename="frame_00001.jpg", filepath=None, lat=35.0, lon=-8
 
 
 def test_workspace_creates_images_dir():
-    from backend.services.reconstruction import _write_colmap_workspace
+    from backend.services.reconstruction.colmap import _write_colmap_workspace
     with tempfile.TemporaryDirectory() as tmp:
         colmap_dir = Path(tmp)
         _write_colmap_workspace(colmap_dir, [])
@@ -310,7 +311,7 @@ def test_workspace_creates_images_dir():
 
 
 def test_workspace_creates_sparse_dir():
-    from backend.services.reconstruction import _write_colmap_workspace
+    from backend.services.reconstruction.colmap import _write_colmap_workspace
     with tempfile.TemporaryDirectory() as tmp:
         colmap_dir = Path(tmp)
         _write_colmap_workspace(colmap_dir, [])
@@ -318,7 +319,7 @@ def test_workspace_creates_sparse_dir():
 
 
 def test_workspace_cameras_txt_pinhole_format():
-    from backend.services.reconstruction import _write_colmap_workspace
+    from backend.services.reconstruction.colmap import _write_colmap_workspace
     with tempfile.TemporaryDirectory() as tmp:
         colmap_dir = Path(tmp)
         img = _make_mock_image()
@@ -339,7 +340,7 @@ def test_workspace_cameras_txt_pinhole_format():
 
 
 def test_workspace_cameras_txt_uses_imported_image_dimensions_and_profile_focal_length():
-    from backend.services.reconstruction import _write_colmap_workspace
+    from backend.services.reconstruction.colmap import _write_colmap_workspace
     with tempfile.TemporaryDirectory() as tmp:
         colmap_dir = Path(tmp)
         img = _make_mock_image()
@@ -363,7 +364,7 @@ def test_workspace_cameras_txt_uses_imported_image_dimensions_and_profile_focal_
 
 
 def test_workspace_cameras_txt_focal_length():
-    from backend.services.reconstruction import _write_colmap_workspace
+    from backend.services.reconstruction.colmap import _write_colmap_workspace
     with tempfile.TemporaryDirectory() as tmp:
         colmap_dir = Path(tmp)
         img = _make_mock_image()
@@ -380,7 +381,7 @@ def test_workspace_cameras_txt_focal_length():
 
 
 def test_workspace_image_copied_or_linked():
-    from backend.services.reconstruction import _write_colmap_workspace
+    from backend.services.reconstruction.colmap import _write_colmap_workspace
     with tempfile.TemporaryDirectory() as tmp:
         colmap_dir = Path(tmp)
         src = Path(tmp) / "source.jpg"
@@ -425,12 +426,13 @@ def test_two_sessions_with_the_same_filename_stage_two_distinct_images(setup_tes
 
     from backend.db.models import Image
     from backend.main import app
-    from backend.services.reconstruction import _write_colmap_workspace, start_reconstruction
+    from backend.services.reconstruction.colmap import _write_colmap_workspace
+    from backend.services.reconstruction.pipeline import start_reconstruction
 
     db = app.state.test_db_session
     north, south = _two_sessions_with_the_same_filename(db, tmp_path)
 
-    with patch("backend.services.reconstruction.enqueue") as enqueue:
+    with patch("backend.services.reconstruction.pipeline.enqueue") as enqueue:
         rec = start_reconstruction(
             north.session_id,
             "quick",
@@ -463,9 +465,12 @@ def test_run_colmap_missing_binary_reports_install_guidance(tmp_path):
     import threading
     from unittest.mock import patch
 
-    from backend.services.reconstruction import _run_colmap
+    from backend.services.reconstruction.colmap import _run_colmap
 
-    with patch("backend.services.reconstruction.subprocess.Popen", side_effect=FileNotFoundError):
+    with patch(
+             "backend.services.reconstruction.colmap.subprocess.Popen",
+             side_effect=FileNotFoundError
+         ):
         with pytest.raises(RuntimeError, match="COLMAP executable not found"):
             _run_colmap(tmp_path / "colmap", lambda *_args: None, threading.Event())
 
@@ -490,13 +495,13 @@ def test_run_colmap_returns_registered_image_count(tmp_path):
     import threading
     from unittest.mock import patch
 
-    from backend.services.reconstruction import _run_colmap
+    from backend.services.reconstruction.colmap import _run_colmap
 
     colmap_dir = tmp_path / "colmap"
     colmap_dir.mkdir()
     _write_fake_images_txt(colmap_dir, 3)
 
-    with patch("backend.services.reconstruction.subprocess.Popen",
+    with patch("backend.services.reconstruction.colmap.subprocess.Popen",
                return_value=_fake_colmap_popen()):
         result = _run_colmap(colmap_dir, lambda *_args: None, threading.Event())
 
@@ -507,7 +512,7 @@ def test_run_colmap_spatial_matcher_omits_removed_colmap_4_gps_flag(tmp_path):
     import threading
     from unittest.mock import patch
 
-    from backend.services.reconstruction import _run_colmap
+    from backend.services.reconstruction.colmap import _run_colmap
 
     colmap_dir = tmp_path / "colmap"
     colmap_dir.mkdir()
@@ -519,7 +524,7 @@ def test_run_colmap_spatial_matcher_omits_removed_colmap_4_gps_flag(tmp_path):
         return _fake_colmap_popen()
 
     with (
-        patch("backend.services.reconstruction.subprocess.Popen", side_effect=capture),
+        patch("backend.services.reconstruction.colmap.subprocess.Popen", side_effect=capture),
         patch(
             "backend.services.colmap_capabilities.get_capabilities",
             return_value={"features": {"spatial_matcher": True}},
@@ -551,7 +556,7 @@ def test_run_colmap_converts_the_submodel_not_the_sparse_root(tmp_path):
     import threading
     from unittest.mock import patch
 
-    from backend.services.reconstruction import _run_colmap
+    from backend.services.reconstruction.colmap import _run_colmap
 
     colmap_dir = tmp_path / "colmap"
     colmap_dir.mkdir()
@@ -562,7 +567,7 @@ def test_run_colmap_converts_the_submodel_not_the_sparse_root(tmp_path):
         captured.append(cmd)
         return _fake_colmap_popen()
 
-    with patch("backend.services.reconstruction.subprocess.Popen", side_effect=capture):
+    with patch("backend.services.reconstruction.colmap.subprocess.Popen", side_effect=capture):
         _run_colmap(colmap_dir, lambda *_args: None, threading.Event())
 
     converter = next(c for c in captured if "model_converter" in c)
@@ -576,7 +581,7 @@ def test_run_colmap_converts_the_largest_submodel_when_fragmented(tmp_path):
     import threading
     from unittest.mock import patch
 
-    from backend.services.reconstruction import _run_colmap
+    from backend.services.reconstruction.colmap import _run_colmap
 
     colmap_dir = tmp_path / "colmap"
     colmap_dir.mkdir()
@@ -594,7 +599,7 @@ def test_run_colmap_converts_the_largest_submodel_when_fragmented(tmp_path):
         captured.append(cmd)
         return _fake_colmap_popen()
 
-    with patch("backend.services.reconstruction.subprocess.Popen", side_effect=capture):
+    with patch("backend.services.reconstruction.colmap.subprocess.Popen", side_effect=capture):
         _run_colmap(colmap_dir, lambda *_args: None, threading.Event())
 
     converter = next(c for c in captured if "model_converter" in c)
@@ -605,7 +610,7 @@ def test_geo_transform_uses_the_same_largest_fragmented_submodel_as_splat_traini
     """The geo transform and splat must be based on one COLMAP coordinate frame."""
     from unittest.mock import patch
 
-    from backend.services.reconstruction import _compute_geo_transform
+    from backend.services.reconstruction.georef import _compute_geo_transform
 
     colmap_dir = tmp_path / "colmap"
     _write_fake_images_txt(colmap_dir, 2)  # sparse/0
@@ -637,13 +642,13 @@ def test_run_colmap_zero_registered_images_raises(tmp_path):
     import threading
     from unittest.mock import patch
 
-    from backend.services.reconstruction import _run_colmap
+    from backend.services.reconstruction.colmap import _run_colmap
 
     colmap_dir = tmp_path / "colmap"
     colmap_dir.mkdir()
     _write_fake_images_txt(colmap_dir, 0)
 
-    with patch("backend.services.reconstruction.subprocess.Popen",
+    with patch("backend.services.reconstruction.colmap.subprocess.Popen",
                return_value=_fake_colmap_popen()):
         with pytest.raises(RuntimeError, match="Not enough feature matches"):
             _run_colmap(colmap_dir, lambda *_args: None, threading.Event())
@@ -654,7 +659,7 @@ def test_run_colmap_passes_cpu_options_to_extraction_and_matching(tmp_path):
     import threading
     from unittest.mock import patch
 
-    from backend.services.reconstruction import _run_colmap
+    from backend.services.reconstruction.colmap import _run_colmap
 
     colmap_dir = tmp_path / "colmap"
     colmap_dir.mkdir()
@@ -662,7 +667,7 @@ def test_run_colmap_passes_cpu_options_to_extraction_and_matching(tmp_path):
 
     with patch("backend.services.colmap_capabilities.cpu_options",
                side_effect=lambda subcommand: [f"--{subcommand}.use_gpu", "0"]), \
-         patch("backend.services.reconstruction.subprocess.Popen",
+         patch("backend.services.reconstruction.colmap.subprocess.Popen",
                return_value=_fake_colmap_popen()) as run:
         _run_colmap(colmap_dir, lambda *_args: None, threading.Event())
 
@@ -678,7 +683,7 @@ def test_run_colmap_supports_guided_matcher(tmp_path):
     import threading
     from unittest.mock import patch
 
-    from backend.services.reconstruction import _run_colmap
+    from backend.services.reconstruction.colmap import _run_colmap
 
     colmap_dir = tmp_path / "colmap"
     colmap_dir.mkdir()
@@ -694,9 +699,11 @@ def test_run_colmap_supports_guided_matcher(tmp_path):
         "available": True, "is_v4": False,
         "features": {"spatial_matcher": False, "global_mapper": False},
     }
-    with patch("backend.services.reconstruction.get_reconstruction_config", return_value=cfg), \
+    with patch(
+             "backend.services.reconstruction.colmap.get_reconstruction_config", return_value=cfg
+         ), \
          patch("backend.services.colmap_capabilities.get_capabilities", return_value=legacy_caps), \
-         patch("backend.services.reconstruction.subprocess.Popen",
+         patch("backend.services.reconstruction.colmap.subprocess.Popen",
                return_value=_fake_colmap_popen()) as run:
         _run_colmap(colmap_dir, lambda *_args: None, threading.Event())
 
@@ -712,7 +719,7 @@ def test_run_colmap_uses_v4_guided_namespace(tmp_path):
     import threading
     from unittest.mock import patch
 
-    from backend.services.reconstruction import _run_colmap
+    from backend.services.reconstruction.colmap import _run_colmap
 
     colmap_dir = tmp_path / "colmap"
     colmap_dir.mkdir()
@@ -728,9 +735,11 @@ def test_run_colmap_uses_v4_guided_namespace(tmp_path):
         "available": True, "is_v4": True,
         "features": {"spatial_matcher": False, "global_mapper": False},
     }
-    with patch("backend.services.reconstruction.get_reconstruction_config", return_value=cfg), \
+    with patch(
+             "backend.services.reconstruction.colmap.get_reconstruction_config", return_value=cfg
+         ), \
          patch("backend.services.colmap_capabilities.get_capabilities", return_value=v4_caps), \
-         patch("backend.services.reconstruction.subprocess.Popen",
+         patch("backend.services.reconstruction.colmap.subprocess.Popen",
                return_value=_fake_colmap_popen()) as run:
         _run_colmap(colmap_dir, lambda *_args: None, threading.Event())
 
@@ -746,7 +755,7 @@ def test_run_colmap_global_mapper_uses_global_thread_namespace(tmp_path):
     import threading
     from unittest.mock import patch
 
-    from backend.services.reconstruction import _run_colmap
+    from backend.services.reconstruction.colmap import _run_colmap
 
     colmap_dir = tmp_path / "colmap"
     colmap_dir.mkdir()
@@ -763,9 +772,11 @@ def test_run_colmap_global_mapper_uses_global_thread_namespace(tmp_path):
         "available": True, "is_v4": True,
         "features": {"spatial_matcher": False, "global_mapper": True},
     }
-    with patch("backend.services.reconstruction.get_reconstruction_config", return_value=cfg), \
+    with patch(
+             "backend.services.reconstruction.colmap.get_reconstruction_config", return_value=cfg
+         ), \
          patch("backend.services.colmap_capabilities.get_capabilities", return_value=v4_caps), \
-         patch("backend.services.reconstruction.subprocess.Popen",
+         patch("backend.services.reconstruction.colmap.subprocess.Popen",
                return_value=_fake_colmap_popen()) as run:
         _run_colmap(colmap_dir, lambda *_args: None, threading.Event())
 
@@ -780,7 +791,7 @@ def test_run_colmap_incremental_mapper_keeps_incremental_thread_namespace(tmp_pa
     import threading
     from unittest.mock import patch
 
-    from backend.services.reconstruction import _run_colmap
+    from backend.services.reconstruction.colmap import _run_colmap
 
     colmap_dir = tmp_path / "colmap"
     colmap_dir.mkdir()
@@ -797,9 +808,11 @@ def test_run_colmap_incremental_mapper_keeps_incremental_thread_namespace(tmp_pa
         "available": True, "is_v4": True,
         "features": {"spatial_matcher": False, "global_mapper": True},
     }
-    with patch("backend.services.reconstruction.get_reconstruction_config", return_value=cfg), \
+    with patch(
+             "backend.services.reconstruction.colmap.get_reconstruction_config", return_value=cfg
+         ), \
          patch("backend.services.colmap_capabilities.get_capabilities", return_value=v4_caps), \
-         patch("backend.services.reconstruction.subprocess.Popen",
+         patch("backend.services.reconstruction.colmap.subprocess.Popen",
                return_value=_fake_colmap_popen()) as run:
         _run_colmap(colmap_dir, lambda *_args: None, threading.Event())
 
@@ -814,7 +827,7 @@ def test_run_colmap_can_opt_into_per_camera_estimates(tmp_path):
     import threading
     from unittest.mock import patch
 
-    from backend.services.reconstruction import _run_colmap
+    from backend.services.reconstruction.colmap import _run_colmap
 
     colmap_dir = tmp_path / "colmap"
     colmap_dir.mkdir()
@@ -826,8 +839,10 @@ def test_run_colmap_can_opt_into_per_camera_estimates(tmp_path):
         "sift_max_features": 8192,
         "colmap_threads": 8,
     }
-    with patch("backend.services.reconstruction.get_reconstruction_config", return_value=cfg), \
-         patch("backend.services.reconstruction.subprocess.Popen",
+    with patch(
+             "backend.services.reconstruction.colmap.get_reconstruction_config", return_value=cfg
+         ), \
+         patch("backend.services.reconstruction.colmap.subprocess.Popen",
                return_value=_fake_colmap_popen()) as run:
         _run_colmap(colmap_dir, lambda *_args: None, threading.Event())
 
@@ -841,7 +856,7 @@ def test_run_colmap_progress_callback_sequence_rebalanced(tmp_path):
     import threading
     from unittest.mock import MagicMock, patch
 
-    from backend.services.reconstruction import _run_colmap
+    from backend.services.reconstruction.colmap import _run_colmap
 
     colmap_dir = tmp_path / "colmap"
     sparse_dir = colmap_dir / "sparse" / "0"
@@ -854,7 +869,7 @@ def test_run_colmap_progress_callback_sequence_rebalanced(tmp_path):
     )
 
     progress_cb = MagicMock()
-    with patch("backend.services.reconstruction.subprocess.Popen",
+    with patch("backend.services.reconstruction.colmap.subprocess.Popen",
                return_value=_fake_colmap_popen()):
         _run_colmap(colmap_dir, progress_cb, threading.Event())
 
@@ -876,12 +891,8 @@ def test_cancel_during_colmap_terminates_subprocess_and_marks_cancelled(setup_te
     from unittest.mock import MagicMock, patch
 
     from backend.main import app
-    from backend.services import reconstruction as recon
-    from backend.services.reconstruction import (
-        _kill_running_subprocess,
-        _running_subprocess,
-    )
-    from tests.conftest import TestSessionLocal
+    from backend.services.reconstruction import colmap as recon
+    from backend.services.reconstruction.colmap import _kill_running_subprocess, _running_subprocess
 
     db = app.state.test_db_session
     with tempfile.TemporaryDirectory() as tmp:
@@ -896,10 +907,13 @@ def test_cancel_during_colmap_terminates_subprocess_and_marks_cancelled(setup_te
                 [sys.executable, "-c", "import time; time.sleep(60)"], **kwargs
             )
 
-        with patch("backend.services.reconstruction._write_colmap_workspace", MagicMock()), \
-             patch("backend.services.reconstruction.subprocess.Popen", side_effect=fake_popen), \
-             patch("backend.services.reconstruction.SessionLocal", TestSessionLocal), \
-             patch("backend.services.reconstruction.get_config") as mock_cfg:
+        with patch(
+                 "backend.services.reconstruction.pipeline._write_colmap_workspace", MagicMock()
+             ), \
+             patch(
+                 "backend.services.reconstruction.colmap.subprocess.Popen", side_effect=fake_popen
+             ), \
+             patch_reconstruction_config() as mock_cfg:
             mock_cfg.return_value.data_dir = tmp
             mock_cfg.return_value.exports_dir = tmp
             mock_cfg.return_value.processed_dir = tmp
@@ -932,7 +946,7 @@ def test_cancel_during_colmap_terminates_subprocess_and_marks_cancelled(setup_te
 def test_build_reconstruction_diagnostics_reports_unregistered_frames(setup_test_db, tmp_path):
     from backend.db.models import Image
     from backend.main import app
-    from backend.services.reconstruction import build_reconstruction_diagnostics
+    from backend.services.reconstruction.diagnostics import build_reconstruction_diagnostics
 
     db = app.state.test_db_session
     session = _make_session(db)
@@ -1026,7 +1040,7 @@ def _make_square_geojson(min_lon, min_lat, max_lon, max_lat) -> str:
 
 
 def test_filter_images_inside_polygon():
-    from backend.services.reconstruction import _filter_images_to_target_area
+    from backend.services.reconstruction.pipeline import _filter_images_to_target_area
     geojson = _make_square_geojson(-80.1, 34.9, -79.9, 35.1)
     inside = _make_mock_image(lat=35.0, lon=-80.0)
     outside = _make_mock_image(lat=36.0, lon=-81.0)
@@ -1036,7 +1050,7 @@ def test_filter_images_inside_polygon():
 
 
 def test_filter_images_excludes_no_gps():
-    from backend.services.reconstruction import _filter_images_to_target_area
+    from backend.services.reconstruction.pipeline import _filter_images_to_target_area
     geojson = _make_square_geojson(-80.1, 34.9, -79.9, 35.1)
     img = _make_mock_image()
     img.latitude = None
@@ -1046,7 +1060,7 @@ def test_filter_images_excludes_no_gps():
 
 
 def test_filter_images_excludes_partial_gps():
-    from backend.services.reconstruction import _filter_images_to_target_area
+    from backend.services.reconstruction.pipeline import _filter_images_to_target_area
     geojson = _make_square_geojson(-80.1, 34.9, -79.9, 35.1)
     img = _make_mock_image()
     img.latitude = 35.0
@@ -1056,7 +1070,7 @@ def test_filter_images_excludes_partial_gps():
 
 
 def test_filter_images_all_outside_returns_empty():
-    from backend.services.reconstruction import _filter_images_to_target_area
+    from backend.services.reconstruction.pipeline import _filter_images_to_target_area
     geojson = _make_square_geojson(0.0, 0.0, 1.0, 1.0)
     img = _make_mock_image(lat=35.0, lon=-80.0)
     result = _filter_images_to_target_area([img], geojson)
@@ -1070,14 +1084,17 @@ def test_filter_images_all_outside_returns_empty():
 def test_generate_thumbnail_delegates_to_trainer(tmp_path):
     from unittest.mock import MagicMock, patch
 
-    from backend.services.reconstruction import _generate_thumbnail
+    from backend.services.reconstruction.splat_artifacts import _generate_thumbnail
 
     splat = tmp_path / "splat.ply"
     splat.write_bytes(b"ply data")
     out = tmp_path / "thumb.jpg"
 
     mock_render = MagicMock(return_value=out)
-    with patch("backend.services.reconstruction.splat_trainer.render_thumbnail", mock_render):
+    with patch(
+             "backend.services.reconstruction.splat_artifacts.splat_trainer.render_thumbnail",
+             mock_render
+         ):
         result = _generate_thumbnail(splat, out)
 
     mock_render.assert_called_once_with(splat, out, width=512, height=512, quality=85)
@@ -1087,14 +1104,17 @@ def test_generate_thumbnail_delegates_to_trainer(tmp_path):
 def test_generate_thumbnail_creates_parent_dir(tmp_path):
     from unittest.mock import MagicMock, patch
 
-    from backend.services.reconstruction import _generate_thumbnail
+    from backend.services.reconstruction.splat_artifacts import _generate_thumbnail
 
     splat = tmp_path / "splat.ply"
     splat.write_bytes(b"ply data")
     out = tmp_path / "nested" / "dir" / "thumb.jpg"
 
     mock_render = MagicMock(return_value=out)
-    with patch("backend.services.reconstruction.splat_trainer.render_thumbnail", mock_render):
+    with patch(
+             "backend.services.reconstruction.splat_artifacts.splat_trainer.render_thumbnail",
+             mock_render
+         ):
         _generate_thumbnail(splat, out)
 
     assert out.parent.is_dir()
@@ -1104,7 +1124,7 @@ def test_generate_thumbnail_no_gpu_stack_is_silent(tmp_path):
     import sys
     from unittest.mock import patch
 
-    from backend.services.reconstruction import _generate_thumbnail
+    from backend.services.reconstruction.splat_artifacts import _generate_thumbnail
 
     splat = tmp_path / "splat.ply"
     splat.write_bytes(b"ply data")
@@ -1129,7 +1149,6 @@ def test_run_pipeline_calls_generate_thumbnail(setup_test_db):
 
     from backend.db.models import Image as ImageModel
     from backend.main import app
-    from tests.conftest import TestSessionLocal
 
     db = app.state.test_db_session
     s = _make_session(db)
@@ -1149,13 +1168,14 @@ def test_run_pipeline_calls_generate_thumbnail(setup_test_db):
         mock_lod = MagicMock(return_value=(Path(tmp) / "p.ply", Path(tmp) / "m.ply"))
         mock_thumb = MagicMock(return_value=None)
 
-        with patch("backend.services.reconstruction._write_colmap_workspace", mock_workspace), \
-             patch("backend.services.reconstruction._run_colmap", mock_colmap), \
-             patch("backend.services.reconstruction._run_gsplat", mock_gsplat), \
-             patch("backend.services.reconstruction._generate_lod", mock_lod), \
-             patch("backend.services.reconstruction._generate_thumbnail", mock_thumb), \
-             patch("backend.services.reconstruction.SessionLocal", TestSessionLocal), \
-             patch("backend.services.reconstruction.get_config") as mock_cfg:
+        with patch(
+                 "backend.services.reconstruction.pipeline._write_colmap_workspace", mock_workspace
+             ), \
+             patch("backend.services.reconstruction.pipeline._run_colmap", mock_colmap), \
+             patch("backend.services.reconstruction.pipeline._run_gsplat", mock_gsplat), \
+             patch("backend.services.reconstruction.pipeline._generate_lod", mock_lod), \
+             patch("backend.services.reconstruction.pipeline._generate_thumbnail", mock_thumb), \
+             patch_reconstruction_config() as mock_cfg:
 
             mock_cfg.return_value.data_dir = tmp
             mock_cfg.return_value.exports_dir = tmp
@@ -1202,16 +1222,14 @@ def _run_pipeline_with_gsplat(db, tmp, rec, img, colmap_dir, gsplat_mock, colmap
     import threading
     from unittest.mock import MagicMock, patch
 
-    from tests.conftest import TestSessionLocal
 
     if colmap_mock is None:
         colmap_mock = MagicMock(return_value=1)
 
-    with patch("backend.services.reconstruction._write_colmap_workspace", MagicMock()), \
-         patch("backend.services.reconstruction._run_colmap", colmap_mock), \
-         patch("backend.services.reconstruction._run_gsplat", gsplat_mock), \
-         patch("backend.services.reconstruction.SessionLocal", TestSessionLocal), \
-         patch("backend.services.reconstruction.get_config") as mock_cfg:
+    with patch("backend.services.reconstruction.pipeline._write_colmap_workspace", MagicMock()), \
+         patch("backend.services.reconstruction.pipeline._run_colmap", colmap_mock), \
+         patch("backend.services.reconstruction.pipeline._run_gsplat", gsplat_mock), \
+         patch_reconstruction_config() as mock_cfg:
         mock_cfg.return_value.data_dir = tmp
         mock_cfg.return_value.exports_dir = tmp
         mock_cfg.return_value.processed_dir = tmp
@@ -1242,21 +1260,26 @@ def test_run_pipeline_unusable_backend_completes_colmap_only_before_training(set
     from unittest.mock import MagicMock, patch
 
     from backend.main import app
-    from tests.conftest import TestSessionLocal
 
     db = app.state.test_db_session
     with tempfile.TemporaryDirectory() as tmp:
         rec, img, colmap_dir = _pipeline_fixture(db, tmp)
         backend = SimpleNamespace(is_available=lambda: False, train=MagicMock())
-        with patch("backend.services.reconstruction._write_colmap_workspace", MagicMock()), \
-             patch("backend.services.reconstruction._run_colmap", MagicMock(return_value=1)), \
-             patch("backend.services.reconstruction.get_training_backend", return_value=backend), \
+        with patch(
+                 "backend.services.reconstruction.pipeline._write_colmap_workspace", MagicMock()
+             ), \
              patch(
-                 "backend.services.reconstruction.accelerator.detect",
+                 "backend.services.reconstruction.pipeline._run_colmap", MagicMock(return_value=1)
+             ), \
+             patch(
+                 "backend.services.reconstruction.pipeline.get_training_backend",
+                 return_value=backend
+             ), \
+             patch(
+                 "backend.services.reconstruction.pipeline.accelerator.detect",
                  return_value=SimpleNamespace(kind="metal", device="mps"),
              ), \
-             patch("backend.services.reconstruction.SessionLocal", TestSessionLocal), \
-             patch("backend.services.reconstruction.get_config") as mock_cfg:
+             patch_reconstruction_config() as mock_cfg:
             mock_cfg.return_value.data_dir = tmp
             mock_cfg.return_value.exports_dir = tmp
             mock_cfg.return_value.processed_dir = tmp
@@ -1275,7 +1298,6 @@ def test_run_pipeline_records_the_effective_metal_training_settings(setup_test_d
     from unittest.mock import MagicMock, patch
 
     from backend.main import app
-    from tests.conftest import TestSessionLocal
 
     db = app.state.test_db_session
     with tempfile.TemporaryDirectory() as tmp:
@@ -1287,26 +1309,27 @@ def test_run_pipeline_records_the_effective_metal_training_settings(setup_test_d
             "training_metrics": None,
         }
         with (
-            patch("backend.services.reconstruction._write_colmap_workspace", MagicMock()),
-            patch("backend.services.reconstruction._run_colmap", MagicMock(return_value=1)),
+            patch("backend.services.reconstruction.pipeline._write_colmap_workspace", MagicMock()),
             patch(
-                "backend.services.reconstruction._run_gsplat",
+                "backend.services.reconstruction.pipeline._run_colmap", MagicMock(return_value=1)
+            ),
+            patch(
+                "backend.services.reconstruction.pipeline._run_gsplat",
                 MagicMock(return_value=result),
             ) as train,
             patch(
-                "backend.services.reconstruction._generate_lod",
+                "backend.services.reconstruction.pipeline._generate_lod",
                 MagicMock(return_value=(Path(tmp) / "p.ply", Path(tmp) / "m.ply")),
             ),
             patch(
-                "backend.services.reconstruction._generate_thumbnail",
+                "backend.services.reconstruction.pipeline._generate_thumbnail",
                 MagicMock(return_value=None),
             ),
-            patch("backend.services.reconstruction.SessionLocal", TestSessionLocal),
             patch(
-                "backend.services.reconstruction.accelerator.detect",
+                "backend.services.reconstruction.pipeline.accelerator.detect",
                 return_value=SimpleNamespace(kind="metal", device="mps"),
             ),
-            patch("backend.services.reconstruction.get_config") as mock_cfg,
+            patch_reconstruction_config() as mock_cfg,
         ):
             mock_cfg.return_value.data_dir = tmp
             mock_cfg.return_value.exports_dir = tmp
@@ -1327,7 +1350,7 @@ def test_run_pipeline_records_the_effective_metal_training_settings(setup_test_d
 
 
 def test_effective_backend_name_never_labels_cpu_as_cuda() -> None:
-    from backend.services.reconstruction import _splat_backend_name
+    from backend.services.reconstruction.pipeline import _splat_backend_name
 
     assert _splat_backend_name("cuda") == "cuda_gsplat"
     assert _splat_backend_name("metal") == "metal_msplat"
@@ -1339,17 +1362,17 @@ def test_run_pipeline_cancel_before_colmap_marks_cancelled(setup_test_db):
     from unittest.mock import MagicMock, patch
 
     from backend.main import app
-    from tests.conftest import TestSessionLocal
 
     db = app.state.test_db_session
     with tempfile.TemporaryDirectory() as tmp:
         rec, img, colmap_dir = _pipeline_fixture(db, tmp)
         cancel = threading.Event()
         cancel.set()
-        with patch("backend.services.reconstruction._write_colmap_workspace", MagicMock()), \
-             patch("backend.services.reconstruction._run_colmap") as colmap_mock, \
-             patch("backend.services.reconstruction.SessionLocal", TestSessionLocal), \
-             patch("backend.services.reconstruction.get_config") as mock_cfg:
+        with patch(
+                 "backend.services.reconstruction.pipeline._write_colmap_workspace", MagicMock()
+             ), \
+             patch("backend.services.reconstruction.pipeline._run_colmap") as colmap_mock, \
+             patch_reconstruction_config() as mock_cfg:
             mock_cfg.return_value.data_dir = tmp
             mock_cfg.return_value.exports_dir = tmp
             mock_cfg.return_value.processed_dir = tmp
@@ -1367,7 +1390,6 @@ def test_run_pipeline_cancel_after_colmap_marks_cancelled(setup_test_db):
     from unittest.mock import MagicMock, patch
 
     from backend.main import app
-    from tests.conftest import TestSessionLocal
 
     db = app.state.test_db_session
     with tempfile.TemporaryDirectory() as tmp:
@@ -1379,11 +1401,12 @@ def test_run_pipeline_cancel_after_colmap_marks_cancelled(setup_test_db):
             return 1
 
         colmap_mock = MagicMock(side_effect=colmap_then_cancel)
-        with patch("backend.services.reconstruction._write_colmap_workspace", MagicMock()), \
-             patch("backend.services.reconstruction._run_colmap", colmap_mock), \
-             patch("backend.services.reconstruction._run_gsplat") as gsplat_mock, \
-             patch("backend.services.reconstruction.SessionLocal", TestSessionLocal), \
-             patch("backend.services.reconstruction.get_config") as mock_cfg:
+        with patch(
+                 "backend.services.reconstruction.pipeline._write_colmap_workspace", MagicMock()
+             ), \
+             patch("backend.services.reconstruction.pipeline._run_colmap", colmap_mock), \
+             patch("backend.services.reconstruction.pipeline._run_gsplat") as gsplat_mock, \
+             patch_reconstruction_config() as mock_cfg:
             mock_cfg.return_value.data_dir = tmp
             mock_cfg.return_value.exports_dir = tmp
             mock_cfg.return_value.processed_dir = tmp
@@ -1542,7 +1565,6 @@ def test_run_pipeline_trainer_result_persisted_and_lod_generated(setup_test_db):
 
     from backend.main import app
     from backend.services import ply_io
-    from tests.conftest import TestSessionLocal
 
     db = app.state.test_db_session
     metrics = [
@@ -1565,18 +1587,21 @@ def test_run_pipeline_trainer_result_persisted_and_lod_generated(setup_test_db):
 
     with tempfile.TemporaryDirectory() as tmp:
         rec, img, colmap_dir = _pipeline_fixture(db, tmp)
-        with patch("backend.services.reconstruction._write_colmap_workspace", MagicMock()), \
-             patch("backend.services.reconstruction._run_colmap", MagicMock(return_value=4)), \
+        with patch(
+                 "backend.services.reconstruction.pipeline._write_colmap_workspace", MagicMock()
+             ), \
              patch(
-                 "backend.services.reconstruction.get_training_backend",
+                 "backend.services.reconstruction.pipeline._run_colmap", MagicMock(return_value=4)
+             ), \
+             patch(
+                 "backend.services.reconstruction.pipeline.get_training_backend",
                  return_value=SimpleNamespace(is_available=lambda: True, train=fake_train),
              ), \
              patch(
-                 "backend.services.reconstruction.accelerator.detect",
+                 "backend.services.reconstruction.pipeline.accelerator.detect",
                  return_value=SimpleNamespace(kind="cuda", device="cuda"),
              ), \
-             patch("backend.services.reconstruction.SessionLocal", TestSessionLocal), \
-             patch("backend.services.reconstruction.get_config") as mock_cfg:
+             patch_reconstruction_config() as mock_cfg:
             mock_cfg.return_value.data_dir = tmp
             mock_cfg.return_value.exports_dir = tmp
             mock_cfg.return_value.processed_dir = tmp
@@ -1618,7 +1643,7 @@ def test_failed_reconstruction_marks_its_queue_entry_failed(
     from backend.db.models import JobQueueEntry
     from backend.main import app
     from backend.services import job_queue as jq
-    from backend.services import reconstruction as recon
+    from backend.services.reconstruction import pipeline as recon
 
     db = app.state.test_db_session
     with tempfile.TemporaryDirectory() as tmp:
@@ -1640,14 +1665,16 @@ def test_failed_reconstruction_marks_its_queue_entry_failed(
         orig = jq._handlers.get(jq.RECONSTRUCTION)
         jq.register_handler(jq.RECONSTRUCTION, recon._run_pipeline)
         try:
-            with patch("backend.services.reconstruction._write_colmap_workspace", MagicMock()), \
-                 patch("backend.services.reconstruction._run_colmap", colmap), \
-                 patch("backend.services.reconstruction._run_gsplat", trainer), \
+            with patch(
+                     "backend.services.reconstruction.pipeline._write_colmap_workspace", MagicMock()
+                 ), \
+                 patch("backend.services.reconstruction.pipeline._run_colmap", colmap), \
+                 patch("backend.services.reconstruction.pipeline._run_gsplat", trainer), \
                  patch(
-                     "backend.services.reconstruction.get_remote_worker_config",
+                     "backend.services.reconstruction.pipeline.get_remote_worker_config",
                      return_value={"enabled": False},
                  ), \
-                 patch("backend.services.reconstruction.get_config") as mock_cfg:
+                 patch_reconstruction_config() as mock_cfg:
                 mock_cfg.return_value.data_dir = tmp
                 mock_cfg.return_value.exports_dir = tmp
                 mock_cfg.return_value.processed_dir = tmp
@@ -1675,7 +1702,7 @@ def test_start_reconstruction_refuses_while_a_run_is_live(setup_test_db, live_st
 
     from backend.db.models import Image
     from backend.main import app
-    from backend.services.reconstruction import start_reconstruction
+    from backend.services.reconstruction.pipeline import start_reconstruction
 
     db = app.state.test_db_session
     s = _make_session(db)
@@ -1683,7 +1710,7 @@ def test_start_reconstruction_refuses_while_a_run_is_live(setup_test_db, live_st
     db.add(Reconstruction(session_id=s.id, preset="quick", status=live_status, frames_used=1))
     db.commit()
 
-    with patch("backend.services.reconstruction.enqueue") as enqueue:
+    with patch("backend.services.reconstruction.pipeline.enqueue") as enqueue:
         with pytest.raises(AlreadyRunningError, match="already in progress"):
             start_reconstruction(s.id, "quick", db)
 
@@ -1699,7 +1726,7 @@ def test_store_reprojection_errors_writes_mean(setup_test_db, tmp_path):
     from backend.db.models import Image, Reconstruction, ReconstructionFrame
     from backend.db.models import Session as SessionModel
     from backend.main import app
-    from backend.services.reconstruction import _store_reprojection_errors
+    from backend.services.reconstruction.diagnostics import _store_reprojection_errors
 
     db = app.state.test_db_session
     s = SessionModel(name="T", folder_path="/tmp/t", photo_count=0, usable_count=0)
@@ -1765,7 +1792,7 @@ def test_store_reprojection_errors_writes_mean(setup_test_db, tmp_path):
 
 def test_store_reprojection_errors_missing_dir_is_noop(setup_test_db, tmp_path):
     from backend.main import app
-    from backend.services.reconstruction import _store_reprojection_errors
+    from backend.services.reconstruction.diagnostics import _store_reprojection_errors
 
     db = app.state.test_db_session
     # Should not raise even if sparse/0/ is absent
@@ -1781,10 +1808,10 @@ def test_compute_coverage_gaps_classifies_levels(tmp_path, monkeypatch):
 
     import numpy as np
 
-    from backend.services.reconstruction import _compute_coverage_gaps
+    from backend.services.reconstruction.splat_artifacts import _compute_coverage_gaps
 
-    monkeypatch.setattr(
-        "backend.services.reconstruction.get_config",
+    set_reconstruction_config(
+        monkeypatch,
         lambda: MagicMock(exports_dir=str(tmp_path), data_dir=str(tmp_path / "data")),
     )
 
@@ -1838,10 +1865,10 @@ def test_compute_coverage_gaps_classifies_levels(tmp_path, monkeypatch):
 def test_compute_coverage_gaps_empty_ply_returns_empty(tmp_path, monkeypatch):
     from unittest.mock import MagicMock
 
-    from backend.services.reconstruction import _compute_coverage_gaps
+    from backend.services.reconstruction.splat_artifacts import _compute_coverage_gaps
 
-    monkeypatch.setattr(
-        "backend.services.reconstruction.get_config",
+    set_reconstruction_config(
+        monkeypatch,
         lambda: MagicMock(exports_dir=str(tmp_path), data_dir=str(tmp_path / "data")),
     )
 
@@ -1865,7 +1892,7 @@ def test_store_reprojection_errors_rejected_frame_stays_null(setup_test_db, tmp_
     from backend.db.models import Image, Reconstruction, ReconstructionFrame
     from backend.db.models import Session as SessionModel
     from backend.main import app
-    from backend.services.reconstruction import _store_reprojection_errors
+    from backend.services.reconstruction.diagnostics import _store_reprojection_errors
 
     db = app.state.test_db_session
     s = SessionModel(name="T2", folder_path="/tmp/t2", photo_count=0, usable_count=0)
@@ -1905,7 +1932,7 @@ def test_store_reprojection_errors_rejected_frame_stays_null(setup_test_db, tmp_
 def test_colliding_filenames_map_colmap_results_back_to_their_own_frames(setup_test_db, tmp_path):
     """Per-frame errors and registration follow the staged name, not the bare filename."""
     from backend.main import app
-    from backend.services.reconstruction import (
+    from backend.services.reconstruction.diagnostics import (
         _store_reprojection_errors,
         build_reconstruction_diagnostics,
     )
@@ -1961,7 +1988,7 @@ def test_colliding_filenames_map_colmap_results_back_to_their_own_frames(setup_t
 def test_export_point_cloud_uses_nearest_gaussian_color(tmp_path):
     from unittest.mock import patch
 
-    from backend.services.reconstruction import _export_point_cloud
+    from backend.services.reconstruction.pointcloud import _export_point_cloud
 
     colmap_dir = tmp_path / "colmap"
     sparse = colmap_dir / "sparse" / "0"
@@ -2015,7 +2042,7 @@ def test_export_point_cloud_uses_nearest_gaussian_color(tmp_path):
     fake_laspy = SimpleNamespace(LasHeader=FakeHeader, LasData=FakeLasData)
 
     with patch.dict("sys.modules", {"laspy": fake_laspy}), \
-         patch("backend.services.reconstruction.get_config") as mock_cfg:
+         patch_reconstruction_config() as mock_cfg:
         mock_cfg.return_value.exports_dir = str(tmp_path)
         output = _export_point_cloud(colmap_dir, ply_path, tmp_path / "pointcloud.las")
 
@@ -2038,7 +2065,7 @@ def test_export_point_cloud_transfers_semantic_labels_to_las_classification(tmp_
 
     import numpy as np
 
-    from backend.services.reconstruction import _export_point_cloud
+    from backend.services.reconstruction.pointcloud import _export_point_cloud
     from backend.services.semantic_labels import write_sidecar
 
     colmap_dir = tmp_path / "colmap"
@@ -2097,7 +2124,7 @@ def test_export_point_cloud_transfers_semantic_labels_to_las_classification(tmp_
     fake_laspy = SimpleNamespace(LasHeader=FakeHeader, LasData=FakeLasData)
 
     with patch.dict("sys.modules", {"laspy": fake_laspy}), \
-         patch("backend.services.reconstruction.get_config") as mock_cfg:
+         patch_reconstruction_config() as mock_cfg:
         mock_cfg.return_value.exports_dir = str(tmp_path)
         _export_point_cloud(colmap_dir, ply_path, tmp_path / "pointcloud.las")
 
@@ -2107,7 +2134,7 @@ def test_export_point_cloud_transfers_semantic_labels_to_las_classification(tmp_
 def test_export_point_cloud_without_semantic_sidecar_leaves_classification_unset(tmp_path):
     from unittest.mock import patch
 
-    from backend.services.reconstruction import _export_point_cloud
+    from backend.services.reconstruction.pointcloud import _export_point_cloud
 
     colmap_dir = tmp_path / "colmap"
     sparse = colmap_dir / "sparse" / "0"
@@ -2152,7 +2179,7 @@ def test_export_point_cloud_without_semantic_sidecar_leaves_classification_unset
     fake_laspy = SimpleNamespace(LasHeader=FakeHeader, LasData=FakeLasData)
 
     with patch.dict("sys.modules", {"laspy": fake_laspy}), \
-         patch("backend.services.reconstruction.get_config") as mock_cfg:
+         patch_reconstruction_config() as mock_cfg:
         mock_cfg.return_value.exports_dir = str(tmp_path)
         _export_point_cloud(colmap_dir, ply_path, tmp_path / "pointcloud.las")
 
@@ -2167,7 +2194,7 @@ def test_export_point_cloud_treats_stale_v1_sidecar_as_absent(tmp_path):
 
     import numpy as np
 
-    from backend.services.reconstruction import _export_point_cloud
+    from backend.services.reconstruction.pointcloud import _export_point_cloud
     from backend.services.semantic_labels import write_sidecar
 
     colmap_dir = tmp_path / "colmap"
@@ -2229,7 +2256,7 @@ def test_export_point_cloud_treats_stale_v1_sidecar_as_absent(tmp_path):
     fake_laspy = SimpleNamespace(LasHeader=FakeHeader, LasData=FakeLasData)
 
     with patch.dict("sys.modules", {"laspy": fake_laspy}), \
-         patch("backend.services.reconstruction.get_config") as mock_cfg:
+         patch_reconstruction_config() as mock_cfg:
         mock_cfg.return_value.exports_dir = str(tmp_path)
         _export_point_cloud(colmap_dir, ply_path, tmp_path / "pointcloud.las")
 
@@ -2246,7 +2273,7 @@ def test_write_las_laz_round_trips_with_a_real_backend(tmp_path):
     if not any(backend.is_available() for backend in laspy.LazBackend):
         pytest.skip("no LAZ backend (lazrs/laszip) installed")
 
-    from backend.services.reconstruction import _write_las_laz
+    from backend.services.reconstruction.pointcloud import _write_las_laz
 
     header = laspy.LasHeader(point_format=3, version="1.4")
     header.scales = np.array([0.001, 0.001, 0.001])
@@ -2273,9 +2300,8 @@ def test_export_point_cloud_leaves_no_file_when_laz_write_fails(tmp_path, monkey
     output path — the router only re-exports `if not canonical.exists()`, so
     a leftover file would otherwise be served with 200 forever."""
     laspy = pytest.importorskip("laspy")
-    from unittest.mock import patch
 
-    from backend.services.reconstruction import _export_point_cloud
+    from backend.services.reconstruction.pointcloud import _export_point_cloud
 
     colmap_dir = tmp_path / "colmap"
     sparse = colmap_dir / "sparse" / "0"
@@ -2303,7 +2329,7 @@ def test_export_point_cloud_leaves_no_file_when_laz_write_fails(tmp_path, monkey
     )
 
     output_path = tmp_path / "pointcloud.laz"
-    with patch("backend.services.reconstruction.get_config") as mock_cfg:
+    with patch_reconstruction_config() as mock_cfg:
         mock_cfg.return_value.exports_dir = str(tmp_path)
         with pytest.raises(RuntimeError, match="No LAZ backend available"):
             _export_point_cloud(colmap_dir, ply_path, output_path, laz_backend=True)
@@ -2333,7 +2359,7 @@ def test_safe_export_path_rejects_export_root(tmp_path):
 def test_run_sugar_missing_dependency_reports_optional_install(tmp_path):
     from unittest.mock import patch
 
-    from backend.services.reconstruction import _run_sugar
+    from backend.services.reconstruction.mesh import _run_sugar
 
     with patch.dict("sys.modules", {"sugar_scene": None, "sugar": None}):
         with pytest.raises(RuntimeError, match="SuGaR is not installed") as exc_info:
@@ -2345,7 +2371,7 @@ def test_run_sugar_missing_dependency_reports_optional_install(tmp_path):
 def test_export_mesh_assets_writes_georef_sidecar(tmp_path):
     from unittest.mock import patch
 
-    from backend.services.reconstruction import _export_mesh_assets
+    from backend.services.reconstruction.mesh import _export_mesh_assets
 
     colmap_dir = tmp_path / "colmap"
     colmap_dir.mkdir()
@@ -2375,8 +2401,8 @@ def test_export_mesh_assets_writes_georef_sidecar(tmp_path):
         }),
     )
 
-    with patch("backend.services.reconstruction.get_config") as mock_cfg, \
-         patch("backend.services.reconstruction._run_sugar", side_effect=fake_sugar):
+    with patch_reconstruction_config() as mock_cfg, \
+         patch("backend.services.reconstruction.mesh._run_sugar", side_effect=fake_sugar):
         mock_cfg.return_value.exports_dir = str(tmp_path / "exports")
         outputs = _export_mesh_assets(rec)
 
@@ -2410,10 +2436,9 @@ def test_mesh_job_success_updates_status(setup_test_db, tmp_path):
     glb = tmp_path / "mesh.glb"
     glb.write_bytes(b"glb")
 
-    with patch("backend.services.reconstruction.SessionLocal", TestSessionLocal), \
-         patch("backend.services.job_queue._make_session", TestSessionLocal), \
+    with patch("backend.services.job_queue._make_session", TestSessionLocal), \
          patch(
-             "backend.services.reconstruction._export_mesh_assets",
+             "backend.services.reconstruction.mesh._export_mesh_assets",
              return_value={"glb": glb, "obj": None, "mtl": None, "georef": tmp_path / "geo.json"},
          ):
         _run_mesh_export_job(rec.id)
@@ -2429,7 +2454,6 @@ def test_mesh_job_failure_updates_error(setup_test_db):
     from unittest.mock import patch
 
     from backend.main import app
-    from tests.conftest import TestSessionLocal
 
     db = app.state.test_db_session
     s = _make_session(db)
@@ -2444,9 +2468,8 @@ def test_mesh_job_failure_updates_error(setup_test_db):
     db.commit()
     db.refresh(rec)
 
-    with patch("backend.services.reconstruction.SessionLocal", TestSessionLocal), \
-         patch(
-             "backend.services.reconstruction._export_mesh_assets",
+    with patch(
+             "backend.services.reconstruction.mesh._export_mesh_assets",
              side_effect=RuntimeError("SuGaR is not installed"),
          ):
         _run_mesh_export_job(rec.id)
@@ -2461,7 +2484,6 @@ def test_mesh_job_failure_keeps_long_error_unclipped(setup_test_db):
     from unittest.mock import patch
 
     from backend.main import app
-    from tests.conftest import TestSessionLocal
 
     db = app.state.test_db_session
     s = _make_session(db)
@@ -2478,9 +2500,8 @@ def test_mesh_job_failure_keeps_long_error_unclipped(setup_test_db):
 
     long_message = "x" * 600
 
-    with patch("backend.services.reconstruction.SessionLocal", TestSessionLocal), \
-         patch(
-             "backend.services.reconstruction._export_mesh_assets",
+    with patch(
+             "backend.services.reconstruction.mesh._export_mesh_assets",
              side_effect=RuntimeError(long_message),
          ):
         _run_mesh_export_job(rec.id)
@@ -2496,8 +2517,7 @@ def test_mesh_job_failure_caps_very_long_error(setup_test_db):
     from unittest.mock import patch
 
     from backend.main import app
-    from backend.services.reconstruction import _ERROR_MSG_MAX_CHARS
-    from tests.conftest import TestSessionLocal
+    from backend.services.reconstruction.state import _ERROR_MSG_MAX_CHARS
 
     db = app.state.test_db_session
     s = _make_session(db)
@@ -2514,9 +2534,8 @@ def test_mesh_job_failure_caps_very_long_error(setup_test_db):
 
     very_long_message = "y" * 6000
 
-    with patch("backend.services.reconstruction.SessionLocal", TestSessionLocal), \
-         patch(
-             "backend.services.reconstruction._export_mesh_assets",
+    with patch(
+             "backend.services.reconstruction.mesh._export_mesh_assets",
              side_effect=RuntimeError(very_long_message),
          ):
         _run_mesh_export_job(rec.id)
@@ -2529,7 +2548,7 @@ def test_mesh_job_failure_caps_very_long_error(setup_test_db):
 
 
 def test_validate_keyframes_rejects_single_frame():
-    from backend.services.reconstruction import _validate_keyframes
+    from backend.services.reconstruction.flythrough import _validate_keyframes
 
     with pytest.raises(RuntimeError, match="At least two keyframes"):
         _validate_keyframes([{"position": [0, 0, 0]}])
@@ -2538,7 +2557,7 @@ def test_validate_keyframes_rejects_single_frame():
 def test_run_video_renderer_missing_dependency_reports_browser_fallback(tmp_path):
     from unittest.mock import patch
 
-    from backend.services.reconstruction import _run_video_renderer
+    from backend.services.reconstruction.flythrough import _run_video_renderer
 
     with patch.dict("sys.modules", {"gsplat": None}):
         with pytest.raises(RuntimeError, match="Use browser recording"):
@@ -2579,10 +2598,12 @@ def test_flythrough_job_success_updates_status(setup_test_db, tmp_path):
         output_path.write_bytes(b"mp4")
         return output_path
 
-    with patch("backend.services.reconstruction.SessionLocal", TestSessionLocal), \
-         patch("backend.services.job_queue._make_session", TestSessionLocal), \
-         patch("backend.services.reconstruction.get_config") as mock_cfg, \
-         patch("backend.services.reconstruction._run_video_renderer", side_effect=fake_render):
+    with patch("backend.services.job_queue._make_session", TestSessionLocal), \
+         patch_reconstruction_config() as mock_cfg, \
+         patch(
+             "backend.services.reconstruction.flythrough._run_video_renderer",
+             side_effect=fake_render
+         ):
         mock_cfg.return_value.exports_dir = str(tmp_path / "exports")
         _run_flythrough_job(
             rec.id,
@@ -2608,7 +2629,7 @@ def test_flythrough_job_marks_cancelled_not_failed(setup_test_db, tmp_path):
     from unittest.mock import patch
 
     from backend.main import app
-    from backend.services.reconstruction import _run_flythrough_job
+    from backend.services.reconstruction.flythrough import _run_flythrough_job
     from backend.services.splat_trainer import ReconstructionCancelled
 
     db = app.state.test_db_session
@@ -2649,8 +2670,11 @@ def test_flythrough_job_marks_cancelled_not_failed(setup_test_db, tmp_path):
         }),
     )
 
-    with patch("backend.services.reconstruction.get_config") as mock_cfg, \
-         patch("backend.services.reconstruction._run_video_renderer", side_effect=fake_render):
+    with patch_reconstruction_config() as mock_cfg, \
+         patch(
+             "backend.services.reconstruction.flythrough._run_video_renderer",
+             side_effect=fake_render
+         ):
         mock_cfg.return_value.exports_dir = str(tmp_path / "exports")
         _run_flythrough_job(entry, db, cancel)
 
@@ -2680,13 +2704,11 @@ def test_compute_voxel_diff_rejects_path_outside_exports(tmp_path, monkeypatch):
     """_compute_voxel_diff must refuse output_path outside exports_dir (CWE-22)."""
     from unittest.mock import MagicMock
 
-    from backend.services.reconstruction import _compute_voxel_diff
+    from backend.services.reconstruction.comparisons import _compute_voxel_diff
 
     exports_dir = tmp_path / "exports"
     exports_dir.mkdir()
-    monkeypatch.setattr(
-        "backend.services.reconstruction.get_config",
-        lambda: MagicMock(exports_dir=str(exports_dir)),
+    set_reconstruction_config(monkeypatch, lambda: MagicMock(exports_dir=str(exports_dir)),
     )
 
     evil_path = exports_dir / ".." / "secret" / "diff.json"
@@ -2700,10 +2722,10 @@ def test_compute_voxel_diff_rejects_path_outside_exports(tmp_path, monkeypatch):
 def test_compute_voxel_diff_writes_new_and_removed_cells(tmp_path, monkeypatch):
     from unittest.mock import MagicMock
 
-    from backend.services.reconstruction import _compute_voxel_diff
+    from backend.services.reconstruction.comparisons import _compute_voxel_diff
 
-    monkeypatch.setattr(
-        "backend.services.reconstruction.get_config",
+    set_reconstruction_config(
+        monkeypatch,
         lambda: MagicMock(exports_dir=str(tmp_path), data_dir=str(tmp_path / "data")),
     )
 
@@ -2800,7 +2822,7 @@ def _voxel_cases():
 @pytest.mark.filterwarnings("ignore:invalid value encountered in cast")
 @pytest.mark.parametrize("case", list(_voxel_cases()))
 def test_compute_voxel_diff_matches_set_reference(case, tmp_path, monkeypatch):
-    from backend.services import reconstruction as service
+    from backend.services.reconstruction import comparisons as service
 
     points_a, points_b = _voxel_cases()[case]
     monkeypatch.setattr(service, "get_config", lambda: MagicMock(exports_dir=str(tmp_path)))
@@ -2831,10 +2853,11 @@ def test_compute_voxel_diff_refuses_reconstruction_without_geo_transform(
     """A job queued before the request-time check still must not diff COLMAP frames (#950)."""
     from unittest.mock import MagicMock
 
-    from backend.services.reconstruction import NotGeoreferencedError, _compute_voxel_diff
+    from backend.services.reconstruction.comparisons import _compute_voxel_diff
+    from backend.services.reconstruction.georef import NotGeoreferencedError
 
-    monkeypatch.setattr(
-        "backend.services.reconstruction.get_config",
+    set_reconstruction_config(
+        monkeypatch,
         lambda: MagicMock(exports_dir=str(tmp_path), data_dir=str(tmp_path / "data")),
     )
     a_ply = tmp_path / "a.ply"
@@ -2866,7 +2889,7 @@ def test_compute_voxel_diff_refuses_reconstruction_without_geo_transform(
 
 
 def test_diff_to_geojson_exports_features():
-    from backend.services.reconstruction import diff_to_geojson
+    from backend.services.reconstruction.comparisons import diff_to_geojson
 
     diff = {
         "utm_zone": "17N",
@@ -2894,11 +2917,11 @@ def test_write_colmap_workspace_pinhole_writes_4_params():
     """PINHOLE camera model must produce exactly 4 trailing params: fx fy cx cy."""
     from unittest.mock import patch
 
-    from backend.services.reconstruction import _write_colmap_workspace
+    from backend.services.reconstruction.colmap import _write_colmap_workspace
 
     with tempfile.TemporaryDirectory() as tmp:
         colmap_dir = Path(tmp)
-        with patch("backend.services.reconstruction.get_reconstruction_config",
+        with patch("backend.services.reconstruction.colmap.get_reconstruction_config",
                    return_value={"camera_model": "PINHOLE", "sift_max_features": 8192,
                                  "matcher": "exhaustive", "colmap_threads": 8,
                                  "presets": {}}):
@@ -2921,11 +2944,11 @@ def test_write_colmap_workspace_simple_pinhole_writes_3_params():
     """SIMPLE_PINHOLE camera model must produce exactly 3 trailing params: f cx cy."""
     from unittest.mock import patch
 
-    from backend.services.reconstruction import _write_colmap_workspace
+    from backend.services.reconstruction.colmap import _write_colmap_workspace
 
     with tempfile.TemporaryDirectory() as tmp:
         colmap_dir = Path(tmp)
-        with patch("backend.services.reconstruction.get_reconstruction_config",
+        with patch("backend.services.reconstruction.colmap.get_reconstruction_config",
                    return_value={"camera_model": "SIMPLE_PINHOLE", "sift_max_features": 8192,
                                  "matcher": "exhaustive", "colmap_threads": 8,
                                  "presets": {}}):
@@ -2951,15 +2974,17 @@ def test_generate_lod_uses_configured_ratios(tmp_path):
     """A patched lod_preview_ratio reaches prune_by_opacity."""
     from unittest.mock import call, patch
 
-    from backend.services.reconstruction import _generate_lod
+    from backend.services.reconstruction.splat_artifacts import _generate_lod
 
     splat = tmp_path / "splat.ply"
     splat.write_bytes(b"ply data")
 
     mock_prune = MagicMock()
-    with patch("backend.services.reconstruction.get_render_config",
+    with patch("backend.services.reconstruction.splat_artifacts.get_render_config",
                return_value={"lod_preview_ratio": 0.05, "lod_medium_ratio": 0.30}), \
-         patch("backend.services.reconstruction.ply_io.prune_by_opacity", mock_prune):
+         patch(
+             "backend.services.reconstruction.splat_artifacts.ply_io.prune_by_opacity", mock_prune
+         ):
         preview, medium = _generate_lod(splat)
 
     assert mock_prune.call_count == 2
@@ -2974,16 +2999,19 @@ def test_generate_thumbnail_uses_configured_size_and_quality(tmp_path):
     """_generate_thumbnail reads thumbnail_size_px and thumbnail_quality from render config."""
     from unittest.mock import patch
 
-    from backend.services.reconstruction import _generate_thumbnail
+    from backend.services.reconstruction.splat_artifacts import _generate_thumbnail
 
     splat = tmp_path / "splat.ply"
     splat.write_bytes(b"ply data")
     out = tmp_path / "thumb.jpg"
 
     mock_render = MagicMock(return_value=out)
-    with patch("backend.services.reconstruction.get_render_config",
+    with patch("backend.services.reconstruction.splat_artifacts.get_render_config",
                return_value={"thumbnail_size_px": 256, "thumbnail_quality": 70}), \
-         patch("backend.services.reconstruction.splat_trainer.render_thumbnail", mock_render):
+         patch(
+             "backend.services.reconstruction.splat_artifacts.splat_trainer.render_thumbnail",
+             mock_render
+         ):
         result = _generate_thumbnail(splat, out)
 
     mock_render.assert_called_once_with(splat, out, width=256, height=256, quality=70)
@@ -3017,7 +3045,7 @@ def test_semantic_job_success_updates_status_and_invalidates_las(setup_test_db, 
 
     from backend.main import app
     from backend.services.job_queue import SEMANTIC_LABELING
-    from backend.services.reconstruction import _run_semantic_job
+    from backend.services.reconstruction.semantic import _run_semantic_job
 
     db = app.state.test_db_session
     s = _make_session(db)
@@ -3046,7 +3074,10 @@ def test_semantic_job_success_updates_status_and_invalidates_las(setup_test_db, 
 
     entry = SimpleNamespace(id=-1, job_type=SEMANTIC_LABELING, target_id=rec.id,
                             payload_json=None, max_attempts=1, attempt=0)
-    with patch("backend.services.reconstruction.compute_semantic_labels", side_effect=fake_compute):
+    with patch(
+             "backend.services.reconstruction.semantic.compute_semantic_labels",
+             side_effect=fake_compute
+         ):
         _run_semantic_job(entry, db, threading.Event())
 
     db.expire_all()
@@ -3062,7 +3093,7 @@ def test_start_semantic_labeling_enqueues_gpu_capped_job(setup_test_db, tmp_path
     from backend.db.models import JobQueueEntry
     from backend.main import app
     from backend.services.job_queue import GPU_JOB_TYPES, SEMANTIC_LABELING
-    from backend.services.reconstruction import start_semantic_labeling
+    from backend.services.reconstruction.semantic import start_semantic_labeling
 
     db = app.state.test_db_session
     s = _make_session(db)
@@ -3100,7 +3131,7 @@ def test_start_semantic_labeling_rejects_a_queued_duplicate(setup_test_db, tmp_p
     from backend.db.models import JobQueueEntry
     from backend.main import app
     from backend.services.job_queue import SEMANTIC_LABELING
-    from backend.services.reconstruction import start_semantic_labeling
+    from backend.services.reconstruction.semantic import start_semantic_labeling
 
     db = app.state.test_db_session
     s = _make_session(db)
@@ -3145,8 +3176,8 @@ def test_compute_semantic_labels_loads_views_at_training_downscale(tmp_path):
 
     import numpy as np
 
-    from backend.services import reconstruction as recon
     from backend.services.ply_io import GaussianCloud, write_3dgs_ply
+    from backend.services.reconstruction import semantic as recon
 
     cloud = GaussianCloud(
         means=np.zeros((2, 3), dtype=np.float32),
@@ -3186,7 +3217,7 @@ def test_semantic_overlay_bytes_frames_preview_payload(tmp_path, monkeypatch):
     import numpy as np
 
     from backend.services.ply_io import GaussianCloud, write_3dgs_ply
-    from backend.services.reconstruction import semantic_overlay_bytes
+    from backend.services.reconstruction.semantic import semantic_overlay_bytes
     from backend.services.semantic_labels import write_sidecar
 
     cloud = GaussianCloud(
@@ -3206,7 +3237,7 @@ def test_semantic_overlay_bytes_frames_preview_payload(tmp_path, monkeypatch):
         labels_preview=np.array([1], dtype=np.uint8),
     )
     monkeypatch.setattr(
-        "backend.services.reconstruction.get_render_config",
+        "backend.services.reconstruction.semantic.get_render_config",
         lambda: {"lod_preview_ratio": 0.34, "lod_medium_ratio": 0.67},
     )
     rec = SimpleNamespace(
@@ -3227,7 +3258,7 @@ def test_write_colmap_workspace_confines_image_filename_to_workspace(tmp_path, m
     Developer Mode, so the shutil.copy2 fallback would write attacker-controlled
     bytes to an arbitrary path — e.g. overwriting config.yaml to disable the PIN lock.
     """
-    from backend.services import reconstruction as recon
+    from backend.services.reconstruction import colmap as recon
 
     source = tmp_path / "source.jpg"
     source.write_bytes(b"image bytes")
@@ -3261,9 +3292,9 @@ def test_concurrent_starts_leave_one_live_run_per_session(tmp_path, monkeypatch)
     from sqlalchemy.orm import sessionmaker
 
     import backend.services.job_queue as jq
-    import backend.services.reconstruction as svc
     from backend.db.database import Base
     from backend.db.models import Image, JobQueueEntry
+    from backend.services.reconstruction import pipeline as svc
 
     engine = sa.create_engine(
         f"sqlite:///{(tmp_path / 'race.db').as_posix()}",
@@ -3321,7 +3352,7 @@ def test_glb_metadata_failure_is_logged_and_keeps_the_sidecar(tmp_path, monkeypa
     import sys
     from types import SimpleNamespace
 
-    from backend.services.reconstruction import _embed_glb_extras
+    from backend.services.reconstruction.mesh import _embed_glb_extras
 
     def load(_self, _path):
         raise ValueError("bad chunk header")
@@ -3337,7 +3368,7 @@ def test_glb_metadata_failure_is_logged_and_keeps_the_sidecar(tmp_path, monkeypa
 
 
 def test_reconstruction_says_which_photos_are_missing(tmp_path):
-    from backend.services.reconstruction import _write_colmap_workspace
+    from backend.services.reconstruction.colmap import _write_colmap_workspace
 
     present = tmp_path / "a.jpg"
     present.write_bytes(b"x")
@@ -3355,7 +3386,7 @@ def test_multi_session_run_applies_each_sessions_frame_selection(setup_test_db, 
 
     from backend.db.models import Image, SessionFrameSelection
     from backend.main import app
-    from backend.services.reconstruction import start_reconstruction
+    from backend.services.reconstruction.pipeline import start_reconstruction
 
     db = app.state.test_db_session
     north, south = _two_sessions_with_the_same_filename(db, tmp_path)
@@ -3365,7 +3396,7 @@ def test_multi_session_run_applies_each_sessions_frame_selection(setup_test_db, 
     db.add(SessionFrameSelection(session_id=north.session_id, image_id=north.id))
     db.commit()
 
-    with patch("backend.services.reconstruction.enqueue") as enqueue:
+    with patch("backend.services.reconstruction.pipeline.enqueue") as enqueue:
         start_reconstruction(
             north.session_id,
             "quick",
@@ -3382,7 +3413,7 @@ def test_diagnostics_only_suggest_matchers_the_settings_accept(setup_test_db, tm
     from backend.main import app
     from backend.routers.settings import ReconstructionSettings
     from backend.services.colmap_io import workspace_image_name
-    from backend.services.reconstruction import build_reconstruction_diagnostics
+    from backend.services.reconstruction.diagnostics import build_reconstruction_diagnostics
 
     db = app.state.test_db_session
     session = _make_session(db)
@@ -3422,11 +3453,9 @@ def test_diagnostics_only_suggest_matchers_the_settings_accept(setup_test_db, tm
 def test_colmap_text_is_read_as_utf8(setup_test_db, tmp_path, monkeypatch):
     from backend.main import app
     from backend.services import colmap_io
-    from backend.services.reconstruction import (
-        _count_registered_images,
-        _read_colmap_points3d,
-        _store_reprojection_errors,
-    )
+    from backend.services.reconstruction.colmap import _count_registered_images
+    from backend.services.reconstruction.diagnostics import _store_reprojection_errors
+    from backend.services.reconstruction.pointcloud import _read_colmap_points3d
 
     real_read_text = Path.read_text
 

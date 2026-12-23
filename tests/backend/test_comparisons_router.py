@@ -97,7 +97,7 @@ def test_create_comparison_refuses_reconstruction_without_geo_transform(client, 
     rec_b = _make_reconstruction(db, session_b, geo_transform=geo_b)
     ungeoreferenced_id = rec_b.id if ungeoreferenced == "b" else rec_a.id
 
-    with patch("backend.services.reconstruction.enqueue") as mock_enqueue:
+    with patch("backend.services.reconstruction.comparisons.enqueue") as mock_enqueue:
         resp = client.post(
             "/comparisons",
             json={
@@ -122,7 +122,7 @@ def test_create_comparison_of_georeferenced_reconstructions_is_queued(client):
     rec_a = _make_reconstruction(db, session_a, geo_transform=_GEO_TRANSFORM)
     rec_b = _make_reconstruction(db, session_b, geo_transform=_GEO_TRANSFORM)
 
-    with patch("backend.services.reconstruction.enqueue") as mock_enqueue:
+    with patch("backend.services.reconstruction.comparisons.enqueue") as mock_enqueue:
         resp = client.post(
             "/comparisons",
             json={

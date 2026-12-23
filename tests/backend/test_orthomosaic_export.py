@@ -550,7 +550,7 @@ class TestColourSurvivesTheLoader:
         pytest.importorskip("laspy")
         import laspy
 
-        from backend.services.reconstruction import (
+        from backend.services.reconstruction.comparisons import (
             _load_reconstruction_points_utm,
             _voxelize_points,
         )

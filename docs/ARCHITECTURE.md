@@ -49,7 +49,9 @@ FastAPI app (`backend.main:app`), SQLite via SQLAlchemy (the only supported data
     references rather than embedded raster data.
   - `gis_project_files.py` — writes deterministic QGIS `.qgz` and ArcGIS Pro `.lyrx`
     references beside the current mapped-products GeoPackage, without a GIS SDK.
-  - `reconstruction.py` — the heavy pipeline (below).
+  - `reconstruction/` — the heavy pipeline (below): `pipeline` and `remote` run a job, `colmap`,
+    `georef` and `diagnostics` cover the sparse model, `splat_artifacts`, `pointcloud`, `mesh`,
+    `flythrough`, `semantic` and `comparisons` produce the outputs.
   - `colmap_io.py` / `ply_io.py` / `splat_trainer.py` — COLMAP sparse-model loader (numpy), INRIA-layout 3DGS PLY I/O + opacity-prune LODs (numpy), and the gsplat training loop (torch/gsplat, lazily imported so the backend never requires them).
 - **Config:** `config.yaml` at repo root → `AppConfig` dataclass; relative directory settings resolve against the config file's location, and the database is `data_dir/drone_mapping.db` unless `DATABASE_URL` or a database from an earlier version in the app's own `data/` says otherwise. Every reader goes through `read_config_yaml()`, and `validate_config()` rejects wrong types at startup. A changed `processed_dir` applies after a restart. Reconstruction presets (`quick`/`full`) live under the `reconstruction:` key. Accelerator policy fills only omitted preset fields, while every configured value wins; effective splat settings are persisted on each reconstruction. The `logging:` block configures a local stdlib rotating JSONL handler for the `backend` logger; it has no remote transport and writes under the config directory by default.
 - **Backups:** `artifact_backup.py` creates versioned SQLite/config/artifact snapshots. An opt-in

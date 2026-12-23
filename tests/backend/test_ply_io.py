@@ -15,6 +15,7 @@ from backend.services.ply_io import (
     write_3dgs_ply,
     write_splat,
 )
+from tests.conftest import set_reconstruction_config
 
 _SH_C0 = 0.28209479177387814
 
@@ -132,14 +133,10 @@ def test_prune_keeps_at_least_one(tmp_path):
 
 
 def test_written_ply_readable_by_existing_loader(tmp_path, monkeypatch):
-    from backend.services.reconstruction import (
-        _compute_coverage_gaps,
-        _load_ply_positions_and_colors,
-    )
+    from backend.services.reconstruction.pointcloud import _load_ply_positions_and_colors
+    from backend.services.reconstruction.splat_artifacts import _compute_coverage_gaps
 
-    monkeypatch.setattr(
-        "backend.services.reconstruction.get_config",
-        lambda: MagicMock(exports_dir=str(tmp_path)),
+    set_reconstruction_config(monkeypatch, lambda: MagicMock(exports_dir=str(tmp_path)),
     )
 
     n = 50
@@ -270,7 +267,7 @@ _POINTS = [(0.0, 1.0, 2.0), (3.5, -4.0, 5.0)]
 
 
 def _load(path):
-    from backend.services.reconstruction import _load_ply_positions_and_colors
+    from backend.services.reconstruction.pointcloud import _load_ply_positions_and_colors
 
     return _load_ply_positions_and_colors(path)
 
@@ -362,7 +359,7 @@ def test_loader_rejects_a_partial_binary_row(tmp_path):
 
 @pytest.mark.parametrize("fmt", ["ascii", "binary_little_endian"])
 def test_coverage_gaps_cells_for_known_points(tmp_path, fmt):
-    from backend.services.reconstruction import _compute_coverage_gaps
+    from backend.services.reconstruction.splat_artifacts import _compute_coverage_gaps
 
     rows = [(0.0, 0.0, 0.0)] * 10 + [(2.0, 0.0, 0.0)]
 

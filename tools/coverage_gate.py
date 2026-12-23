@@ -71,7 +71,14 @@ def area(path: str) -> str:
         return "packaging-release"
     if path.startswith("backend/db/"):
         return "db-migrations"
-    if path.startswith(("scripts/", "backend/services/splat_backends/", "backend/services/tesla/")):
+    if path.startswith(
+        (
+            "scripts/",
+            "backend/services/reconstruction/",
+            "backend/services/splat_backends/",
+            "backend/services/tesla/",
+        )
+    ):
         return "reconstruction-splat"
     if path == "backend/core/csv_safe.py" or path.endswith("_export.py"):
         return "export-share"

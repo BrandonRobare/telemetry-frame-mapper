@@ -309,7 +309,7 @@ def validate_held_out_checkpoints(
 
     results: list[CheckpointValidation] = []
     np_points = np.array(points, dtype=np.float64)
-    from backend.services.reconstruction import NotGeoreferencedError
+    from backend.services.reconstruction.georef import NotGeoreferencedError
 
     try:
         np_points, frame = _surface_points_in_checkpoint_frame(rec, source, np_points)
@@ -571,7 +571,7 @@ def _surface_points_in_checkpoint_frame(
     frame. Returns ``(points, frame)``; raises ``NotGeoreferencedError`` when the
     reconstruction has no solved transform.
     """
-    from backend.services.reconstruction import (
+    from backend.services.reconstruction.georef import (
         _require_geo_transform,
         _utm_epsg,
         _world_points_to_utm,

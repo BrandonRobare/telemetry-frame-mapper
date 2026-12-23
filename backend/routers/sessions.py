@@ -30,7 +30,7 @@ from ..services.artifact_cleanup import (
 from ..services.delete_guard import DeleteBlocked, commit_delete, refuse_if_compared
 from ..services.ingest_orchestrator import get_progress, start_import
 from ..services.preflight_quality import build_quick_report
-from ..services.reconstruction import cancel_reconstruction
+from ..services.reconstruction.pipeline import cancel_reconstruction
 
 logger = logging.getLogger(__name__)
 

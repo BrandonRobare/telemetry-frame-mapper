@@ -278,7 +278,7 @@ Key rules:
 ### 2b. Reconstruction pipeline (backend)
 
 Once geotagged frames are imported as a session, a reconstruction job runs these
-stages in a background thread (`backend/services/reconstruction.py`), reporting
+stages in a background thread (`backend/services/reconstruction/`), reporting
 progress from 0–100%:
 
 ```

@@ -17,7 +17,7 @@ from ..services.artifact_cleanup import remove_artifacts
 from ..services.delete_guard import commit_delete
 from ..services.errors import NotFoundError
 from ..services.job_queue import LIVE_JOB_STATUSES, SESSION_COMPARISON
-from ..services.reconstruction import diff_to_geojson, start_session_comparison
+from ..services.reconstruction.comparisons import diff_to_geojson, start_session_comparison
 
 router = APIRouter(prefix="/comparisons", tags=["comparisons"])
 

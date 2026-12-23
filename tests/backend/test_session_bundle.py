@@ -825,7 +825,9 @@ def test_restore_fails_rows_that_were_live_when_archived(client, tmp_path):
 @pytest.mark.parametrize("live", ["pending", "running"])
 def test_restore_fails_live_outputs_so_they_can_be_started_again(client, tmp_path, live):
     """No job comes with the archive, so a live output status would never finish."""
-    from backend.services import orthomosaic_export, reconstruction
+    from backend.services import orthomosaic_export
+    from backend.services.errors import AlreadyRunningError
+    from backend.services.reconstruction import flythrough, mesh, semantic
 
     cfg = _cfg(tmp_path)
     db = _db(client)
@@ -858,19 +860,20 @@ def test_restore_fails_live_outputs_so_they_can_be_started_again(client, tmp_pat
         {"position": [0, 0, z], "target": [0, 0, 0], "time_s": z} for z in (0, 1)
     ]
     starts = {
-        "mesh": lambda: reconstruction.start_mesh_export(rec.id, db),
-        "flythrough": lambda: reconstruction.start_flythrough_render(rec.id, db, keyframes),
-        "semantic": lambda: reconstruction.start_semantic_labeling(rec.id, db),
+        "mesh": lambda: mesh.start_mesh_export(rec.id, db),
+        "flythrough": lambda: flythrough.start_flythrough_render(rec.id, db, keyframes),
+        "semantic": lambda: semantic.start_semantic_labeling(rec.id, db),
         "ortho": lambda: orthomosaic_export.start_orthomosaic_export(rec.id, db),
     }
     restored = {name: getattr(rec, f"{name}_status") for name in outputs}
     errors = {name: getattr(rec, f"{name}_error") for name in outputs}
     refused = []
-    with patch.object(reconstruction, "enqueue"):
+    with patch.object(mesh, "enqueue"), patch.object(flythrough, "enqueue"), \
+         patch.object(semantic, "enqueue"):
         for name, start in starts.items():
             try:
                 start()
-            except reconstruction.AlreadyRunningError:
+            except AlreadyRunningError:
                 refused.append(name)
 
     assert refused == []

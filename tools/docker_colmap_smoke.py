@@ -7,7 +7,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from backend.services.reconstruction import _run_colmap
+from backend.services.reconstruction.colmap import _run_colmap
 
 VIEWS = 6
 
