@@ -19,6 +19,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- **Distance from edge** in the Plan tab, and `edge_distance_m` in the plan API, keep survey
+  routes that many metres inside the drawn area and away from its holes. The default of 0
+  leaves plans unchanged. Only flagged crossings between separate parts may come closer.
+  Parts of the area narrower than twice the distance get no lanes, so check the map. It has
+  not been tried in a flight app or on a drone ([#1102](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1102), [#1118](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1118)).
+- **Profile** and **Volume** in the Splat Viewer work again for georeferenced reconstructions
+  with a trained splat. They read surface heights in metres, show missing data as gaps and
+  refuse a volume with too little data. They have only been tested on synthetic splats, so
+  check them against something of known size ([#1009](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1009), [#1119](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1119)).
 - **Follow terrain** in the Plan tab, and `terrain_follow` in the plan API, keep the set height
   above the ground. This needs a terrain model in metres that covers the whole route; without
   one, no plan is made. KML and GPX heights are then metres above sea level, not above takeoff,
@@ -29,6 +38,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- Geotagging long flights is much faster, with the same positions. Placing 3,600 frames from a
+  30-minute recording took under 0.01 s instead of about 4.5 s ([#976](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/976), [#1117](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1117)).
+- Listing projects, checking an import for duplicates and exporting a GeoPackage use a fixed
+  number of database queries, however much data there is ([#974](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/974), [#1116](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1116)).
+- Measurement and annotation clicks in the Splat Viewer land on a level plane at the site's
+  median surface height. Distances and areas measured before this may be wrong ([#1009](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1009), [#1119](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1119)).
 - A new `processed_dir` takes effect after a restart. Until then the app keeps using the
   current folder ([#966](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/966), [#1112](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1112)).
 - Resetting settings keeps `data_dir`, because it also locates the database ([#966](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/966), [#1112](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1112)).
@@ -49,6 +64,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- Measurement outlines, annotations, coverage gaps and semantic labels are drawn in the Splat
+  Viewer. They were never shown before. Placing a point no longer moves the camera, and
+  turning the view no longer adds a point ([#1009](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1009), [#1119](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1119)).
+- Frames taken less than once a second get the exact rate when their count fits only one whole
+  number of seconds. The last frames could be about 1 s off. For other intervals, set
+  `--frame-rate` ([#1115](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1115)).
+- Restoring a session archived during a mesh, flythrough, semantic or orthomosaic job marks
+  that output as failed. Mesh and flythrough exports could not be started again before
+  ([#1115](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1115)).
 - Photo times are converted to UTC when the photo records its time zone or GPS time. They were
   stored as if the camera's local time were UTC, which put GPS Sync hours off
   ([#969](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/969)).
