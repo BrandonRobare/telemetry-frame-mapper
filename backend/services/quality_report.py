@@ -449,13 +449,8 @@ def _extract_pointcloud_surface_points(
     return [(float(x[i]), float(y[i]), float(z[i])) for i in indices]
 
 
-def _parse_glb_vertex_positions(data: bytes) -> list[tuple[float, float, float]]:
-    """Minimal GLB parser: extract vertex positions from the first POSITION accessor.
-
-    Returns an empty list only when the file is well formed and has no vertex
-    positions (no mesh primitive with POSITION, or a zero-count accessor).
-    Anything unreadable raises :class:`SurfaceExtractionError` naming the problem.
-    """
+def _glb_document(data: bytes) -> tuple[dict, int]:
+    """The glTF JSON of a GLB file, and where its binary chunk starts."""
     import struct
 
     if data[:4] != b"glTF":
@@ -475,29 +470,31 @@ def _parse_glb_vertex_positions(data: bytes) -> list[tuple[float, float, float]]
         raise SurfaceExtractionError(f"GLB JSON chunk is not valid JSON: {exc}") from exc
     if not isinstance(gltf, dict):
         raise SurfaceExtractionError("GLB JSON chunk is not a glTF object")
+    return gltf, 20 + json_length
 
-    # Find first primitive with a POSITION attribute
-    position_accessor_idx = None
+
+def _first_position_index(gltf: dict) -> object | None:
     for mesh in gltf.get("meshes", []):
         for primitive in mesh.get("primitives", []):
             attrs = primitive.get("attributes", {})
             if "POSITION" in attrs:
-                position_accessor_idx = attrs["POSITION"]
+                if attrs["POSITION"] is not None:
+                    return attrs["POSITION"]
                 break
-        if position_accessor_idx is not None:
-            break
+    return None
 
-    if position_accessor_idx is None:
-        return []
+
+def _position_accessor(gltf: dict) -> dict | None:
+    """The float VEC3 accessor of the first primitive with a POSITION attribute."""
+    index = _first_position_index(gltf)
+    if index is None:
+        return None
 
     accessors = gltf.get("accessors", [])
-    if not isinstance(position_accessor_idx, int) or not (
-        0 <= position_accessor_idx < len(accessors)
-    ):
-        raise SurfaceExtractionError(f"POSITION accessor {position_accessor_idx!r} does not exist")
-    accessor = accessors[position_accessor_idx]
+    if not isinstance(index, int) or not (0 <= index < len(accessors)):
+        raise SurfaceExtractionError(f"POSITION accessor {index!r} does not exist")
+    accessor = accessors[index]
 
-    count = accessor.get("count", 0)
     component_type = accessor.get("componentType", 5126)  # FLOAT default
     type_str = accessor.get("type", "VEC3")
     if component_type != 5126 or type_str != "VEC3":
@@ -505,17 +502,17 @@ def _parse_glb_vertex_positions(data: bytes) -> list[tuple[float, float, float]]
             f"unsupported POSITION accessor (componentType {component_type}, type {type_str}); "
             "only float VEC3 positions can be read"
         )
-    if count == 0:
-        return []
+    return accessor
 
+
+def _position_view(gltf: dict, accessor: dict, data: bytes, bin_offset: int) -> tuple[dict, bytes]:
+    """The accessor's bufferView and the bytes of the binary chunk it covers."""
     buffer_views = gltf.get("bufferViews", [])
     buffer_view_idx = accessor.get("bufferView")
     if not isinstance(buffer_view_idx, int) or not (0 <= buffer_view_idx < len(buffer_views)):
         raise SurfaceExtractionError("POSITION accessor has no readable bufferView")
     buffer_view = buffer_views[buffer_view_idx]
 
-    # Find binary chunk
-    bin_offset = 20 + json_length
     # The binary chunk has: chunkLength(4) chunkType(4) bytes...
     if bin_offset + 8 > len(data):
         raise SurfaceExtractionError("GLB has no BIN chunk holding the vertex data")
@@ -528,7 +525,26 @@ def _parse_glb_vertex_positions(data: bytes) -> list[tuple[float, float, float]]
             f"GLB BIN chunk is truncated: the POSITION bufferView needs "
             f"{byte_offset + byte_length} bytes, the chunk has {len(bin_data)}"
         )
-    view_data = bin_data[byte_offset : byte_offset + byte_length]
+    return buffer_view, bin_data[byte_offset : byte_offset + byte_length]
+
+
+def _parse_glb_vertex_positions(data: bytes) -> list[tuple[float, float, float]]:
+    """Minimal GLB parser: extract vertex positions from the first POSITION accessor.
+
+    Returns an empty list only when the file is well formed and has no vertex
+    positions (no mesh primitive with POSITION, or a zero-count accessor).
+    Anything unreadable raises :class:`SurfaceExtractionError` naming the problem.
+    """
+    import struct
+
+    gltf, bin_offset = _glb_document(data)
+    accessor = _position_accessor(gltf)
+    if accessor is None:
+        return []
+    count = accessor.get("count", 0)
+    if count == 0:
+        return []
+    buffer_view, view_data = _position_view(gltf, accessor, data, bin_offset)
 
     # Honour the accessor offset and an interleaved (strided) buffer view.
     start = accessor.get("byteOffset", 0)

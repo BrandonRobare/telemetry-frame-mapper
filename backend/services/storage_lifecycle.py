@@ -122,142 +122,163 @@ def _age_from_file(path: Path) -> int:
     return (datetime.now(UTC) - datetime.fromtimestamp(mtime, tz=UTC)).days
 
 
+def _too_young(rule: PolicyRule, cutoff: datetime | None, age: int) -> bool:
+    return cutoff is not None and rule.age_days is not None and age <= rule.age_days
+
+
+def _age_reason(rule: PolicyRule, age: int) -> str:
+    if rule.age_days is not None:
+        return f"Age {age}d > {rule.age_days}d threshold"
+    return f"Disk pressure {rule.disk_pct}%"
+
+
+def _only_session_for(db: DBSession, session_dir: Path) -> SessionModel | None:
+    matches = (
+        db.query(SessionModel)
+        .filter(SessionModel.folder_path.in_([str(session_dir), str(session_dir.resolve())]))
+        .all()
+    )
+    # No confident DB match (none, or ambiguous duplicate rows for the same
+    # path) - skip rather than guess from mtime. This decides whether we delete
+    # a user's data, so an unmatched directory must be left alone, not aged by
+    # fallback (#643).
+    return matches[0] if len(matches) == 1 else None
+
+
+def _raw_frame_candidates(
+    rule: PolicyRule, cutoff: datetime | None, cfg: AppConfig, db: DBSession
+) -> list[dict]:
+    candidates: list[dict] = []
+    imports = Path(cfg.imports_dir).resolve()
+    if not imports.exists():
+        return candidates
+
+    for session_dir in sorted(imports.iterdir()):
+        if not session_dir.is_dir():
+            continue
+        session = _only_session_for(db, session_dir)
+        if session is None or _photos_in_use(db, session.id):
+            continue
+        if session.imported_at:
+            age = _age_from_dt(session.imported_at)
+        else:
+            age = _age_from_file(session_dir)
+
+        if _too_young(rule, cutoff, age):
+            continue
+
+        size = _size_of(session_dir)
+        if size == 0:
+            continue
+
+        candidates.append(
+            {
+                "path": str(session_dir.resolve()),
+                "bytes": size,
+                "reason": _age_reason(rule, age),
+                "action": rule.action,
+                "directory": True,
+                "session_id": session.id,
+            }
+        )
+    return candidates
+
+
+def _colmap_candidates(
+    rule: PolicyRule, cutoff: datetime | None, cfg: AppConfig, db: DBSession
+) -> list[dict]:
+    # Only COLMAP's feature database: large, and nothing reads it once the run has
+    # ended. The camera model beside it still feeds mesh and orthomosaic exports.
+    roots = _configured_roots(cfg)
+    candidates: list[dict] = []
+    finished = db.query(Reconstruction).filter(
+        Reconstruction.colmap_dir.is_not(None),
+        Reconstruction.status.not_in(LIVE_RECONSTRUCTION_STATUSES),
+    )
+    for rec in finished:
+        database = Path(rec.colmap_dir) / "database.db"
+        if not database.is_file() or not _is_relative_to_any(database, roots):
+            continue
+        age = _age_from_file(database)
+        if _too_young(rule, cutoff, age):
+            continue
+        candidates.append(
+            {
+                "path": str(database.resolve()),
+                "bytes": database.stat().st_size,
+                "reason": _age_reason(rule, age),
+                # Not rule.action: COLMAP can rebuild it, so it is never worth archiving.
+                "action": "delete",
+                "directory": False,
+            }
+        )
+    return candidates
+
+
+def _artifact_candidate(
+    rule: PolicyRule, rec: Reconstruction, field: str, age: int, roots: tuple[Path, ...]
+) -> dict | None:
+    artifact_raw = getattr(rec, field)
+    if not artifact_raw:
+        return None
+    p = Path(artifact_raw)
+    if not p.exists():
+        return None
+    try:
+        resolved = p.resolve()
+    except OSError:
+        return None
+    if not _is_relative_to_any(resolved, roots):
+        return None
+    size = p.stat().st_size if p.is_file() else _size_of(p)
+    reason = (
+        f"Reconstruction #{rec.id} completed {age}d ago > {rule.age_days}d threshold"
+        if rule.age_days is not None
+        else f"Reconstruction #{rec.id}: disk pressure {rule.disk_pct}%"
+    )
+    return {
+        "path": str(resolved),
+        "bytes": size,
+        "reason": reason,
+        "action": rule.action,
+        "directory": p.is_dir(),
+        "rec_id": rec.id,
+        "field": field,
+    }
+
+
+def _reconstruction_artifact_candidates(
+    rule: PolicyRule, cutoff: datetime | None, cfg: AppConfig, db: DBSession
+) -> list[dict]:
+    roots = _configured_roots(cfg)
+    candidates: list[dict] = []
+    for rec in db.query(Reconstruction).filter(Reconstruction.status == "complete").all():
+        if not rec.completed_at:
+            continue
+        age = _age_from_dt(rec.completed_at)
+        if _too_young(rule, cutoff, age):
+            continue
+        for field in _ARTIFACT_PATH_FIELDS:
+            candidate = _artifact_candidate(rule, rec, field, age, roots)
+            if candidate is not None:
+                candidates.append(candidate)
+    return candidates
+
+
+_DISCOVERERS = {
+    "raw_frames": _raw_frame_candidates,
+    "colmap_intermediates": _colmap_candidates,
+    "reconstruction_artifacts": _reconstruction_artifact_candidates,
+}
+
+
 def _discover_candidates(
     rule: PolicyRule,
     cfg: AppConfig,
     db: DBSession,
 ) -> list[dict]:
     """Return a list of candidate items with path, bytes, reason, action."""
-    roots = _configured_roots(cfg)
-    candidates: list[dict] = []
-    cutoff = _make_cutoff(rule)
-
-    if rule.target == "raw_frames":
-        imports = Path(cfg.imports_dir).resolve()
-        if not imports.exists():
-            return candidates
-
-        for session_dir in sorted(imports.iterdir()):
-            if not session_dir.is_dir():
-                continue
-            matches = (
-                db.query(SessionModel)
-                .filter(
-                    SessionModel.folder_path.in_(
-                        [str(session_dir), str(session_dir.resolve())]
-                    )
-                )
-                .all()
-            )
-            if len(matches) != 1:
-                # No confident DB match (none, or ambiguous duplicate rows for
-                # the same path) - skip rather than guess from mtime. This
-                # decides whether we delete a user's data, so an unmatched
-                # directory must be left alone, not aged by fallback (#643).
-                continue
-            session = matches[0]
-            if _photos_in_use(db, session.id):
-                continue
-            if session.imported_at:
-                age = _age_from_dt(session.imported_at)
-            else:
-                age = _age_from_file(session_dir)
-
-            if cutoff is not None and rule.age_days is not None and age <= rule.age_days:
-                continue
-
-            size = _size_of(session_dir)
-            if size == 0:
-                continue
-
-            reason = (
-                f"Age {age}d > {rule.age_days}d threshold"
-                if rule.age_days is not None
-                else f"Disk pressure {rule.disk_pct}%"
-            )
-            candidates.append(
-                {
-                    "path": str(session_dir.resolve()),
-                    "bytes": size,
-                    "reason": reason,
-                    "action": rule.action,
-                    "directory": True,
-                    "session_id": session.id,
-                }
-            )
-
-    elif rule.target == "colmap_intermediates":
-        # Only COLMAP's feature database: large, and nothing reads it once the run has
-        # ended. The camera model beside it still feeds mesh and orthomosaic exports.
-        finished = db.query(Reconstruction).filter(
-            Reconstruction.colmap_dir.is_not(None),
-            Reconstruction.status.not_in(LIVE_RECONSTRUCTION_STATUSES),
-        )
-        for rec in finished:
-            database = Path(rec.colmap_dir) / "database.db"
-            if not database.is_file() or not _is_relative_to_any(database, roots):
-                continue
-            age = _age_from_file(database)
-            if cutoff is not None and rule.age_days is not None and age <= rule.age_days:
-                continue
-            reason = (
-                f"Age {age}d > {rule.age_days}d threshold"
-                if rule.age_days is not None
-                else f"Disk pressure {rule.disk_pct}%"
-            )
-            candidates.append(
-                {
-                    "path": str(database.resolve()),
-                    "bytes": database.stat().st_size,
-                    "reason": reason,
-                    # Not rule.action: COLMAP can rebuild it, so it is never worth archiving.
-                    "action": "delete",
-                    "directory": False,
-                }
-            )
-
-    elif rule.target == "reconstruction_artifacts":
-        recs = db.query(Reconstruction).filter(Reconstruction.status == "complete").all()
-
-        for rec in recs:
-            if not rec.completed_at:
-                continue
-            age = _age_from_dt(rec.completed_at)
-            if cutoff is not None and rule.age_days is not None and age <= rule.age_days:
-                continue
-
-            for field in _ARTIFACT_PATH_FIELDS:
-                artifact_raw = getattr(rec, field)
-                if not artifact_raw:
-                    continue
-                p = Path(artifact_raw)
-                if not p.exists():
-                    continue
-                try:
-                    resolved = p.resolve()
-                except OSError:
-                    continue
-                if not _is_relative_to_any(resolved, roots):
-                    continue
-                size = p.stat().st_size if p.is_file() else _size_of(p)
-                reason = (
-                    f"Reconstruction #{rec.id} completed {age}d ago > {rule.age_days}d threshold"
-                    if rule.age_days is not None
-                    else f"Reconstruction #{rec.id}: disk pressure {rule.disk_pct}%"
-                )
-                candidates.append(
-                    {
-                        "path": str(resolved),
-                        "bytes": size,
-                        "reason": reason,
-                        "action": rule.action,
-                        "directory": p.is_dir(),
-                        "rec_id": rec.id,
-                        "field": field,
-                    }
-                )
-
-    return candidates
+    return _DISCOVERERS[rule.target](rule, _make_cutoff(rule), cfg, db)
 
 
 def _photos_in_use(db: DBSession, session_id: int) -> bool:
@@ -402,6 +423,144 @@ def _disk_usage_pct(path: str) -> float:
 # ---- Apply / dry-run --------------------------------------------------------
 
 
+def _parse_rules(rules: list[dict]) -> list[PolicyRule] | str:
+    """The validated rules, or the error message for the first bad one."""
+    parsed: list[PolicyRule] = []
+    for r in rules:
+        target = r.get("target", "")
+        if target not in _DISCOVERERS:
+            return f"Unknown target: {target}"
+        age_days = r.get("age_days")
+        disk_pct = r.get("disk_pct")
+        try:
+            parsed.append(
+                PolicyRule(
+                    target=target,
+                    age_days=int(age_days) if age_days is not None else None,
+                    disk_pct=float(disk_pct) if disk_pct is not None else None,
+                )
+            )
+        except (ValueError, TypeError):
+            return "Invalid storage-policy rule"
+    return parsed
+
+
+def _collect_candidates(rules: list[PolicyRule], cfg: AppConfig, db: DBSession) -> list[dict]:
+    candidates: list[dict] = []
+    for rule in rules:
+        if rule.disk_pct is not None:
+            usage = _disk_usage_pct(cfg.data_dir)
+            if usage < rule.disk_pct:
+                continue
+            # No age_days to force: with it left None the cutoff is None and
+            # every age filter below short-circuits, so all items qualify.
+
+        candidates.extend(_discover_candidates(rule, cfg, db))
+    return candidates
+
+
+def _archive_candidate(
+    cand: dict, path: Path, resolved: Path, cfg: AppConfig, db: DBSession
+) -> dict:
+    """Move one candidate into the archive and return its manifest entry."""
+    session_id = cand.get("session_id")
+    destination = _archive_destination(path, cfg)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if session_id is not None:
+        _archive_session_folder(db, cfg, resolved, destination)
+        _log_raw_frames(
+            db, session_id, "raw_frames_archived",
+            f"Storage cleanup moved the original photos to {destination}",
+        )
+    else:
+        shutil.move(str(path), str(destination))
+    entry = {
+        "path": str(resolved),
+        "archive_path": str(destination),
+    }
+    if cand.get("rec_id") is not None:
+        entry["reconstruction_id"] = cand["rec_id"]
+        entry["field"] = cand["field"]
+    return entry
+
+
+def _delete_candidate(
+    cand: dict, path: Path, resolved: Path, db: DBSession, removed: list[str]
+) -> None:
+    if path.is_dir():
+        shutil.rmtree(path)
+    else:
+        path.unlink()
+    removed.append(str(resolved))
+    session_id = cand.get("session_id")
+    if session_id is not None:
+        _log_raw_frames(
+            db, session_id, "raw_frames_deleted",
+            "Storage cleanup deleted the original photos to free disk space",
+        )
+
+
+def _sweep_candidate(
+    cand: dict,
+    cfg: AppConfig,
+    db: DBSession,
+    roots: tuple[Path, ...],
+    removed: list[str],
+    archived: list[dict],
+    failed: list[dict],
+) -> None:
+    """Archive or delete one candidate, then drop the database's reference to it."""
+    p = Path(cand["path"])
+    if not p.exists():
+        removed.append(cand["path"])
+        if _clear_db_reference(db, cand):
+            db.commit()
+        return
+    try:
+        resolved = p.resolve()
+    except OSError:
+        failed.append({"path": cand["path"], "reason": "resolve error"})
+        return
+    if not _is_relative_to_any(resolved, roots):
+        failed.append({"path": str(resolved), "reason": "outside storage roots"})
+        return
+    try:
+        if cand.get("action") == "archive":
+            archived.append(_archive_candidate(cand, p, resolved, cfg, db))
+        else:
+            _delete_candidate(cand, p, resolved, db, removed)
+    except (OSError, ValueError, SQLAlchemyError):
+        logger.warning("Storage cleanup failed for %s", resolved, exc_info=True)
+        failed.append({"path": str(resolved), "reason": "operation failed"})
+        return
+    # Saved one by one, so a later failure cannot undo it.
+    if _clear_db_reference(db, cand):
+        db.commit()
+
+
+def _execute_candidates(candidates: list[dict], cfg: AppConfig, db: DBSession) -> dict:
+    removed: list[str] = []
+    archived: list[dict] = []
+    failed: list[dict] = []
+    roots = _configured_roots(cfg)
+
+    for cand in candidates:
+        _sweep_candidate(cand, cfg, db, roots, removed, archived, failed)
+
+    manifest = None
+    if archived:
+        # Written after the moves so a manifest failure can't be mistaken for
+        # a failed move; the archive root is provably writable by this point.
+        manifest = _write_archive_manifest(archived, cfg)
+
+    return {
+        "removed": removed,
+        "archived": archived,
+        "failed": failed,
+        "manifest": manifest,
+    }
+
+
 def apply_policy(
     rules: list[dict],
     *,
@@ -422,133 +581,33 @@ def apply_policy(
 
         cfg = get_config()
 
-    # Parse rules
-    parsed_rules: list[PolicyRule] = []
-    for r in rules:
-        target = r.get("target", "")
-        valid = {"raw_frames", "colmap_intermediates", "reconstruction_artifacts"}
-        if target not in valid:
-            return {"error": f"Unknown target: {target}"}
-        age_days = r.get("age_days")
-        disk_pct = r.get("disk_pct")
-        try:
-            parsed_rules.append(
-                PolicyRule(
-                    target=target,
-                    age_days=int(age_days) if age_days is not None else None,
-                    disk_pct=float(disk_pct) if disk_pct is not None else None,
-                )
-            )
-        except (ValueError, TypeError):
-            return {"error": "Invalid storage-policy rule"}
+    parsed_rules = _parse_rules(rules)
+    if isinstance(parsed_rules, str):
+        return {"error": parsed_rules}
 
-    all_candidates: list[dict] = []
-    if db is None:
-        if execute:
-            return {"error": "db session required for execute mode"}
-    else:
-        for rule in parsed_rules:
-            if rule.disk_pct is not None:
-                usage = _disk_usage_pct(cfg.data_dir)
-                if usage < rule.disk_pct:
-                    continue
-                # No age_days to force: with it left None the cutoff is None and
-                # every age filter below short-circuits, so all items qualify.
+    if db is None and execute:
+        return {"error": "db session required for execute mode"}
+    candidates = [] if db is None else _collect_candidates(parsed_rules, cfg, db)
 
-            all_candidates.extend(_discover_candidates(rule, cfg, db))
-
-    total_bytes = sum(c["bytes"] for c in all_candidates)
     actions: dict[str, int] = {}
-    for c in all_candidates:
+    for c in candidates:
         actions[c["action"]] = actions.get(c["action"], 0) + 1
 
     result: dict = {
         "mode": "execute" if execute else "dry-run",
-        "candidates": all_candidates,
+        "candidates": candidates,
         "summary": {
-            "total_items": len(all_candidates),
-            "total_bytes": total_bytes,
+            "total_items": len(candidates),
+            "total_bytes": sum(c["bytes"] for c in candidates),
             "actions": actions,
         },
     }
 
     if execute:
-        if db is None:
-            return {"error": "db session required for execute mode"}
-        removed: list[str] = []
-        archived: list[dict] = []
-        failed: list[dict] = []
-        roots = _configured_roots(cfg)
-
-        for cand in all_candidates:
-            p = Path(cand["path"])
-            if not p.exists():
-                removed.append(cand["path"])
-                if _clear_db_reference(db, cand):
-                    db.commit()
-                continue
-            try:
-                resolved = p.resolve()
-            except OSError:
-                failed.append({"path": cand["path"], "reason": "resolve error"})
-                continue
-            if not _is_relative_to_any(resolved, roots):
-                failed.append({"path": str(resolved), "reason": "outside storage roots"})
-                continue
-            session_id = cand.get("session_id")
-            try:
-                if cand.get("action") == "archive":
-                    destination = _archive_destination(p, cfg)
-                    destination.parent.mkdir(parents=True, exist_ok=True)
-                    if session_id is not None:
-                        _archive_session_folder(db, cfg, resolved, destination)
-                        _log_raw_frames(
-                            db, session_id, "raw_frames_archived",
-                            f"Storage cleanup moved the original photos to {destination}",
-                        )
-                    else:
-                        shutil.move(str(p), str(destination))
-                    entry = {
-                        "path": str(resolved),
-                        "archive_path": str(destination),
-                    }
-                    if cand.get("rec_id") is not None:
-                        entry["reconstruction_id"] = cand["rec_id"]
-                        entry["field"] = cand["field"]
-                    archived.append(entry)
-                else:
-                    if p.is_dir():
-                        shutil.rmtree(p)
-                    else:
-                        p.unlink()
-                    removed.append(str(resolved))
-                    if session_id is not None:
-                        _log_raw_frames(
-                            db, session_id, "raw_frames_deleted",
-                            "Storage cleanup deleted the original photos to free disk space",
-                        )
-            except (OSError, ValueError, SQLAlchemyError):
-                logger.warning("Storage cleanup failed for %s", resolved, exc_info=True)
-                failed.append({"path": str(resolved), "reason": "operation failed"})
-                continue
-            # Saved one by one, so a later failure cannot undo it.
-            if _clear_db_reference(db, cand):
-                db.commit()
-
-        manifest = None
-        if archived:
-            # Written after the moves so a manifest failure can't be mistaken for
-            # a failed move; the archive root is provably writable by this point.
-            manifest = _write_archive_manifest(archived, cfg)
-
-        result["executed"] = {
-            "removed": removed,
-            "archived": archived,
-            "failed": failed,
-            "manifest": manifest,
-        }
-        result["summary"]["removed_items"] = len(removed)
-        result["summary"]["archived_items"] = len(archived)
-        result["summary"]["failed_items"] = len(failed)
+        executed = _execute_candidates(candidates, cfg, db)
+        result["executed"] = executed
+        result["summary"]["removed_items"] = len(executed["removed"])
+        result["summary"]["archived_items"] = len(executed["archived"])
+        result["summary"]["failed_items"] = len(executed["failed"])
 
     return result

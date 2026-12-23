@@ -93,22 +93,10 @@ def _bundle_parent(zip_path: Path, exports_dir: Path):
         os.close(fd)
 
 
-@contextmanager
-def _artifact_source(raw: str, exports_dir: Path, reconstruction_id: int | None):
-    """Open a regular artifact below an app-owned root, never following child symlinks.
-
-    Configured root ancestors are trusted; reconstruction metadata cannot add roots.
-    Reject even in-root symlinks rather than attempting to resolve them during a race.
-    """
-    cfg = get_config()
-    roots = [exports_dir, Path(cfg.processed_dir)]
-    if reconstruction_id is not None and reconstruction_id > 0:
-        roots.append(Path(cfg.data_dir) / "colmap" / str(reconstruction_id))
-    path = Path(raw)
-    if ".." in path.parts:
-        raise ValueError("Artifact path outside authorized artifact roots")
-    absolute = Path(os.path.abspath(path))
-    selected = None
+def _authorized_location(
+    absolute: Path, roots: list[Path]
+) -> tuple[Path, tuple[str, ...]] | None:
+    """The resolved root holding *absolute*, and the path components below it."""
     for configured in roots:
         # The configured directory itself can be an intentional symlink.
         for prefix in (Path(os.path.abspath(configured)), Path(os.path.realpath(configured))):
@@ -117,58 +105,82 @@ def _artifact_source(raw: str, exports_dir: Path, reconstruction_id: int | None)
             except ValueError:
                 continue
             if relative.parts:
-                selected = Path(os.path.realpath(configured)), relative.parts
-                break
-        if selected is not None:
-            break
+                return Path(os.path.realpath(configured)), relative.parts
+    return None
+
+
+def _open_below(root: Path, parts: tuple[str, ...]) -> int | None:
+    """Open root/parts one descriptor at a time, refusing symlinks. None if it is missing."""
+    try:
+        parent_fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except FileNotFoundError:
+        return None
+    try:
+        for component in parts[:-1]:
+            try:
+                child = os.open(
+                    component,
+                    os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                    dir_fd=parent_fd,
+                )
+            except FileNotFoundError:
+                return None
+            except OSError as exc:
+                raise ValueError("Cannot bundle symlink artifact parent") from exc
+            os.close(parent_fd)
+            parent_fd = child
+        try:
+            return os.open(
+                parts[-1],
+                os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                dir_fd=parent_fd,
+            )
+        except FileNotFoundError:
+            return None
+        except OSError as exc:
+            raise ValueError("Cannot bundle symlink artifact") from exc
+    finally:
+        os.close(parent_fd)
+
+
+def _open_artifact(raw: str, exports_dir: Path, reconstruction_id: int | None) -> int | None:
+    """Descriptor for a recorded artifact inside an app-owned root, or None if missing."""
+    cfg = get_config()
+    roots = [exports_dir, Path(cfg.processed_dir)]
+    if reconstruction_id is not None and reconstruction_id > 0:
+        roots.append(Path(cfg.data_dir) / "colmap" / str(reconstruction_id))
+    path = Path(raw)
+    if ".." in path.parts:
+        raise ValueError("Artifact path outside authorized artifact roots")
+    absolute = Path(os.path.abspath(path))
+    selected = _authorized_location(absolute, roots)
     if selected is None:
         raise ValueError("Artifact path outside authorized artifact roots")
     root, parts = selected
     if "\\" in parts[-1] or ":" in parts[-1] or any(ord(c) < 32 for c in parts[-1]):
         raise ValueError("Unsafe artifact name")
-    if os.name == "nt":
-        # Python on Windows lacks dir_fd/O_NOFOLLOW. This is a best-effort
-        # recheck, not a defense against a local writer replacing a directory.
-        source_path = confine_path(absolute, root)
-        try:
-            fd = os.open(source_path, os.O_RDONLY)
-        except FileNotFoundError:
-            yield None
-            return
-    else:
-        try:
-            parent_fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-        except FileNotFoundError:
-            yield None
-            return
-        try:
-            for component in parts[:-1]:
-                try:
-                    child = os.open(
-                        component,
-                        os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
-                        dir_fd=parent_fd,
-                    )
-                except FileNotFoundError:
-                    yield None
-                    return
-                except OSError as exc:
-                    raise ValueError("Cannot bundle symlink artifact parent") from exc
-                os.close(parent_fd)
-                parent_fd = child
-            try:
-                fd = os.open(
-                    parts[-1],
-                    os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
-                    dir_fd=parent_fd,
-                )
-            except FileNotFoundError:
-                yield None
-                return
-            except OSError as exc:
-                raise ValueError("Cannot bundle symlink artifact") from exc
-        finally:
-            os.close(parent_fd)
+    if os.name != "nt":
+        return _open_below(root, parts)
+    # Python on Windows lacks dir_fd/O_NOFOLLOW. This is a best-effort
+    # recheck, not a defense against a local writer replacing a directory.
+    source_path = confine_path(absolute, root)
+    try:
+        return os.open(source_path, os.O_RDONLY)
+    except FileNotFoundError:
+        return None
+
+
+@contextmanager
+def _artifact_source(raw: str, exports_dir: Path, reconstruction_id: int | None):
+    """Open a regular artifact below an app-owned root, never following child symlinks.
+
+    Configured root ancestors are trusted; reconstruction metadata cannot add roots.
+    Reject even in-root symlinks rather than attempting to resolve them during a race.
+    """
+    fd = _open_artifact(raw, exports_dir, reconstruction_id)
+    if fd is None:
+        yield None
+        return
     with os.fdopen(fd, "rb") as source:
         if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
             raise ValueError("Cannot bundle non-file artifact")
