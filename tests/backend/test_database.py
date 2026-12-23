@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import runpy
 import sqlite3
 import subprocess
@@ -16,7 +17,9 @@ from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
 
 from backend.db import database as database_module
+from backend.db.models import Reconstruction
 from backend.db.session_search import install_session_search_schema
+from backend.services.job_queue import LIVE_RECONSTRUCTION_STATUSES
 
 DB_FIXTURES = Path(__file__).parent / "db"
 
@@ -976,6 +979,20 @@ def test_fresh_db_allows_one_live_reconstruction_per_session(isolated_engine):
         conn.exec_driver_sql(insert, ("running_remote",))
         with pytest.raises(sa.exc.IntegrityError):
             conn.exec_driver_sql(insert, ("cancelling",))
+
+
+def test_live_index_matches_the_live_statuses_in_code(isolated_engine):
+    """The index spells the statuses out in SQL, once in the model and once in 0019."""
+    database_module.init_db()
+    with isolated_engine.connect() as conn:
+        migrated = conn.exec_driver_sql(
+            "select sql from sqlite_master where name = ?", (LIVE_INDEX,)
+        ).scalar_one()
+    index = next(i for i in Reconstruction.__table__.indexes if i.name == LIVE_INDEX)
+    in_model = str(index.dialect_options["sqlite"]["where"])
+
+    for sql in (migrated, in_model):
+        assert set(re.findall(r"'(\w+)'", sql)) == LIVE_RECONSTRUCTION_STATUSES
 
 
 def test_upgrade_fails_older_duplicate_live_runs_and_replays_cleanly(isolated_engine):

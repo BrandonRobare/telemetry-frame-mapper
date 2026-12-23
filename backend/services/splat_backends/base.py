@@ -17,6 +17,10 @@ class ReconstructionCancelled(RuntimeError):
     """Raised when a reconstruction backend saves state and stops on request."""
 
 
+class TrainerUnavailableError(RuntimeError):
+    """No trainer can run here; the reconstruction still completes with COLMAP only."""
+
+
 @dataclass
 class TrainerConfig:
     """Backend-neutral hyperparameters for one Gaussian training run."""

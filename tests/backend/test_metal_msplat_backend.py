@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from backend.services.ply_io import GaussianCloud, write_3dgs_ply
-from backend.services.splat_backends.base import TrainerConfig
+from backend.services.splat_backends.base import TrainerConfig, TrainerUnavailableError
 
 
 def _valid_ply(path: Path, rows: int) -> None:
@@ -289,7 +289,7 @@ def test_metal_backend_missing_dependency_degrades_to_colmap_only(
     from backend.services.splat_backends import metal_msplat
 
     monkeypatch.setattr(metal_msplat, "_load_msplat", MagicMock(side_effect=ImportError))
-    with pytest.raises(RuntimeError, match="msplat.*COLMAP sparse cloud only"):
+    with pytest.raises(TrainerUnavailableError, match="msplat.*COLMAP sparse cloud only"):
         metal_msplat.METAL_MSPLAT_BACKEND.train(
             tmp_path / "colmap",
             tmp_path / "splat.ply",

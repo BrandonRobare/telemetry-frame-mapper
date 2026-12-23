@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 from backend.services import splat_trainer
+from backend.services.splat_backends import TrainerUnavailableError
 from backend.services.splat_trainer import TrainerConfig, smoothstep
 
 
@@ -48,7 +49,7 @@ def test_train_splats_without_torch_raises_colmap_only_guidance(tmp_path: Path):
     config = TrainerConfig.from_preset({"iterations": 1000})
     with (
         patch.dict(sys.modules, _NO_GPU_STACK),
-        pytest.raises(RuntimeError, match="COLMAP sparse cloud only"),
+        pytest.raises(TrainerUnavailableError, match="COLMAP sparse cloud only"),
     ):
         splat_trainer.train_splats(
             tmp_path, tmp_path / "splat.ply", config, _noop_progress, threading.Event()

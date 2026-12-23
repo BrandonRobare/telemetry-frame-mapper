@@ -35,7 +35,6 @@ from ..response_schemas import (
     OrthoStatus,
     PreflightLighting,
     QualityScorecard,
-    ReconstructionStatus,
     SemanticSummary,
     TrainingMetricPoint,
 )
@@ -44,7 +43,12 @@ from ..services.camera_calibration import build_calibration_drift_report
 from ..services.colmap_io import _pick_best_submodel, read_model
 from ..services.delete_guard import DeleteBlocked, commit_delete, refuse_if_compared
 from ..services.errors import AlreadyRunningError, NotFoundError
-from ..services.job_queue import LIVE_RECONSTRUCTION_STATUSES
+from ..services.job_queue import (
+    LIVE_JOB_STATUSES,
+    LIVE_RECONSTRUCTION_STATUSES,
+    FinishedReconstructionStatus,
+    LiveReconstructionStatus,
+)
 from ..services.preflight_quality import build_preflight_quality_report
 from ..services.quality_report import (
     build_quality_scorecard,
@@ -230,7 +234,7 @@ class ReconstructionOut(BaseModel):
 class ReconstructionContract(ReconstructionOut):
     """Precise wire documentation; ReconstructionOut still controls serialization."""
 
-    status: ReconstructionStatus
+    status: LiveReconstructionStatus | FinishedReconstructionStatus
     training_metrics: list[TrainingMetricPoint] | None
     effective_splat_settings: EffectiveSplatSettings | None
 
@@ -1057,7 +1061,7 @@ def download_reconstruction_bundle(reconstruction_id: int, db: DBSession = Depen
         raise HTTPException(status_code=404, detail="Reconstruction not found")
     if rec.status != "complete":
         raise HTTPException(status_code=202, detail="Reconstruction still in progress")
-    if rec.mesh_status in {"pending", "running"}:
+    if rec.mesh_status in LIVE_JOB_STATUSES:
         raise HTTPException(status_code=202, detail="Mesh export still in progress")
     if not rec.mesh_glb_path:
         raise HTTPException(status_code=404, detail="GLB mesh file not found on disk")
@@ -1200,7 +1204,7 @@ def get_semantic_labels_summary(
     rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
     if not rec:
         raise HTTPException(status_code=404, detail="Reconstruction not found")
-    if rec.semantic_status in {"pending", "running"}:
+    if rec.semantic_status in LIVE_JOB_STATUSES:
         raise HTTPException(status_code=202, detail="Semantic labeling still in progress")
     labels_path = Path(rec.semantic_labels_path) if rec.semantic_labels_path else None
     if labels_path is None or not labels_path.exists():
@@ -1226,7 +1230,7 @@ def get_semantic_overlay(
     rec = db.query(Reconstruction).filter(Reconstruction.id == reconstruction_id).first()
     if not rec:
         raise HTTPException(status_code=404, detail="Reconstruction not found")
-    if rec.semantic_status in {"pending", "running"}:
+    if rec.semantic_status in LIVE_JOB_STATUSES:
         raise HTTPException(status_code=202, detail="Semantic labeling still in progress")
     try:
         payload = semantic_overlay_bytes(rec, lod=lod)
