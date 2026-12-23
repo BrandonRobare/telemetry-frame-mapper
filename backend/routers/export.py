@@ -9,6 +9,8 @@ import tempfile
 import zipfile
 from contextlib import contextmanager
 from datetime import timedelta
+from itertools import groupby
+from operator import attrgetter
 from pathlib import Path
 from uuid import uuid4
 
@@ -270,24 +272,26 @@ def _geopackage_layers(
     layers.append(("footprints", footprint_records, "EPSG:4326"))
 
     flight_records = []
-    flight_logs = (
-        db.query(FlightLog).filter(FlightLog.session_id == session_id).order_by(FlightLog.id)
-    )
-    for flight_log in flight_logs:
-        points = (
-            db.query(FlightLogPoint)
-            .filter(FlightLogPoint.flight_log_id == flight_log.id)
-            .filter(FlightLogPoint.latitude.is_not(None), FlightLogPoint.longitude.is_not(None))
-            .order_by(FlightLogPoint.timestamp, FlightLogPoint.id)
-            .all()
+    # One query for every log, read in batches and limited to the columns used here.
+    points = (
+        db.query(
+            FlightLog.id, FlightLog.filename, FlightLogPoint.longitude, FlightLogPoint.latitude
         )
-        if len(points) < 2:
+        .join(FlightLogPoint, FlightLogPoint.flight_log_id == FlightLog.id)
+        .filter(FlightLog.session_id == session_id)
+        .filter(FlightLogPoint.latitude.is_not(None), FlightLogPoint.longitude.is_not(None))
+        .order_by(FlightLog.id, FlightLogPoint.timestamp, FlightLogPoint.id)
+        .yield_per(1000)
+    )
+    for flight_log_id, log_points in groupby(points, key=attrgetter("id")):
+        rows = list(log_points)
+        if len(rows) < 2:
             continue
         flight_records.append({
-            "flight_log_id": flight_log.id,
-            "filename": flight_log.filename,
-            "point_count": len(points),
-            "geometry": LineString([(point.longitude, point.latitude) for point in points]),
+            "flight_log_id": flight_log_id,
+            "filename": rows[0].filename,
+            "point_count": len(rows),
+            "geometry": LineString([(row.longitude, row.latitude) for row in rows]),
         })
     layers.append(("flight_paths", flight_records, "EPSG:4326"))
 
