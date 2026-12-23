@@ -75,6 +75,27 @@ def check_start_number(frames: list[tuple[Path, int]], start_number: int) -> Non
         )
 
 
+def _sparse_rate(
+    count: int, telemetry_end_s: float, video_duration_s: float | None
+) -> float | None:
+    """1/N fps when exactly one whole interval N could have produced ``count`` frames.
+
+    ffmpeg's fps filter writes ceil(duration / N) frames with round=up and round(duration / N)
+    with round=near, so duration / N lies strictly between count - 1 and count + 0.5. Both the
+    telemetry and the video length are allowed for. None when no N or several N fit.
+    """
+    # ponytail: a non-whole interval (e.g. 7.5 s) on a short flight can look like a whole
+    # one; --frame-rate is the way to state it exactly.
+    if count < 2:
+        return None
+    durations = [telemetry_end_s]
+    if video_duration_s and video_duration_s > 0:
+        durations.append(video_duration_s)
+    first = math.floor(min(durations) / (count + 0.5)) + 1
+    last = math.ceil(max(durations) / (count - 1)) - 1
+    return 1 / first if first == last and first >= 2 else None
+
+
 def infer_frame_rate(
     frames: list[tuple[Path, int]],
     telemetry_end_s: float,
@@ -115,6 +136,9 @@ def infer_frame_rate(
         if math.isclose(rough_rate, candidate, rel_tol=0.015, abs_tol=0.05):
             frame_rate = float(candidate)
             break
+    else:
+        if rough_rate < 1:
+            frame_rate = _sparse_rate(len(frames), telemetry_end_s, video_duration_s) or rough_rate
 
     if video_duration_s and video_duration_s > 0:
         implied_span_s = (frames[-1][1] - frames[0][1]) / frame_rate
