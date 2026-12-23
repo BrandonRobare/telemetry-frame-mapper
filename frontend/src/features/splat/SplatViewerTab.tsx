@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { isLiveJobStatus } from '../../shared/jobStatus'
+import { RECONSTRUCTION_STEP_LABELS, isLiveJobStatus } from '../../shared/jobs/status'
 import { apiUrl, get, post, del } from '../../shared/api/client'
 import { isLiveReconstructionStatus } from '../../shared/api/reconstructionStatusEvents'
 import { useMapStore } from '../../shared/stores/mapStore'
@@ -220,14 +220,8 @@ function useFlythroughStatus(reconstructionId: number | null) {
 // Small UI components
 // ---------------------------------------------------------------------------
 
-const STATUS_STEP_LABEL: Record<string, string> = {
-  pending: 'Queued…',
-  running_colmap: 'COLMAP: feature extraction & matching',
-  running_gsplat: 'Gaussian Splatting',
-}
-
 function RunningCard({ job }: { job: Job }) {
-  const label = STATUS_STEP_LABEL[job.status] ?? job.step
+  const label = RECONSTRUCTION_STEP_LABELS[job.status] ?? job.step
   const barColor = job.status === 'pending' ? 'var(--tan)' : 'var(--accent)'
   return (
     <div
