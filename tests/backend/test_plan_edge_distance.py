@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import math
+import random
 from itertools import pairwise
 
 import pyproj
@@ -103,6 +104,39 @@ def test_every_unflagged_leg_keeps_the_distance(metric, lat):
                 len(g["coordinates"]) > 2 for g in json.loads(plan["lanes_geojson"])["geometries"]
             )
     assert metric is _DUMBBELL or bent  # the routes around corners and holes were exercised
+
+
+def _irregular(rng, radius: float) -> Polygon:
+    """A random star-shaped outline around (200, 200) with no special angles."""
+    count = rng.randint(5, 9)
+    return Polygon([
+        (200 + r * math.cos(turn), 200 + r * math.sin(turn))
+        for turn, r in (
+            ((i + rng.uniform(0, 0.8)) * math.tau / count, radius * rng.uniform(0.45, 1))
+            for i in range(count)
+        )
+    ])
+
+
+@pytest.mark.parametrize("holed", [False, True])
+def test_irregular_areas_keep_the_distance_and_are_not_refused(holed):
+    rng = random.Random(1102)
+    planned = 0
+    for i in range(60):
+        metric = _irregular(rng, 300)
+        if holed:
+            metric = metric.difference(_irregular(rng, 70))
+        area = _place(metric, rng.uniform(-65, 65))
+        for distance in (3, 10, 20):
+            try:
+                plan = _plan(area, distance)
+            except ValueError as exc:
+                assert "leaves no area to fly" in str(exc), (i, distance)
+                continue
+            assert _clearance_m(area, _legs(plan["lanes_geojson"])) >= distance - 0.001, (
+                i, distance)
+            planned += 1
+    assert planned > 150
 
 
 def test_a_large_high_latitude_area_keeps_the_distance():

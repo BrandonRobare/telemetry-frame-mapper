@@ -194,9 +194,11 @@ def _flyable_area(area, edge, distance_m: float) -> tuple[list, list, bool]:
     left, and whether the distance cut any part into pieces.
     """
     scale = _least_metres_per_degree(edge)
-    # GEOS draws each arc as chords, which cut inside it. Widen it until they clear it.
+    # GEOS draws each arc as chords, which cut inside it. It rounds the number of chords to
+    # the nearest whole one, so a chord can span up to 1.5 steps of 90 / quad_segs degrees.
+    # Widen the arc until the middle of the longest chord still clears the distance.
     quad_segs = 8
-    widened = distance_m / math.cos(math.pi / 4 / quad_segs)
+    widened = distance_m / math.cos(1.5 * math.pi / 4 / quad_segs)
     inset = shapely.transform(edge, lambda c: c * scale).buffer(-widened, quad_segs=quad_segs)
     inset = _as_valid(shapely.transform(inset, lambda c: c / scale))
 
