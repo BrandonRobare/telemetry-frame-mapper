@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
+from html import escape as esc
 
 from sqlalchemy.orm import Session as DBSession
 
@@ -256,14 +257,6 @@ def _render_html(
 
     safe = quality_s.get("safe_to_reconstruct", "N/A")
 
-    def esc(s: str) -> str:
-        return (
-            s.replace("&", "&amp;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;")
-            .replace('"', "&quot;")
-        )
-
     rec_rows = ""
     for rec in recs_s:
         status_label = rec["status"]
@@ -375,7 +368,7 @@ def _render_html(
   .kv dd {{ color:#c9d1d9; margin:0; }}
   ul {{ padding-left:20px; }}
   .footer {{ margin-top:36px; font-size:11px; color:#484f58; border-top:1px solid #21262d; padding-top:12px; }}
-  @media print {{ body {{ background:#fff; color:#000; }} }}
+  @media print {{ body {{ background:#fff; color:#000; }} .print-hint {{ display:none; }} }}
 </style>
 </head>
 <body>
@@ -422,8 +415,7 @@ def _render_html(
 
 <div class="footer">
   <p>TFM Operator Survey Report &mdash; generated {generated_at}</p>
-  <p>PDF output: generation was not requested or a PDF backend (e.g. WeasyPrint) is not installed.
-  This HTML report can be printed-to-PDF from any modern browser (Ctrl/Cmd+P &rarr; Save as PDF).</p>
+  <p class="print-hint">To save this report as a PDF, print it from any modern browser (Ctrl/Cmd+P &rarr; Save as PDF).</p>
 </div>
 </body>
 </html>"""

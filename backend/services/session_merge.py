@@ -1,12 +1,9 @@
 from __future__ import annotations
 
-import json
 import logging
-from pathlib import Path
 
 from sqlalchemy.orm import Session as DBSession
 
-from backend.core.config import get_config
 from backend.db.models import Image, SessionFrameSelection
 from backend.db.models import Session as SessionModel
 
@@ -76,7 +73,7 @@ def validate_sessions_for_merge(
             )
 
     # Check for geographic overlap: at least one pair of sessions must
-    # have images within 500m of each other
+    # have first GPS-tagged images within 10 km of each other
     session_centers: dict[int, tuple[float, float]] = {}
     for sid in session_ids:
         center = (
@@ -130,79 +127,3 @@ def validate_sessions_for_merge(
         len(session_ids),
         min_distance_m,
     )
-
-
-def merge_session_workspace(
-    session_ids: list[int],
-    db: DBSession,
-) -> tuple[list[Image], Path]:
-    """Build a deterministic merged COLMAP workspace.
-
-    Returns:
-        (merged_images, colmap_dir): the combined image list and the
-        colmap workspace directory path.
-    """
-    merged_images: list[Image] = []
-    for session_id in session_ids:
-        images = (
-            db.query(Image)
-            .filter(
-                Image.session_id == session_id,
-                Image.usable == True,  # noqa: E712
-            )
-            .order_by(Image.filename)
-            .all()
-        )
-
-        # Apply frame selection filter if set
-        selected = (
-            db.query(SessionFrameSelection)
-            .filter(SessionFrameSelection.session_id == session_id)
-            .first()
-        )
-        if selected:
-            selected_ids = {
-                row.image_id
-                for row in db.query(SessionFrameSelection)
-                .filter(SessionFrameSelection.session_id == session_id)
-                .all()
-            }
-            images = [img for img in images if img.id in selected_ids]
-
-        merged_images.extend(images)
-
-    if not merged_images:
-        raise SessionMergeError(
-            "No usable images found across the selected sessions."
-        )
-
-    cfg = get_config()
-    # Deterministic workspace ID: sorted session IDs
-    workspace_id = "_".join(str(sid) for sid in sorted(session_ids))
-    colmap_dir = Path(cfg.data_dir) / "colmap" / f"merged_{workspace_id}"
-
-    # Write merge manifest for auditability
-    manifest_path = Path(cfg.data_dir) / "colmap" / f"merged_{workspace_id}_manifest.json"
-    manifest_path.parent.mkdir(parents=True, exist_ok=True)
-    manifest = {
-        "source_session_ids": sorted(session_ids),
-        "image_count": len(merged_images),
-        "images": [
-            {
-                "image_id": img.id,
-                "session_id": img.session_id,
-                "filename": img.filename,
-                "filepath": img.filepath,
-            }
-            for img in merged_images
-        ],
-    }
-    manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True))
-    logger.info(
-        "Merged workspace manifest written to %s (%d images from %d sessions)",
-        manifest_path,
-        len(merged_images),
-        len(session_ids),
-    )
-
-    return merged_images, colmap_dir

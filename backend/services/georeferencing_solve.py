@@ -26,6 +26,7 @@ import numpy as np
 import pyproj
 
 from backend.services import colmap_io
+from backend.services.geometry import utm_crs_for
 
 logger = logging.getLogger(__name__)
 
@@ -99,11 +100,8 @@ def _solve_with_trim(
 
 def _utm_zone_str(lon: float, lat: float) -> tuple[str, pyproj.Transformer]:
     """Return the UTM zone label (e.g. "17N") and a WGS84->UTM transformer."""
-    zone = int((lon + 180) / 6) + 1
-    southern = lat < 0.0
-    crs = pyproj.CRS.from_dict({"proj": "utm", "zone": zone, "south": southern})
-    transformer = pyproj.Transformer.from_crs("EPSG:4326", crs, always_xy=True)
-    return f"{zone}{'S' if southern else 'N'}", transformer
+    crs = utm_crs_for(lon, lat)
+    return crs.utm_zone, pyproj.Transformer.from_crs("EPSG:4326", crs, always_xy=True)
 
 
 def _correspondences(sparse_dir: Path, images: list) -> tuple[np.ndarray, np.ndarray] | None:

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from src.drone_video_geotagger.gps_quality import is_null_island
+from drone_video_geotagger.gps_quality import is_null_island
 
 
 @dataclass(frozen=True)

@@ -192,34 +192,6 @@ def parse_dji_binary_bytes(
             pass
 
 
-def detect_log_version(filepath: str | Path, *, timeout_s: int = 30) -> int | None:
-    """Return the DJI log version without parsing frames.
-
-    Returns *None* if the file is not a recognised DJI log.
-    """
-    binary = _check_available()
-    fp = Path(filepath)
-    if not fp.exists():
-        return None
-
-    proc = subprocess.run(
-        [binary, str(fp), "--json"],
-        capture_output=True,
-        text=True,
-        timeout=timeout_s,
-    )
-
-    if proc.returncode != 0:
-        return None
-
-    try:
-        data = json.loads(proc.stdout)
-    except json.JSONDecodeError:
-        return None
-
-    return data.get("logVersion") or data.get("version")
-
-
 # ---------------------------------------------------------------------------
 # Internals
 # ---------------------------------------------------------------------------

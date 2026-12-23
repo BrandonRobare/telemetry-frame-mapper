@@ -13,7 +13,6 @@ import pytest
 
 from backend.services.dji_log_parser import (
     _build_result,
-    detect_log_version,
     dji_parser_available,
     parse_dji_binary_bytes,
 )
@@ -331,35 +330,6 @@ class TestParseDjiBinaryBytes:
         with pytest.raises(RuntimeError, match="DJI log decryption failed"):
             parse_dji_binary_bytes(b"fake v13 log", api_key="wrong-key")
 
-
-class TestDetectLogVersion:
-    def test_valid_log(self, monkeypatch, tmp_path):
-        log_file = tmp_path / "fake.txt"
-        log_file.write_text("dummy")
-
-        def fake_run(argv, capture_output, text, timeout, env=None):  # noqa: ARG001
-            return _FakeCompletedProcess(0, json.dumps(_V12_JSON), "")
-
-        monkeypatch.setattr(subprocess, "run", fake_run)
-        monkeypatch.setattr(
-            "backend.services.dji_log_parser._BINARY", "/fake/djirecord"
-        )
-
-        assert detect_log_version(log_file) == 12
-
-    def test_invalid_file(self, monkeypatch, tmp_path):
-        log_file = tmp_path / "fake.txt"
-        log_file.write_text("dummy")
-
-        def fake_run(argv, capture_output, text, timeout, env=None):  # noqa: ARG001
-            return _FakeCompletedProcess(1, "", "not a DJI log")
-
-        monkeypatch.setattr(subprocess, "run", fake_run)
-        monkeypatch.setattr(
-            "backend.services.dji_log_parser._BINARY", "/fake/djirecord"
-        )
-
-        assert detect_log_version(log_file) is None
 
 
 # ---------------------------------------------------------------------------

@@ -3,7 +3,6 @@ from __future__ import annotations
 import logging
 import os
 from collections import Counter
-from datetime import datetime
 from functools import lru_cache
 
 from shapely import wkt
@@ -12,7 +11,7 @@ from sqlalchemy.orm import Session as DBSession
 
 from backend.db.models import Footprint, Image, Session
 from backend.services.quality import BRIGHT_THRESHOLD, DARK_THRESHOLD, _ingest_thresholds
-from src.drone_video_geotagger.gps_quality import GpsSample, assess_gps_lock
+from drone_video_geotagger.gps_quality import GpsSample, assess_gps_lock
 
 logger = logging.getLogger(__name__)
 
@@ -62,15 +61,9 @@ def _percentile(sorted_values: list[float], percentile: float) -> float:
     return sorted_values[index]
 
 
-def _timestamp_seconds(ts: datetime) -> float:
-    if ts.tzinfo is None:
-        return ts.timestamp()
-    return ts.timestamp()
-
-
 def _timestamp_quality(images: list[Image]) -> dict:
     timestamps = [img.timestamp for img in images if img.timestamp is not None]
-    seconds = sorted(_timestamp_seconds(ts) for ts in timestamps)
+    seconds = sorted(ts.timestamp() for ts in timestamps)
     duplicate_groups = 0
     duplicate_frames = 0
     if seconds:
@@ -127,7 +120,7 @@ def _gps_lock_quality(images: list[Image]) -> dict:
     for img in images:
         if img.latitude is None or img.longitude is None:
             continue
-        t_s = _timestamp_seconds(img.timestamp) if img.timestamp is not None else None
+        t_s = img.timestamp.timestamp() if img.timestamp is not None else None
         samples.append(GpsSample(lat=float(img.latitude), lon=float(img.longitude), t_s=t_s))
 
     report = assess_gps_lock(samples)

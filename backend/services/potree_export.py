@@ -10,10 +10,6 @@ from backend.core.paths import confine_path
 from ..core.config import get_config
 
 
-def _directory_prefix(root: str) -> str:
-    return root if root.endswith(os.sep) else f"{root}{os.sep}"
-
-
 def _converter_path() -> str:
     configured = os.environ.get("POTREE_CONVERTER")
     converter = configured or shutil.which("PotreeConverter")
