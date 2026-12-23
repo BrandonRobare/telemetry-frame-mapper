@@ -26,8 +26,8 @@ class _CountingPoint(TelemetryPoint):
 
 
 def test_frame_tagging_reads_each_telemetry_point_a_bounded_number_of_times() -> None:
-    # 30 minutes at 30 samples per second, 3,600 frames. Every tenth sample has no fix
-    # outside the tagged times' reach, so the no-fix index is not trivially empty.
+    # 30 minutes at 30 samples per second, 3,600 frames. The samples after that have no
+    # GPS fix, so the no-fix index is not empty.
     points = [
         _CountingPoint(i / 30, (i + 1) / 30, 1 + i * 1e-6, 2.0, 100.0) for i in range(54_000)
     ]
