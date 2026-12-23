@@ -19,7 +19,12 @@ from drone_video_geotagger.frames import (
 from drone_video_geotagger.gps_quality import assess_gps_lock, samples_from_telemetry
 from drone_video_geotagger.paths import force_utf8_streams
 from drone_video_geotagger.telemetry import TelemetryPoint, parse_srt
-from drone_video_geotagger.video import extract_srt, read_video_duration, read_video_start
+from drone_video_geotagger.video import (
+    extract_srt,
+    parse_video_duration,
+    parse_video_start,
+    probe_video,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -138,14 +143,15 @@ def geotag(spec, warn: Callable[[str], None] = _print_warning) -> GeotagResult:
     telemetry = parse_srt(srt_path)
     warn_gps_lock(telemetry, warn=warn)
     frames = collect_frames(spec.frames)
+    probe = probe_video(spec.ffmpeg, spec.video)
     if spec.frame_rate is None:
-        video_duration_s = read_video_duration(spec.ffmpeg, spec.video)
+        video_duration_s = parse_video_duration(probe)
         frame_rate = infer_frame_rate(
             frames, telemetry[-1].end_s, video_duration_s, start_number=spec.start_number
         )
     else:
         frame_rate = spec.frame_rate
-    video_start = read_video_start(spec.ffmpeg, spec.video)
+    video_start = parse_video_start(probe)
     if video_start is None:
         warn(
             "ffmpeg did not report a creation_time for the video. "
