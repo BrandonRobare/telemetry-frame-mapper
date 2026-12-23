@@ -4,9 +4,10 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ImportModal from './ImportModal'
+import { useMapStore } from '../../shared/stores/mapStore'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); useMapStore.setState({ selectedProjectId: null, selectedSessionId: null }) })
 
 it('focuses the name, traps focus at both ends, and restores focus after idle ESC', async () => {
   mockApi(() => jsonResponse({ status: 'ok' }))
@@ -79,3 +80,34 @@ it('lets ESC close the modal once import progress becomes unavailable', async ()
   await userEvent.keyboard('{Escape}')
   expect(onClose).toHaveBeenCalledTimes(1)
 }, 10000)
+
+it.each(['browser', 'server-path'])('imports into the selected project and lists the session at once (%s)', async (mode) => {
+  useMapStore.setState({ selectedProjectId: 5, selectedSessionId: 1 })
+  const session = { id: 7, name: 'Roof', project_id: 5, photo_count: 0, usable_count: 0 }
+  const fetchMock = mockApi((url) => {
+    if (url === '/health') return jsonResponse({ status: 'ok' })
+    if (url === '/projects/5/sessions') return new Promise<Response>(() => {})
+    if (url === '/uploads/imports/start') return jsonResponse({ upload_id: 'u', chunk_size: 1024 })
+    if (url === '/uploads/imports/u/complete') return jsonResponse({ upload_id: 'u', session })
+    if (url === '/sessions/import') return jsonResponse(session)
+    if (url === '/sessions/7/progress') return jsonResponse({ processed: 0, total: 1, status: 'running' })
+    return jsonResponse({})
+  })
+  const { client, container } = renderWithQuery(<ImportModal open onClose={() => {}} />)
+  client.setQueryData(['sessions', 5], [{ id: 1, name: 'Old', project_id: 5 }])
+  // The dialog focuses the name box shortly after opening; typing sooner would lose focus.
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Session name')))
+  await userEvent.type(screen.getByLabelText('Session name'), 'Roof')
+  if (mode === 'browser') {
+    await userEvent.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, new File(['jpeg'], 'a.jpg', { type: 'image/jpeg' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Upload & Import' }))
+  } else {
+    await userEvent.click(screen.getByRole('button', { name: /server path/i }))
+    await userEvent.type(screen.getByLabelText(/folder/i), 'card')
+    await userEvent.click(screen.getByRole('button', { name: /^(start )?import/i }))
+  }
+  await waitFor(() => expect(useMapStore.getState().selectedSessionId).toBe(7))
+  const sent = fetchMock.mock.calls.find(([url]) => url === (mode === 'browser' ? '/uploads/imports/start' : '/sessions/import'))
+  expect(JSON.parse(String(sent![1]!.body))).toMatchObject({ name: 'Roof', project_id: 5 })
+  expect((client.getQueryData(['sessions', 5]) as { id: number }[]).map((s) => s.id)).toEqual([7, 1])
+})

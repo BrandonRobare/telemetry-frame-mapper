@@ -28,5 +28,7 @@ it('auto-selects a session and updates its status and jobs when the operator cha
   const jobs = screen.getByRole('heading', { name: "This session's jobs" }).closest('section')!
   expect(await within(jobs).findByText('Failed')).toBeTruthy()
   expect(within(jobs).getByText('Session 2 · #8')).toBeTruthy()
+  const session = screen.getByRole('heading', { name: 'Session status' }).closest('section')!
+  expect(session.textContent).toContain('Stage 3/6 · Failed')
   expect(screen.getByRole('link', { name: 'Full app →' }).getAttribute('href')).toBe('/')
 })

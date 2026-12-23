@@ -991,7 +991,7 @@
         "type": "object"
       },
       "CompleteUploadContract": {
-        "description": "Document the existing six-field session projection without filtering it.",
+        "description": "Document the existing seven-field session projection without filtering it.",
         "properties": {
           "error": {
             "anyOf": [
@@ -3268,24 +3268,6 @@
           }
         },
         "title": "ImagePatch",
-        "type": "object"
-      },
-      "ImportRequest": {
-        "properties": {
-          "folder_path": {
-            "title": "Folder Path",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "folder_path",
-          "name"
-        ],
-        "title": "ImportRequest",
         "type": "object"
       },
       "IngestSettings": {
@@ -8053,6 +8035,18 @@
             "title": "Name",
             "type": "string"
           },
+          "project_id": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
           "total_bytes": {
             "minimum": 0.0,
             "title": "Total Bytes",
@@ -9823,6 +9817,54 @@
           "missing"
         ],
         "title": "WorkflowStatus",
+        "type": "object"
+      },
+      "backend__routers__projects__ImportRequest": {
+        "properties": {
+          "folder_path": {
+            "title": "Folder Path",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder_path",
+          "name"
+        ],
+        "title": "ImportRequest",
+        "type": "object"
+      },
+      "backend__routers__sessions__ImportRequest": {
+        "properties": {
+          "folder_path": {
+            "title": "Folder Path",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          }
+        },
+        "required": [
+          "folder_path",
+          "name"
+        ],
+        "title": "ImportRequest",
         "type": "object"
       }
     }
@@ -12985,7 +13027,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ImportRequest"
+                "$ref": "#/components/schemas/backend__routers__projects__ImportRequest"
               }
             }
           },
@@ -15365,7 +15407,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ImportRequest"
+                "$ref": "#/components/schemas/backend__routers__sessions__ImportRequest"
               }
             }
           },

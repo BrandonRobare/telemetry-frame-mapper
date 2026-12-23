@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { PIPELINE_STAGES, stageColor } from '../../shared/pipeline/stages'
-import type { StageKey, StageState } from '../../shared/pipeline/stages'
+import type { PipelineStage, StageKey, StageState } from '../../shared/pipeline/stages'
 
 interface Props {
   stageStates: Record<StageKey, StageState>
   variant?: 'full' | 'compact'
+  onImport?: () => void
 }
 
 const AUX_TOOLS: { label: string; tab: string }[] = [
@@ -21,7 +22,7 @@ function stepColor(key: StageKey, state: StageState): string {
   return stageColor(state)
 }
 
-export default function PipelineOverview({ stageStates, variant = 'full' }: Props) {
+export default function PipelineOverview({ stageStates, variant = 'full', onImport }: Props) {
   const setRequestedTab = useMapStore((s) => s.setRequestedTab)
   const activeIdx = PIPELINE_STAGES.findIndex(
     (s) => stageStates[s.key] === 'active' || stageStates[s.key] === 'failed',
@@ -29,6 +30,10 @@ export default function PipelineOverview({ stageStates, variant = 'full' }: Prop
   const [focus, setFocus] = useState(activeIdx >= 0 ? activeIdx : 0)
   const focusStage = PIPELINE_STAGES[focus]
   const compact = variant === 'compact'
+  const openStage = (stage: PipelineStage) => {
+    if (stage.key === 'import' && onImport) onImport()
+    else setRequestedTab(stage.tab)
+  }
   const dot = compact ? 26 : 32
 
   return (
@@ -62,7 +67,7 @@ export default function PipelineOverview({ stageStates, variant = 'full' }: Prop
                 />
               )}
               <button
-                onClick={() => setRequestedTab(stage.tab)}
+                onClick={() => openStage(stage)}
                 onMouseEnter={() => setFocus(i)}
                 onFocus={() => setFocus(i)}
                 aria-label={`${stage.name} — ${stage.description}`}
@@ -122,7 +127,7 @@ export default function PipelineOverview({ stageStates, variant = 'full' }: Prop
             {focus + 1}. {focusStage.name}
           </span>
           <button
-            onClick={() => setRequestedTab(focusStage.tab)}
+            onClick={() => openStage(focusStage)}
             className="cursor-pointer border-none bg-transparent"
             style={{ fontFamily: 'var(--font-display)', fontSize: 12, color: 'var(--accent-strong)', padding: 0 }}
           >

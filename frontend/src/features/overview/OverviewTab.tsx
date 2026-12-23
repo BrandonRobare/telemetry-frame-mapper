@@ -97,7 +97,7 @@ export default function OverviewTab({ onImport }: Props) {
               {session ? `Session · ${session.name}` : 'No session yet'}
             </span>
           </div>
-          <PipelineOverview stageStates={states} variant="full" />
+          <PipelineOverview stageStates={states} variant="full" onImport={onImport} />
         </GlassSurface>
 
         {/* Session summary or import CTA */}

@@ -2905,6 +2905,22 @@ export interface components {
             reconstruction: components["schemas"]["ReconstructionSettingsRead"];
             render: components["schemas"]["RenderSettingsRead"];
         };
+        /** ImportRequest */
+        backend__routers__projects__ImportRequest: {
+            /** Folder Path */
+            folder_path: string;
+            /** Name */
+            name: string;
+        };
+        /** ImportRequest */
+        backend__routers__sessions__ImportRequest: {
+            /** Folder Path */
+            folder_path: string;
+            /** Name */
+            name: string;
+            /** Project Id */
+            project_id?: number | null;
+        };
         /** BackupRequest */
         BackupRequest: {
             /** Artifacts */
@@ -3185,7 +3201,7 @@ export interface components {
         };
         /**
          * CompleteUploadContract
-         * @description Document the existing six-field session projection without filtering it.
+         * @description Document the existing seven-field session projection without filtering it.
          */
         CompleteUploadContract: {
             /** Error */
@@ -3841,13 +3857,6 @@ export interface components {
             flag?: ("good" | "blurry" | "dark" | "bright" | "no_gps" | "unscored") | null;
             /** Usable */
             usable?: boolean | null;
-        };
-        /** ImportRequest */
-        ImportRequest: {
-            /** Folder Path */
-            folder_path: string;
-            /** Name */
-            name: string;
         };
         /** IngestSettings */
         IngestSettings: {
@@ -5235,6 +5244,8 @@ export interface components {
             files: components["schemas"]["UploadFilePlan"][];
             /** Name */
             name: string;
+            /** Project Id */
+            project_id?: number | null;
             /** Total Bytes */
             total_bytes: number;
         };
@@ -7922,7 +7933,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ImportRequest"];
+                "application/json": components["schemas"]["backend__routers__projects__ImportRequest"];
             };
         };
         responses: {
@@ -10077,7 +10088,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ImportRequest"];
+                "application/json": components["schemas"]["backend__routers__sessions__ImportRequest"];
             };
         };
         responses: {

@@ -243,8 +243,8 @@ export default function MobileQuickCheck() {
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                 Stage {stageIndex}/{PIPELINE_STAGES.length} ·{' '}
-                <span style={{ color: 'var(--accent-strong)', fontWeight: 600 }}>
-                  {status.activeStage ? status.activeStage.name : 'Complete'}
+                <span style={{ color: status.failed ? 'var(--danger)' : 'var(--accent-strong)', fontWeight: 600 }}>
+                  {status.failed ? 'Failed' : status.activeStage ? status.activeStage.name : 'Complete'}
                 </span>
               </div>
             </Section>

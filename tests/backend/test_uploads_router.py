@@ -912,3 +912,34 @@ def test_chunk_over_the_limit_is_refused_and_writes_nothing(client, one_upload):
     assert _send(client, upload_id, b"abcde").status_code == 413
     assert not (upload_dir / "a.jpg").exists()
     assert _send(client, "0" * 32).status_code == 404
+
+
+def test_browser_upload_puts_the_session_in_its_project(client, tmp_path):
+    cfg = type("Cfg", (), {"imports_dir": str(tmp_path / "imports")})()
+    project_id = client.post("/projects/", json={"name": "Harbour"}).json()["id"]
+    plan = {"name": "Roof", "total_bytes": 1, "files": [{"path": "a.jpg", "size": 1}]}
+
+    def upload():
+        started = client.post("/uploads/imports/start", json={**plan, "project_id": project_id})
+        assert started.status_code == 200
+        base = f"/uploads/imports/{started.json()['upload_id']}"
+        client.post(f"{base}/chunk", data={"path": "a.jpg", "offset": "0"}, files={"chunk": b"x"})
+        uploads._UPLOADS.clear()  # the project must survive an app restart
+        return base
+
+    with patch("backend.routers.uploads.get_config", return_value=cfg), \
+         patch("backend.routers.uploads.start_import"):
+        missing = client.post("/uploads/imports/start", json={**plan, "project_id": 999})
+        assert (missing.status_code, missing.json()["detail"]) == (404, "Project not found")
+
+        done = client.post(f"{upload()}/complete").json()
+        assert done["session"]["project_id"] == project_id
+        listed = client.get(f"/projects/{project_id}/sessions").json()
+        assert [session["id"] for session in listed] == [done["session_id"]]
+
+        # The project can be deleted while files are still uploading; keep the photos.
+        base = upload()
+        assert client.delete(f"/projects/{project_id}").status_code == 200
+        orphan = client.post(f"{base}/complete")
+        assert orphan.status_code == 200
+        assert orphan.json()["session"]["project_id"] is None

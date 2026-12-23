@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useState, useEffect } from 'react'
 import { get, post, patch } from './client'
 import { importProgressRefetchInterval } from './importProgress'
@@ -61,6 +61,15 @@ export function useGeneratePlan() {
   })
 }
 
+/** List a new import before the next refetch, so the picker keeps it selected. */
+export function addImportedSession(queryClient: QueryClient, session: Session) {
+  for (const projectId of new Set([session.project_id ?? null, null])) {
+    queryClient.setQueryData<Session[]>(['sessions', projectId], (old) =>
+      old && [session, ...old.filter((s) => s.id !== session.id)])
+  }
+  queryClient.invalidateQueries({ queryKey: ['sessions'] })
+}
+
 export function useImportSession() {
   const queryClient = useQueryClient()
   const { addToast } = useToast()
@@ -98,9 +107,10 @@ export function useImportSession() {
   }, [progressQuery.data?.status, progressQuery.data?.error, queryClient, addToast])
 
   const mutation = useMutation({
-    mutationFn: (body: { folder_path: string; name: string }) =>
+    mutationFn: (body: { folder_path: string; name: string; project_id: number | null }) =>
       post<Session>('/sessions/import', body),
     onSuccess: (session) => {
+      addImportedSession(queryClient, session)
       setImportingSessionId(session.id)
     },
     onError: () => addToast('Failed to start import', 'error'),

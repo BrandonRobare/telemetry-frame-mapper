@@ -44,6 +44,19 @@ it('loads reconstructions, creates the selected comparison, and renders its diff
   expect(JSON.parse(String(request?.[1]?.body))).toEqual({ session_a_id: 2, session_b_id: 1, reconstruction_a_id: 22, reconstruction_b_id: 11 })
 })
 
+it('starts with two different runs and explains why the same run cannot be compared', async () => {
+  comparisonApi()
+  renderWithQuery(<CompareTab />)
+  const baseline = await screen.findByLabelText<HTMLSelectElement>('Baseline')
+  const updated = screen.getByLabelText<HTMLSelectElement>('Updated')
+  await waitFor(() => expect([baseline.value, updated.value]).toEqual(['11', '22']))
+  const compare = screen.getByRole<HTMLButtonElement>('button', { name: 'Compare' })
+  expect(compare.disabled).toBe(false)
+  await userEvent.selectOptions(updated, '11')
+  expect(compare.disabled).toBe(true)
+  expect(screen.getByText('Choose two different reconstructions to compare.')).toBeTruthy()
+})
+
 it('reports a rejected comparison and leaves the action available for retry', async () => {
   comparisonApi(422)
   renderWithQuery(<CompareTab />)

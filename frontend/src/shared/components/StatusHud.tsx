@@ -11,7 +11,7 @@ interface StatusHudProps {
    Surfaces the current stage, whole-pipeline progress, frame counts and
    coverage at a glance, so the operator never has to hunt across tabs. */
 export function StatusHud({ status, onGoToTab }: StatusHudProps) {
-  const { session, coverage, latest, states, activeStage, progress } = status
+  const { session, coverage, latest, states, activeStage, failed, progress } = status
   if (!session) return null
 
   const stageIndex = activeStage ? PIPELINE_STAGES.findIndex((s) => s.key === activeStage.key) + 1 : PIPELINE_STAGES.length
@@ -47,14 +47,16 @@ export function StatusHud({ status, onGoToTab }: StatusHudProps) {
       {/* current stage — click to jump */}
       <button
         onClick={() => activeStage && onGoToTab(activeStage.tab)}
-        className="flex items-center cursor-pointer border-none bg-transparent"
+        className="flex items-center shrink-0 cursor-pointer border-none bg-transparent"
         style={{ gap: 7, color: 'var(--text)', fontFamily: 'inherit', fontSize: 'inherit', padding: 0 }}
-        title={activeStage ? `Go to ${activeStage.name}` : 'Pipeline complete'}
+        title={failed ? 'Go to the failed reconstruction' : activeStage ? `Go to ${activeStage.name}` : 'Pipeline complete'}
       >
         <span style={{ width: 7, height: 7, borderRadius: '50%', background: dot, boxShadow: `0 0 0 3px color-mix(in srgb, ${dot} 28%, transparent)` }} />
         <span style={{ color: 'var(--text-faint)', letterSpacing: '0.06em' }}>STAGE</span>
         <span style={{ fontWeight: 500 }}>{stageIndex}/{PIPELINE_STAGES.length}</span>
-        <span style={{ color: 'var(--accent-strong)', fontWeight: 500 }}>{activeStage ? activeStage.name : 'Complete'}</span>
+        <span style={{ color: failed ? 'var(--danger)' : 'var(--accent-strong)', fontWeight: 500 }}>
+          {failed ? 'Failed' : activeStage ? activeStage.name : 'Complete'}
+        </span>
       </button>
 
       {/* whole-pipeline progress bar */}

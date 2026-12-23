@@ -742,6 +742,8 @@ export default function ReviewTab() {
           gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))',
           gap: 12,
           alignContent: 'start',
+          // Automatic rows shrink to the cards' minHeight and cut off their controls.
+          gridAutoRows: 'max-content',
         }}
       >
         {filtered.map((img) => (

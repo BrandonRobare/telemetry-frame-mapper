@@ -33,3 +33,13 @@ it('renders selected session and coverage summary from API responses', async () 
   expect(screen.getByText('42')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Import a flight' })).toBeNull()
 })
+
+it('opens the import dialog from the import step', async () => {
+  mockApi(() => jsonResponse([]))
+  const onImport = vi.fn()
+  renderWithQuery(<OverviewTab onImport={onImport} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Go to Import →' }))
+  await userEvent.click(screen.getByRole('button', { name: /^Import —/ }))
+  expect(onImport).toHaveBeenCalledTimes(2)
+  expect(useMapStore.getState().requestedTab).toBeNull()
+})

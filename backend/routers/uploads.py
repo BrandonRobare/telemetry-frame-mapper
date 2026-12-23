@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session as DBSession
 from ..core.config import get_browser_upload_config, get_config
 from ..core.paths import confine_path
 from ..db.database import SessionLocal, get_db
+from ..db.models import Project
 from ..db.models import Session as SessionModel
 from ..services.duplicate_detection import find_duplicate_matches
 from ..services.ingest_orchestrator import start_import
@@ -42,6 +43,7 @@ class UploadFilePlan(BaseModel):
 
 class StartUploadRequest(BaseModel):
     name: str
+    project_id: int | None = Field(default=None, gt=0)
     total_bytes: int = Field(ge=0)
     files: list[UploadFilePlan]
 
@@ -69,7 +71,7 @@ class CompleteUploadResponse(UploadProgress):
 
 
 class CompleteUploadContract(CompleteUploadResponse):
-    """Document the existing six-field session projection without filtering it."""
+    """Document the existing seven-field session projection without filtering it."""
 
     session: SessionOut | None = None
 
@@ -243,6 +245,7 @@ def _state_for_disk(state: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": state["id"],
         "name": state["name"],
+        "project_id": state.get("project_id"),
         "files": state["files"],
         "uploaded_bytes": state["uploaded_bytes"],
         "total_bytes": state["total_bytes"],
@@ -348,10 +351,12 @@ def _progress(state: dict[str, Any]) -> UploadProgress:
 
 
 @router.post("/start", response_model=StartUploadResponse)
-def start_browser_import_upload(req: StartUploadRequest):
+def start_browser_import_upload(req: StartUploadRequest, db: DBSession = Depends(get_db)):
     limits = _limits()
     root = _upload_root()
     by_path = _validate_plan(req, limits)
+    if req.project_id is not None and db.get(Project, req.project_id) is None:
+        raise HTTPException(status_code=404, detail="Project not found")
     # Sweep, measure and reserve in one critical section, so two concurrent starts
     # cannot both pass the quota check against the same measurement (#601).
     # One process-wide lock serializes every start and rescans the staging
@@ -375,6 +380,7 @@ def start_browser_import_upload(req: StartUploadRequest):
         state = {
             "id": upload_id,
             "name": req.name.strip(),
+            "project_id": req.project_id,
             "root": dest,
             "files": {path: {"size": plan.size, "received": 0} for path, plan in by_path.items()},
             "uploaded_bytes": 0,
@@ -472,8 +478,12 @@ def complete_browser_import_upload(upload_id: str, db: DBSession = Depends(get_d
             # sweep nor the quota ever sees a session's source images (#944).
             state["root"] = _move_to_import_folder(state)
             state["status"] = "importing"
+            # The project may have been deleted while the files were uploading.
+            project_id = state.get("project_id")
+            project = db.get(Project, project_id) if project_id else None
             session = SessionModel(
                 name=state["name"],
+                project_id=project.id if project else None,
                 folder_path=str(state["root"]),
                 imported_at=datetime.datetime.now(datetime.UTC),
                 photo_count=0,
@@ -502,6 +512,7 @@ def complete_browser_import_upload(upload_id: str, db: DBSession = Depends(get_d
             "imported_at": session.imported_at,
             "photo_count": session.photo_count,
             "usable_count": session.usable_count,
+            "project_id": session.project_id,
         },
     )
 

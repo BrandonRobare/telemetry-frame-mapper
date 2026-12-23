@@ -28,7 +28,7 @@ export default function GlassHero3D({ onImport }: Props) {
               Telemetry Frame Mapper
             </span>
           </div>
-          <PipelineOverview stageStates={states} variant="compact" />
+          <PipelineOverview stageStates={states} variant="compact" onImport={onImport} />
           <div className="mt-5 flex items-center gap-3">
             <Button onClick={onImport}>Import a flight</Button>
             <span className="text-xs" style={{ color: 'var(--text-faint)', fontFamily: 'var(--font-mono)' }}>

@@ -20,6 +20,7 @@ export interface BrowserUploadResult {
 
 export interface BrowserUploadOptions {
   name: string
+  projectId?: number | null
   files: BrowserUploadFilePlan[]
   signal?: AbortSignal
   onProgress?: (progress: BrowserUploadProgress) => void
@@ -57,7 +58,7 @@ export function summarizeBrowserUpload(files: BrowserUploadFilePlan[]) {
   }
 }
 
-export async function uploadBrowserImport({ name, files, signal, onProgress }: BrowserUploadOptions): Promise<BrowserUploadResult> {
+export async function uploadBrowserImport({ name, projectId = null, files, signal, onProgress }: BrowserUploadOptions): Promise<BrowserUploadResult> {
   if (files.length === 0) throw new Error('Choose at least one image to upload')
   const totalBytes = files.reduce((sum, item) => sum + item.file.size, 0)
   onProgress?.({ uploadId: '', uploadedBytes: 0, totalBytes, status: 'starting' })
@@ -67,6 +68,7 @@ export async function uploadBrowserImport({ name, files, signal, onProgress }: B
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       name,
+      project_id: projectId,
       total_bytes: totalBytes,
       files: files.map(({ file, path }) => ({ path, size: file.size })),
     }),
