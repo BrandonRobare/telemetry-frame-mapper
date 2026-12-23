@@ -1514,11 +1514,11 @@ function SplatCanvas({
   if (error) {
     return (
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-        <p style={{ color: 'var(--danger)', fontSize: 13 }}>Viewer error: {error}</p>
+        <p style={{ color: 'var(--scene-danger)', fontSize: 13 }}>Viewer error: {error}</p>
         <a
           href={apiUrl(`/reconstruction/${reconstructionId}/splat?lod=full`)}
           download={`splat_${reconstructionId}.ply`}
-          style={{ color: 'var(--accent-strong)', fontSize: 13 }}
+          style={{ color: 'var(--scene-accent)', fontSize: 13 }}
         >
           Download .ply instead
         </a>
@@ -2301,7 +2301,7 @@ export default function SplatViewerTab() {
               onExitPresentation={exitPresentationMode}
             />
           ) : (
-            <div className="flex-1 flex items-center justify-center" style={{ color: 'var(--text-muted)' }}>
+            <div className="flex-1 flex items-center justify-center" style={{ color: 'var(--scene-text-muted)' }}>
               {running.length > 0 ? 'Reconstruction in progress…' : 'Select a reconstruction'}
             </div>
           )}

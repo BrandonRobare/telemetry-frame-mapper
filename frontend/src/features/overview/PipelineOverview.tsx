@@ -71,7 +71,7 @@ export default function PipelineOverview({ stageStates, variant = 'full', onImpo
                 onMouseEnter={() => setFocus(i)}
                 onFocus={() => setFocus(i)}
                 aria-label={`${stage.name} — ${stage.description}`}
-                className={`cursor-pointer border-none bg-transparent flex flex-col items-center`}
+                className="cursor-pointer border-none bg-transparent flex flex-col items-center"
                 style={{ zIndex: 1, padding: 0 }}
               >
                 <span
