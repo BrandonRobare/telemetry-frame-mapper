@@ -31,6 +31,7 @@ AREA_FILES = {
     """,
     "coverage-planning": """
         backend/test_coverage_router.py backend/test_footprints_router.py backend/test_geometry.py
+        perf/test_coverage_scaling.py
         backend/test_mission_planner.py backend/test_mission_planner_ext.py
         backend/test_plan_edge_distance.py
         backend/test_plans_router.py
@@ -54,6 +55,7 @@ AREA_FILES = {
         backend/test_reconstruction_service.py backend/test_remote_worker.py
         backend/test_semantic_labels.py backend/test_semantic_segmenter.py
         backend/test_splat_backends.py
+        perf/test_splat_neighbours_scaling.py
         backend/test_splat_cleanup.py backend/test_splat_trainer.py backend/test_splat_transform.py
         backend/test_surface_heights.py backend/test_tesla_scene.py
         backend/test_tesla_snapshot.py backend/test_tesla_viewer.py

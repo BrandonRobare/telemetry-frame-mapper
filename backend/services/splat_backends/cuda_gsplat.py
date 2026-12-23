@@ -82,6 +82,11 @@ _LR_OPACITIES = 5e-2
 _LR_SH0 = 2.5e-3
 _LR_SHN = 1.25e-4
 
+# Initial-scale neighbor search: most rows of the distance matrix per chunk, and the
+# memory to assume when the free amount cannot be read.
+_NEIGHBOR_MAX_ROWS = 4096
+_NEIGHBOR_FALLBACK_BYTES = 256 * 2**20
+
 _SH_C0 = 0.2820947918  # zeroth-order spherical-harmonic basis constant
 
 
@@ -270,6 +275,26 @@ def _psnr(torch, render, target) -> float:
     return -10.0 * math.log10(max(mse, 1e-10))
 
 
+def _neighbor_chunk_rows(torch, means) -> int:
+    """Rows of the distance matrix that fit in half of the free GPU memory."""
+    budget = _NEIGHBOR_FALLBACK_BYTES
+    if means.device.type == "cuda":
+        try:
+            free_bytes, _total = torch.cuda.mem_get_info(means.device)
+            budget = free_bytes // 2
+        except (AssertionError, AttributeError, RuntimeError, ValueError):
+            logger.warning(
+                "Free GPU memory is unknown; using a %d MiB budget for neighbor distances",
+                budget // 2**20,
+                exc_info=True,
+            )
+    # The matrix itself, plus what topk needs when it sorts: values and int64
+    # indices, each with a scratch copy.
+    bytes_per_pair = means.element_size() + 2 * (means.element_size() + 8)
+    rows = budget // (means.shape[0] * bytes_per_pair)
+    return max(1, min(_NEIGHBOR_MAX_ROWS, rows))
+
+
 def _initial_log_scales(torch, means):
     """log(mean distance to the 3 nearest neighbors), chunked to bound memory."""
     count = means.shape[0]
@@ -277,11 +302,18 @@ def _initial_log_scales(torch, means):
         return torch.full((count, 3), math.log(0.01), device=means.device)
     nn_dist = torch.empty(count, device=means.device)
     k = min(4, count)  # nearest k includes self at distance 0
-    for start in range(0, count, 4096):
-        chunk = means[start : start + 4096]
-        dists = torch.cdist(chunk, means)
-        knn = dists.topk(k, largest=False).values
-        nn_dist[start : start + 4096] = knn[:, 1:].mean(dim=1)
+    rows = _neighbor_chunk_rows(torch, means)
+    for start in range(0, count, rows):
+        # cdist's matrix-multiplication shortcut rounds differently for each chunk
+        # shape. The matrix is not named, so it is freed before the next one.
+        knn = (
+            torch.cdist(
+                means[start : start + rows], means, compute_mode="donot_use_mm_for_euclid_dist"
+            )
+            .topk(k, largest=False)
+            .values
+        )
+        nn_dist[start : start + rows] = knn[:, 1:].mean(dim=1)
     return torch.log(nn_dist.clamp_min(1e-6))[:, None].repeat(1, 3)
 
 

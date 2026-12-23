@@ -2746,6 +2746,85 @@ def test_compute_voxel_diff_writes_new_and_removed_cells(tmp_path, monkeypatch):
     assert diff["removed"][0]["type"] == "removed"
 
 
+def _set_voxel_diff(points_a, points_b, size):
+    """Reference: one Python tuple per point, then set difference."""
+    import numpy as np
+
+    def voxels(points):
+        if len(points) == 0:
+            return set()
+        coords = np.floor(points / size).astype(np.int64)
+        return {tuple(int(v) for v in row) for row in coords}
+
+    def cells(rows, kind):
+        return [
+            {"x": (x + 0.5) * size, "y": (y + 0.5) * size, "z": (z + 0.5) * size,
+             "size": size, "type": kind}
+            for x, y, z in sorted(rows)
+        ]
+
+    a, b = voxels(points_a), voxels(points_b)
+    new, removed = b - a, a - b
+    return {
+        "summary": {"a_cells": len(a), "b_cells": len(b),
+                    "new_count": len(new), "removed_count": len(removed)},
+        "new": cells(new, "new"),
+        "removed": cells(removed, "removed"),
+    }
+
+
+def _voxel_cases():
+    import numpy as np
+
+    r = np.random.default_rng(0)
+    cloud = r.uniform(-20, 20, (2000, 3))
+    utm = r.uniform([500000, 5000000, -5], [500020, 5000020, 5], (2000, 3))
+    empty = np.empty((0, 3))
+    return {
+        "both-empty": (empty, empty),
+        "empty-a": (empty, cloud),
+        "empty-b": (cloud, np.empty((0,))),
+        "single": (cloud[:1], cloud[1:2]),
+        "duplicates": (np.repeat(cloud[:50], 20, axis=0), cloud[:80]),
+        "signed": (cloud, cloud + r.normal(0, 0.4, cloud.shape)),
+        "utm": (utm, utm + r.normal(0, 0.4, utm.shape)),
+        "boundaries": (np.array([[-0.5, 0.0, 0.5], [-1e-12, -0.0, 0.4999]]),
+                       np.array([[-0.5000001, 0.0, 0.5]])),
+        # Too far apart to share one packed 64-bit key.
+        "huge": (np.array([[1e15, -1e15, 1e15], [0.0, 0.0, 0.0]]),
+                 np.array([[1e15, -1e15, -1e15], [0.0, 0.0, 0.0]])),
+        "non-finite": (np.array([[np.nan, 0, 0], [np.inf, 1, 1]]),
+                       np.array([[-np.inf, 0, 0], [1.0, 1, 1]])),
+    }
+
+
+@pytest.mark.filterwarnings("ignore:invalid value encountered in cast")
+@pytest.mark.parametrize("case", list(_voxel_cases()))
+def test_compute_voxel_diff_matches_set_reference(case, tmp_path, monkeypatch):
+    from backend.services import reconstruction as service
+
+    points_a, points_b = _voxel_cases()[case]
+    monkeypatch.setattr(service, "get_config", lambda: MagicMock(exports_dir=str(tmp_path)))
+    monkeypatch.setattr(
+        service,
+        "_load_reconstruction_points_utm",
+        lambda rec, target_geo=None: (points_a if rec.id == 1 else points_b, {}),
+    )
+
+    diff = service._compute_voxel_diff(
+        SimpleNamespace(id=1, session_id=1),
+        SimpleNamespace(id=2, session_id=2),
+        tmp_path / "diff.json",
+        voxel_size_m=0.5,
+    )
+
+    expected = _set_voxel_diff(points_a, points_b, 0.5)
+    assert {key: diff[key] for key in expected} == expected
+    # Byte-identical on disk too, which also pins the plain Python number types.
+    written = json.loads((tmp_path / "diff.json").read_text(encoding="utf-8"))
+    assert json.dumps({key: written[key] for key in expected}) == json.dumps(expected)
+
+
 @pytest.mark.parametrize("ungeoreferenced", ["a", "b"])
 def test_compute_voxel_diff_refuses_reconstruction_without_geo_transform(
     tmp_path, monkeypatch, ungeoreferenced

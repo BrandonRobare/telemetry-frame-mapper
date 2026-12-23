@@ -1,9 +1,11 @@
 from __future__ import annotations
 
-import itertools
 import json
 
+import numpy as np
 import pyproj
+import shapely
+from shapely import STRtree
 from shapely.geometry import mapping, shape
 from shapely.ops import transform, unary_union
 
@@ -40,13 +42,17 @@ def run_coverage(footprint_geojsons: list[str], target_geojson: str) -> dict:
     covered_utm = union_utm.intersection(target_utm)
     gap_utm = target_utm.difference(union_utm)
 
-    # Compute pairwise overlap (double-coverage regions) in UTM
-    overlap_polys = []
-    for a, b in itertools.combinations(polys_utm, 2):
-        inter = a.intersection(b)
-        if not inter.is_empty:
-            overlap_polys.append(inter)
-    overlap_utm = unary_union(overlap_polys) if overlap_polys else None
+    # Compute pairwise overlap (double-coverage regions) in UTM. Only footprints
+    # whose bounding boxes meet can intersect.
+    footprints = np.array(polys_utm, dtype=object)
+    first, second = STRtree(footprints).query(footprints)
+    once = first < second
+    first, second = first[once], second[once]
+    # The tree's hit order is unspecified and union results depend on input order.
+    order = np.lexsort((second, first))
+    pieces = shapely.intersection(footprints[first[order]], footprints[second[order]])
+    pieces = pieces[~shapely.is_empty(pieces)]
+    overlap_utm = unary_union(pieces) if len(pieces) else None
     overlap_wgs84 = transform(to_wgs84, overlap_utm) if overlap_utm else None
 
     covered_area_m2 = covered_utm.area
