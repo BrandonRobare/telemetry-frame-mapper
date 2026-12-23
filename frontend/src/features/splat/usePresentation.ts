@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import type { Annotation, GeoTransform } from '../../types/api'
-import type { PlyViewer } from './plyViewer'
+import type { SplatViewerHandle } from './plyViewer'
 import type { PresentationCallout } from './PresentationOverlay'
 import {
   cycleSpeed,
@@ -23,7 +23,7 @@ export function usePresentation({
   viewerRef, presenting, flythroughKeyframes, annotations, geoTransform,
   setFlythroughMessage, onEnterPresentation, onExitPresentation,
 }: {
-  viewerRef: RefObject<PlyViewer | null>
+  viewerRef: RefObject<SplatViewerHandle | null>
   presenting: boolean
   flythroughKeyframes: FlythroughKeyframe[]
   annotations: Annotation[]

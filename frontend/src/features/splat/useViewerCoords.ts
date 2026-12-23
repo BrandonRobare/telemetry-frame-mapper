@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 import type { RefObject } from 'react'
 import proj4 from 'proj4'
 import type { GeoTransform } from '../../types/api'
-import type { PlyViewer } from './plyViewer'
+import type { SplatViewerHandle } from './plyViewer'
 
 // ---------------------------------------------------------------------------
 // Coordinate math: COLMAP world space ↔ GPS (WGS-84)
@@ -194,7 +194,7 @@ export function pointOnPlane(
 }
 
 export function useRayCast(
-  viewerRef: RefObject<Pick<PlyViewer, 'camera'> | null>,
+  viewerRef: RefObject<Pick<SplatViewerHandle, 'camera'> | null>,
   containerRef: RefObject<HTMLDivElement | null>,
   locate: LocatePoint | null,
 ) {

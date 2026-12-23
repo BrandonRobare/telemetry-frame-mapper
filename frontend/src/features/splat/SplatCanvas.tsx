@@ -10,7 +10,7 @@ import type { GeoTransform, CoverageGapCell, Annotation } from '../../types/api'
 import { worldToGps } from './useViewerCoords'
 import type { LocatePoint } from './useViewerCoords'
 import { mountPlyViewer, setClickToFocus } from './plyViewer'
-import type { PlyViewer } from './plyViewer'
+import type { SplatViewerHandle } from './plyViewer'
 import type { ActiveTool, MeasurePoint, SemanticOverlay } from './types'
 import LabelPopover from './LabelPopover'
 import FlythroughControls from './FlythroughControls'
@@ -66,7 +66,7 @@ export default function SplatCanvas({
   onExitPresentation,
 }: SplatCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const viewerRef = useRef<PlyViewer | null>(null)
+  const viewerRef = useRef<SplatViewerHandle | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [viewerReady, setViewerReady] = useState(false)

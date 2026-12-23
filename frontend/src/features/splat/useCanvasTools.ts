@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import type { GeoTransform } from '../../types/api'
-import type { PlyViewer } from './plyViewer'
+import type { SplatViewerHandle } from './plyViewer'
 import type { ActiveTool, MeasurePoint } from './types'
 import { useRayCast, worldToGps } from './useViewerCoords'
 import type { LocatePoint, RayCastResult } from './useViewerCoords'
@@ -26,7 +26,7 @@ export function useCanvasTools({
   viewerRef, containerRef, viewerReady, activeTool, geoTransform, onMeasurePoint, onMeasureClose,
   drawing, locateClick,
 }: {
-  viewerRef: RefObject<PlyViewer | null>
+  viewerRef: RefObject<SplatViewerHandle | null>
   containerRef: RefObject<HTMLDivElement | null>
   viewerReady: boolean
   activeTool: ActiveTool

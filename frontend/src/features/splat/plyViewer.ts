@@ -9,8 +9,8 @@ export interface PlyCamera {
   cameraUp: Vector3Tuple
 }
 
-/** The parts of the splat library's Viewer the app uses. plyViewer.test.ts checks them. */
-export interface PlyViewer {
+/** The operations the app calls on the splat library's Viewer. plyViewer.test.ts checks them. */
+export interface SplatViewerHandle {
   camera: Camera
   /** Drawn by the library with the splat; there is no `scene`. */
   threeScene: Scene
@@ -37,12 +37,12 @@ interface PlyOptions {
   camera?: PlyCamera
   threeScene?: Scene
   revealImmediately?: boolean
-  onReady(viewer: PlyViewer): void
+  onReady(viewer: SplatViewerHandle): void
   onError(message: string): void
 }
 
 /** Turn the library's click-to-focus off while clicks place points, and on again after. */
-export function setClickToFocus(viewer: PlyViewer, enabled: boolean) {
+export function setClickToFocus(viewer: SplatViewerHandle, enabled: boolean) {
   if (enabled) {
     delete viewer.onMouseClick
   } else {
@@ -52,7 +52,7 @@ export function setClickToFocus(viewer: PlyViewer, enabled: boolean) {
 }
 
 /** Show *overlay* over the splat; returns a function that removes and disposes it. */
-export function addOverlay(viewer: PlyViewer, overlay: Object3D): () => void {
+export function addOverlay(viewer: SplatViewerHandle, overlay: Object3D): () => void {
   // The library drops its reference to the scene when it is disposed.
   const scene = viewer.threeScene
   scene.add(overlay)
@@ -76,7 +76,7 @@ export function addOverlay(viewer: PlyViewer, overlay: Object3D): () => void {
  * The library draws threeScene first and blends the splat over it, which hides anything
  * on or under the ground. Draw it last instead.
  */
-export function drawOverlaysOnTop(viewer: PlyViewer) {
+export function drawOverlaysOnTop(viewer: SplatViewerHandle) {
   const renderSplat = viewer.render
   viewer.render = () => {
     const { threeScene, renderer, camera } = viewer
@@ -93,7 +93,7 @@ export function drawOverlaysOnTop(viewer: PlyViewer) {
 
 export function mountPlyViewer(rootElement: HTMLElement, url: string, options: PlyOptions) {
   let cancelled = false
-  let viewer: PlyViewer | undefined
+  let viewer: SplatViewerHandle | undefined
 
   function dispose() {
     cancelled = true
@@ -106,7 +106,7 @@ export function mountPlyViewer(rootElement: HTMLElement, url: string, options: P
     const { Viewer, SceneFormat, SceneRevealMode } = await import('@mkkellogg/gaussian-splats-3d')
     if (cancelled) return
 
-    const instance: PlyViewer = new Viewer({
+    const instance: SplatViewerHandle = new Viewer({
       ...(options.camera ?? {
         cameraUp: [0, -1, 0],
         initialCameraPosition: [0, -1, -3],

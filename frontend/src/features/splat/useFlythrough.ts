@@ -5,7 +5,7 @@ import { post } from '../../shared/api/client'
 import { downloadBlob } from '../../shared/utils/downloadBlob'
 import type { FlythroughStatus } from '../../types/api'
 import { cleanupFlythroughRecording } from './flythroughRecording'
-import type { PlyViewer } from './plyViewer'
+import type { SplatViewerHandle } from './plyViewer'
 import { interpolateKeyframes, scaledSegmentDurationMs } from './presentationMode'
 import { useFlythroughStatus } from './queries'
 import { smoothstep } from './smoothstep'
@@ -13,7 +13,7 @@ import type { FlythroughKeyframe } from './types'
 
 export function useFlythrough(
   reconstructionId: number,
-  viewerRef: RefObject<PlyViewer | null>,
+  viewerRef: RefObject<SplatViewerHandle | null>,
   containerRef: RefObject<HTMLDivElement | null>,
 ) {
   const recorderRef = useRef<MediaRecorder | null>(null)

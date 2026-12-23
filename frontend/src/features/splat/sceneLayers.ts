@@ -3,7 +3,7 @@ import type { RefObject } from 'react'
 import { SEMANTIC_CLASS_COLORS } from '../../types/api'
 import type { Annotation, CoverageGapCell, GeoTransform } from '../../types/api'
 import { addOverlay } from './plyViewer'
-import type { PlyViewer } from './plyViewer'
+import type { SplatViewerHandle } from './plyViewer'
 import { SEMANTIC_CLASS_NAMES } from './types'
 import type { MeasurePoint, SemanticOverlay } from './types'
 import { gpsToWorld } from './useViewerCoords'
@@ -25,7 +25,7 @@ function makeLabelTexture(text: string): HTMLCanvasElement {
 }
 
 export function useMeasurementLayer({ viewerRef, viewerReady, points, mode }: {
-  viewerRef: React.RefObject<PlyViewer | null>
+  viewerRef: React.RefObject<SplatViewerHandle | null>
   viewerReady: boolean
   points: MeasurePoint[]
   mode: 'measure-dist' | 'measure-area' | 'measure-profile' | 'measure-volume' | null
@@ -158,7 +158,7 @@ const GAP_OPACITY: Record<string, number> = {
 }
 
 export function useCoverageGapLayer({ viewerRef, viewerReady, coverageGaps, showCoverageGaps }: {
-  viewerRef: RefObject<PlyViewer | null>
+  viewerRef: RefObject<SplatViewerHandle | null>
   viewerReady: boolean
   coverageGaps: CoverageGapCell[] | null
   showCoverageGaps: boolean
@@ -202,7 +202,7 @@ export function useCoverageGapLayer({ viewerRef, viewerReady, coverageGaps, show
 }
 
 export function useSemanticLayer({ viewerRef, viewerReady, semanticOverlay, showSemanticOverlay, visibleSemanticClasses }: {
-  viewerRef: RefObject<PlyViewer | null>
+  viewerRef: RefObject<SplatViewerHandle | null>
   viewerReady: boolean
   semanticOverlay: SemanticOverlay | null
   showSemanticOverlay: boolean
@@ -250,7 +250,7 @@ export function useSemanticLayer({ viewerRef, viewerReady, semanticOverlay, show
 }
 
 export function useAnnotationLayer({ viewerRef, viewerReady, annotations, geoTransform }: {
-  viewerRef: RefObject<PlyViewer | null>
+  viewerRef: RefObject<SplatViewerHandle | null>
   viewerReady: boolean
   annotations: Annotation[]
   geoTransform: GeoTransform | undefined
