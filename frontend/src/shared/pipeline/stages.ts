@@ -12,7 +12,7 @@ export interface PipelineStage {
   tab: string
 }
 
-export const PIPELINE_STAGES: PipelineStage[] = [
+export const PIPELINE_STAGES: [PipelineStage, ...PipelineStage[]] = [
   {
     key: 'import',
     name: 'Import',
@@ -158,9 +158,9 @@ export function deriveLogoMotion(states: Record<StageKey, StageState>): LogoMoti
   })
   const idx = Math.max(0, Math.min(6, doneCount))
   return {
-    organization: ORG_KEYS[idx],
-    bloom: BLOOM_KEYS[idx],
-    solid: SOLID_KEYS[idx],
+    organization: ORG_KEYS[idx]!,
+    bloom: BLOOM_KEYS[idx]!,
+    solid: SOLID_KEYS[idx]!,
     activeIndex,
     failed,
   }

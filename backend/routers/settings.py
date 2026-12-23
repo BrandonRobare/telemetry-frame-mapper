@@ -387,6 +387,50 @@ def _section_to_dict(section_model: BaseModel) -> dict:
     return {k: v for k, v in section_model.model_dump().items() if v is not None}
 
 
+def _reconstruction_patch(section: BaseModel) -> dict:
+    """The reconstruction keys a PATCH body sets, presets included."""
+    patch = {}
+    for key in (
+        "default_preset",
+        "colmap_threads",
+        "sift_max_features",
+        "matcher",
+        "camera_model",
+        "single_camera",
+    ):
+        val = getattr(section, key)
+        if val is not None:
+            patch[key] = val
+    if section.presets is not None:
+        presets_patch = {}
+        for preset_name in ("quick", "full"):
+            preset_section = getattr(section.presets, preset_name)
+            if preset_section is not None:
+                preset_vals = _section_to_dict(preset_section)
+                if preset_vals:
+                    presets_patch[preset_name] = preset_vals
+        if presets_patch:
+            patch["presets"] = presets_patch
+    return patch
+
+
+def _settings_override(body: SettingsPatch) -> dict:
+    """Turn the validated PATCH sections into the config.yaml keys to merge."""
+    # general and mission live at the top level of config.yaml; the rest are nested.
+    override: dict = {}
+    for section in (body.general, body.mission):
+        if section is not None:
+            override.update(_section_to_dict(section))
+    for name, section, to_dict in (
+        ("ingest", body.ingest, _section_to_dict),
+        ("reconstruction", body.reconstruction, _reconstruction_patch),
+        ("render", body.render, _section_to_dict),
+    ):
+        if section is not None and (patch := to_dict(section)):
+            override[name] = patch
+    return override
+
+
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
@@ -401,52 +445,7 @@ def get_settings() -> dict:
 @router.patch("", responses={200: {"model": AppSettings}})
 def patch_settings(body: SettingsPatch) -> dict:
     """Deep-merge the partial body into config.yaml and return the full config."""
-
-    # Build override dict from the validated body sections.
-    override: dict = {}
-
-    if body.general is not None:
-        override.update(_section_to_dict(body.general))
-
-    if body.mission is not None:
-        override.update(_section_to_dict(body.mission))
-
-    if body.ingest is not None:
-        ingest_patch = _section_to_dict(body.ingest)
-        if ingest_patch:
-            override["ingest"] = ingest_patch
-
-    if body.reconstruction is not None:
-        recon_patch = {}
-        for key in (
-            "default_preset",
-            "colmap_threads",
-            "sift_max_features",
-            "matcher",
-            "camera_model",
-            "single_camera",
-        ):
-            val = getattr(body.reconstruction, key)
-            if val is not None:
-                recon_patch[key] = val
-        if body.reconstruction.presets is not None:
-            presets_patch: dict = {}
-            for preset_name in ("quick", "full"):
-                preset_section = getattr(body.reconstruction.presets, preset_name)
-                if preset_section is not None:
-                    preset_vals = _section_to_dict(preset_section)
-                    if preset_vals:
-                        presets_patch[preset_name] = preset_vals
-            if presets_patch:
-                recon_patch["presets"] = presets_patch
-        if recon_patch:
-            override["reconstruction"] = recon_patch
-
-    if body.render is not None:
-        render_patch = _section_to_dict(body.render)
-        if render_patch:
-            override["render"] = render_patch
-
+    override = _settings_override(body)
     with _SETTINGS_MUTATION_LOCK:
         _mutate_raw(CONFIG_PATH, lambda raw: _deep_merge(raw, override))
         return _build_full_response()

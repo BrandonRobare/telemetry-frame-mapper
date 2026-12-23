@@ -17,7 +17,9 @@ import pytest
 
 from backend.services.quality_report import (
     CheckpointValidation,
+    SurfaceExtractionError,
     SurveyedPoint,
+    _parse_glb_vertex_positions,
     _rmse,
     build_quality_scorecard,
     compute_gcp_accuracy,
@@ -670,3 +672,38 @@ def test_validate_checkpoints_refuses_a_reconstruction_that_is_not_georeferenced
     assert result["status"] == "not_georeferenced"
     assert "not georeferenced" in result["reason"]
     assert "checkpoints" not in result
+
+
+@pytest.mark.parametrize(
+    ("payload", "message"),
+    [
+        (b"glTF", "header is truncated"),
+        (_glb(b"[1]"), "not a glTF object"),
+        (
+            _glb({"meshes": [{"primitives": [{"attributes": {"POSITION": 3}}]}]}),
+            "POSITION accessor 3 does not exist",
+        ),
+        (
+            _glb({**_positions_gltf(1, 12), "bufferViews": []}, b"\x00" * 12),
+            "no readable bufferView",
+        ),
+        (_glb(_positions_gltf(1, 12)), "no BIN chunk"),
+    ],
+)
+def test_parse_glb_rejects_unreadable_files(payload, message):
+    with pytest.raises(SurfaceExtractionError, match=message):
+        _parse_glb_vertex_positions(payload)
+
+
+def test_parse_glb_uses_the_first_primitive_that_has_positions():
+    gltf = _positions_gltf(1, 12)
+    gltf["meshes"] = [
+        {"primitives": [{"attributes": {}}]},
+        {},
+        {"primitives": [{}, {"attributes": {"POSITION": 0}}]},
+        {"primitives": [{"attributes": {"POSITION": 9}}]},
+    ]
+
+    data = _glb(gltf, struct.pack("<3f", 1, 2, 3))
+
+    assert _parse_glb_vertex_positions(data) == [(1.0, 2.0, 3.0)]

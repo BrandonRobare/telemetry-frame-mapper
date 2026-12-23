@@ -46,8 +46,8 @@ export default function BulkSessionOperations({ sessions }: Props) {
       setSelectedIds((ids) => ids.filter((id) => !data.outcomes.some(
         (outcome) => outcome.session_id === id && outcome.ok,
       )))
-      qc.invalidateQueries({ queryKey: ['sessions'] })
-      qc.invalidateQueries({ queryKey: ['projects'] })
+      void qc.invalidateQueries({ queryKey: ['sessions'] })
+      void qc.invalidateQueries({ queryKey: ['projects'] })
     },
     onError: (err: Error) => addToast(err.message || 'Bulk operation failed', 'error'),
   })

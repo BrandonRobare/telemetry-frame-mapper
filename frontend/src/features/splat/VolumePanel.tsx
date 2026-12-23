@@ -64,14 +64,14 @@ export default function VolumePanel({ volume, referenceElevation, onClear }: Vol
         </button>
       </div>
 
-      <div style={{ fontSize: 9, color: 'var(--text-muted)', marginBottom: 2 }}>
+      <div style={{ fontSize: 10, color: 'var(--text-muted)', marginBottom: 2 }}>
         Base: level plane at {referenceElevation.toFixed(2)} m, the mean surface height along the
         outline (photos&apos; altitude scale; DJI: above take-off)
         {volume.sampleCount > 0 && ` · ${volume.sampleCount} grid cells · ${volume.gridSpacingM.toFixed(2)} m spacing`}
       </div>
 
       {coveredPct < 100 && (
-        <div style={{ fontSize: 9, color: 'var(--text)' }}>
+        <div style={{ fontSize: 10, color: 'var(--text)' }}>
           Covers {coveredPct}% of the outlined area. The rest has no surface data and is not counted.
         </div>
       )}
@@ -87,20 +87,20 @@ export default function VolumePanel({ volume, referenceElevation, onClear }: Vol
         </thead>
         <tbody>
           <tr>
-            <td style={{ color: '#4F6349', paddingBottom: 2 }}>Cut</td>
-            <td style={{ textAlign: 'right', color: '#4F6349', fontVariantNumeric: 'tabular-nums' }}>
+            <td style={{ color: 'var(--success)', paddingBottom: 2 }}>Cut</td>
+            <td style={{ textAlign: 'right', color: 'var(--success)', fontVariantNumeric: 'tabular-nums' }}>
               {fmtVol(volume.cut_m3)}
             </td>
-            <td style={{ textAlign: 'right', color: '#4F6349', fontVariantNumeric: 'tabular-nums' }}>
+            <td style={{ textAlign: 'right', color: 'var(--success)', fontVariantNumeric: 'tabular-nums' }}>
               {fmtVol(volume.cut_yd3)}
             </td>
           </tr>
           <tr>
-            <td style={{ color: '#9A5E32', paddingBottom: 2 }}>Fill</td>
-            <td style={{ textAlign: 'right', color: '#9A5E32', fontVariantNumeric: 'tabular-nums' }}>
+            <td style={{ color: 'var(--accent-strong)', paddingBottom: 2 }}>Fill</td>
+            <td style={{ textAlign: 'right', color: 'var(--accent-strong)', fontVariantNumeric: 'tabular-nums' }}>
               {fmtVol(volume.fill_m3)}
             </td>
-            <td style={{ textAlign: 'right', color: '#9A5E32', fontVariantNumeric: 'tabular-nums' }}>
+            <td style={{ textAlign: 'right', color: 'var(--accent-strong)', fontVariantNumeric: 'tabular-nums' }}>
               {fmtVol(volume.fill_yd3)}
             </td>
           </tr>
@@ -121,7 +121,7 @@ export default function VolumePanel({ volume, referenceElevation, onClear }: Vol
       <button
         onClick={triggerCsvDownload}
         style={{
-          padding: '2px 6px', borderRadius: 2, fontSize: 9,
+          padding: '2px 6px', borderRadius: 2, fontSize: 10,
           border: '1px solid var(--border)', background: 'var(--surface-2)',
           color: 'var(--text)', cursor: 'pointer', fontFamily: 'inherit',
           alignSelf: 'flex-start',

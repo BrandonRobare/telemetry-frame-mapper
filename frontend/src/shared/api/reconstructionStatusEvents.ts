@@ -72,7 +72,7 @@ export function useReconstructionStatusEvents(
           return old.map((job) => (job.id === id ? applyReconstructionStatus(job, status) : job))
         })
         if (!isLiveReconstructionStatus(status.status)) {
-          qc.invalidateQueries({ queryKey: ['jobs'] })
+          void qc.invalidateQueries({ queryKey: ['jobs'] })
         }
       })
       return source

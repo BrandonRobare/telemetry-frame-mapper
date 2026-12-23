@@ -41,17 +41,19 @@ const manifest: TeslaManifest = {
 
 it('loads the colored, right-handed triad and wxyz yaw with the shipped PLY parser', () => {
   const buffer = PlyParser.parseToUncompressedSplatBuffer(snapshot())
-  const [origin, green, blue, red] = [0, 1, 2, 3].map((index) => {
+  const dot = (index: number) => {
     const point = new Vector3()
     const color = new Vector4()
     buffer.getSplatCenter(index, point)
     buffer.getSplatColor(index, color)
     return { point, rgb: color.toArray().slice(0, 3).map((v) => Math.round(v / 255)) }
-  })
+  }
+  const [origin, green, blue, red] = [dot(0), dot(1), dot(2), dot(3)]
   expect([origin.rgb, red.rgb, green.rgb, blue.rgb]).toEqual([
     [1, 1, 1], [1, 0, 0], [0, 1, 0], [0, 0, 1],
   ])
-  const [east, north, up] = [red, green, blue].map(({ point }) => point.sub(origin.point).normalize())
+  const axis = ({ point }: ReturnType<typeof dot>) => point.sub(origin.point).normalize()
+  const [east, north, up] = [axis(red), axis(green), axis(blue)]
   expect(east.toArray()).toEqual([1, 0, 0])
   expect(north.toArray()).toEqual([0, 0, 1])
   expect(up.toArray()).toEqual([0, -1, 0])
@@ -64,11 +66,11 @@ it('loads the colored, right-handed triad and wxyz yaw with the shipped PLY pars
 it('shows the front camera and path in the existing PLY frame without a second rotation', () => {
   const review = createTeslaScene(manifest, 1.5)
   const [path, arrow] = review.overlay.children
-  expect(Array.from((path as Line).geometry.attributes.position.array)).toEqual([
+  expect(Array.from((path as Line).geometry.attributes.position!.array)).toEqual([
     -3.5, -1, 0, -2.5, -1, 0, -1.5, -1, 0,
   ])
-  expect(arrow.position.toArray()).toEqual([-2.5, -1, 0])
-  const direction = new Vector3(0, 1, 0).applyQuaternion(arrow.quaternion)
+  expect(arrow!.position.toArray()).toEqual([-2.5, -1, 0])
+  const direction = new Vector3(0, 1, 0).applyQuaternion(arrow!.quaternion)
   expect(direction.distanceTo(new Vector3(1, 0, 0))).toBeLessThan(1e-6)
   expect(review.front.initialCameraPosition).toEqual([-2.5, -1, 0])
   expect(review.front.initialCameraLookAt).toEqual([-1.5, -1, expect.closeTo(0)])
@@ -79,7 +81,7 @@ it('shows the front camera and path in the existing PLY frame without a second r
 
 it('interpolates between poses and tolerates only the recorded timestamp rounding', () => {
   const cameras = structuredClone(manifest.cameras)
-  cameras[1].forward = [0, 0, 1]
+  cameras[1]!.forward = [0, 0, 1]
   const review = createTeslaScene({ ...manifest, time_s: 0.5, cameras }, 1)
   const position = new Vector3(...review.front.initialCameraPosition)
   const direction = new Vector3(...review.front.initialCameraLookAt).sub(position)
@@ -91,4 +93,5 @@ it('interpolates between poses and tolerates only the recorded timestamp roundin
   expect(end.front.initialCameraPosition).toEqual([-1.5, -1, 0])
   end.dispose()
   expect(() => createTeslaScene({ ...manifest, time_s: 2.001 }, 1)).toThrow(/outside/)
+  expect(() => createTeslaScene({ ...manifest, cameras: [] }, 1)).toThrow(/outside/)
 })

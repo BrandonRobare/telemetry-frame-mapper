@@ -12,7 +12,7 @@ export function useRunCoverage() {
     mutationFn: ({ sessionId, targetAreaId }: { sessionId: number; targetAreaId: number }) =>
       post(`/coverage/run?session_id=${sessionId}&target_area_id=${targetAreaId}`),
     onSuccess: (_, { sessionId }) => {
-      qc.invalidateQueries({ queryKey: ['coverage', sessionId] })
+      void qc.invalidateQueries({ queryKey: ['coverage', sessionId] })
       addToast('Coverage analysis complete', 'success')
     },
     onError: (e: Error) => addToast(e.message, 'error'),
@@ -26,8 +26,8 @@ export function useApplyFlightSync() {
     mutationFn: ({ sessionId, offsetS, toleranceS }: { sessionId: number; offsetS: number; toleranceS: number }) =>
       post(`/flight-logs/apply?session_id=${sessionId}&offset_s=${offsetS}&tolerance_s=${toleranceS}`),
     onSuccess: (_, { sessionId }) => {
-      qc.invalidateQueries({ queryKey: ['session', sessionId] })
-      qc.invalidateQueries({ queryKey: ['footprints', sessionId] })
+      void qc.invalidateQueries({ queryKey: ['session', sessionId] })
+      void qc.invalidateQueries({ queryKey: ['footprints', sessionId] })
       addToast('GPS sync applied', 'success')
     },
     onError: (e: Error) => addToast(e.message, 'error'),
@@ -41,7 +41,7 @@ export function useFlagImage() {
     mutationFn: ({ id, flag }: { id: number; flag: string }) =>
       patch<Image>(`/images/${id}`, { flag }),
     onSuccess: (updated) => {
-      qc.invalidateQueries({ queryKey: ['images', updated.session_id] })
+      void qc.invalidateQueries({ queryKey: ['images', updated.session_id] })
     },
     onError: (e: Error) => addToast(e.message, 'error'),
   })
@@ -54,7 +54,7 @@ export function useGeneratePlan() {
     mutationFn: (body: { target_area_id: number; altitude_ft: number; side_overlap_pct: number; forward_overlap_pct: number }) =>
       post<{ id: number; lanes_geojson: string }>('/plans/generate', body),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['plans'] })
+      void qc.invalidateQueries({ queryKey: ['plans'] })
       addToast('Mission plan generated', 'success')
     },
     onError: (e: Error) => addToast(e.message, 'error'),
@@ -67,7 +67,7 @@ export function addImportedSession(queryClient: QueryClient, session: Session) {
     queryClient.setQueryData<Session[]>(['sessions', projectId], (old) =>
       old && [session, ...old.filter((s) => s.id !== session.id)])
   }
-  queryClient.invalidateQueries({ queryKey: ['sessions'] })
+  void queryClient.invalidateQueries({ queryKey: ['sessions'] })
 }
 
 export function useImportSession() {
@@ -93,7 +93,7 @@ export function useImportSession() {
     const status = progressQuery.data?.status
     if (!status) return
     if (status === 'done') {
-      queryClient.invalidateQueries({ queryKey: ['sessions'] })
+      void queryClient.invalidateQueries({ queryKey: ['sessions'] })
       addToast('Session imported successfully', 'success')
       // #860: retain the tracked session id so the modal's post-import
       // Quick QA card can still observe the terminal progress. isImporting

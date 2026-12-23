@@ -5,7 +5,7 @@ import {
   isLiveReconstructionStatus,
   useReconstructionStatusEvents,
 } from '../../shared/api/reconstructionStatusEvents'
-import { RECONSTRUCTION_STATUS_BADGES, reconstructionStatusBadge } from '../../shared/jobStatus'
+import { RECONSTRUCTION_STATUS_BADGES, formatDuration, reconstructionStatusBadge } from '../../shared/jobs/status'
 import { formatEta } from '../../shared/time'
 import type { Job, SystemResources, SystemTool, WorkflowStatus } from '../../types/api'
 import { SkeletonRow } from '../../shared/components/Skeleton'
@@ -135,7 +135,7 @@ function ToolStatusCard({ tool }: { tool: SystemTool }) {
           type="button"
           variant="ghost"
           size="sm"
-          onClick={copyInstallCommands}
+          onClick={() => { void copyInstallCommands() }}
           style={{
             marginTop: 8,
             padding: '4px 8px',
@@ -274,7 +274,7 @@ function LogPanel({ recId, isActive }: { recId: number; isActive: boolean }) {
                 padding: '4px 6px',
               }}
             />
-            <Button size="sm" variant="ghost" onClick={copyLog} disabled={filteredLines.length === 0}>
+            <Button size="sm" variant="ghost" onClick={() => { void copyLog() }} disabled={filteredLines.length === 0}>
               Copy {hasFilter ? 'filtered' : 'log'}
             </Button>
           </div>
@@ -298,14 +298,6 @@ function LogPanel({ recId, isActive }: { recId: number; isActive: boolean }) {
       )}
     </div>
   )
-}
-
-function formatDuration(start: string, end: string | null): string {
-  const startMs = new Date(start).getTime()
-  const endMs = end ? new Date(end).getTime() : Date.now()
-  const sec = Math.round((endMs - startMs) / 1000)
-  if (sec < 60) return `${sec}s`
-  return `${Math.floor(sec / 60)}m ${sec % 60}s`
 }
 
 export default function JobsTab() {
@@ -546,7 +538,7 @@ export default function JobsTab() {
                       <td
                         style={{
                           padding: '8px 10px',
-                          color: job.status === 'failed' ? 'var(--danger, #f85149)' : 'var(--text-muted)',
+                          color: job.status === 'failed' ? 'var(--danger)' : 'var(--text-muted)',
                           maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                         }}
                       >

@@ -811,3 +811,32 @@ def test_save_never_overwrites_a_config_it_cannot_understand(tmp_config):
         )
 
     assert tmp_config.read_text(encoding="utf-8") == "- not\n- settings\n"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"ingest": {}},
+        {"render": {}},
+        {"reconstruction": {}},
+        {"reconstruction": {"presets": {}}},
+        {"reconstruction": {"presets": {"quick": {}, "full": {}}}},
+    ],
+)
+def test_patch_empty_sections_leave_config_values_alone(client, tmp_config, body):
+    before = yaml.safe_load(tmp_config.read_text(encoding="utf-8"))
+
+    assert client.patch("/settings", json=body).status_code == 200
+    assert yaml.safe_load(tmp_config.read_text(encoding="utf-8")) == before
+
+
+def test_patch_with_one_invalid_field_writes_nothing(client, tmp_config):
+    before = tmp_config.read_bytes()
+
+    resp = client.patch(
+        "/settings",
+        json={"mission": {"altitude_ft": 150}, "general": {"imports_dir": "/"}},
+    )
+
+    assert resp.status_code == 422
+    assert tmp_config.read_bytes() == before

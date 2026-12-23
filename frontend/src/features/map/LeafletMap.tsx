@@ -54,7 +54,11 @@ function FitBounds({ footprints, sessionId }: { footprints: Footprint[]; session
         const geom: unknown = JSON.parse(fp.geom_geojson ?? 'null')
         if (isRenderableGeoJSON(geom) && geom.coordinates) {
           const flat = (geom.coordinates as number[][][]).flat(2)
-          for (let i = 0; i < flat.length; i += 2) coords.push([flat[i + 1], flat[i]])
+          for (let i = 0; i < flat.length; i += 2) {
+            const lon = flat[i]
+            const lat = flat[i + 1]
+            if (lon !== undefined && lat !== undefined) coords.push([lat, lon])
+          }
         }
       } catch {
         // skip malformed footprints

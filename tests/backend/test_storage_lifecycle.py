@@ -795,3 +795,195 @@ def test_colmap_rule_removes_only_the_feature_database_of_finished_runs(
     assert [c["bytes"] for c in result["candidates"]] == ([100] if finished else [])
     assert (workspace / "database.db").exists() is not finished
     assert all(path.is_file() for path in keep)
+
+
+def _root_cfg(tmp_path) -> AppConfig:
+    names = ("imports", "processed", "exports", "data")
+    for name in names:
+        (tmp_path / name).mkdir()
+    return AppConfig(**{f"{name}_dir": str(tmp_path / name) for name in names})
+
+
+def _finished_rec(db, **columns) -> Reconstruction:
+    session = SessionModel(name="S", folder_path="/nowhere")
+    db.add(session)
+    db.commit()
+    columns.setdefault("completed_at", datetime.now(UTC) - timedelta(days=10))
+    rec = Reconstruction(session_id=session.id, status="complete", **columns)
+    db.add(rec)
+    db.commit()
+    return rec
+
+
+def test_rule_values_that_do_not_convert_are_rejected():
+    result = apply_policy([{"target": "raw_frames", "age_days": "soon"}], execute=False)
+    assert result == {"error": "Invalid storage-policy rule"}
+
+
+def test_execute_without_db_is_refused(tmp_path):
+    result = apply_policy(
+        [{"target": "raw_frames", "age_days": 1}], execute=True, cfg=_root_cfg(tmp_path)
+    )
+    assert result == {"error": "db session required for execute mode"}
+
+
+@pytest.mark.parametrize(
+    "target", ["raw_frames", "colmap_intermediates", "reconstruction_artifacts"]
+)
+def test_young_empty_and_untouchable_items_are_not_candidates(tmp_path, db_session, target):
+    cfg = _root_cfg(tmp_path)
+    imports = tmp_path / "imports"
+    (imports / "loose.txt").write_text("x")
+    (imports / "young").mkdir()
+    (imports / "young" / "a.jpg").write_bytes(b"x")
+    _old_session(db_session, imports / "young", days=1)
+    (imports / "empty").mkdir()
+    _old_session(db_session, imports / "empty", days=100)
+    colmap = tmp_path / "data" / "colmap" / "1"
+    colmap.mkdir(parents=True)
+    (colmap / "database.db").write_bytes(b"x")
+    outside = tmp_path / "outside.ply"
+    outside.write_bytes(b"x")
+    (tmp_path / "exports" / "young.ply").write_bytes(b"x")
+    _finished_rec(db_session, colmap_dir=str(colmap))
+    _finished_rec(db_session, splat_path=str(outside), mesh_glb_path=str(tmp_path / "gone.glb"))
+    _finished_rec(
+        db_session,
+        splat_path=str(tmp_path / "exports" / "young.ply"),
+        completed_at=datetime.now(UTC),
+    )
+    _finished_rec(db_session, splat_path=str(outside), completed_at=None)
+
+    result = apply_policy([{"target": target, "age_days": 5}], cfg=cfg, db=db_session)
+
+    assert result["candidates"] == []
+
+
+def test_raw_frames_without_an_import_date_age_by_folder_and_a_missing_root_is_empty(
+    tmp_path, db_session
+):
+    cfg = _root_cfg(tmp_path)
+    folder = tmp_path / "imports" / "s"
+    folder.mkdir()
+    (folder / "a.jpg").write_bytes(b"xy")
+    db_session.add(SessionModel(name="s", folder_path=str(folder.resolve())))
+    db_session.commit()
+    db_session.query(SessionModel).update({"imported_at": None})
+    db_session.commit()
+    os.utime(folder, (0, 0))
+    rules = [{"target": "raw_frames", "age_days": 5}]
+
+    [candidate] = apply_policy(rules, cfg=cfg, db=db_session)["candidates"]
+
+    assert candidate["bytes"] == 2 and candidate["reason"].endswith("d > 5d threshold")
+    missing = AppConfig(imports_dir=str(tmp_path / "no-such"))
+    assert apply_policy(rules, cfg=missing, db=db_session)["candidates"] == []
+
+
+def test_disk_rule_below_the_threshold_finds_nothing(tmp_path, db_session, monkeypatch):
+    cfg = _root_cfg(tmp_path)
+    splat = tmp_path / "exports" / "a.ply"
+    splat.write_bytes(b"x")
+    _finished_rec(db_session, splat_path=str(splat))
+    monkeypatch.setattr("backend.services.storage_lifecycle._disk_usage_pct", lambda _p: 10.0)
+    rules = [{"target": "reconstruction_artifacts", "disk_pct": 90}]
+
+    result = apply_policy(rules, execute=True, cfg=cfg, db=db_session)
+
+    assert result["candidates"] == [] and splat.exists()
+
+
+def test_dry_run_touches_neither_files_nor_rows(tmp_path, db_session):
+    cfg = _root_cfg(tmp_path)
+    splat = tmp_path / "exports" / "a.ply"
+    splat.write_bytes(b"x")
+    rec = _finished_rec(db_session, splat_path=str(splat))
+
+    result = apply_policy(
+        [{"target": "reconstruction_artifacts", "age_days": 1}], cfg=cfg, db=db_session
+    )
+
+    assert result["mode"] == "dry-run" and "executed" not in result
+    assert result["summary"] == {"total_items": 1, "total_bytes": 1, "actions": {"archive": 1}}
+    db_session.refresh(rec)
+    assert splat.exists() and (rec.splat_path, rec.status) == (str(splat), "complete")
+
+
+def test_execute_handles_vanished_outside_and_unresolvable_candidates(
+    tmp_path, db_session, monkeypatch
+):
+    cfg = _root_cfg(tmp_path)
+    rec = _finished_rec(db_session, splat_path=str(tmp_path / "exports" / "gone.ply"))
+    outside = tmp_path / "outside.ply"
+    outside.write_bytes(b"x")
+    broken = tmp_path / "exports" / "broken.ply"
+    broken.write_bytes(b"x")
+    gone = rec.splat_path
+    candidates = [
+        {"path": gone, "bytes": 0, "action": "delete", "rec_id": rec.id, "field": "splat_path"},
+        {"path": str(broken), "bytes": 1, "action": "delete"},
+        {"path": str(outside), "bytes": 1, "action": "delete"},
+    ]
+    monkeypatch.setattr(
+        "backend.services.storage_lifecycle._discover_candidates", lambda *_: candidates
+    )
+    real_resolve = Path.resolve
+
+    def resolve(self, *args, **kwargs):
+        if self.name == "broken.ply":
+            raise OSError("loop")
+        return real_resolve(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "resolve", resolve)
+
+    result = apply_policy(
+        [{"target": "reconstruction_artifacts", "age_days": 1}],
+        execute=True, cfg=cfg, db=db_session,
+    )
+
+    assert result["executed"] == {
+        "removed": [gone],
+        "archived": [],
+        "failed": [
+            {"path": str(broken), "reason": "resolve error"},
+            {"path": str(outside.resolve()), "reason": "outside storage roots"},
+        ],
+        "manifest": None,
+    }
+    assert outside.exists() and broken.exists()
+    db_session.refresh(rec)
+    assert (rec.splat_path, rec.status) == (None, "archived")
+
+
+@pytest.mark.parametrize(("rule", "call"), [("disk_pct", "unlink"), ("age_days", "move")])
+def test_a_failed_delete_or_move_keeps_the_row_and_the_rest_proceed(
+    tmp_path, db_session, monkeypatch, rule, call
+):
+    cfg = _root_cfg(tmp_path)
+    stuck = tmp_path / "exports" / "stuck.ply"
+    stuck.write_bytes(b"x")
+    mesh = tmp_path / "exports" / "mesh.glb"
+    mesh.write_bytes(b"x")
+    rec = _finished_rec(db_session, splat_path=str(stuck), mesh_glb_path=str(mesh))
+    owner = Path if call == "unlink" else __import__("shutil")
+    real = getattr(owner, call)
+
+    def fail_for_stuck(source, *args, **kwargs):
+        if Path(source).name == "stuck.ply":
+            raise OSError("busy")
+        return real(source, *args, **kwargs)
+
+    monkeypatch.setattr(owner, call, fail_for_stuck)
+
+    result = apply_policy(
+        [{"target": "reconstruction_artifacts", rule: 1 if rule == "age_days" else 0}],
+        execute=True, cfg=cfg, db=db_session,
+    )
+
+    assert result["executed"]["failed"] == [
+        {"path": str(stuck.resolve()), "reason": "operation failed"}
+    ]
+    assert result["summary"]["failed_items"] == 1
+    db_session.refresh(rec)
+    assert stuck.exists() and not mesh.exists()
+    assert (rec.splat_path, rec.mesh_glb_path, rec.status) == (str(stuck), None, "complete")

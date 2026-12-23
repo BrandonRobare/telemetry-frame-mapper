@@ -221,25 +221,25 @@ export default function ReconstructionLogo3D({ stageStates, className }: Props) 
 
         const apply = (states: Record<StageKey, StageState>) => {
           const m = deriveLogoMotion(states)
-          const pos = geo.attributes.position.array as Float32Array
-          for (let i = 0; i < POINT_COUNT; i++) {
-            const j = i * 3
-            pos[j] = lerp(field.scatter[j], field.target[j], m.organization)
-            pos[j + 1] = lerp(field.scatter[j + 1], field.target[j + 1], m.organization)
-            pos[j + 2] = lerp(field.scatter[j + 2], field.target[j + 2], m.organization)
-          }
-          geo.attributes.position.needsUpdate = true
+          const position = geo.getAttribute('position')
+          const pos = position.array as Float32Array
+          // field.scatter and field.target have the same length.
+          field.scatter.forEach((from, k) => {
+            pos[k] = lerp(from, field.target[k]!, m.organization)
+          })
+          position.needsUpdate = true
 
-          const col = geo.attributes.color.array as Float32Array
-          for (let i = 0; i < POINT_COUNT; i++) {
-            const o = Math.max(0, Math.min(1, m.organization + (field.tint[i] - 0.5) * 0.25))
+          const color = geo.getAttribute('color')
+          const col = color.array as Float32Array
+          field.tint.forEach((tint, i) => {
+            const o = Math.max(0, Math.min(1, m.organization + (tint - 0.5) * 0.25))
             tmpColor.setStyle(m.failed ? '#b5503c' : logoRampColor(o))
             const j = i * 3
             col[j] = tmpColor.r
             col[j + 1] = tmpColor.g
             col[j + 2] = tmpColor.b
-          }
-          geo.attributes.color.needsUpdate = true
+          })
+          color.needsUpdate = true
 
           baseSize = 0.05 + m.bloom * 0.06
           pointsMat.size = baseSize

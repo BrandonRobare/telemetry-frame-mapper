@@ -35,9 +35,9 @@ describe('comparison diff helpers', () => {
   it('normalizes cells into overlay coordinates', () => {
     const normalized = normalizeCellsForOverlay([...diff.new, ...diff.removed])
     expect(normalized).toHaveLength(2)
-    expect(normalized[0].overlayX).toBeGreaterThanOrEqual(4)
-    expect(normalized[0].overlayX).toBeLessThanOrEqual(96)
-    expect(normalized[1].overlayY).toBeGreaterThanOrEqual(4)
-    expect(normalized[1].overlayY).toBeLessThanOrEqual(96)
+    expect(normalized[0]!.overlayX).toBeGreaterThanOrEqual(4)
+    expect(normalized[0]!.overlayX).toBeLessThanOrEqual(96)
+    expect(normalized[1]!.overlayY).toBeGreaterThanOrEqual(4)
+    expect(normalized[1]!.overlayY).toBeLessThanOrEqual(96)
   })
 })

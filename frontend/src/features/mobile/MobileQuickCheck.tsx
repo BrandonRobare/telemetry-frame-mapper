@@ -7,6 +7,7 @@ import { useQuickReport } from '../map/hooks/useQuickReport'
 import { usePipelineStatus } from '../../shared/pipeline/usePipelineStatus'
 import { get } from '../../shared/api/client'
 import { formatEta } from '../../shared/time'
+import { RECONSTRUCTION_ACTIVITY_LABELS } from '../../shared/jobs/status'
 import { PIPELINE_STAGES } from '../../shared/pipeline/stages'
 import type { Job } from '../../types/api'
 import LogoMark from '../../shared/components/LogoMark'
@@ -14,18 +15,6 @@ import { Skeleton, SkeletonText } from '../../shared/components/Skeleton'
 import RapidQACard from '../overview/RapidQACard'
 import { selectJobsForSession, selectRunningJobs } from './jobsSummary'
 import { prioritizeWarnings } from './warningPriority'
-
-const JOB_STATUS_LABEL: Record<Job['status'], string> = {
-  pending: 'Queued',
-  running_colmap: 'Aligning',
-  running_gsplat: 'Training',
-  running_remote: 'Remote worker',
-  cancelling: 'Cancelling',
-  cancelled: 'Cancelled',
-  complete: 'Complete',
-  failed: 'Failed',
-  archived: 'Archived',
-}
 
 function useAllJobs() {
   return useQuery<Job[]>({
@@ -81,7 +70,7 @@ function StatChip({ label, value, tone }: { label: string; value: string | numbe
 
 function JobRow({ job }: { job: Job }) {
   const eta = formatEta(job.started_at, job.progress_pct)
-  const label = JOB_STATUS_LABEL[job.status] ?? job.status
+  const label = RECONSTRUCTION_ACTIVITY_LABELS[job.status] ?? job.status
   const failed = job.status === 'failed'
   return (
     <div
@@ -145,9 +134,10 @@ export default function MobileQuickCheck() {
   // Auto-select a session so the field operator isn't left staring at an empty
   // page — mirrors SessionPicker's behavior on the desktop shell (#364).
   useEffect(() => {
-    if (!sessions || sessions.length === 0) return
+    const first = sessions?.[0]
+    if (!sessions || !first) return
     if (selectedSessionId === null || !sessions.some((s) => s.id === selectedSessionId)) {
-      setSession(sessions[0].id)
+      setSession(first.id)
     }
   }, [sessions, selectedSessionId, setSession])
 

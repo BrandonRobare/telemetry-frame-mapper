@@ -73,7 +73,7 @@ describe('GpsSyncTab flight-log upload', () => {
     await selectFlightLog(new File(['time(millisecond)\n'], 'flight.csv', { type: 'text/csv' }))
 
     await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url === '/flight-logs/upload')).toHaveLength(1))
-    const body = fetchMock.mock.calls[0][1]?.body as FormData
+    const body = fetchMock.mock.calls[0]![1]?.body as FormData
     // Read as UTC whatever the browser's zone: 10:30:05 in the field is 10:30:05Z.
     expect(body.get('start_time')).toBe('2024-06-15T10:30:05.000Z')
   })

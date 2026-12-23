@@ -28,7 +28,7 @@ export default function PipelineOverview({ stageStates, variant = 'full', onImpo
     (s) => stageStates[s.key] === 'active' || stageStates[s.key] === 'failed',
   )
   const [focus, setFocus] = useState(activeIdx >= 0 ? activeIdx : 0)
-  const focusStage = PIPELINE_STAGES[focus]
+  const focusStage = PIPELINE_STAGES[focus] ?? PIPELINE_STAGES[0]
   const compact = variant === 'compact'
   const openStage = (stage: PipelineStage) => {
     if (stage.key === 'import' && onImport) onImport()
@@ -46,11 +46,12 @@ export default function PipelineOverview({ stageStates, variant = 'full', onImpo
           const active = state === 'active'
           const failed = state === 'failed'
           const filled = done || active || failed
-          const nextDone = i < PIPELINE_STAGES.length - 1 && stageStates[PIPELINE_STAGES[i + 1].key] === 'done'
+          const next = PIPELINE_STAGES[i + 1]
+          const nextDone = next !== undefined && stageStates[next.key] === 'done'
           const connOn = done || nextDone
           return (
             <div key={stage.key} className="flex flex-col items-center" style={{ flex: 1, position: 'relative' }}>
-              {i < PIPELINE_STAGES.length - 1 && (
+              {next && (
                 <div
                   style={{
                     position: 'absolute',
@@ -71,7 +72,7 @@ export default function PipelineOverview({ stageStates, variant = 'full', onImpo
                 onMouseEnter={() => setFocus(i)}
                 onFocus={() => setFocus(i)}
                 aria-label={`${stage.name} — ${stage.description}`}
-                className={`cursor-pointer border-none bg-transparent flex flex-col items-center ${active ? 'pl-step-active' : ''}`}
+                className="cursor-pointer border-none bg-transparent flex flex-col items-center"
                 style={{ zIndex: 1, padding: 0 }}
               >
                 <span
@@ -85,7 +86,7 @@ export default function PipelineOverview({ stageStates, variant = 'full', onImpo
                     fontFamily: 'var(--font-mono)',
                     fontSize: compact ? 12 : 13,
                     fontWeight: 500,
-                    color: filled ? 'var(--on-accent)' : 'var(--text-faint)',
+                    color: failed ? 'var(--on-stage-failed)' : filled ? 'var(--on-stage)' : 'var(--text-faint)',
                     background: filled ? color : 'var(--surface)',
                     border: `2px solid ${filled ? color : 'var(--border-strong)'}`,
                     boxShadow: filled ? 'var(--shadow-1)' : 'none',

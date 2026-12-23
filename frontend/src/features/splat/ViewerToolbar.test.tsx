@@ -2,7 +2,7 @@
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
-import { ViewerToolbar } from './SplatViewerTab'
+import ViewerToolbar from './ViewerToolbar'
 import { NO_SURFACE_SAMPLER_REASON, surfaceMeasurementGate } from './measurementMath'
 import type { GeoTransform } from '../../types/api'
 

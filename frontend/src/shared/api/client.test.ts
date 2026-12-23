@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
-import { ApiError, apiUrl, get, resolveApiBaseUrl, shareUrl } from './client'
+import { ApiError, apiUrl, get, postForm, resolveApiBaseUrl, shareUrl } from './client'
 
 describe('API URL resolver', () => {
   it('uses a nonblank trimmed VITE_API_URL', () => {
@@ -92,5 +92,80 @@ describe('api client timeout', () => {
     get('/stalled').catch(settled)
     await vi.advanceTimersByTimeAsync(121_000)
     expect(settled).toHaveBeenCalledWith(expect.objectContaining({ name: 'TimeoutError' }))
+  })
+})
+
+describe('postForm', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  /** A request that only ends when its signal aborts it. */
+  function stubHangingFetch() {
+    const fetchMock = vi.fn((_url: string, init: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init.signal!.addEventListener('abort', () => reject(init.signal!.reason))
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  it('sends the form as it is, leaving the multipart content type to the browser', async () => {
+    const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(
+      async () => new Response('{}', { status: 200 }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const form = new FormData()
+
+    await postForm('/upload', form)
+
+    const [, init] = fetchMock.mock.calls[0]!
+    expect(init).toMatchObject({ method: 'POST', body: form, credentials: 'include' })
+    expect(init.headers).toBeUndefined()
+  })
+
+  it('applies the client timeout', async () => {
+    vi.useFakeTimers()
+    stubHangingFetch()
+    const settled = vi.fn()
+    postForm('/upload', new FormData()).catch(settled)
+    await vi.advanceTimersByTimeAsync(121_000)
+    expect(settled).toHaveBeenCalledWith(expect.objectContaining({ name: 'TimeoutError' }))
+  })
+
+  it('never times out when timeoutMs is null, and still honours cancellation', async () => {
+    vi.useFakeTimers()
+    stubHangingFetch()
+    const upload = new AbortController()
+    const settled = vi.fn()
+    postForm('/upload', new FormData(), { signal: upload.signal, timeoutMs: null }).catch(settled)
+    await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000)
+    expect(settled).not.toHaveBeenCalled()
+
+    upload.abort()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(settled).toHaveBeenCalledWith(expect.objectContaining({ name: 'AbortError' }))
+  })
+
+  it('stops listening to the caller signal once a request is done', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })))
+    const { signal } = new AbortController()
+    const add = vi.spyOn(signal, 'addEventListener')
+    const remove = vi.spyOn(signal, 'removeEventListener')
+
+    await postForm('/upload', new FormData(), { signal })
+
+    expect(remove).toHaveBeenCalledWith('abort', add.mock.calls[0]![1])
+  })
+
+  it('joins the messages of an array-shaped 422 detail', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      detail: [{ loc: ['body', 'file'], msg: 'Field required' }, { msg: 'Input should be a valid integer' }],
+    }), { status: 422, headers: { 'content-type': 'application/json' } })))
+
+    await expect(postForm('/upload', new FormData())).rejects.toMatchObject({
+      message: 'Field required; Input should be a valid integer',
+      status: 422,
+    })
   })
 })

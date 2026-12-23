@@ -34,7 +34,7 @@ describe('deriveLogoMotion', () => {
     let prev = -1
     for (let done = 0; done <= 6; done++) {
       const map: Partial<Record<StageKey, StageState>> = {}
-      for (let i = 0; i < done; i++) map[keys[i]] = 'done'
+      for (let i = 0; i < done; i++) map[keys[i]!] = 'done'
       const m = deriveLogoMotion(states(map))
       expect(m.organization).toBeGreaterThanOrEqual(prev)
       prev = m.organization

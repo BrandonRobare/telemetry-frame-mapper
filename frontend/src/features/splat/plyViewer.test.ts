@@ -7,9 +7,9 @@ import { Group, InstancedMesh, Mesh, BufferGeometry, MeshBasicMaterial, Object3D
 import type { Vector2 } from 'three'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { addOverlay, drawOverlaysOnTop, setClickToFocus } from './plyViewer'
-import type { PlyViewer } from './plyViewer'
+import type { SplatViewerHandle } from './plyViewer'
 
-interface LibraryViewer extends PlyViewer {
+interface LibraryViewer extends SplatViewerHandle {
   onMouseDown(): void
   onMouseUp(event: { offsetX: number; offsetY: number }): void
   updateCameraTransition(time: number): void

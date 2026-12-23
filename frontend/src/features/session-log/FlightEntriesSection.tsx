@@ -49,7 +49,7 @@ export default function FlightEntriesSection({ sessionId }: { sessionId: number 
     onSuccess: () => {
       setForm(EMPTY_FORM)
       setFormError(null)
-      invalidate()
+      void invalidate()
     },
     onError: (err: Error) => setFormError(err.message),
   })
@@ -113,7 +113,7 @@ export default function FlightEntriesSection({ sessionId }: { sessionId: number 
         </button>
       </div>
       {formError && (
-        <div className="text-xs" style={{ color: 'var(--danger, #f85149)', marginBottom: 8 }}>
+        <div className="text-xs" style={{ color: 'var(--danger)', marginBottom: 8 }}>
           {formError}
         </div>
       )}

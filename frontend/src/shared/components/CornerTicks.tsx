@@ -24,7 +24,7 @@ export function CornerTicks({ color = 'var(--accent-strong)', size = 8, inset = 
           aria-hidden="true"
           style={{
             position: 'absolute', bottom: 5, right: 10,
-            fontFamily: 'var(--font-mono)', fontSize: 9.5, letterSpacing: '0.1em',
+            fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '0.1em',
             color: 'var(--text-faint)', textTransform: 'uppercase', pointerEvents: 'none',
             maxWidth: '55%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
           }}

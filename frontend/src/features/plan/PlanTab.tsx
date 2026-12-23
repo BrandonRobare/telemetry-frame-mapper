@@ -26,6 +26,11 @@ function fmt(n: number | null | undefined, unit: string, decimals = 0) {
   return `${n.toFixed(decimals)} ${unit}`
 }
 
+function coordPair(first: number | undefined, second: number | undefined, digits: number) {
+  if (first === undefined || second === undefined) return '—'
+  return `${first.toFixed(digits)}, ${second.toFixed(digits)}`
+}
+
 function routeGeoJSON(plan: PlanOut | null) {
   const data = parseRenderableGeoJSON(plan?.lanes_geojson)
   if (
@@ -347,7 +352,7 @@ export default function PlanTab() {
                 <ul>
                   {gaps.map(gap => (
                     <li key={gap.gap_index}>
-                      Gap {gap.gap_index + 1} ({gap.center[1].toFixed(5)}, {gap.center[0].toFixed(5)}):{' '}
+                      Gap {gap.gap_index + 1} ({coordPair(gap.center[1], gap.center[0], 5)}):{' '}
                       {gap.area_m2.toFixed(0)} m², {Math.floor(gap.covered_fraction * 100)}% covered
                     </li>
                   ))}
@@ -431,8 +436,8 @@ export default function PlanTab() {
             style={{
               marginTop: 12,
               padding: '12px 14px',
-              background: validation.valid ? 'var(--surface-2)' : 'var(--error-soft, #fef2f2)',
-              border: `1px solid ${validation.valid ? 'var(--border)' : 'var(--error, #dc2626)'}`,
+              background: validation.valid ? 'var(--surface-2)' : 'var(--danger-soft)',
+              border: `1px solid ${validation.valid ? 'var(--border)' : 'var(--danger-accent)'}`,
             }}
           >
             <h4 className="text-xs font-semibold" style={{ color: 'var(--text)', marginBottom: 10 }}>
@@ -440,7 +445,7 @@ export default function PlanTab() {
             </h4>
             {validation.violations.length > 0 && (
               <div style={{ marginBottom: 8 }}>
-                <span className="text-xs" style={{ color: 'var(--error, #dc2626)', fontWeight: 600 }}>
+                <span className="text-xs" style={{ color: 'var(--danger)', fontWeight: 600 }}>
                   Violations:
                 </span>
                 {validation.violations.map((v, i) => (
@@ -452,7 +457,7 @@ export default function PlanTab() {
             )}
             {validation.warnings.length > 0 && (
               <div style={{ marginBottom: (validation.info ?? []).length > 0 ? 8 : 0 }}>
-                <span className="text-xs" style={{ color: 'var(--warning, #d97706)', fontWeight: 600 }}>
+                <span className="text-xs" style={{ color: 'var(--warning)', fontWeight: 600 }}>
                   Warnings:
                 </span>
                 {validation.warnings.map((w, i) => (
@@ -511,12 +516,12 @@ export default function PlanTab() {
                 </div>
                 {seg.landing_wpt && (
                   <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                    Land: [{seg.landing_wpt[0].toFixed(4)}, {seg.landing_wpt[1].toFixed(4)}]
+                    Land: [{coordPair(seg.landing_wpt[0], seg.landing_wpt[1], 4)}]
                   </div>
                 )}
                 {seg.resume_wpt && (
                   <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                    Resume: [{seg.resume_wpt[0].toFixed(4)}, {seg.resume_wpt[1].toFixed(4)}]
+                    Resume: [{coordPair(seg.resume_wpt[0], seg.resume_wpt[1], 4)}]
                   </div>
                 )}
                 <div className="flex gap-2" style={{ marginTop: 6 }}>
@@ -555,7 +560,7 @@ export default function PlanTab() {
             className="absolute inset-0 flex items-center justify-center"
             style={{ background: 'rgba(0,0,0,0.3)', zIndex: 999 }}
           >
-            <span className="text-sm" style={{ color: 'var(--on-accent)' }}>Working…</span>
+            <span className="text-sm px-3 py-1" style={{ color: 'var(--text)', background: 'var(--surface)' }}>Working…</span>
           </div>
         )}
       </div>
