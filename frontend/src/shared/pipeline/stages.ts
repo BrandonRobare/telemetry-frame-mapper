@@ -7,8 +7,7 @@ export type StageKey = 'import' | 'review' | 'align' | 'train' | 'view' | 'expor
 export type SessionState = 'active' | 'blocked' | 'needs_review' | 'stale' | 'failed' | 'finished' | 'unknown'
 export type StageState = 'pending' | 'done' | Exclude<SessionState, 'finished'>
 export type BestResult = 'scene' | 'map' | 'frames' | 'none'
-/** The API has no source field yet (#1052), so every session is a drone session. */
-export type CaptureSource = 'drone'
+export type CaptureSource = 'drone' | 'tesla'
 
 export interface PipelineStage {
   key: StageKey
@@ -65,7 +64,24 @@ const DRONE_STAGES: StageList = [
   },
 ]
 
-export const STAGES_BY_SOURCE: Record<CaptureSource, StageList> = { drone: DRONE_STAGES }
+/* The same steps in words that hold without GPS or a flight. Import opens the frames,
+   because there is no map to open. */
+const TESLA_DESCRIPTIONS: Record<StageKey, string> = {
+  import: 'Add the clips of a drive.',
+  review: 'Check the frames and pick the usable set.',
+  align: "Work out each frame's camera pose.",
+  train: 'Build the 3D scene from the posed frames.',
+  view: 'Explore the 3D scene.',
+  export: 'Download what was built.',
+}
+
+const TESLA_STAGES = DRONE_STAGES.map((stage) => ({
+  ...stage,
+  tab: stage.key === 'import' ? 'review' : stage.tab,
+  description: TESLA_DESCRIPTIONS[stage.key],
+})) as StageList
+
+export const STAGES_BY_SOURCE: Record<CaptureSource, StageList> = { drone: DRONE_STAGES, tesla: TESLA_STAGES }
 
 // Stage status colors — kept as literal hex (not CSS vars) because they feed
 // Three.js materials in ReconstructionLogo3D, which can't resolve var(). They mirror
@@ -127,12 +143,13 @@ export function latestScene<T extends Pick<Job, 'id' | 'status'> & { step?: stri
 
 export function deriveSessionState(input: SessionInputs): SessionStatus {
   const { session, jobs, coverage, preflight, tools } = input
-  const stageList = STAGES_BY_SOURCE[input.source ?? 'drone']
+  const source = input.source ?? 'drone'
+  const stageList = STAGES_BY_SOURCE[source]
   const latest = [...(jobs ?? [])].sort((a, b) => b.id - a.id)[0]
   const scene = latestScene(jobs ?? [])
   const result: BestResult = scene
     ? 'scene'
-    : coverage || (preflight?.coverage.footprint_count ?? 0) > 0
+    : source !== 'tesla' && (coverage || (preflight?.coverage.footprint_count ?? 0) > 0)
       ? 'map'
       : (session?.photo_count ?? 0) > 0
         ? 'frames'

@@ -13,7 +13,7 @@ it('offers an import action when no session is selected', async () => {
   mockApi(() => jsonResponse([]))
   const onImport = vi.fn()
   renderWithQuery(<OverviewTab onImport={onImport} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Import a flight' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Import a capture' }))
   expect(onImport).toHaveBeenCalledTimes(1)
   expect(screen.getByText('No session yet')).toBeTruthy()
 })
@@ -31,7 +31,7 @@ it('renders selected session and coverage summary from API responses', async () 
   expect(await screen.findByText('Session · Field survey')).toBeTruthy()
   expect(await screen.findByText('87%')).toBeTruthy()
   expect(screen.getByText('42')).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'Import a flight' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Import a capture' })).toBeNull()
 })
 
 it('opens the import dialog from the import step', async () => {

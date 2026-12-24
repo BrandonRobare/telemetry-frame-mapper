@@ -9,7 +9,7 @@ import { fade, tabTransition } from '../motion'
 import { usePipelineStatus } from '../pipeline/usePipelineStatus'
 import { useMapStore } from '../stores/mapStore'
 import { PanelSwitch } from './PanelSwitch'
-import { PLACES, SCREENS, isScreenId, screenFromUrl, writeScreenToUrl, type ScreenId } from './screens'
+import { PLACES, SCREENS, availableScreen, isScreenId, screenFromUrl, writeScreenToUrl, type ScreenId } from './screens'
 import { SessionHeader } from './SessionHeader'
 import { TopBar } from './TopBar'
 import { restoreSelection, useSelection } from './useSelection'
@@ -24,7 +24,7 @@ const ExportTab = lazy(() => import('../../features/export/ExportTab'))
 const PlanTab = lazy(() => import('../../features/plan/PlanTab'))
 const SessionLogTab = lazy(() => import('../../features/session-log/SessionLogTab'))
 const ChecklistTab = lazy(() => import('../../features/checklist/ChecklistTab'))
-const ReconstructTab = lazy(() => import('../../features/reconstruct/ReconstructTab'))
+const ReconstructSection = lazy(() => import('../../features/reconstruct/ReconstructSection'))
 const JobsTab = lazy(() => import('../../features/jobs/JobsTab'))
 const StorageTab = lazy(() => import('../../features/storage/StorageTab'))
 const SplatViewerTab = lazy(() => import('../../features/splat/SplatViewerTab'))
@@ -53,7 +53,7 @@ function renderScreen(screen: ScreenId, onImport: () => void) {
     case 'export': return <ExportTab />
     case 'session-log': return <SessionLogTab />
     case 'checklist': return <ChecklistTab />
-    case 'reconstruct': return <ReconstructTab />
+    case 'reconstruct': return <ReconstructSection />
     case 'jobs': return <JobsTab />
     case 'storage': return <StorageTab />
     case 'splat': return <SplatViewerTab />
@@ -85,6 +85,8 @@ export default function Shell() {
   const setLastActiveTab = useSettingsStore((s) => s.setLastActiveTab)
   const status = usePipelineStatus(sessionId)
   useSelection()
+  // A link or a saved screen can name one the session's source does not have.
+  const shown = availableScreen(screen, status.source)
 
   const show = useCallback((next: ScreenId) => {
     setScreen(next)
@@ -119,20 +121,24 @@ export default function Shell() {
     })
   }, [requestedTab, select, setRequestedTab])
 
+  useEffect(() => {
+    if (shown !== screen) writeScreenToUrl(shown)
+  }, [shown, screen])
+
   const openImport = () => setShowImport(true)
 
   return (
     <div className="fm-app flex flex-col" style={{ height: '100vh', background: 'var(--bg)' }}>
-      <TopBar screen={screen} sessionScreen={sessionScreen} status={status} onSelect={select} onImport={openImport} />
-      {isSessionScreen(screen) && (
-        <SessionHeader screen={screen} status={status} onSelect={select} onImport={openImport} />
+      <TopBar screen={shown} sessionScreen={sessionScreen} status={status} onSelect={select} onImport={openImport} />
+      {isSessionScreen(shown) && (
+        <SessionHeader screen={shown} status={status} onSelect={select} onImport={openImport} />
       )}
 
       <main id="main" tabIndex={-1} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-        <PanelSwitch screen={screen} onSelect={select} />
+        <PanelSwitch screen={shown} source={status.source} onSelect={select} />
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
-            key={screen}
+            key={shown}
             className="flex flex-1 min-h-0 overflow-hidden"
             variants={fade}
             initial="initial"
@@ -146,9 +152,9 @@ export default function Shell() {
               discards a caught error. Not by session: that would remount every
               screen on every session change, dropping scroll, form and panel state.
             */}
-            <ErrorBoundary key={screen} inline>
+            <ErrorBoundary key={shown} inline>
               {/* Inside the keyed boundary (#594), so a chunk-load failure stays in it. */}
-              <Suspense fallback={<ScreenLoading />}>{renderScreen(screen, openImport)}</Suspense>
+              <Suspense fallback={<ScreenLoading />}>{renderScreen(shown, openImport)}</Suspense>
             </ErrorBoundary>
           </motion.div>
         </AnimatePresence>

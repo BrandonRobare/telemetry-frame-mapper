@@ -1,7 +1,7 @@
 import { useMapStore } from '../../shared/stores/mapStore'
 import { useQuickReport } from '../map/hooks/useQuickReport'
 import { usePipelineStatus } from '../../shared/pipeline/usePipelineStatus'
-import { SessionStateLine } from '../../shared/pipeline/SessionStateLine'
+import BestResultCard from './BestResultCard'
 import PipelineOverview from './PipelineOverview'
 import RapidQACard from './RapidQACard'
 import ReconstructionLogo3D from '../hero/ReconstructionLogo3D'
@@ -50,25 +50,29 @@ export default function OverviewTab({ onImport }: Props) {
     <div className="flex-1 overflow-y-auto" style={{ background: 'var(--bg)' }}>
       <div className="fm-overview-shell" style={{ maxWidth: 920, margin: '0 auto', padding: '24px 24px 48px' }}>
         <h1 className="sr-only">Overview</h1>
-        {/* Hero band: 3D logo over the earthy backdrop */}
-        <div
-          className="fm-overview-hero tg-topo-backdrop relative overflow-hidden"
-          style={{ height: 250, border: '1px solid var(--border-strong)' }}
-        >
-          <CornerTicks size={10} inset={5} label={session ? session.name : 'no session'} />
-          <ReconstructionLogo3D stageStates={states} className="absolute inset-0 w-full h-full" />
-          <div className="fm-overview-copy absolute" style={{ left: 26, top: 26, maxWidth: 360 }}>
-            <div className="flex items-center gap-2">
-              <LogoMark size={26} />
-              <span style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 20, color: 'var(--text)' }}>
-                Telemetry Frame Mapper
-              </span>
+        {/* The banner introduces the app; with a session open, its result comes first. */}
+        {selectedSessionId === null && (
+          <div
+            className="fm-overview-hero tg-topo-backdrop relative overflow-hidden mb-5"
+            style={{ height: 250, border: '1px solid var(--border-strong)' }}
+          >
+            <CornerTicks size={10} inset={5} label="no session" />
+            <ReconstructionLogo3D stageStates={states} className="absolute inset-0 w-full h-full" />
+            <div className="fm-overview-copy absolute" style={{ left: 26, top: 26, maxWidth: 360 }}>
+              <div className="flex items-center gap-2">
+                <LogoMark size={26} />
+                <span style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 20, color: 'var(--text)' }}>
+                  Telemetry Frame Mapper
+                </span>
+              </div>
+              <p className="mt-2" style={{ fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.55 }}>
+                A capture becomes a measurable, explorable 3D site. One pipeline, end to end.
+              </p>
             </div>
-            <p className="mt-2" style={{ fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.55 }}>
-              A drone flight becomes a measurable, explorable 3D site. One pipeline, end to end.
-            </p>
           </div>
-        </div>
+        )}
+
+        <BestResultCard status={status} />
 
         {/* Rapid QA card */}
         {quickReport && (
@@ -77,6 +81,7 @@ export default function OverviewTab({ onImport }: Props) {
             <RapidQACard
               report={quickReport}
               nextStep={status.state === 'needs_review' ? undefined : status.nextAction.label}
+              overlap={status.source !== 'tesla'}
             />
           </div>
         )}
@@ -91,11 +96,8 @@ export default function OverviewTab({ onImport }: Props) {
               {session ? `Session · ${session.name}` : 'No session yet'}
             </span>
           </div>
-          <p className="mb-3" style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-            <SessionStateLine status={status} />
-          </p>
           {/* Keyed so the described stage follows the session and its progress. */}
-          <PipelineOverview key={`${selectedSessionId}-${status.stage}`} stageStates={states} stageList={status.stageList} variant="full" onImport={onImport} />
+          <PipelineOverview key={`${selectedSessionId}-${status.stage}`} stageStates={states} stageList={status.stageList} source={status.source} variant="full" onImport={onImport} />
         </div>
 
         {/* Session summary or import CTA */}
@@ -106,7 +108,7 @@ export default function OverviewTab({ onImport }: Props) {
           >
             <Stat label="Frames" value={session.photo_count} />
             <Stat label="Usable" value={session.usable_count} />
-            <Stat label="Coverage" value={covPct !== null ? `${covPct.toFixed(0)}%` : '—'} />
+            {status.source !== 'tesla' && <Stat label="Coverage" value={covPct !== null ? `${covPct.toFixed(0)}%` : '—'} />}
             <Stat label="Reconstruction" value={runLabel(latest)} />
           </div>
         ) : (
@@ -116,14 +118,14 @@ export default function OverviewTab({ onImport }: Props) {
           >
             <div>
               <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 14, color: 'var(--text)' }}>
-                Start with a flight
+                Start with a capture
               </div>
               <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2 }}>
                 Import a DJI video + frames to light up the pipeline.
               </div>
             </div>
             <div className="fm-overview-cta-actions flex items-center gap-3 shrink-0">
-              <Button onClick={onImport}>Import a flight</Button>
+              <Button onClick={onImport}>Import a capture</Button>
               <span style={{ fontSize: 11, color: 'var(--text-faint)', fontFamily: 'var(--font-mono)' }}>.jpg frames in a folder</span>
             </div>
           </div>

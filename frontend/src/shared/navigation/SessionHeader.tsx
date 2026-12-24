@@ -3,7 +3,8 @@ import Button from '../components/Button'
 import { SessionStateLine } from '../pipeline/SessionStateLine'
 import type { PipelineStatus } from '../pipeline/usePipelineStatus'
 import { useMapStore } from '../stores/mapStore'
-import { PLACES, SCREENS, screensIn, type Place, type ScreenId } from './screens'
+import { PLACES, SCREENS, SOURCES, placeLabel, type Place, type ScreenId } from './screens'
+import { useViewScreen } from './useViewScreen'
 
 interface Props {
   screen: ScreenId
@@ -20,7 +21,8 @@ export function SessionHeader({ screen, status, onSelect, onImport }: Props) {
   const sessionId = useMapStore((s) => s.selectedSessionId)
   const setSession = useMapStore((s) => s.setSession)
   const { data: sessions = [] } = useSessions(projectId)
-  const { nextAction, state } = status
+  const { nextAction, state, source } = status
+  const firstScreen = useViewScreen(sessionId, status)
 
   return (
     <div className="shrink-0" style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
@@ -37,8 +39,7 @@ export function SessionHeader({ screen, status, onSelect, onImport }: Props) {
             <option key={s.id} value={s.id}>{s.name}</option>
           ))}
         </select>
-        {/* Every session is a drone session until the API has a source field (#1052). */}
-        {sessionId !== null && <span className="fm-source-badge">Drone</span>}
+        {sessionId !== null && <span className="fm-source-badge">{SOURCES[source].badge}</span>}
         <p className="fm-session-status">
           <SessionStateLine status={status} />
         </p>
@@ -61,9 +62,9 @@ export function SessionHeader({ screen, status, onSelect, onImport }: Props) {
             type="button"
             className="fm-nav-item"
             aria-current={SCREENS[screen].place === place ? 'page' : undefined}
-            onClick={() => onSelect(screensIn(place)[0]!)}
+            onClick={() => onSelect(firstScreen(place))}
           >
-            {PLACES[place].label}
+            {placeLabel(place, source)}
           </button>
         ))}
       </nav>
