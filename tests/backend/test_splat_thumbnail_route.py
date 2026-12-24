@@ -72,3 +72,45 @@ def test_it_is_behind_the_pin_lock(client, tmp_path, monkeypatch):
     monkeypatch.setitem(main.pin_lock_config, "enabled", True)
 
     assert client.get(f"/reconstruction/{run_id}/thumbnail").status_code == 401
+
+
+@pytest.fixture
+def processed(tmp_path, monkeypatch):
+    from backend.core.config import get_config
+
+    folder = tmp_path / "processed"
+    (folder / "thumbs").mkdir(parents=True)
+    (folder / "thumbs" / "splat_1.jpg").write_bytes(JPEG)
+    monkeypatch.setattr(get_config(), "processed_dir", str(folder))
+    return folder
+
+
+def test_a_still_stored_relative_by_an_older_version_is_served(client, processed):
+    response = client.get(f"/reconstruction/{_run('processed/thumbs/splat_1.jpg')}/thumbnail")
+
+    assert response.status_code == 200
+    assert response.content == JPEG
+
+
+def test_a_relative_path_never_leaves_the_processed_folder(client, processed, tmp_path):
+    (tmp_path / "outside.jpg").write_bytes(JPEG)
+    for stored in (
+        "processed/../outside.jpg",
+        "processed/thumbs/../../outside.jpg",
+        "../outside.jpg",
+        "outside.jpg",
+        "processed",
+    ):
+        assert client.get(f"/reconstruction/{_run(stored)}/thumbnail").status_code == 404
+
+
+def test_a_relative_symlink_is_refused(client, processed, tmp_path):
+    (tmp_path / "outside.jpg").write_bytes(JPEG)
+    try:
+        (processed / "thumbs" / "out.jpg").symlink_to(tmp_path / "outside.jpg")
+        (processed / "thumbs" / "in.jpg").symlink_to(processed / "thumbs" / "splat_1.jpg")
+        (processed / "away").symlink_to(tmp_path, target_is_directory=True)
+    except OSError:
+        pytest.skip("symlinks are not available")
+    for stored in ("processed/thumbs/out.jpg", "processed/thumbs/in.jpg", "processed/away/outside.jpg"):
+        assert client.get(f"/reconstruction/{_run(stored)}/thumbnail").status_code == 404
