@@ -27,7 +27,7 @@ const OLD_TABS: [ScreenId, string, string, string | null][] = [
 describe('screen table', () => {
   it('covers the fourteen old tabs plus the session list', () => {
     expect(Object.keys(SCREENS).sort())
-      .toEqual([...OLD_TABS.map(([id]) => id), 'projects', 'side-by-side'].sort())
+      .toEqual([...OLD_TABS.map(([id]) => id), 'projects', 'side-by-side', 'route'].sort())
     expect(Object.keys(PLACES).flatMap((place) => screensIn(place as keyof typeof PLACES))).toHaveLength(16)
   })
 
@@ -67,6 +67,8 @@ it.each([
   ['?view=view&panel=splat', 'splat'],
   ['?view=view&panel=map', 'map'],
   ['?view=view&panel=side-by-side', 'side-by-side'],
+  // Only a Tesla session has it; the address is read before the source is known.
+  ['?view=view&panel=route', 'route'],
   // Written before this section had a third panel, when the map was the one left unnamed.
   ['?view=view', 'map'],
 ])('opens the panel %s names', (query, screen) => {

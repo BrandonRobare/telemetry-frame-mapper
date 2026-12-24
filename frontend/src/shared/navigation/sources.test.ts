@@ -7,7 +7,7 @@ import { deriveSessionState, STAGES_BY_SOURCE } from '../pipeline/stages'
 const all = Object.keys(SCREENS) as ScreenId[]
 
 it('gives a drone session every screen', () => {
-  for (const id of all) expect(availableScreen(id, 'drone')).toBe(id)
+  for (const id of all) expect(availableScreen(id, 'drone')).toBe(id === 'route' ? 'splat' : id)
   expect(screensIn('frames', 'drone')).toEqual(['review', 'gps-sync'])
   expect(screensIn('view', 'drone')).toEqual(['splat', 'map', 'side-by-side'])
   expect(placeLabel('frames', 'drone')).toBe('Frames')
@@ -15,7 +15,7 @@ it('gives a drone session every screen', () => {
 
 it('leaves GPS Sync and Map out for Tesla and calls frames clips', () => {
   expect(screensIn('frames', 'tesla')).toEqual(['review'])
-  expect(screensIn('view', 'tesla')).toEqual(['splat'])
+  expect(screensIn('view', 'tesla')).toEqual(['splat', 'route'])
   expect(screensIn('plan', 'tesla')).toEqual(['plan', 'checklist'])
   expect(placeLabel('frames', 'tesla')).toBe('Clips')
   expect(all.filter((id) => availableScreen(id, 'tesla') !== id)).toEqual(['gps-sync', 'map', 'side-by-side'])
