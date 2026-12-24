@@ -110,7 +110,7 @@ export default function TeslaImportForm({ name, onNameChange, backendDown, onBus
 
       {noRoots ? (
         <p role="status" style={{ color: 'var(--warning)', margin: 0 }}>
-          No folder is allowed for dashcam recordings yet. Add tesla_media_roots to config.yaml, for
+          No folder is allowed for dashcam recordings yet. Add tesla.media_roots to config.yaml, for
           example a list holding the folder that contains your TeslaCam folder.
         </p>
       ) : (
@@ -124,7 +124,7 @@ export default function TeslaImportForm({ name, onNameChange, backendDown, onBus
             {roots?.map((root) => <option key={root} value={root} />)}
           </datalist>
           <p style={{ color: 'var(--text-muted)', margin: 0 }}>
-            The full location of a folder inside one listed in tesla_media_roots. The recordings are
+            The full location of a folder inside one listed in tesla.media_roots. The recordings are
             only read.
           </p>
           <details>

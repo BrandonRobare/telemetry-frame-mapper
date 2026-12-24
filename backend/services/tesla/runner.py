@@ -19,7 +19,7 @@ from collections.abc import Iterator
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from backend.core.config import ConfigError, load_config, read_config_yaml
+from backend.core.config import get_tesla_config, load_config
 from backend.services.tesla import inventory
 from backend.services.tesla.inventory import ROLES, CaptureManifest
 from backend.services.tesla.sync import SyncReport
@@ -217,19 +217,8 @@ class Capabilities:
 
 
 def load_runner_config(path: str = "config.yaml") -> RunnerConfig:
-    section = read_config_yaml(path).get("tesla") or {}
-    if not isinstance(section, dict):
-        raise ConfigError("tesla must be a mapping")
-    unknown = set(section) - {"dashsplat_dir", "accepted_models"}
-    if unknown:
-        raise ConfigError(f"tesla.{sorted(map(str, unknown))[0]} is not a setting")
-    folder = section.get("dashsplat_dir") or None
-    if folder is not None and not isinstance(folder, str):
-        raise ConfigError("tesla.dashsplat_dir must be a single folder")
-    models = section.get("accepted_models") or []
-    if not isinstance(models, list) or not all(isinstance(m, str) for m in models):
-        raise ConfigError("tesla.accepted_models must be a list of model names")
-    return RunnerConfig(folder, frozenset(models))
+    section = get_tesla_config(path)
+    return RunnerConfig(section["dashsplat_dir"] or None, frozenset(section["accepted_models"]))
 
 
 # --- the window -------------------------------------------------------------------------------
@@ -760,9 +749,13 @@ def _not_checked(name: str) -> Blocker:
     )
 
 
-def _installation(config: RunnerConfig, capture: Capture, preset: Preset) -> list[Blocker]:
+def installation_blockers(
+    config: RunnerConfig, manifest: CaptureManifest, preset: Preset | None = None
+) -> list[Blocker]:
+    """What stops this installation, whichever window is chosen."""
+    preset = preset or Preset()
     system, machine = _platform()
-    ctx = _Context(Path(config.dashsplat_dir or ""), config, preset, capture.manifest, system)
+    ctx = _Context(Path(config.dashsplat_dir or ""), config, preset, manifest, system)
     found = _approvals(ctx)
     if (system, machine) not in (("Darwin", "arm64"), ("Linux", "x86_64")):
         return [
@@ -791,7 +784,7 @@ def probe_runner(
     config: RunnerConfig, capture: Capture, *, preset: Preset | None = None
 ) -> Capabilities:
     """Whether this installation is usable, and separately whether this window qualifies."""
-    installation = _installation(config, capture, preset or Preset())
+    installation = installation_blockers(config, capture.manifest, preset)
     return Capabilities(tuple(installation), tuple(_window(capture)))
 
 

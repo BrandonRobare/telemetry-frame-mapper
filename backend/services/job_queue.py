@@ -34,6 +34,7 @@ SESSION_COMPARISON = "session_comparison"
 SEMANTIC_LABELING = "semantic_labeling"
 ORTHOMOSAIC_EXPORT = "orthomosaic_export"
 TESLA_INSPECT = "tesla_inspect"
+TESLA_MEASURE = "tesla_measure"
 
 # Job types that contend for the GPU — the drain loop runs one of these at a time.
 GPU_JOB_TYPES = frozenset(

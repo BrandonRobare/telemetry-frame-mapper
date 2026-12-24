@@ -18,12 +18,23 @@ from sqlalchemy.orm import Session as DBSession
 
 from ..core.config import get_deployment_config
 from ..db.database import get_db
-from ..db.models import Project, TeslaCapture
+from ..db.models import Project, TeslaCapture, TeslaDrive
 from ..db.models import Session as SessionModel
-from ..services.tesla import store
+from ..services.tesla import inventory, measure, store, sync
 from .sessions import SessionOut
 
 router = APIRouter(tags=["tesla"])
+
+MeasurementState = Literal[
+    "not_measured",
+    "pending",
+    "running",
+    "complete",
+    "failed",
+    "cancelled",
+    "interrupted",
+    "measure_again",
+]
 
 _LOOPBACK_NAMES = ("localhost", "127.0.0.1", "::1")
 _NOT_A_CAPTURE = "This session has no recordings chosen. Delete it and create it again."
@@ -197,7 +208,10 @@ def inspect_tesla_session(session_id: int, db: DBSession = Depends(get_db)):
     _capture(db, session_id)
     job_id = store.start_inspection(db, session_id)
     if job_id is None:
-        raise HTTPException(status_code=409, detail="This session is already being inspected.")
+        raise HTTPException(
+            status_code=409,
+            detail="This session is busy: it is being inspected, or a drive is being measured.",
+        )
     return InspectionStarted(job_id=job_id)
 
 
@@ -235,3 +249,250 @@ def get_tesla_capture(
         quarantine=found["quarantine"],
         frame_tables_stored=manifest is not None,
     )
+
+
+# ---- drives, their measured timing and the saved window ----
+
+
+class TeslaDriveOut(BaseModel):
+    digest: str
+    folder: str
+    event: str
+    start_time: str  # as the car's file names have it, local time with no zone
+    minutes: int  # minute groups of files
+    measurement_state: MeasurementState
+    window_saved: bool
+
+
+class TeslaDrivesOut(BaseModel):
+    drives: list[TeslaDriveOut]
+
+
+class TeslaEstimateOut(BaseModel):
+    method: str
+    offset_us: int | None
+    spread_us: int | None
+    residual_us: int | None
+    used: bool
+    reason: str
+
+
+class TeslaCameraTimingOut(BaseModel):
+    role: str
+    clip_id: str
+    offset_us: int | None
+    method: str | None
+    residual_us: int | None
+    drift_us: int | None
+    counter_difference: int | None
+    dropped_frames: int | None
+    telemetry: dict[str, int]  # frames by telemetry status
+    position_present: bool
+    reason: str | None  # why it is not lined up
+    reason_message: str | None
+    estimates: list[TeslaEstimateOut]
+
+
+class TeslaMinuteOut(BaseModel):
+    index: int
+    start_us: int
+    placement: str  # first, counter (measured) or filename (to about a second)
+    cameras: list[TeslaCameraTimingOut]
+
+
+class TeslaReasonOut(BaseModel):
+    code: str
+    message: str
+
+
+class TeslaHolesOut(BaseModel):
+    role: str
+    holes: list[tuple[int, int]] | None  # None: not known, the camera is not lined up
+
+
+class TeslaEligibilityOut(BaseModel):
+    solver: str
+    eligible: bool
+    reasons: list[TeslaReasonOut]
+
+
+class TeslaWindowOut(BaseModel):
+    start_us: int
+    end_us: int
+    status: str  # ready or blocked
+    reasons: list[TeslaReasonOut]
+    holes: list[TeslaHolesOut]
+    eligibility: list[TeslaEligibilityOut]
+    digest: str
+    measurement_current: bool  # false: the drive was measured differently since
+    frames_stored: bool  # frame lists and pairing are kept, and not returned
+
+
+class TeslaTimingOut(BaseModel):
+    session_id: int
+    digest: str
+    state: MeasurementState
+    error: str | None
+    job_id: int | None
+    measurement: str | None  # send it back when saving a window
+    duration_us: int | None
+    max_window_us: int
+    total_minutes: int
+    offset: int
+    minutes: list[TeslaMinuteOut]
+    window: TeslaWindowOut | None
+
+
+class TeslaWindowRequest(BaseModel):
+    start_us: int
+    end_us: int
+    measurement: str = Field(min_length=1, max_length=100)
+
+
+class TeslaBlockerOut(BaseModel):
+    code: str
+    message: str
+    remedy: str
+
+
+class TeslaRunnerOut(BaseModel):
+    usable: bool
+    blockers: list[TeslaBlockerOut]
+
+
+def _drives(capture: TeslaCapture) -> dict:
+    try:
+        return measure.drives(capture)
+    except measure.Unreadable as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+
+
+def _drive(db: DBSession, session_id: int, digest: str) -> sync.CaptureManifest:
+    drive = _drives(_capture(db, session_id)).get(digest)
+    if drive is None:
+        raise HTTPException(status_code=404, detail="This session has no such drive.")
+    return drive
+
+
+@router.get("/sessions/{session_id}/tesla/drives", response_model=TeslaDrivesOut)
+def get_tesla_drives(session_id: int, db: DBSession = Depends(get_db)):
+    found = _drives(_capture(db, session_id))
+    rows = {
+        row.digest: row for row in db.query(TeslaDrive).filter(TeslaDrive.session_id == session_id)
+    }
+    out = []
+    for digest, drive in found.items():
+        row = rows.get(digest)
+        first = min(drive.groups, key=lambda g: g.local_time)
+        out.append(
+            TeslaDriveOut(
+                digest=digest,
+                folder=first.folder,
+                event=first.event,
+                start_time=first.local_time,
+                minutes=len(drive.groups),
+                measurement_state=measure.state(db, row)[0],
+                window_saved=row is not None and row.window_digest is not None,
+            )
+        )
+    return TeslaDrivesOut(drives=sorted(out, key=lambda d: (d.start_time, d.folder, d.event)))
+
+
+@router.post(
+    "/sessions/{session_id}/tesla/drives/{digest}/timing",
+    status_code=202,
+    response_model=InspectionStarted,
+    dependencies=[Depends(_from_this_app)],
+)
+def measure_tesla_drive(session_id: int, digest: str, db: DBSession = Depends(get_db)):
+    _drive(db, session_id, digest)
+    job_id = measure.start(db, session_id, digest)
+    if job_id is None:
+        raise HTTPException(
+            status_code=409,
+            detail="This drive is already being measured, or the session is being inspected.",
+        )
+    return InspectionStarted(job_id=job_id)
+
+
+@router.get("/sessions/{session_id}/tesla/drives/{digest}/timing", response_model=TeslaTimingOut)
+def get_tesla_timing(
+    session_id: int,
+    digest: str,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100),
+    db: DBSession = Depends(get_db),
+):
+    drive = _drive(db, session_id, digest)
+    row = db.get(TeslaDrive, (session_id, digest))
+    stored = measure.read_measurement(row)
+    state, error = measure.state(db, row, readable=stored is not None)
+    clocks = stored["clocks"] if stored else []
+    minutes = [
+        {
+            **clock,
+            "cameras": [
+                {**c, "telemetry": dict(c["telemetry"]), "reason_message": sync.reason_text(c)}
+                for c in clock["cameras"]
+            ],
+        }
+        for clock in clocks[offset : offset + limit]
+    ]
+    return TeslaTimingOut(
+        session_id=session_id,
+        digest=drive.digest,
+        state=state,
+        error=error,
+        job_id=row.job_id if row else None,
+        measurement=row.measurement if stored else None,
+        duration_us=max((g[1] for g in stored["alignments"]["groups"]), default=0)
+        if stored
+        else None,
+        max_window_us=measure.MAX_SAVED_WINDOW_US,
+        total_minutes=len(clocks),
+        offset=offset,
+        minutes=minutes,
+        window=measure.read_window(row),
+    )
+
+
+@router.patch(
+    "/sessions/{session_id}/tesla/drives/{digest}/window",
+    response_model=TeslaWindowOut,
+    dependencies=[Depends(_from_this_app)],
+)
+def save_tesla_window(
+    session_id: int, digest: str, body: TeslaWindowRequest, db: DBSession = Depends(get_db)
+):
+    drive = _drive(db, session_id, digest)
+    try:
+        row = measure.save_window(
+            db, session_id, drive, body.start_us, body.end_us, body.measurement
+        )
+    except sync.WindowError as exc:
+        raise HTTPException(status_code=422, detail=f"Choose another range: {exc}.") from None
+    except (measure.Stale, measure.Unreadable) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    return measure.read_window(row)
+
+
+@router.get(
+    "/sessions/{session_id}/tesla/runner",
+    response_model=TeslaRunnerOut,
+    dependencies=[Depends(_from_this_machine)],
+)
+def get_tesla_runner(session_id: int, db: DBSession = Depends(get_db)):
+    """What stops the installed runner on this computer. It says nothing about a window."""
+    from ..services.tesla import runner  # nothing of the runner is loaded before it is asked
+
+    capture = _capture(db, session_id)
+    try:
+        found = measure.drives(capture)
+    except measure.Unreadable:
+        found = {}
+    # The calibration check compares picture sizes with those of this recording.
+    manifest = inventory.CaptureManifest(
+        inventory.SCHEMA_VERSION, tuple(g for d in found.values() for g in d.groups), (), False
+    )
+    blockers = runner.installation_blockers(runner.load_runner_config(), manifest)
+    return TeslaRunnerOut(usable=not blockers, blockers=[vars(b) for b in blockers])

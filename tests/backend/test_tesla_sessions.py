@@ -59,7 +59,7 @@ def probe(monkeypatch):
 def roots(monkeypatch, tmp_path):
     configured = [str(tmp_path / "media")]
     (tmp_path / "media").mkdir()
-    monkeypatch.setattr(store, "get_tesla_media_roots", lambda: configured)
+    monkeypatch.setattr(store, "get_tesla_config", lambda: {"media_roots": configured})
     store._selections.clear()
     return configured
 
@@ -371,7 +371,7 @@ def test_no_configured_folder_says_what_to_add(local, roots, tmp_path):
     roots.clear()
     response = select(local, folder=str(tmp_path / "media"))
     assert response.status_code == 422
-    assert "tesla_media_roots" in response.json()["detail"]
+    assert "tesla.media_roots" in response.json()["detail"]
 
 
 def test_locations_outside_the_configured_folders_are_refused(local, drive, tmp_path):
@@ -830,20 +830,19 @@ def test_a_restored_archive_cannot_claim_to_be_a_tesla_session(local):
 
 def test_media_roots_come_from_the_config_file_only(local, tmp_path, monkeypatch):
     path = tmp_path / "config.yaml"
-    assert config.get_tesla_media_roots(str(path)) == []
-    path.write_text("tesla_media_roots:\n  - /example/drive\n")
-    assert config.get_tesla_media_roots(str(path)) == ["/example/drive"]
-    path.write_text("tesla_media_roots: /example/drive\n")
-    with pytest.raises(config.ConfigError):
-        config.get_tesla_media_roots(str(path))
+    assert config.get_tesla_config(str(path))["media_roots"] == []
+    path.write_text("tesla:\n  media_roots:\n    - /example/drive\n")
+    assert config.get_tesla_config(str(path))["media_roots"] == ["/example/drive"]
+    for wrong in ("media_roots: /example/drive", "media_root: [/a]", "media_roots: [1]"):
+        path.write_text(f"tesla:\n  {wrong}\n")
+        with pytest.raises(config.ConfigError):
+            config.get_tesla_config(str(path))
 
     from backend.routers import settings
 
-    path.write_text("tesla_media_roots:\n  - /example/drive\n")
+    path.write_text("tesla:\n  media_roots:\n    - /example/drive\n")
     monkeypatch.setattr(settings, "CONFIG_PATH", str(path))
     assert local.get("/settings").json()["tesla"] == {"media_roots": ["/example/drive"]}
-    change = {"tesla": {"media_roots": ["/"]}}
-    assert local.patch("/settings", json=change).status_code == 422
-    change = {"general": {"tesla_media_roots": ["/"]}}
-    assert local.patch("/settings", json=change).status_code == 422
+    for change in ({"tesla": {"media_roots": ["/"]}}, {"general": {"media_roots": ["/"]}}):
+        assert local.patch("/settings", json=change).status_code == 422
     assert local.post("/settings/reset").json()["tesla"] == {"media_roots": ["/example/drive"]}

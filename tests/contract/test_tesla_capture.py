@@ -15,6 +15,14 @@ from tests.backend.test_tesla_sessions import (  # noqa: F401
     roots,
     select,
 )
+from tests.backend.test_tesla_window import (  # noqa: F401
+    drive,
+    drives,
+    made,
+    measured,
+    save,
+    timing,
+)
 
 pytestmark = pytest.mark.contract
 
@@ -54,7 +62,35 @@ def test_a_home_relative_location_is_accepted_as_it_is_configured(
 ):
     monkeypatch.setenv("HOME", str(tmp_path / "media"))
     monkeypatch.setenv("USERPROFILE", str(tmp_path / "media"))
-    monkeypatch.setattr(store, "get_tesla_media_roots", lambda: ["~/TeslaCam"])
+    monkeypatch.setattr(store, "get_tesla_config", lambda: {"media_roots": ["~/TeslaCam"]})
     clips(tmp_path / "media" / "TeslaCam", roles=FOUR)
 
     assert select(local, folder="~/TeslaCam").status_code == 200
+
+
+def test_the_drive_timing_and_window_answers_hold_what_the_screen_needs(local, drive):
+    session_id, digest = made(local, drive)
+    measured(local, session_id, digest)
+    save(local, session_id, digest)
+
+    (listed,) = drives(local, session_id)
+    assert set(listed) == {
+        *("digest", "folder", "event", "start_time", "minutes"),
+        *("measurement_state", "window_saved"),
+    }
+    found = timing(local, session_id, digest)
+    assert set(found) == {
+        *("session_id", "digest", "state", "error", "job_id", "measurement", "duration_us"),
+        *("max_window_us", "total_minutes", "offset", "minutes", "window"),
+    }
+    minute = found["minutes"][0]
+    assert set(minute) == {"index", "start_us", "placement", "cameras"}
+    assert set(minute["cameras"][0]) == {
+        *("role", "clip_id", "offset_us", "method", "residual_us", "drift_us"),
+        *("counter_difference", "dropped_frames", "telemetry", "position_present"),
+        *("reason", "reason_message", "estimates"),
+    }
+    assert set(found["window"]) == {
+        *("start_us", "end_us", "status", "reasons", "holes", "eligibility", "digest"),
+        *("measurement_current", "frames_stored"),
+    }

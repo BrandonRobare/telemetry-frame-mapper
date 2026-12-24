@@ -1,6 +1,6 @@
 # The local Dashsplat runner
 
-The app can check a [Dashsplat](https://github.com/R44VC0RP/dashsplat) installation that you make and keep yourself, and say what is missing. Nothing runs a reconstruction yet. There is no screen or route for this; `probe_runner` in [`runner.py`](../../backend/services/tesla/runner.py) is what later work uses.
+The app can check a [Dashsplat](https://github.com/R44VC0RP/dashsplat) installation that you make and keep yourself, and say what is missing. Nothing runs a reconstruction yet. There is no screen for this. `GET /sessions/{id}/tesla/runner`, on the computer that runs the app, lists what is missing from the installation.
 
 The one supported revision is [`56c652ff96df4667009f3e7e2bb30985e1963c2f`](https://github.com/R44VC0RP/dashsplat/tree/56c652ff96df4667009f3e7e2bb30985e1963c2f). Line numbers below are at that revision.
 
@@ -8,7 +8,7 @@ The one supported revision is [`56c652ff96df4667009f3e7e2bb30985e1963c2f`](https
 
 ## Configure
 
-Add to `config.yaml`. The settings screen and API cannot set it.
+Add to `config.yaml`, in the same `tesla` section as `media_roots`. The settings screen and API cannot set it.
 
 ```yaml
 tesla:

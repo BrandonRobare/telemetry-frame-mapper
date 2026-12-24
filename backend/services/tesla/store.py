@@ -1,6 +1,6 @@
 """The private half of a Tesla session: the chosen files, their inspection and its manifest.
 
-Recordings are only ever read. A location is checked against ``tesla_media_roots`` when it
+Recordings are only ever read. A location is checked against ``tesla.media_roots`` when it
 is chosen and again when it is opened. Nothing here may put a location in a message.
 """
 
@@ -17,32 +17,33 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import or_, select
+from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session as DBSession
 
-from backend.core.config import get_config, get_tesla_media_roots
+from backend.core.config import get_config, get_tesla_config
 from backend.core.paths import confine_path
-from backend.db.models import JobQueueEntry, TeslaCapture
+from backend.db.models import JobQueueEntry, TeslaCapture, TeslaDrive
 from backend.services.delete_guard import DeleteBlocked
 from backend.services.job_queue import (
     LIVE_JOB_STATUSES,
     ORPHANED_BY_RESTART,
     TESLA_INSPECT,
+    TESLA_MEASURE,
     JobNonRetryableError,
     register_handler,
 )
-from backend.services.tesla import inventory
+from backend.services.tesla import inventory, sync
 
 SELECTION_TTL_S = 15 * 60
 MAX_SELECTIONS = 8
 MAX_SELECTED_FILES = inventory.MAX_CLIPS
 
 NO_ROOTS = (
-    "No folder is allowed for dashcam recordings yet. Add tesla_media_roots to config.yaml, "
+    "No folder is allowed for dashcam recordings yet. Add tesla.media_roots to config.yaml, "
     "for example a list holding the folder that contains your TeslaCam folder."
 )
 NOT_ALLOWED = (
-    "Choose a folder or files that exist inside a folder listed in tesla_media_roots in "
+    "Choose a folder or files that exist inside a folder listed in tesla.media_roots in "
     "config.yaml, and outside the app's own storage folders."
 )
 NOT_CONNECTED = "The drive or folder with these recordings is not connected."
@@ -87,7 +88,7 @@ def _allowed(path: str, roots: list[str]) -> bool:
 
 
 def _media_roots() -> list[str]:
-    roots = get_tesla_media_roots()
+    roots = get_tesla_config()["media_roots"]
     if not roots:
         raise MediaError(NO_ROOTS)
     return [os.path.expanduser(root) for root in roots]
@@ -168,7 +169,7 @@ def take_selection(token: str) -> Selection | None:
 
 
 def start_inspection(db: DBSession, session_id: int) -> int | None:
-    """Queue an inspection; None when one is already live. Commits or rolls back.
+    """Queue an inspection; None when one, or a measurement, is live. Commits or rolls back.
 
     The job and the claim on the capture are one transaction, and the claim is one
     conditional UPDATE, so two connections cannot both win.
@@ -183,11 +184,17 @@ def start_inspection(db: DBSession, session_id: int) -> int | None:
     live = select(JobQueueEntry.id).where(
         JobQueueEntry.job_type == TESLA_INSPECT, JobQueueEntry.status.in_(LIVE_JOB_STATUSES)
     )
+    measuring = exists().where(
+        JobQueueEntry.job_type == TESLA_MEASURE,
+        JobQueueEntry.status.in_(LIVE_JOB_STATUSES),
+        JobQueueEntry.target_id == session_id,
+    )
     claimed = (
         db.query(TeslaCapture)
         .filter(
             TeslaCapture.session_id == session_id,
             or_(TeslaCapture.job_id.is_(None), TeslaCapture.job_id.not_in(live)),
+            ~measuring,
         )
         .update({"job_id": job.id}, synchronize_session=False)
     )
@@ -200,38 +207,46 @@ def start_inspection(db: DBSession, session_id: int) -> int | None:
 
 
 def refuse_if_inspecting(db: DBSession, session_ids: Collection[int]) -> None:
-    """Refuse a delete while an inspection is queued or running.
+    """Refuse a delete while an inspection or a measurement is queued or running.
 
-    An inspection queued between this check and the delete is harmless: it finds no
-    capture of its own, stores nothing and fails.
+    One queued between this check and the delete is harmless: it finds no capture of its
+    own, stores nothing and fails.
     """
     busy = (
-        db.query(JobQueueEntry.target_id)
+        db.query(JobQueueEntry.target_id, JobQueueEntry.job_type)
         .filter(
-            JobQueueEntry.job_type == TESLA_INSPECT,
+            JobQueueEntry.job_type.in_((TESLA_INSPECT, TESLA_MEASURE)),
             JobQueueEntry.status.in_(LIVE_JOB_STATUSES),
             JobQueueEntry.target_id.in_(session_ids),
         )
         .first()
     )
     if busy:
-        raise DeleteBlocked(
-            f"Session {busy[0]} is being inspected. Cancel the inspection under Clips or "
-            "wait for it to finish; nothing was deleted.",
-            [],
+        doing = (
+            "being inspected. Cancel the inspection under Clips"
+            if busy[1] == TESLA_INSPECT
+            else "having a drive measured. Cancel the measurement"
         )
+        raise DeleteBlocked(
+            f"Session {busy[0]} is {doing} or wait for it to finish; nothing was deleted.", []
+        )
+
+
+def job_state(job: JobQueueEntry | None, what: str, none: str) -> tuple[str, str | None]:
+    """(state of a session's job, why it did not finish)."""
+    if job is None:
+        return none, None
+    if job.status == "completed":
+        return "complete", None
+    if job.status == "failed" and job.error_msg == ORPHANED_BY_RESTART:
+        return "interrupted", f"The app stopped during the {what}. Start it again."
+    return job.status, job.error_msg
 
 
 def inspection_state(db: DBSession, capture: TeslaCapture) -> tuple[str, str | None]:
     """(state of the last inspection, why it did not finish)."""
     job = db.get(JobQueueEntry, capture.job_id) if capture.job_id else None
-    if job is None:
-        return "not_inspected", None
-    if job.status == "completed":
-        return "complete", None
-    if job.status == "failed" and job.error_msg == ORPHANED_BY_RESTART:
-        return "interrupted", "The app stopped during the inspection. Start it again."
-    return job.status, job.error_msg
+    return job_state(job, "inspection", "not_inspected")
 
 
 def pack_manifest(manifest: inventory.CaptureManifest) -> bytes:
@@ -271,9 +286,18 @@ def _save(db: DBSession, session_id: int, job_id: int, manifest) -> None:
         )
     )
     if stored:
+        _forget_drives(db, session_id, manifest)
         db.commit()
     else:
         db.rollback()
+
+
+def _forget_drives(db: DBSession, session_id: int, manifest) -> None:
+    """Drop what was kept for drives that the new manifest no longer has."""
+    kept = [drive.digest for drive in sync.split_drives(manifest)]
+    db.query(TeslaDrive).filter(
+        TeslaDrive.session_id == session_id, TeslaDrive.digest.not_in(kept)
+    ).delete(synchronize_session=False)
 
 
 def _run_inspection(entry: JobQueueEntry, db: DBSession, cancel: threading.Event) -> None:

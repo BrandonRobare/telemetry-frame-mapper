@@ -40,6 +40,11 @@ ALLOWED = frozenset(
         ("GET", "/session-log"),
         ("POST", "/sessions/{session_id}/tesla/inspect"),
         ("GET", "/sessions/{session_id}/tesla/capture"),
+        ("GET", "/sessions/{session_id}/tesla/drives"),
+        ("POST", "/sessions/{session_id}/tesla/drives/{digest}/timing"),
+        ("GET", "/sessions/{session_id}/tesla/drives/{digest}/timing"),
+        ("PATCH", "/sessions/{session_id}/tesla/drives/{digest}/window"),
+        ("GET", "/sessions/{session_id}/tesla/runner"),
     }
 )
 

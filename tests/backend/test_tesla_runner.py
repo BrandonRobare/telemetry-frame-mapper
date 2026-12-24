@@ -572,7 +572,7 @@ def test_the_settings_api_cannot_set_the_folder(client):
     assert reply.status_code == 422
 
 
-def test_importing_the_api_imports_nothing_of_this_and_starts_nothing():
+def test_importing_the_api_loads_no_runner_and_starts_nothing():
     code = """
 import subprocess, sys
 started = []
@@ -582,8 +582,9 @@ def record(self, args, *a, **k):
     real(self, args, *a, **k)
 subprocess.Popen.__init__ = record
 import backend.main
-assert not [m for m in sys.modules if m.startswith("backend.services.tesla")]
-assert not [a for a in started if "dashsplat" in a or "cat-file" in a], started
+assert "backend.services.tesla.runner" not in sys.modules
+tools = ("dashsplat", "cat-file", "git", "ffmpeg", "ffprobe")
+assert not [a for a in started if any(tool in a for tool in tools)], started
 """
     subprocess.run([sys.executable, "-c", code], check=True, capture_output=True)
 

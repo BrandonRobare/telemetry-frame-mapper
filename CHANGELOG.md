@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- The backend can measure how the cameras of one Tesla drive line up, as a queued job, and save a
+  time window of it, with a list of what stops an installed runner. There is no screen for this yet
+  ([#1055](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1055)).
 - Choose **Tesla Dashcam** in the Import dialog, pick a folder or files, and read under **Clips**
   which cameras recorded each minute and whether the clips can be used. It cannot make a scene
   yet ([#1055](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1055)).
