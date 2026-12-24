@@ -8,7 +8,7 @@ function docker(...args: string[]) {
   return execFileSync('docker', args, { encoding: 'utf8', timeout: 30_000 }).trim()
 }
 
-type App = { origin: string; capture: string }
+type App = { origin: string; capture: string; noGps: string }
 
 export const test = base.extend<{ app: App }>({
   app: async ({ context }, use, info) => {
@@ -16,6 +16,8 @@ export const test = base.extend<{ app: App }>({
     const fixtures = path.join(__dirname, 'fixtures')
     const capture = info.outputPath('capture')
     mkdirSync(capture, { recursive: true })
+    const noGps = info.outputPath('capture-nogps')
+    mkdirSync(noGps, { recursive: true })
 
     try {
       docker('run', '--pull=never', '--detach', '--rm', '--init', '--name', name,
@@ -31,31 +33,38 @@ export const test = base.extend<{ app: App }>({
       }, { timeout: 45_000, message: 'Packaged API startup' }).toBe(200)
 
       docker('cp', name + ':/app/capture/.', capture)
+      docker('cp', name + ':/app/capture-nogps/.', noGps)
       // Keep the synthetic survey offline, including the map's tile requests.
       await context.route(/^https?:/, route => (
         new URL(route.request().url()).origin === origin ? route.continue() : route.abort()
       ))
-      await use({ origin, capture })
+      await use({ origin, capture, noGps })
     } finally {
       docker('rm', '--force', name)
     }
   },
 })
 
-export async function importCapture(page: Page, app: App) {
+/** Uploads a folder of photos as a new session and returns its id. */
+export async function upload(page: Page, app: App, folder: string, name: string) {
   await page.goto(app.origin)
   await page.getByRole('button', { name: '+ Import', exact: true }).click()
-  await page.getByLabel('Session name').fill('Synthetic survey')
-  await page.locator('input[type="file"][webkitdirectory]').setInputFiles(app.capture)
-  const [upload] = await Promise.all([
+  await page.getByLabel('Session name').fill(name)
+  await page.locator('input[type="file"][webkitdirectory]').setInputFiles(folder)
+  const [response] = await Promise.all([
     page.waitForResponse(/\/uploads\/imports\/[^/]+\/complete$/),
     page.getByRole('button', { name: 'Upload & Import' }).click(),
   ])
-  expect(upload.ok()).toBe(true)
+  expect(response.ok()).toBe(true)
   await expect(page.getByRole('dialog', { name: 'Import Session' })).toBeHidden()
+  return (await response.json()).session.id as number
+}
+
+export async function importCapture(page: Page, app: App) {
+  const id = await upload(page, app, app.capture, 'Synthetic survey')
   await selectTab(page, 'View')
   await expect(page.locator('.leaflet-overlay-pane path.leaflet-interactive')).toHaveCount(4)
-  return (await upload.json()).session.id as number
+  return id
 }
 
 const MAIN = ['Projects', 'Plan', 'Activity', 'Settings']

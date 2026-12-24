@@ -1,6 +1,6 @@
 // level: e2e; area: frontend-shared
 import { expect, type Locator, type Page } from '@playwright/test'
-import { importCapture, selectTab, test } from './fixtures'
+import { importCapture, selectTab, test, upload } from './fixtures'
 
 // [main place or session section, the screens it holds, its h1 per screen]
 const PLACES: [string, string[], string[]][] = [
@@ -107,5 +107,44 @@ test('reach every place, section and panel by keyboard', async ({ page, app }) =
       if (panels[i]) await press(page, button(page.getByRole('group', { name: `${place} views` }), panels[i]))
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading)
     }
+  }
+})
+
+test('enlarge a photo and close it by keyboard', async ({ page, app }) => {
+  await importCapture(page, app)
+  await selectTab(page, 'Frames', 'Review')
+  await expect(page.getByText('A run will use 4 photos: every one marked usable.')).toBeVisible()
+
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    const thumbnail = page.getByRole('button', { name: 'Enlarge frame_1.jpg' })
+    await thumbnail.focus()
+    await page.keyboard.press('Enter')
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByTestId('original')).toBeVisible()
+    await expectInside(page, dialog)
+
+    await page.keyboard.press('ArrowRight')
+    await expect(dialog).not.toHaveAccessibleName('frame_1.jpg')
+    // The grid's shortcuts stay quiet behind the dialog.
+    await page.keyboard.press('a')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(thumbnail).toBeFocused()
+    await expect(page.getByText(/selected for reconstruction/)).toBeHidden()
+  }
+})
+
+test('a session without GPS shows no empty map', async ({ page, app }) => {
+  await upload(page, app, app.noGps, 'No GPS survey')
+
+  for (const width of [375, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    await selectTab(page, 'View')
+    await expect(page.getByText('No photo in this session has a location')).toBeVisible()
+    await expect(page.locator('.leaflet-container')).toHaveCount(0)
+    await expectUsableLayout(page, `View without GPS at ${width}`)
+    await page.getByRole('button', { name: 'Open GPS Sync' }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('GPS Sync')
   }
 })
