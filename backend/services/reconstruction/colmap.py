@@ -279,9 +279,9 @@ def _run_colmap(
         if cancel.is_set():
             return None
         if proc.returncode != 0:
-            raise RuntimeError(
-                f"COLMAP {step_name} failed: {stderr[:_ERROR_MSG_MAX_CHARS]}"
-            )
+            # COLMAP prints its settings first and the reason it stopped last.
+            message = f"COLMAP {step_name} failed: "
+            raise RuntimeError(message + stderr[len(message) - _ERROR_MSG_MAX_CHARS:])
 
     best_submodel = _pick_best_submodel(output_dir)
     images_txt = best_submodel / "images.txt"

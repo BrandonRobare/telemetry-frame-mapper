@@ -450,7 +450,6 @@ def _run_pipeline(entry, db, cancel: threading.Event) -> None:
                 raise JobNonRetryableError(message) from exc
             else:
                 # Unsupported camera model, empty sparse model, missing frame, ...
-                _log_rec(reconstruction_id, f"Gaussian Splatting failed: {exc}")
                 message = str(exc)[:_ERROR_MSG_MAX_CHARS]
                 _update_rec(
                     db, reconstruction_id,

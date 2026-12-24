@@ -101,6 +101,8 @@ def _update_rec(db: DBSession, rec_id: int, **kwargs) -> None:
         kwargs["duration_s"] = _duration_seconds(started_at, kwargs["completed_at"])
     db.query(Reconstruction).filter(Reconstruction.id == rec_id).update(kwargs)
     db.commit()
+    if kwargs.get("status") == "failed":
+        _log_rec(rec_id, f"Failed: {kwargs.get('error_msg')}")
     notify_reconstruction_status_changed(rec_id)
 
 

@@ -269,6 +269,17 @@ def test_log_survives_cleared_memory(client, tmp_path):
     assert client.get(f"/reconstruction/{rec.id}/log?limit=1").json()["lines"] == lines[-1:]
 
 
+def test_a_failure_is_written_to_the_log(client, tmp_path):
+    db = _db(client)
+    session, images = _session(db, tmp_path, "a")
+    rec = _run(db, session, images)
+    state._update_rec(db, rec.id, status="failed", error_msg="COLMAP mapper failed: no pair")
+    state.clear_rec_logs()
+
+    lines = client.get(f"/reconstruction/{rec.id}/log").json()["lines"]
+    assert [line.split(" ", 1)[1] for line in lines] == ["Failed: COLMAP mapper failed: no pair"]
+
+
 def test_log_file_stays_bounded(monkeypatch, cfg):
     monkeypatch.setattr(state, "_LOG_FILE_MAX_BYTES", 2000)
     for index in range(500):
