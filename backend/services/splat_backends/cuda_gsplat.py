@@ -190,6 +190,20 @@ def _render_intrinsics(width: int, height: int) -> np.ndarray:
     return np.array([[focal, 0.0, width / 2.0], [0.0, focal, height / 2.0], [0.0, 0.0, 1.0]])
 
 
+def _rasterize_packed(torch, gsplat, background_color, device, **kwargs):
+    """Render one view and return ``(image, info)``, over *background_color* if one is given.
+
+    gsplat 1.5.3 rejects a correctly shaped ``backgrounds`` when ``packed=True``, so the
+    background is blended here. The result and its gradients match gsplat's unpacked path.
+    """
+    renders, alphas, info = gsplat.rasterization(**kwargs, packed=True)
+    image = renders[0]
+    if background_color is not None:
+        background = torch.tensor(background_color, dtype=torch.float32, device=device)
+        image = image + background * (1.0 - alphas[0])
+    return image, info
+
+
 def _rasterize_cloud(
     torch,
     gsplat,
@@ -232,12 +246,9 @@ def _rasterize_cloud(
         "width": width,
         "height": height,
         "sh_degree": sh_degree,
-        "packed": True,
     }
-    if background_color is not None:
-        kwargs["backgrounds"] = torch.tensor([background_color], dtype=torch.float32, device=device)
-    renders, _, _ = gsplat.rasterization(**kwargs)
-    return renders[0].clamp(0.0, 1.0)
+    image, _ = _rasterize_packed(torch, gsplat, background_color, device, **kwargs)
+    return image.clamp(0.0, 1.0)
 
 
 def _gaussian_window(torch, window_size: int, sigma: float, channels: int, device, dtype):
@@ -645,7 +656,11 @@ def _train(
         ks = torch.from_numpy(view["intrinsics"][None]).float().to(device)
         active_sh = min(step // max(1, config.sh_warmup_every), config.sh_degree)
 
-        raster_kwargs = dict(
+        render, info = _rasterize_packed(
+            torch,
+            gsplat,
+            config.background_color,
+            device,
             means=params["means"],
             quats=params["quats"],
             scales=torch.exp(params["scales"]),
@@ -656,14 +671,7 @@ def _train(
             width=view["width"],
             height=view["height"],
             sh_degree=active_sh,
-            packed=True,
         )
-        if config.background_color is not None:
-            raster_kwargs["backgrounds"] = torch.tensor(
-                [config.background_color], dtype=torch.float32, device=device
-            )
-        renders, _, info = gsplat.rasterization(**raster_kwargs)
-        render = renders[0]
         l1_loss = (render - target).abs().mean()
         ssim_value = _ssim(torch, render.permute(2, 0, 1)[None], target.permute(2, 0, 1)[None])
         loss = (1.0 - config.ssim_lambda) * l1_loss + config.ssim_lambda * (1.0 - ssim_value)
