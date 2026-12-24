@@ -47,14 +47,18 @@ export default function MapTab({ onImport }: Props) {
   // No session yet → the 3D landing hero instead of an empty map.
   if (!selectedSessionId) {
     return (
-      <Suspense fallback={<div className="tg-topo-backdrop flex-1" />}>
-        <GlassHero3D onImport={onImport} />
-      </Suspense>
+      <>
+        <h1 className="sr-only">Map</h1>
+        <Suspense fallback={<div className="tg-topo-backdrop flex-1" />}>
+          <GlassHero3D onImport={onImport} />
+        </Suspense>
+      </>
     )
   }
 
   return (
     <div className="fm-map-layout flex flex-1 overflow-hidden relative">
+      <h1 className="sr-only">Map</h1>
       {/* Map + floating controls */}
       <div className="fm-map-canvas relative flex-1 flex flex-col">
         {isImporting && (

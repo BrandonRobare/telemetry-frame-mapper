@@ -322,6 +322,7 @@ export default function JobsTab() {
   if (isLoading) {
     return (
       <div className="flex flex-col flex-1 overflow-hidden">
+        <h1 className="sr-only">Jobs</h1>
         <div className="flex-1 overflow-y-auto p-6">
           <div className="mx-auto" style={{ maxWidth: 800, display: 'flex', flexDirection: 'column', gap: 8 }}>
             {Array.from({ length: 4 }).map((_, i) => (

@@ -209,6 +209,28 @@ a[download] {
   min-height: 24px;
 }
 
+/* Skip link: off screen until the keyboard reaches it. */
+.fm-skip-link {
+  position: fixed;
+  left: 8px;
+  top: -80px;
+  z-index: 100;
+  padding: 8px 12px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+
+.fm-skip-link:focus {
+  top: 8px;
+}
+
+/* Focus lands on main from the skip link; draw the ring inside so it is not clipped. */
+main:focus-visible {
+  outline-offset: -2px;
+}
+
 /* Form controls used with shared/components/Field. */
 .fm-control {
   background: var(--surface-2);

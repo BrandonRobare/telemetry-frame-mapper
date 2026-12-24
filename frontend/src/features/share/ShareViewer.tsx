@@ -30,10 +30,13 @@ export default function ShareViewer() {
 
   if (isLoading) {
     return (
-      <div
+      <main
+        id="main"
+        tabIndex={-1}
         className="flex-1 flex items-center justify-center"
         style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--text-muted)' }}
       >
+        <h1 className="sr-only">Shared reconstruction</h1>
         <div className="flex flex-col items-center gap-3">
           <div
             className="tg-indeterminate"
@@ -46,7 +49,7 @@ export default function ShareViewer() {
           />
           <span className="text-sm">Loading shared reconstruction…</span>
         </div>
-      </div>
+      </main>
     )
   }
 
@@ -94,16 +97,18 @@ export default function ShareViewer() {
           borderBottom: '1px solid var(--border)',
         }}
       >
-        <span
+        <h1
           className="text-sm font-semibold"
-          style={{ fontFamily: 'var(--font-display)' }}
+          style={{ fontFamily: 'var(--font-display)', margin: 0 }}
         >
           Telemetry Frame Mapper · Shared View
-        </span>
+        </h1>
       </header>
 
       {/* Metadata panel */}
       <main
+        id="main"
+        tabIndex={-1}
         className="flex-1 p-6 mx-auto flex flex-col gap-6"
         style={{ maxWidth: 640, width: '100%' }}
       >
@@ -223,16 +228,18 @@ export default function ShareViewer() {
 
 function ShareError({ status, message }: { status: number; message: string }) {
   return (
-    <div
+    <main
+      id="main"
+      tabIndex={-1}
       className="flex flex-col items-center justify-center gap-3"
       style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--text)' }}
     >
-      <div
+      <h1
         className="text-5xl font-bold"
-        style={{ fontFamily: 'var(--font-display)', color: 'var(--text-muted)' }}
+        style={{ fontFamily: 'var(--font-display)', color: 'var(--text-muted)', margin: 0 }}
       >
         {status}
-      </div>
+      </h1>
       <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
         {message}
       </p>
@@ -246,7 +253,7 @@ function ShareError({ status, message }: { status: number; message: string }) {
       >
         Back to Telemetry Frame Mapper
       </a>
-    </div>
+    </main>
   )
 }
 
@@ -271,7 +278,9 @@ function SharePasswordPrompt({
   busy: boolean
 }) {
   return (
-    <div
+    <main
+      id="main"
+      tabIndex={-1}
       className="flex flex-col items-center justify-center gap-4"
       style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--text)' }}
     >
@@ -294,6 +303,6 @@ function SharePasswordPrompt({
         {error && <p className="text-sm" style={{ color: 'var(--danger)', margin: 0 }}>{error}</p>}
         <button type="submit" disabled={busy || !password}>Unlock</button>
       </form>
-    </div>
+    </main>
   )
 }

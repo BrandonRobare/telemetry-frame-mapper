@@ -41,3 +41,15 @@ it('shows invalid ingest input and does not PATCH it, then saves a corrected val
   expect(request?.[0]).toBe('/settings')
   expect(JSON.parse(String(request?.[1]?.body)).ingest.thumbnail_size_px).toBe(256)
 })
+
+it('marks the open section and leaves the page landmark to the app', async () => {
+  mockApi(() => jsonResponse(settingsFixture))
+  renderWithQuery(<SettingsTab />)
+  expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy()
+  expect(screen.queryByRole('main')).toBeNull()
+  const general = screen.getByRole('button', { name: 'General' })
+  expect(general.getAttribute('aria-current')).toBe('true')
+  await userEvent.click(screen.getByRole('button', { name: 'Splat Training' }))
+  expect(general.getAttribute('aria-current')).toBeNull()
+  expect(await screen.findByRole('heading', { level: 3, name: 'quick preset' })).toBeTruthy()
+})

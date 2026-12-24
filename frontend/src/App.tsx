@@ -5,6 +5,7 @@ import { useSettingsStore } from './features/settings/settingsStore'
 import { ErrorBoundary } from './ErrorBoundary'
 import LogoMark from './shared/components/LogoMark'
 import { ToastStack } from './shared/components/ToastStack'
+import SkipLink from './shared/components/SkipLink'
 import ShareViewer from './features/share/ShareViewer'
 import MobileQuickCheck from './features/mobile/MobileQuickCheck'
 import { isMobileRoute } from './features/mobile/mobileRoute'
@@ -190,6 +191,7 @@ export default function App() {
 
   return (
     <>
+      <SkipLink />
       {/* Public share viewer — strip operator UI entirely. */}
       {window.location.pathname.startsWith('/view/share/') ? (
         <ShareViewer />
@@ -224,6 +226,7 @@ export default function App() {
               <button
                 key={tab.id}
                 onClick={() => selectTab(tab.id)}
+                aria-current={active ? 'page' : undefined}
                 className="relative px-3 text-sm cursor-pointer border-none bg-transparent h-full flex items-center whitespace-nowrap"
                 style={{
                   color: active ? 'var(--text)' : 'var(--text-muted)',
@@ -259,6 +262,7 @@ export default function App() {
             onClick={() => setToolsOpen((o) => !o)}
             onKeyDown={onToolsBtnKeyDown}
             aria-haspopup="menu"
+            aria-current={toolActive ? 'true' : undefined}
             aria-expanded={toolsOpen}
             className="relative px-3 text-sm cursor-pointer border-none bg-transparent h-full flex items-center gap-1 whitespace-nowrap"
             style={{ color: toolActive ? 'var(--text)' : 'var(--text-muted)', fontFamily: 'var(--font-display)' }}
@@ -290,6 +294,7 @@ export default function App() {
                     <button
                       key={tab.id}
                       role="menuitem"
+                      aria-current={active ? 'page' : undefined}
                       onClick={() => { selectTab(tab.id); setToolsOpen(false) }}
                       className="w-full text-left text-sm cursor-pointer border-none flex items-center"
                       style={{
@@ -344,7 +349,7 @@ export default function App() {
       )}
 
       {/* Tab content */}
-      <div className="flex flex-1 overflow-hidden">
+      <main id="main" tabIndex={-1} className="flex flex-1 overflow-hidden">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={activeTab}
@@ -381,7 +386,7 @@ export default function App() {
             </ErrorBoundary>
           </motion.div>
         </AnimatePresence>
-      </div>
+      </main>
       <ToastStack />
       <ImportModal open={showImport} onClose={() => setShowImport(false)} />
     </div>

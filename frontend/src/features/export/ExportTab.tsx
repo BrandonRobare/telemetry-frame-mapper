@@ -592,6 +592,7 @@ export default function ExportTab() {
         className="flex-1 flex items-center justify-center"
         style={{ color: 'var(--text-muted)' }}
       >
+        <h1 className="sr-only">Export</h1>
         Loading session…
       </div>
     )

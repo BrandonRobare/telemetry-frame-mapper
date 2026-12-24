@@ -106,12 +106,12 @@ export default function SplatSettings() {
       {Object.entries(displayPresets).map(([name, p]) => {
         return (
           <section key={name}>
-            <h4
+            <h3
               className="text-xs font-semibold uppercase"
               style={{ color: 'var(--text-muted)', letterSpacing: '0.06em', margin: '0 0 12px' }}
             >
               {name} preset
-            </h4>
+            </h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <Field label="Iterations" error={validationErrors[name]?.iterations}>
                 <input
