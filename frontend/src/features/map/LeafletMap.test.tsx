@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen } from '@testing-library/react'
-import { latLngBounds, type LatLngBoundsExpression } from 'leaflet'
+import type { LatLngBounds } from 'leaflet'
 import LeafletMapView from './LeafletMap'
 import { ErrorBoundary } from '../../ErrorBoundary'
 import { useMapStore } from '../../shared/stores/mapStore'
@@ -154,7 +154,7 @@ describe('zooming to footprints', () => {
     const expected = far ? [[20, 10], [41, 31]] : [[20, 10], [21, 11]]
 
     expect(fitBounds).toHaveBeenCalledOnce()
-    const bounds = latLngBounds(fitBounds.mock.calls[0]![0] as LatLngBoundsExpression)
+    const bounds = fitBounds.mock.calls[0]![0] as LatLngBounds
     expect([bounds.getSouthWest(), bounds.getNorthEast()].map((p) => [p.lat, p.lng])).toEqual(expected)
     const centre = panInside.mock.calls[0]?.[0] as { lat: number; lng: number }
     expect([centre.lat, centre.lng]).toEqual([(expected[0]![0]! + expected[1]![0]!) / 2, (expected[0]![1]! + expected[1]![1]!) / 2])
