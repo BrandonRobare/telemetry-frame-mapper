@@ -5,6 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+import numpy as np
 import pytest
 
 
@@ -278,3 +279,50 @@ def test_thumbnail_render_failure_is_logged_and_returns_none(monkeypatch, tmp_pa
     assert cuda_gsplat.render_thumbnail(tmp_path / "a.ply", tmp_path / "a.jpg") is None
     assert "out of memory" in caplog.text and "Traceback" in caplog.text
     assert not cuda_gsplat._GPU_LOCK.locked()
+
+
+@pytest.mark.parametrize("background", [None, (0.6, 0.0, 0.4)])
+def test_cuda_background_is_blended_here_and_never_given_to_gsplat(background) -> None:
+    """gsplat 1.5.3 rejects ``backgrounds`` for packed renders."""
+    from backend.services.splat_backends import cuda_gsplat
+
+    colors = np.array([[[[0.0, 0.0, 0.0], [0.1, 0.2, 0.3], [0.5, 0.5, 0.5]]]])
+    alphas = np.array([[[[0.0], [0.5], [1.0]]]])
+    gsplat = MagicMock()
+    gsplat.rasterization.return_value = (colors, alphas, "info")
+    torch = SimpleNamespace(tensor=lambda values, **_kwargs: np.array(values), float32=None)
+
+    image, info = cuda_gsplat._rasterize_packed(torch, gsplat, background, "cuda", width=3)
+
+    assert info == "info"
+    gsplat.rasterization.assert_called_once_with(width=3, packed=True)
+    expected = [[0.6, 0.0, 0.4], [0.4, 0.2, 0.5], [0.5, 0.5, 0.5]] if background else colors[0, 0]
+    np.testing.assert_allclose(image, [expected])
+
+
+def test_cloud_renderer_puts_the_background_behind_the_cloud() -> None:
+    from backend.services.splat_backends import cuda_gsplat
+
+    class Image(np.ndarray):
+        clamp = np.ndarray.clip
+
+    render = np.full((1, 1, 2, 3), 0.2).view(Image)
+    gsplat = MagicMock()
+    gsplat.rasterization.return_value = (render, np.zeros((1, 1, 2, 1)), None)
+    torch = MagicMock()
+    torch.tensor.side_effect = lambda values, **_kwargs: np.array(values)
+    cloud = SimpleNamespace(
+        means=np.zeros((1, 3)),
+        quats=np.zeros((1, 4)),
+        scales=np.zeros((1, 3)),
+        opacities=np.zeros(1),
+        sh0=np.zeros((1, 3)),
+        shN=np.zeros((1, 0, 3)),
+    )
+
+    image = cuda_gsplat._rasterize_cloud(
+        torch, gsplat, cloud, np.eye(4), 2, 1, "cuda", background_color=(0.6, 0.0, 0.9)
+    )
+
+    np.testing.assert_allclose(image, [[[0.8, 0.2, 1.0]] * 2])  # 0.2 + 0.9 is clamped to 1
+    assert "backgrounds" not in gsplat.rasterization.call_args.kwargs
