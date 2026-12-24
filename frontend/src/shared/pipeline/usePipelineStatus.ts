@@ -5,11 +5,13 @@ import { isLiveReconstructionStatus } from '../api/reconstructionStatusEvents'
 import { useSession } from '../../features/map/hooks/useSession'
 import { useCoverageResult } from '../../features/map/hooks/useCoverageResult'
 import { useSystemResources } from '../../features/splat/queries'
-import { deriveSessionState, latestScene, type PipelineStage, type SessionStatus, type StageKey, type StageState } from './stages'
+import { sessionSource } from './source'
+import { deriveSessionState, latestScene, type CaptureSource, type PipelineStage, type SessionStatus, type StageKey, type StageState } from './stages'
 
 export interface PipelineStatus extends Omit<SessionStatus, 'stages'> {
   session: ReturnType<typeof useSession>['data']
   coverage: ReturnType<typeof useCoverageResult>['data']
+  source: CaptureSource
   /** null: no run. undefined: the job list has not loaded. */
   latest: Job | null | undefined
   states: Record<StageKey, StageState>
@@ -70,7 +72,9 @@ export function usePipelineStatus(sessionId: number | null): PipelineStatus {
 
   const exported = useExported(scene?.id ?? null)
 
+  const source = sessionSource(session)
   const { stages, ...status } = deriveSessionState({
+    source,
     session: sessionId === null ? null : session,
     jobs: sessionJobs,
     coverage,
@@ -86,6 +90,7 @@ export function usePipelineStatus(sessionId: number | null): PipelineStatus {
     ...status,
     session,
     coverage,
+    source,
     latest: sessionJobs && (sessionJobs[0] ?? null),
     states: stages,
     activeStage,

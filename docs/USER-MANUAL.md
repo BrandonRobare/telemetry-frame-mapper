@@ -198,9 +198,9 @@ and the app remembers the last selection in this browser. Old `?tab=` links stil
 | New place | Former tab | What it does |
 |-----------|------------|--------------|
 | **Projects**, Sessions | (top bar) | Project and session list, search, tags, bulk operations |
-| **Session > Overview, Summary** | Overview | Pipeline status, session summary, import call-to-action, and reconstruction readiness |
+| **Session > Overview, Summary** | Overview | The best result so far (3D scene, map or frames) with a button to it, the session's state and next step, pipeline status, session summary, import call-to-action, and reconstruction readiness |
 | **Session > Overview, Log** | Session Log | Event history per session, plus battery/flight records (battery ID, start/end %, duration, note) and flagged defects (category, severity, note, linked photos) |
-| **Session > Frames, Review** | Review | Thumbnail grid, quality flags, COLMAP reprojection-error badges, per-session frame selection for reconstruction, flag a defect (category + optional severity/note) directly from a photo |
+| **Session > Frames, Review** | Review | Thumbnail grid, quality flags, COLMAP reprojection-error badges, per-session frame selection for reconstruction, flag a defect (category + optional severity/note) directly from a photo. A thumbnail opens the photo large; see below |
 | **Session > Frames, GPS Sync** | GPS Sync | DJI FlightRecord CSV matching with timing deltas |
 | **Session > Reconstruct** | Reconstruct | Start quick/full reconstruction jobs |
 | **Session > View, Map** | Map | Leaflet + ESRI satellite basemap, footprint polygons, coverage overlay, session stats sidebar with tags and operator notes. While a session is still importing, footprints stream in live (an "Importing…" badge shows frame progress) so coverage gaps are visible before the import finishes — the coverage-gap analysis itself still requires the explicit "Run coverage analysis" button |
@@ -212,6 +212,20 @@ and the app remembers the last selection in this browser. Old `?tab=` links stil
 | **Activity** | Jobs | Running jobs with live logs, then history, then the resource monitor (CPU/RAM/GPU). A failed or cancelled run opens to its full error, saved log and **Start again**, which reuses the same photos and preset with your current Settings; job completion/failure fires an in-app toast (and a desktop notification when the tab is hidden and permission is granted) |
 | **Settings, Preferences** | Settings | App preferences, import/storage paths, mission parameters, reconstruction presets, rendering/export defaults |
 | **Settings, Storage** | Storage | Disk usage by category, a file browser, and configured artifact backups |
+
+**Enlarging a photo.** Click a thumbnail in Frames, or focus it and press Enter. The large view
+shows the original (JPEG or PNG; otherwise the thumbnail stays, with a note), its flag and scores,
+and the same **Usable** and **For reconstruction** controls as the card. The arrow keys and the
+buttons step through the photos as filtered and sorted. Escape closes it.
+
+**Which photos a run uses.** A run uses the photos marked **Usable**. If any photo is ticked **For
+reconstruction**, it uses only the ticked ones that are also usable. The quality flag (Good,
+Blurry, No GPS) sets **Usable** at import and does not decide anything after that. A target area
+chosen in Reconstruct narrows the photos further.
+
+**Sessions without GPS.** When no photo in a session has a location, **View > Map** explains this
+instead of showing an empty map and links to GPS Sync, Frames and the 3D scene. If there is a 3D
+scene, **View** opens on it.
 
 Light/dark theme with persistence.
 

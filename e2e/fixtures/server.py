@@ -13,7 +13,7 @@ from backend.__main__ import main
 from backend.services.ply_io import GaussianCloud, write_3dgs_ply
 
 
-def capture(directory):
+def capture(directory, located=True):
     directory.mkdir()
     rng = np.random.default_rng(961)
     for i in range(4):
@@ -25,7 +25,9 @@ def capture(directory):
             piexif.GPSIFD.GPSAltitude: (100, 1),
         }
         timestamp = f"2026:01:01 12:00:0{i}".encode()
-        exif = piexif.dump({"GPS": gps, "Exif": {piexif.ExifIFD.DateTimeOriginal: timestamp}})
+        exif = piexif.dump(
+            {"GPS": gps if located else {}, "Exif": {piexif.ExifIFD.DateTimeOriginal: timestamp}}
+        )
         pixels = rng.integers(32, 224, size=(180, 240, 3), dtype=np.uint8)
         Image.fromarray(pixels).save(directory / f"frame_{i}.jpg", exif=exif)
 
@@ -55,6 +57,7 @@ if __name__ == "__main__":
     signal.alarm(240)
     os.environ["PATH"] = f"{Path(__file__).parent / 'bin'}:{os.environ['PATH']}"
     capture(Path("capture"))
+    capture(Path("capture-nogps"), located=False)
     with patch(
         "backend.services.reconstruction.pipeline.get_training_backend",
         return_value=FixtureTrainer(),

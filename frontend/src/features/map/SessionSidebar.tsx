@@ -92,7 +92,7 @@ export default function SessionSidebar({ session, coverage, frameCount, isLoadin
           No session selected
         </p>
         <p className="text-xs text-center" style={{ color: 'var(--text-muted)' }}>
-          Import a flight to get started.
+          Import a capture to get started.
         </p>
       </aside>
     )
@@ -208,6 +208,14 @@ export default function SessionSidebar({ session, coverage, frameCount, isLoadin
             </button>
           ))}
         </div>
+        {!isLoading && frameCount === 0 && (
+          <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>No footprints to download yet.</p>
+        )}
+        {!coverage?.id && (
+          <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
+            Run coverage analysis below to download coverage.
+          </p>
+        )}
       </div>
 
       {/* CTA */}

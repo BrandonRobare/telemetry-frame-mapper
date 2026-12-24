@@ -1,16 +1,18 @@
 import { useState } from 'react'
 import { useMapStore } from '../../shared/stores/mapStore'
+import { availableScreen, type ScreenId } from '../../shared/navigation/screens'
 import { STAGES_BY_SOURCE, stageColor } from '../../shared/pipeline/stages'
-import type { PipelineStage, StageKey, StageList, StageState } from '../../shared/pipeline/stages'
+import type { CaptureSource, PipelineStage, StageKey, StageList, StageState } from '../../shared/pipeline/stages'
 
 interface Props {
   stageStates: Record<StageKey, StageState>
   stageList?: StageList
+  source?: CaptureSource
   variant?: 'full' | 'compact'
   onImport?: () => void
 }
 
-const AUX_TOOLS: { label: string; tab: string }[] = [
+const AUX_TOOLS: { label: string; tab: ScreenId }[] = [
   { label: 'Plan', tab: 'plan' },
   { label: 'GPS Sync', tab: 'gps-sync' },
   { label: 'Compare', tab: 'compare' },
@@ -23,7 +25,7 @@ function stepColor(key: StageKey, state: StageState): string {
   return stageColor(state)
 }
 
-export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SOURCE.drone, variant = 'full', onImport }: Props) {
+export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SOURCE.drone, source = 'drone', variant = 'full', onImport }: Props) {
   const setRequestedTab = useMapStore((s) => s.setRequestedTab)
   const activeIdx = stageList.findIndex(
     (s) => stageStates[s.key] !== 'done' && stageStates[s.key] !== 'pending',
@@ -36,6 +38,8 @@ export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SO
     else setRequestedTab(stage.tab)
   }
   const dot = compact ? 26 : 32
+  // Planning flights belongs to drone sessions, though Plan itself stays in the main navigation.
+  const tools = AUX_TOOLS.filter((t) => availableScreen(t.tab, source) === t.tab && (source === 'drone' || t.tab !== 'plan'))
 
   return (
     <div style={{ width: '100%' }}>
@@ -146,7 +150,7 @@ export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SO
           <span style={{ fontSize: 11, color: 'var(--text-faint)', fontFamily: 'var(--font-display)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
             Tools
           </span>
-          {AUX_TOOLS.map((t) => (
+          {tools.map((t) => (
             <button
               key={t.tab}
               onClick={() => setRequestedTab(t.tab)}

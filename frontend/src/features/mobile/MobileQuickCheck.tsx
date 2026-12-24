@@ -189,7 +189,7 @@ export default function MobileQuickCheck() {
             <Skeleton height={36} radius="var(--radius-sm)" />
           ) : !sessions || sessions.length === 0 ? (
             <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0 }}>
-              No sessions imported yet. Use the full app to import a flight.
+              No sessions imported yet. Use the full app to import a capture.
             </p>
           ) : (
             <select
@@ -222,10 +222,12 @@ export default function MobileQuickCheck() {
               <div className="flex flex-wrap" style={{ gap: 8, marginBottom: 8 }}>
                 <StatChip label="Frames" value={session.photo_count} />
                 <StatChip label="Usable" value={session.usable_count} />
-                <StatChip
-                  label="Coverage"
-                  value={status.coverage?.coverage_pct != null ? `${status.coverage.coverage_pct.toFixed(0)}%` : '—'}
-                />
+                {status.source !== 'tesla' && (
+                  <StatChip
+                    label="Coverage"
+                    value={status.coverage?.coverage_pct != null ? `${status.coverage.coverage_pct.toFixed(0)}%` : '—'}
+                  />
+                )}
                 <StatChip label="Progress" value={`${status.progress}%`} tone="var(--success)" />
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>

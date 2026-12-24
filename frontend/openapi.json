@@ -12168,6 +12168,42 @@
         ]
       }
     },
+    "/images/{image_id}/file": {
+      "get": {
+        "description": "The original photo, when it is a JPEG or PNG that is still on disk.\n\nThe path comes from the database row alone. Originals live wherever they were\nimported from, so there is no one directory to confine them to; a relative path\nor a symlink put in a file's place is refused, and the content decides the type.",
+        "operationId": "get_original_images__image_id__file_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "image_id",
+            "required": true,
+            "schema": {
+              "title": "Image Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Original",
+        "tags": [
+          "images"
+        ]
+      }
+    },
     "/images/{image_id}/thumb": {
       "get": {
         "description": "Redirect to the web-accessible thumbnail for an image.\n\nThe frontend resolves every thumbnail through this endpoint so a single\npolicy handles relative processed/ paths, absolute under-processed\npaths, and absolute app-data paths on macOS (#857); clients must never\nreconstruct thumbnail URLs from raw ``thumb_path`` values.",

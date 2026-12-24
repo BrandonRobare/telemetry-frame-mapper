@@ -848,6 +848,30 @@ export interface paths {
         patch: operations["patch_image_images__image_id__patch"];
         trace?: never;
     };
+    "/images/{image_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Original
+         * @description The original photo, when it is a JPEG or PNG that is still on disk.
+         *
+         *     The path comes from the database row alone. Originals live wherever they were
+         *     imported from, so there is no one directory to confine them to; a relative path
+         *     or a symlink put in a file's place is refused, and the content decides the type.
+         */
+        get: operations["get_original_images__image_id__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/images/{image_id}/thumb": {
         parameters: {
             query?: never;
@@ -7324,6 +7348,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ImageOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_original_images__image_id__file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                image_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

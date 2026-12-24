@@ -6,6 +6,7 @@ import TabHeader from '../../shared/components/TabHeader'
 import EmptyState from '../../shared/components/EmptyState'
 import DefectsSection from './DefectsSection'
 import FlightEntriesSection from './FlightEntriesSection'
+import { useSessionSource } from '../../shared/pipeline/useSessionSource'
 import { formatLogTimestamp } from './formatLogTimestamp'
 
 function useSessionLog(sessionId: number | null) {
@@ -42,6 +43,7 @@ function EventBadge({ type }: { type: string }) {
 export default function SessionLogTab() {
   const { selectedSessionId, setRequestedTab } = useMapStore()
   const { data: entries, isLoading, error } = useSessionLog(selectedSessionId)
+  const tesla = useSessionSource() === 'tesla'
 
   const sorted = (entries ?? [])
     .slice()
@@ -133,9 +135,9 @@ export default function SessionLogTab() {
     <div className="flex flex-col flex-1 overflow-hidden">
       <TabHeader
         title="Session Log"
-        description="A timeline of imports, coverage runs, and jobs for this session."
+        description={tesla ? 'A timeline of imports and jobs for this session.' : 'A timeline of imports, coverage runs, and jobs for this session.'}
       />
-      {selectedSessionId !== null && <FlightEntriesSection sessionId={selectedSessionId} />}
+      {selectedSessionId !== null && !tesla && <FlightEntriesSection sessionId={selectedSessionId} />}
       {selectedSessionId !== null && <DefectsSection sessionId={selectedSessionId} />}
       {body}
     </div>

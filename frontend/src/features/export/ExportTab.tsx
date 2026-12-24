@@ -13,6 +13,8 @@ import { downloadBlob } from '../../shared/utils/downloadBlob'
 import EmptyState from '../../shared/components/EmptyState'
 import { useCoverageResult } from '../map/hooks/useCoverageResult'
 import { formatCoveragePct } from './coverageSummary'
+import { useHasLocatedPhoto } from '../map/hooks/useLocatedPhotos'
+import { useSessionSource } from '../../shared/pipeline/useSessionSource'
 import type { Session, Image, Job, MeshStatus, OrthoStatus, CreatedShareLink, ShareLinkState } from '../../types/api'
 
 
@@ -462,6 +464,15 @@ function ShareLinkRow({
   )
 }
 
+/** Why something on this screen cannot run yet. */
+function Reason({ children }: { children: ReactNode }) {
+  return <p className="text-xs" style={{ color: 'var(--warning)', margin: '4px 0 0' }}>{children}</p>
+}
+
+function NoPositions() {
+  return <Reason>No frame in this session has a location, so there is nothing to export here yet.</Reason>
+}
+
 // ---- main component ----
 
 export default function ExportTab() {
@@ -470,6 +481,8 @@ export default function ExportTab() {
 
   const { data: session, isLoading: sessionLoading } = useSession(selectedSessionId)
   const { data: coverage } = useCoverageResult(selectedSessionId)
+  const tesla = useSessionSource() === 'tesla'
+  const noLocation = useHasLocatedPhoto(selectedSessionId) === false
   const { data: completedReconstructions, isLoading: reconstructionsLoading } =
     useCompletedReconstructions(selectedSessionId)
 
@@ -581,7 +594,7 @@ export default function ExportTab() {
     <div className="flex flex-col flex-1 overflow-hidden">
       <TabHeader
         title="Export"
-        description="Download orthophotos, point clouds, meshes, and flythroughs."
+        description={tesla ? 'Download point clouds, meshes, and flythroughs.' : 'Download orthophotos, point clouds, meshes, and flythroughs.'}
       />
       <div
         className="flex-1 overflow-y-auto p-6"
@@ -620,10 +633,14 @@ export default function ExportTab() {
               <dt style={{ color: 'var(--text-muted)' }}>Imported</dt>
               <dd style={{ color: 'var(--text)', margin: 0 }}>{formatDate(session.imported_at ?? '')}</dd>
 
-              <dt style={{ color: 'var(--text-muted)' }}>Coverage</dt>
-              <dd style={{ color: coverage?.coverage_pct != null ? 'var(--text)' : 'var(--text-muted)', margin: 0 }}>
-                {formatCoveragePct(coverage?.coverage_pct)}
-              </dd>
+              {!tesla && (
+                <>
+                  <dt style={{ color: 'var(--text-muted)' }}>Coverage</dt>
+                  <dd style={{ color: coverage?.coverage_pct != null ? 'var(--text)' : 'var(--text-muted)', margin: 0 }}>
+                    {formatCoveragePct(coverage?.coverage_pct)}
+                  </dd>
+                </>
+              )}
             </dl>
           )}
         </section>
@@ -708,7 +725,7 @@ export default function ExportTab() {
               style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}
             >
               Professional survey report with session metadata, quality assessment,
-              coverage summary, annotations, and reconstruction metrics.
+              {tesla ? '' : ' coverage summary,'} annotations, and reconstruction metrics.
             </p>
           </div>
 
@@ -759,6 +776,7 @@ export default function ExportTab() {
             >
               Build a zip containing only odm_georeferencing.csv for WebODM/OpenDroneMap.
             </p>
+            {noLocation && <NoPositions />}
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
@@ -820,6 +838,7 @@ export default function ExportTab() {
             >
               Download frame positions as a GeoJSON FeatureCollection (Point per frame).
             </p>
+            {noLocation && <NoPositions />}
           </div>
 
           <Button
@@ -833,6 +852,7 @@ export default function ExportTab() {
         </section>
 
         {/* ---- Geometry Export card ---- */}
+        {!tesla && (
         <section
           className="rounded-lg p-5 flex flex-col gap-4"
           style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
@@ -850,6 +870,8 @@ export default function ExportTab() {
             >
               Download footprint polygons and latest coverage gaps/overlaps for QGIS or Google Earth.
             </p>
+            {noLocation && <Reason>No frame in this session has a location, so there are no footprints yet.</Reason>}
+            {!noLocation && coverage === null && <Reason>No coverage analysis yet. Run it from the Map.</Reason>}
           </div>
 
           <div className="flex flex-col gap-3">
@@ -886,6 +908,7 @@ export default function ExportTab() {
             </div>
           </div>
         </section>
+        )}
 
         {/* ---- Point Cloud Export card ---- */}
         <section
@@ -977,6 +1000,7 @@ export default function ExportTab() {
         </section>
 
         {/* ---- Orthomosaic Export card ---- */}
+        {!tesla && (
         <section
           className="p-5 flex flex-col gap-4"
           style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
@@ -1016,6 +1040,7 @@ export default function ExportTab() {
           </div>
           )}
         </section>
+        )}
       </div>
       </div>
     </div>

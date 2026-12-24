@@ -8,10 +8,12 @@ const LAYERS = [
 ]
 
 interface Props {
+  /** The session has had no coverage analysis, so that layer has nothing to show. */
+  noCoverage?: boolean
   slopeError?: string
 }
 
-export default function LayerControls({ slopeError }: Props) {
+export default function LayerControls({ noCoverage, slopeError }: Props) {
   const { activeLayers, slopeOpacity, setSlopeOpacity, toggleLayer } = useMapStore()
 
   return (
@@ -46,6 +48,11 @@ export default function LayerControls({ slopeError }: Props) {
           {label}
         </label>
       ))}
+      {noCoverage && (
+        <p className="text-xs" style={{ color: 'var(--text-muted)', margin: 0, maxWidth: 140 }}>
+          No coverage analysis yet.
+        </p>
+      )}
       {activeLayers.slope && (
         <>
           <label className="flex items-center gap-2 text-xs mt-2" style={{ color: 'var(--text)' }}>

@@ -9,6 +9,8 @@ import { isLiveImportStatus, useSessionProgress } from '../../shared/api/useSess
 import LeafletMapView from './LeafletMap'
 import LayerControls from './LayerControls'
 import SessionSidebar from './SessionSidebar'
+import NoLocation from './NoLocation'
+import { useMapLocation } from './useMapLocation'
 
 // Code-split: three.js only ships when the no-session hero is shown.
 const GlassHero3D = lazy(() => import('../hero/GlassHero3D'))
@@ -22,13 +24,16 @@ export default function MapTab({ onImport }: Props) {
   const queryClient = useQueryClient()
 
   const { data: session } = useSession(selectedSessionId)
-  const { data: importProgress } = useSessionProgress(selectedSessionId)
+  const { data: importProgress, isLoading: progressLoading } = useSessionProgress(selectedSessionId)
   const isImporting = isLiveImportStatus(importProgress?.status)
   const { data: footprints = [], isLoading, error } = useFootprints(selectedSessionId, {
     live: isImporting,
   })
   const { data: coverage } = useCoverageResult(selectedSessionId)
   const slopeOverlay = useSlopeOverlay(selectedSessionId, activeLayers.slope)
+  const settled = !isLoading && !error && !progressLoading && !isImporting
+  const location = useMapLocation(selectedSessionId, settled && footprints.length === 0)
+  const noLocation = location.located === 0
 
   // Once the live import settles (done/error), refetch once more so the map
   // reflects the authoritative final footprint/session state, then drop back
@@ -38,6 +43,7 @@ export default function MapTab({ onImport }: Props) {
     if (wasImporting.current && !isImporting) {
       void queryClient.invalidateQueries({ queryKey: ['footprints', selectedSessionId] })
       void queryClient.invalidateQueries({ queryKey: ['session', selectedSessionId] })
+      void queryClient.invalidateQueries({ queryKey: ['images', selectedSessionId] })
     }
     wasImporting.current = isImporting
   }, [isImporting, selectedSessionId, queryClient])
@@ -89,14 +95,35 @@ export default function MapTab({ onImport }: Props) {
               : `${footprints.length} frames mapped`}
           </div>
         )}
-        <LeafletMapView
-          footprints={footprints}
-          coverage={coverage ?? null}
-          slopeOverlay={slopeOverlay.data ?? null}
-          isLoading={isLoading}
-          error={error as Error | null}
-        />
-        <LayerControls slopeError={slopeOverlay.error instanceof Error ? slopeOverlay.error.message : undefined} />
+        {noLocation ? (
+          <NoLocation sessionId={selectedSessionId} photos={location.photos ?? 0} />
+        ) : (
+          <>
+            <LeafletMapView
+              footprints={footprints}
+              coverage={coverage ?? null}
+              slopeOverlay={slopeOverlay.data ?? null}
+              isLoading={isLoading || location.loading}
+              error={error ?? location.error}
+            />
+            <LayerControls
+              noCoverage={coverage === null}
+              slopeError={slopeOverlay.error instanceof Error ? slopeOverlay.error.message : undefined}
+            />
+            {!!location.located && (
+              <p
+                className="absolute z-[1000] text-xs"
+                style={{
+                  left: 12, bottom: 12, right: 60, maxWidth: 420, margin: 0, padding: '6px 10px',
+                  background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)',
+                }}
+              >
+                {location.located === 1 ? '1 photo has' : `${location.located} photos have`} a location but no
+                map footprint, so there is nothing to draw yet. A footprint also needs an altitude.
+              </p>
+            )}
+          </>
+        )}
       </div>
 
       {/* Collapse / expand tab — sibling of aside so overflow-y-auto can't clip it */}

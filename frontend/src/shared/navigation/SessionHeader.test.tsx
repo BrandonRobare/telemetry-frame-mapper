@@ -70,3 +70,24 @@ it('has no main button on the screen it would open', async () => {
   await waitFor(() => expect(screen.getByTestId('session-state').textContent).toBe('Failed · Next: Check the failed run'))
   expect(screen.queryByRole('button', { name: 'Check the failed run' })).toBeNull()
 })
+
+it.each([
+  ['no located photo', [{ id: 1, latitude: null, longitude: null }], 'splat'],
+  ['located photos', [{ id: 1, latitude: 10, longitude: 20 }], 'map'],
+])('opens View on the right screen for a scene with %s', async (_name, images, expected) => {
+  const fetchMock = mockApi((url) => {
+    if (url === '/sessions') return jsonResponse([])
+    if (url === '/sessions/4') return jsonResponse({ id: 4, name: 'Roof', photo_count: 1, usable_count: 1 })
+    if (url === '/jobs/') return jsonResponse([{ id: 3, session_id: 4, status: 'complete', step: 'done' }])
+    if (url.startsWith('/images?')) return jsonResponse(images)
+    return jsonResponse(null)
+  })
+  useMapStore.setState({ selectedSessionId: 4 })
+  const onSelect = vi.fn()
+  renderWithQuery(<Header onSelect={onSelect} />)
+  await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url.startsWith('/images?'))).toBe(true))
+  await waitFor(async () => {
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Session' })).getByRole('button', { name: 'View' }))
+    expect(onSelect).toHaveBeenLastCalledWith(expected)
+  })
+})

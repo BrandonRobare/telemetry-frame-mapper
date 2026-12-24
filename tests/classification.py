@@ -18,7 +18,8 @@ AREA_FILES = {
     """,
     "ingest-import": """
         backend/test_api_sessions.py backend/test_auto_import.py
-        backend/test_duplicate_detection.py backend/test_images_router.py backend/test_ingest.py
+        backend/test_duplicate_detection.py backend/test_image_file_route.py
+        backend/test_images_router.py backend/test_ingest.py
         backend/test_ingest_orchestrator.py backend/test_preflight_quality.py
         backend/test_quality.py
         backend/test_session_bundle.py backend/test_session_merge.py backend/test_sessions_router.py

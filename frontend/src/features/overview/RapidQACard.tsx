@@ -5,6 +5,8 @@ interface Props {
   compact?: boolean
   /** Replaces the report's own recommendation. */
   nextStep?: string
+  /** false for a source without footprints, where there is no overlap to estimate. */
+  overlap?: boolean
 }
 
 function statusBadge(safe: QuickReport['safe_to_reconstruct']): {
@@ -39,7 +41,7 @@ function statusBadge(safe: QuickReport['safe_to_reconstruct']): {
   }
 }
 
-export default function RapidQACard({ report, compact = false, nextStep }: Props) {
+export default function RapidQACard({ report, compact = false, nextStep, overlap = true }: Props) {
   const badge = statusBadge(report.safe_to_reconstruct)
   const covStr =
     report.estimated_overlap_pct != null
@@ -98,7 +100,7 @@ export default function RapidQACard({ report, compact = false, nextStep }: Props
             danger={report.lighting_inconsistent}
           />
         )}
-        <Metric label="Overlap" value={covStr} />
+        {overlap && <Metric label="Overlap" value={covStr} />}
         {report.match_density_avg_matches != null && (
           <Metric
             label="Matches"

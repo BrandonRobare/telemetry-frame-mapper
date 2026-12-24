@@ -2,6 +2,7 @@
    The ids of the old tabs stay as screen ids, so `requestedTab`, `nextAction.tab` and
    the values saved in people's browsers keep working. */
 import { getUrlParam, setUrlParam } from '../hooks/useUrlState'
+import type { CaptureSource } from '../pipeline/stages'
 
 /** `session: true` places are sections of the selected session; the rest are main places. */
 export const PLACES = {
@@ -40,12 +41,31 @@ export const SCREENS = {
 
 export type ScreenId = keyof typeof SCREENS
 
+/* What each source calls itself, which screens it has no use for, and which places
+   it names differently. */
+export const SOURCES: Record<CaptureSource, { badge: string; without: ScreenId[]; labels: Partial<Record<Place, string>> }> = {
+  drone: { badge: 'Drone', without: [], labels: {} },
+  tesla: { badge: 'Tesla Dashcam', without: ['gps-sync', 'map'], labels: { frames: 'Clips' } },
+}
+
 export function isScreenId(value: unknown): value is ScreenId {
   return typeof value === 'string' && Object.hasOwn(SCREENS, value)
 }
 
-export function screensIn(place: Place): ScreenId[] {
-  return (Object.keys(SCREENS) as ScreenId[]).filter((id) => SCREENS[id].place === place)
+export function screensIn(place: Place, source: CaptureSource = 'drone'): ScreenId[] {
+  return (Object.keys(SCREENS) as ScreenId[]).filter(
+    (id) => SCREENS[id].place === place && !SOURCES[source].without.includes(id),
+  )
+}
+
+export function placeLabel(place: Place, source: CaptureSource = 'drone'): string {
+  return SOURCES[source].labels[place] ?? PLACES[place].label
+}
+
+/** The screen itself, else the first one its place has for this source, else Overview. */
+export function availableScreen(screen: ScreenId, source: CaptureSource): ScreenId {
+  if (!SOURCES[source].without.includes(screen)) return screen
+  return screensIn(SCREENS[screen].place, source)[0] ?? 'overview'
 }
 
 export function screenLabel(id: ScreenId): string {

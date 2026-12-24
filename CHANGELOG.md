@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Click a thumbnail in **Frames** to see the photo large, with its flag, scores and controls, and
+  step through the photos with the arrow keys. A line above the grid says how many photos a run
+  will use, and the large view says whether this one is among them ([#1134](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1134)).
+
 - **Projects** lists a project's sessions, with search, tags and bulk edits. The app remembers the
   selected project and session after a reload and puts them in the address ([#1133](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1133), [#1156](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1156)).
 
@@ -14,6 +18,13 @@ All notable changes to this project are documented here. The format follows [Kee
   can't. Logs now survive a restart ([#1137](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1137), [#1157](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1157)).
 
 ### Changed
+
+- **Overview** opens with the best result so far (3D scene, map or frames) and a button to it, then
+  the session's state and next step. The 3D logo banner shows only when no session is selected ([#1134](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1134)).
+- A session with no located photo no longer shows an empty map. It says why and links to GPS Sync,
+  Frames and, when there is one, the 3D scene, and **View** opens on 3D for such a session ([#1134](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1134)).
+- Downloads and layers that cannot work yet say why on screen. Text that applies to any footage
+  says "capture" instead of "flight" ([#1134](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1134)).
 
 - The 14 tabs are now four places, **Projects**, **Plan**, **Activity** and **Settings**, and five
   session sections, **Overview**, **Frames**, **Reconstruct**, **View** and **Export**. Old `?tab=`

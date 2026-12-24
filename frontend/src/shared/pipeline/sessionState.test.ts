@@ -19,6 +19,6 @@ describe('deriveSessionState', () => {
 
   it('takes its stage list from the capture source', () => {
     expect(deriveSessionState({ session: null }).stageList).toBe(STAGES_BY_SOURCE.drone)
-    expect(Object.keys(STAGES_BY_SOURCE)).toEqual(['drone'])
+    expect(Object.keys(STAGES_BY_SOURCE)).toEqual(['drone', 'tesla'])
   })
 })

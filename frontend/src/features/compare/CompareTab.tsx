@@ -217,7 +217,7 @@ export default function CompareTab() {
           </div>
           {selectedProjectId === null && (
             <p className="text-sm" style={{ color: 'var(--text-muted)', margin: 0 }}>
-              Select a project to see its flight trend.
+              Select a project to see its capture trend.
             </p>
           )}
           {selectedProjectId !== null && trendsLoading && (
@@ -236,7 +236,7 @@ export default function CompareTab() {
                 <caption className="sr-only">Time-ordered metrics for the selected project</caption>
                 <thead style={{ color: 'var(--text-muted)', fontSize: 12 }}>
                   <tr>
-                    {['Flight', 'Session', 'Usable', 'Coverage', 'Registered', 'PSNR', 'SSIM'].map((label) => (
+                    {['Capture', 'Session', 'Usable', 'Coverage', 'Registered', 'PSNR', 'SSIM'].map((label) => (
                       <th key={label} scope="col" className="text-left" style={trendCellStyle}>{label}</th>
                     ))}
                   </tr>
