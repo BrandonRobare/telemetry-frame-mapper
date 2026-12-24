@@ -28,6 +28,7 @@ from backend.db.models import (
 )
 from backend.services import accelerator
 from backend.services.camera_calibration import calibration_profile_for_images
+from backend.services.colmap_io import SUPPORTED_CAMERA_MODEL_NAMES
 from backend.services.errors import AlreadyRunningError
 from backend.services.job_queue import (
     LIVE_JOB_STATUSES,
@@ -297,6 +298,17 @@ def _run_pipeline(entry, db, cancel: threading.Event) -> None:
         images = db.query(Image).filter(Image.id.in_(image_ids)).all()
         recon_cfg = get_reconstruction_config()
         selected_accelerator = accelerator.detect()
+        camera_model = recon_cfg.get("camera_model", "PINHOLE")
+        if (
+            camera_model not in SUPPORTED_CAMERA_MODEL_NAMES
+            and get_training_backend().is_available()
+        ):
+            # Training would reject it too, but only after COLMAP has run.
+            raise RuntimeError(
+                f"reconstruction.camera_model is {camera_model} in config.yaml, but splat "
+                f"training needs {' or '.join(sorted(SUPPORTED_CAMERA_MODEL_NAMES))}. "
+                "Change it and run again."
+            )
         preset_cfg = resolve_reconstruction_preset(preset, selected_accelerator.kind)
         trainer_config = TrainerConfig.from_preset(preset_cfg)
         effective_splat_settings = {
