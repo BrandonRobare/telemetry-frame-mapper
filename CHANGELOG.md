@@ -25,6 +25,9 @@ All notable changes to this project are documented here. The format follows [Kee
 - COLMAP text files are read as UTF-8 on every system, so accented photo names no longer
   depend on the computer's own text encoding ([#977](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/977), [#1149](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1149)).
 - A coverage gap or waypoint with missing coordinates no longer crashes the plan panel ([#983](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/983), [#1147](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1147)).
+- Storage cleanup no longer loses track of files it moved to the archive. If saving fails after a
+  move, that item goes back where it was and the rest of the cleanup continues. Before, moved
+  files could be reported as failed or left out of the archive's `manifest.jsonl`.
 - Survey reports no longer claim that a PDF tool is missing ([#978](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/978), [#1146](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1146)).
 
 ### Internal

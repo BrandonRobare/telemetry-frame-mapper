@@ -987,3 +987,79 @@ def test_a_failed_delete_or_move_keeps_the_row_and_the_rest_proceed(
     db_session.refresh(rec)
     assert stuck.exists() and not mesh.exists()
     assert (rec.splat_path, rec.mesh_glb_path, rec.status) == (str(stuck), None, "complete")
+
+
+def _archive_items(tmp_path, db_session):
+    """One old session folder and one old splat, with the rules that archive both."""
+    cfg = _root_cfg(tmp_path)
+    folder = tmp_path / "imports" / "flight"
+    folder.mkdir()
+    (folder / "frame.jpg").write_bytes(b"x")
+    _old_session(db_session, folder, days=10)
+    splat = tmp_path / "exports" / "splat.ply"
+    splat.write_bytes(b"x")
+    rec = _finished_rec(db_session, splat_path=str(splat))
+    session = db_session.query(SessionModel).filter_by(folder_path=str(folder)).one()
+    rules = [
+        {"target": "raw_frames", "age_days": 1},
+        {"target": "reconstruction_artifacts", "age_days": 1},
+    ]
+    return cfg, folder, session, splat, rec, rules
+
+
+def _manifest_paths(cfg) -> list[str]:
+    manifest = Path(cfg.exports_dir) / "storage_archive" / "manifest.jsonl"
+    lines = manifest.read_text(encoding="utf-8").splitlines()
+    return [json.loads(line)["archive_path"] for line in lines]
+
+
+@pytest.mark.parametrize("failing_commit", [1, 2, 3])
+def test_a_failed_database_write_never_hides_archived_files(
+    tmp_path, db_session, monkeypatch, failing_commit
+):
+    """Each item is either archived, listed and recorded, or still where it was."""
+    cfg, folder, session, splat, rec, rules = _archive_items(tmp_path, db_session)
+    real_commit = db_session.commit
+    commits = []
+
+    def commit():
+        commits.append(1)
+        if len(commits) == failing_commit:
+            raise SQLAlchemyError("database is locked")
+        real_commit()
+
+    monkeypatch.setattr(db_session, "commit", commit)
+    result = apply_policy(rules, execute=True, cfg=cfg, db=db_session)
+
+    executed = result["executed"]
+    archived = {e["path"]: e["archive_path"] for e in executed["archived"]}
+    failed = {e["path"] for e in executed["failed"]}
+    db_session.expire_all()
+    stored = {folder: session.folder_path, splat: rec.splat_path}
+    for original, reference in stored.items():
+        path = str(original.resolve())
+        assert (path in archived) != (path in failed)
+        assert original.exists() == (path in failed)
+        if path in archived:
+            assert Path(archived[path]).exists()
+            assert archived[path] in _manifest_paths(cfg)
+            assert reference in (None, archived[path])
+        else:
+            assert reference == str(original)
+
+
+def test_an_unwritable_manifest_leaves_everything_in_place(tmp_path, db_session, monkeypatch):
+    cfg, folder, session, splat, rec, rules = _archive_items(tmp_path, db_session)
+
+    def fail(*_):
+        raise OSError("disk full")
+
+    monkeypatch.setattr("backend.services.storage_lifecycle._write_archive_manifest", fail)
+    result = apply_policy(rules, execute=True, cfg=cfg, db=db_session)
+
+    assert result["summary"]["archived_items"] == 0
+    assert result["summary"]["failed_items"] == 2
+    assert result["executed"]["manifest"] is None
+    db_session.expire_all()
+    assert (folder / "frame.jpg").exists() and splat.exists()
+    assert (session.folder_path, rec.splat_path) == (str(folder), str(splat))
