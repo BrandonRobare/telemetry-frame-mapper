@@ -1,6 +1,6 @@
-import { useState, useEffect, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { apiUrl, get, patch, post } from '../../shared/api/client'
+import { useState, useEffect, useRef, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { get, patch, post } from '../../shared/api/client'
 import { useMapStore } from '../../shared/stores/mapStore'
 import TabHeader from '../../shared/components/TabHeader'
 import EmptyState from '../../shared/components/EmptyState'
@@ -11,18 +11,15 @@ import { ReconstructLoader } from '../../shared/components/Skeleton'
 import { useToast } from '../../shared/hooks/useToast'
 import { getUrlParam, setUrlParam } from '../../shared/hooks/useUrlState'
 import { CATEGORY_LABELS, SEVERITY_LABELS } from '../session-log/defects'
+import PhotoViewer from './PhotoViewer'
+import { ReconstructionTick, UsableButton } from './PhotoControls'
+import { FLAG_BADGE, invalidateUsableCount, thumbUrl } from './photo'
+import { runSummary } from './runSelection'
+import { useImages } from './useImages'
 import type { Defect, DefectCategory, DefectSeverity, Image } from '../../types/api'
 
 
 // ---- inline hooks ----
-function useImages(sessionId: number | null) {
-  return useQuery<Image[]>({
-    queryKey: ['images', sessionId],
-    queryFn: () => get<Image[]>(`/images?session_id=${sessionId}`),
-    enabled: sessionId !== null,
-  })
-}
-
 function useFrameSelection(sessionId: number | null) {
   return useQuery<{ image_ids: number[] }>({
     queryKey: ['frame-selection', sessionId],
@@ -38,12 +35,6 @@ function useSetFrameSelection(sessionId: number | null) {
       post<void>('/reconstruction/frame-selection', { session_id: sessionId, image_ids: imageIds }),
     onSettled: () => qc.invalidateQueries({ queryKey: ['frame-selection', sessionId] }),
   })
-}
-
-// The usable count, and the preflight verdict on it, are shown outside this tab.
-function invalidateUsableCount(qc: QueryClient, sessionId: number | null) {
-  void qc.invalidateQueries({ queryKey: ['sessions'] })
-  void qc.invalidateQueries({ queryKey: ['session', sessionId] })
 }
 
 // Bulk flag/usable edit over many images in a single request (backend /images/bulk).
@@ -85,24 +76,6 @@ const FLAG_CYCLE: [string, ...string[]] = ['good', 'blurry', 'no_gps']
 function nextFlag(current: string): string {
   // indexOf is -1 off the cycle, so those restart at the first flag.
   return FLAG_CYCLE[(FLAG_CYCLE.indexOf(current) + 1) % FLAG_CYCLE.length] ?? FLAG_CYCLE[0]
-}
-
-// ---- badge colour ----
-const FLAG_BADGE: Record<string, { bg: string; text: string; label: string }> = {
-  good:   { bg: 'var(--success-soft)', text: 'var(--success)',   label: 'Good' },
-  blurry: { bg: 'var(--warning-soft)', text: 'var(--warning)',   label: 'Blurry' },
-  no_gps: { bg: 'var(--tan-soft)',     text: 'var(--tan-text)',  label: 'No GPS' },
-  dark:   { bg: 'var(--surface-2)',    text: 'var(--text-muted)', label: 'Dark' },
-  bright: { bg: 'var(--surface-2)',    text: 'var(--text-muted)', label: 'Bright' },
-  unscored: { bg: 'var(--danger-soft)', text: 'var(--danger)',   label: 'Unscored' },
-}
-
-// ---- thumb URL helper ----
-// Resolve every thumbnail through the backend endpoint: raw thumb_path
-// values may be absolute app-data paths on macOS or collide across
-// sessions — both are the endpoint's problem to resolve (#857/#876).
-function thumbUrl(img: Image): string {
-  return img.id ? apiUrl(`/images/${img.id}/thumb`) : ''
 }
 
 // ---- filename initials ----
@@ -223,9 +196,10 @@ interface CardProps {
   sessionId: number
   isSelected: boolean
   onSelect: (id: number, selected: boolean) => void
+  onOpen: (id: number, thumbnail: HTMLElement) => void
 }
 
-function ImageCard({ img, sessionId, isSelected, onSelect }: CardProps) {
+function ImageCard({ img, sessionId, isSelected, onSelect, onOpen }: CardProps) {
   const qc = useQueryClient()
   const addToast = useToast((s) => s.addToast)
   const [showDefectForm, setShowDefectForm] = useState(false)
@@ -245,26 +219,6 @@ function ImageCard({ img, sessionId, isSelected, onSelect }: CardProps) {
       if (context?.previous) qc.setQueryData(['images', sessionId], context.previous)
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ['images', sessionId] }),
-  })
-
-  const usableMutation = useMutation({
-    mutationFn: ({ id, usable }: { id: number; usable: boolean }) =>
-      patch<Image>(`/images/${id}`, { usable }),
-    onMutate: async ({ id, usable }) => {
-      await qc.cancelQueries({ queryKey: ['images', sessionId] })
-      const previous = qc.getQueryData<Image[]>(['images', sessionId])
-      qc.setQueryData<Image[]>(['images', sessionId], (old) =>
-        old?.map((item) => (item.id === id ? { ...item, usable } : item))
-      )
-      return { previous }
-    },
-    onError: (_err, _vars, context) => {
-      if (context?.previous) qc.setQueryData(['images', sessionId], context.previous)
-    },
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: ['images', sessionId] })
-      invalidateUsableCount(qc, sessionId)
-    },
   })
 
   const createDefect = useMutation({
@@ -294,9 +248,15 @@ function ImageCard({ img, sessionId, isSelected, onSelect }: CardProps) {
     >
       {/* thumbnail — framed as a camera frustum (the near image plane) */}
       <FrustumCard opacity={img.usable ? 0.5 : 0.28}>
-      <div
+      <button
+        type="button"
+        aria-label={`Enlarge ${img.filename}`}
+        onClick={(e) => onOpen(img.id, e.currentTarget)}
         className="flex items-center justify-center text-sm font-bold"
-        style={{ height: 120, background: 'var(--surface-2)', overflow: 'hidden' }}
+        style={{
+          width: '100%', height: 120, padding: 0, border: 'none', cursor: 'zoom-in',
+          background: 'var(--surface-2)', overflow: 'hidden',
+        }}
       >
         {img.thumb_path ? (
           <img
@@ -321,7 +281,7 @@ function ImageCard({ img, sessionId, isSelected, onSelect }: CardProps) {
             {initials(img.filename)}
           </span>
         )}
-      </div>
+      </button>
       </FrustumCard>
 
       {/* flag badge — top-right, clickable */}
@@ -381,53 +341,13 @@ function ImageCard({ img, sessionId, isSelected, onSelect }: CardProps) {
         </div>
       </div>
 
-      {/* reconstruction selection checkbox */}
-      <label
-        style={{
-          display: 'flex', alignItems: 'center', gap: 5,
-          margin: '4px 8px 0', cursor: 'pointer',
-          fontSize: 11, color: isSelected ? 'var(--accent-strong)' : 'var(--text-muted)',
-          fontFamily: 'inherit',
-        }}
-      >
-        <input
-          type="checkbox"
-          checked={isSelected}
-          onChange={(e) => onSelect(img.id, e.target.checked)}
-          style={{ accentColor: 'var(--accent)', cursor: 'pointer' }}
-        />
-        For reconstruction
-      </label>
+      <ReconstructionTick
+        checked={isSelected}
+        onChange={(checked) => onSelect(img.id, checked)}
+        style={{ margin: '4px 8px 0' }}
+      />
 
-      {/* usable toggle */}
-      <button
-        onClick={() => {
-          const prev = img.usable ?? false
-          usableMutation.mutate(
-            { id: img.id, usable: !prev },
-            {
-              onSuccess: () =>
-                addToast(`${img.filename} → ${!prev ? 'Usable' : 'Skip'}`, 'info', {
-                  label: 'Undo',
-                  onClick: () => usableMutation.mutate({ id: img.id, usable: prev }),
-                }),
-            },
-          )
-        }}
-        disabled={usableMutation.isPending}
-        style={{
-          margin: '4px 8px 8px', padding: '3px 0', borderRadius: 'var(--radius-sm)',
-          fontSize: 11, fontWeight: 600, border: 'none', cursor: 'pointer',
-          background: img.usable ? 'var(--success-soft)' : 'var(--danger-soft)',
-          color: img.usable ? 'var(--success)' : 'var(--danger)',
-          opacity: usableMutation.isPending ? 0.6 : 1, fontFamily: 'inherit',
-          width: 'calc(100% - 16px)',
-        }}
-        aria-pressed={img.usable ?? false}
-        title={img.usable ? 'Mark as skip' : 'Mark as usable'}
-      >
-        {img.usable ? '✓ Usable' : '✗ Skip'}
-      </button>
+      <UsableButton img={img} sessionId={sessionId} style={{ margin: '4px 8px 8px', width: 'calc(100% - 16px)' }} />
 
       {/* flag defect toggle + inline form */}
       <button
@@ -608,6 +528,14 @@ export default function ReviewTab() {
     getUrlParam('sort') === 'reproj' ? 'reproj' : 'none',
   )
   const [clearConfirmationOpen, setClearConfirmationOpen] = useState(false)
+  const [openId, setOpenId] = useState<number | null>(null)
+  const opener = useRef<HTMLElement | null>(null)
+  // After the dialog has gone: while it is modal, the page behind it cannot take focus.
+  useEffect(() => {
+    if (openId !== null) return
+    opener.current?.focus()
+    opener.current = null
+  }, [openId])
 
   // Deep-link the Review filters (e.g. ?tab=review&flag=blurry&sort=reproj).
   useEffect(() => { setUrlParam('flag', activeFlag ?? null) }, [activeFlag])
@@ -617,7 +545,7 @@ export default function ReviewTab() {
     return (
       <EmptyState
         title="No session selected"
-        description="Pick a session above, or use + Import to add a flight. Review lets you flag frames and choose what to reconstruct."
+        description="Pick a session above, or use + Import to add a capture. Review lets you flag frames and choose what to reconstruct."
         actionLabel="Open Overview"
         onAction={() => setRequestedTab('overview')}
       />
@@ -693,6 +621,11 @@ export default function ReviewTab() {
     setSelectionMutation.mutate(newIds)
   }
 
+  function openViewer(id: number, thumbnail: HTMLElement) {
+    opener.current = thumbnail
+    setOpenId(id)
+  }
+
   return (
     <div className="flex flex-col flex-1 overflow-hidden">
       <TabHeader
@@ -721,6 +654,22 @@ export default function ReviewTab() {
         onMarkSkip={markShownSkip}
         onSetFlag={setShownFlag}
       />
+      {selectionData && (
+        <p className="shrink-0 px-5 py-1.5 text-xs" style={{ color: 'var(--text-muted)', margin: 0, borderBottom: '1px solid var(--border)' }}>
+          {runSummary(list, selectedSet)}
+        </p>
+      )}
+      {openId !== null && (
+        <PhotoViewer
+          photos={filtered}
+          openId={openId}
+          sessionId={selectedSessionId}
+          ticked={selectedSet}
+          onOpen={setOpenId}
+          onSelect={handleSelect}
+          onClose={() => setOpenId(null)}
+        />
+      )}
       <ConfirmDialog
         open={clearConfirmationOpen}
         title="Clear reconstruction selection?"
@@ -751,6 +700,7 @@ export default function ReviewTab() {
             sessionId={selectedSessionId}
             isSelected={selectedSet.has(img.id)}
             onSelect={handleSelect}
+            onOpen={openViewer}
           />
         ))}
         {filtered.length === 0 && (
