@@ -7,7 +7,8 @@ import type { Footprint, CoverageResult } from '../../types/api'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { isRenderableGeoJSON, parseRenderableGeoJSON } from '../../shared/utils/geojson'
 import { prefersReducedMotion } from '../../shared/motion/reducedMotion'
-import { FollowCamera, footprintBounds, ShowSelected, TrackSize } from './mapBehaviour'
+import { footprintBounds } from './footprintBounds'
+import { FollowCamera, ShowSelected, TrackSize } from './mapBehaviour'
 
 const BASEMAPS = {
   esri_satellite: {

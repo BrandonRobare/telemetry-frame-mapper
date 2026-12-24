@@ -6,7 +6,7 @@ import { useFootprints } from '../map/hooks/useFootprints'
 import type { Footprint } from '../../types/api'
 import { comparisonViewportSource, shouldApplyComparisonViewport } from './comparisonViewport'
 import { comparisonFootprintGeoJson } from './comparisonFootprints'
-import { footprintBounds } from '../map/mapBehaviour'
+import { footprintBounds } from '../map/footprintBounds'
 
 const ESRI_SATELLITE =
   'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
