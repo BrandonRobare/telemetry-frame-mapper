@@ -72,3 +72,27 @@ describe('quality card', () => {
     )
   })
 })
+
+describe('preflight', () => {
+  const find = (name: string) => SESSION_CASES.find((c) => c.name === name)!
+
+  it('is asked for again whenever the session is refreshed', async () => {
+    const { client } = show(find('preflight caution'), <Hud />)
+    await expectLine(find('preflight caution'))
+
+    mockApi(sessionApi(find('ready to run')))
+    await client.invalidateQueries({ queryKey: ['session', 4] })
+
+    await expectLine(find('ready to run'))
+  })
+
+  it('is not run for a session that already has a 3D scene', async () => {
+    const testCase = find('complete and exported')
+    const fetchMock = mockApi(sessionApi(testCase))
+    useMapStore.setState({ selectedSessionId: 4 })
+    renderWithQuery(<Hud />)
+    await expectLine(testCase)
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).not.toContain('/reconstruction/preflight/4')
+  })
+})

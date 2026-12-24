@@ -56,16 +56,19 @@ export function usePipelineStatus(sessionId: number | null): PipelineStatus {
       return js.some((j) => isLiveReconstructionStatus(j.status)) ? 3000 : false
     },
   })
+  const sessionJobs = jobs?.filter((j) => j.session_id === sessionId).sort((a, b) => b.id - a.id)
+  const scene = latestScene(sessionJobs ?? [])
+  // Under the session's key, so refreshing the session refreshes the verdict too.
+  // It compares photos, so skip it once a scene makes the answer irrelevant.
   const { data: preflight } = useQuery<PreflightQualityReport>({
-    queryKey: ['preflight-quality', sessionId],
+    queryKey: ['session', sessionId, 'preflight'],
     queryFn: () => get<PreflightQualityReport>(`/reconstruction/preflight/${sessionId}`),
-    enabled: sessionId !== null,
+    enabled: sessionId !== null && sessionJobs !== undefined && !scene,
     staleTime: 30_000,
   })
   const { data: tools } = useSystemResources()
 
-  const sessionJobs = jobs?.filter((j) => j.session_id === sessionId).sort((a, b) => b.id - a.id)
-  const exported = useExported(latestScene(sessionJobs ?? [])?.id ?? null)
+  const exported = useExported(scene?.id ?? null)
 
   const { stages, ...status } = deriveSessionState({
     session: sessionId === null ? null : session,

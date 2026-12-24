@@ -58,7 +58,7 @@ function useFrameSelection(sessionId: number | null) {
 
 function usePreflightReport(sessionId: number | null) {
   return useQuery<PreflightQualityReport>({
-    queryKey: ['preflight-quality', sessionId],
+    queryKey: ['session', sessionId, 'preflight'],
     queryFn: () => get<PreflightQualityReport>(`/reconstruction/preflight/${sessionId}`),
     enabled: sessionId !== null,
   })

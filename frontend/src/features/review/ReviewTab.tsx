@@ -44,7 +44,6 @@ function useSetFrameSelection(sessionId: number | null) {
 function invalidateUsableCount(qc: QueryClient, sessionId: number | null) {
   void qc.invalidateQueries({ queryKey: ['sessions'] })
   void qc.invalidateQueries({ queryKey: ['session', sessionId] })
-  void qc.invalidateQueries({ queryKey: ['preflight-quality', sessionId] })
 }
 
 // Bulk flag/usable edit over many images in a single request (backend /images/bulk).
