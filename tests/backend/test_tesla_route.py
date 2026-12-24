@@ -12,6 +12,8 @@ import shutil
 import pytest
 
 from backend import main
+from backend.services.tesla import route as route_service
+from backend.services.tesla.telemetry import Sample, SampleStatus
 from tests.backend.test_tesla_sessions import (  # noqa: F401
     create,
     inspect,
@@ -193,6 +195,15 @@ def test_stops_reversing_and_what_was_not_sent(local, root, probe):
     reverse = next(s for s in samples if s["gear"] == "reverse")
     assert reverse["speed_mps"] == -1.5
     assert 100 * STEP_US <= reverse["t_us"] <= 100 * STEP_US + 100_000
+
+
+@pytest.mark.parametrize(
+    ("speed", "gear", "said"),
+    [(-0.0, None, "park"), (10.0, None, None), (None, None, None), (0.0, 7, None)],
+)
+def test_a_gear_that_was_not_sent_is_park_only_for_a_car_known_to_stand(speed, gear, said):
+    sample = Sample(SampleStatus.USABLE, speed_mps=speed, gear=gear)
+    assert route_service._out(0, sample, None)["gear"] == said
 
 
 def test_without_any_position_speed_and_heading_remain(local, root, probe):

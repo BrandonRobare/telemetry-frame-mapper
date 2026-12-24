@@ -71,12 +71,15 @@ def _metres(origin: tuple[float, float], here: tuple[float, float]) -> tuple[flo
 
 
 def _out(time_us: int, sample: Sample, at: tuple[float, float] | None) -> dict:
-    heading = sample.heading_deg
+    heading, gear = sample.heading_deg, sample.gear
+    # Zero is not sent, and park is 0. Only a recorded standstill tells it from a missing gear.
+    if gear is None and sample.speed_mps is not None and abs(sample.speed_mps) < STOPPED_MPS:
+        gear = 0
     return {
         "t_us": time_us,
         "speed_mps": None if sample.speed_mps is None else round(sample.speed_mps, 2),
         "heading_deg": None if heading is None else round(heading % 360, 1) % 360,
-        "gear": _GEARS.get(sample.gear),
+        "gear": _GEARS.get(gear),
         "east_m": None if at is None else round(at[0], 2),
         "north_m": None if at is None else round(at[1], 2),
     }

@@ -351,7 +351,7 @@ class TeslaWindowRequest(BaseModel):
 
 
 class TeslaRouteSampleOut(BaseModel):
-    """A value the car did not record is null. Zero is not sent either, so it is null too."""
+    """A value the car did not record is null."""
 
     t_us: int
     speed_mps: float | None

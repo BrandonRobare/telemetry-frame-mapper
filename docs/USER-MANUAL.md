@@ -872,10 +872,8 @@ runner needs (**Check again** asks anew). The app cannot run a Tesla reconstruct
 **Play the route back.** Under **View**, **Route** draws where the car went in a saved window: north
 up, to scale, on a blank background with no map. **Play** runs at real speed, or move the slider to
 any time to read the speed, heading and gear there. Where nothing was recorded the line is broken and
-the marker disappears. The car does not record a zero differently from a missing value, so a car
-standing still can show its speed and gear as **not recorded**. The route is read from the
-recordings each time it is opened, so they have to be connected, and no position is stored or sent
-anywhere else. Anyone who can open the app can see it, as with photo positions; share links cannot.
+the marker disappears. The route is read from the recordings each time it is opened, so they have to
+be connected, and no position is stored or sent anywhere else. Anyone who can open the app can see it, as with photo positions; share links cannot.
 
 ### SD-card and watch-folder auto-import
 

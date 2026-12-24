@@ -6234,7 +6234,7 @@ export interface components {
         };
         /**
          * TeslaRouteSampleOut
-         * @description A value the car did not record is null. Zero is not sent either, so it is null too.
+         * @description A value the car did not record is null.
          */
         TeslaRouteSampleOut: {
             /** East M */
