@@ -37,8 +37,6 @@ interface MapStore {
   setTargetSessionId: (id: number | null) => void
   targetReconstructionId: number | null
   setTargetReconstructionId: (id: number | null) => void
-  splitPaneActive: boolean
-  toggleSplitPane: () => void
   syncedViewport: SyncedViewport | null
   setSyncedViewport: (vp: SyncedViewport) => void
 }
@@ -128,8 +126,6 @@ export const useMapStore = create<MapStore>((set) => ({
   setTargetSessionId: (id) => set({ targetSessionId: id }),
   targetReconstructionId: null,
   setTargetReconstructionId: (id) => set({ targetReconstructionId: id }),
-  splitPaneActive: false,
-  toggleSplitPane: () => set((s) => ({ splitPaneActive: !s.splitPaneActive })),
   syncedViewport: null,
   setSyncedViewport: (vp) => set({ syncedViewport: vp }),
 }))

@@ -36,6 +36,8 @@ export function useCanvasTools({
   drawing: number
   locateClick: LocatePoint | null
 }) {
+  // The keyboard goes through the same handlers as the mouse; they live in the effect below.
+  const keys = useRef<{ place(): void; finish(): void } | null>(null)
   const [pendingAnnotation, setPendingAnnotation] = useState<PendingAnnotation | null>(null)
   const { castRay } = useRayCast(viewerRef, containerRef, locateClick)
 
@@ -161,7 +163,16 @@ export function useCanvasTools({
 
     container.addEventListener('click', handleClick)
     container.addEventListener('dblclick', handleDblClick)
+    keys.current = {
+      place() {
+        const { left, top, width, height } = container.getBoundingClientRect()
+        dragged.current = false
+        handleClick(new MouseEvent('click', { clientX: left + width / 2, clientY: top + height / 2, detail: 1 }))
+      },
+      finish: () => whenCast(onMeasureClose),
+    }
     return () => {
+      keys.current = null
       container.removeEventListener('click', handleClick)
       container.removeEventListener('dblclick', handleDblClick)
       container.style.cursor = ''
@@ -174,5 +185,10 @@ export function useCanvasTools({
       ? { kind: 'placing', text: clicks.placing === 1 ? 'Placing the point…' : `Placing ${clicks.placing} points…` }
       : clicks.note
 
-  return { clickNote, pendingAnnotation, setPendingAnnotation }
+  return {
+    clickNote, pendingAnnotation, setPendingAnnotation,
+    placing: clicks.drawing === drawing ? clicks.placing : 0,
+    placeAtCentre: () => keys.current?.place(),
+    finish: () => keys.current?.finish(),
+  }
 }

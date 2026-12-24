@@ -6,7 +6,6 @@ import type { ComponentProps } from 'react'
 import { BufferGeometry, Material, PerspectiveCamera, Scene, Vector3 } from 'three'
 import SplatCanvas from './SplatCanvas'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
-import { useMapStore } from '../../shared/stores/mapStore'
 import type { Annotation } from '../../types/api'
 
 // The real plyViewer drives a fake library, so loading and disposal are the app's own.
@@ -78,7 +77,7 @@ beforeEach(() => {
   vi.stubGlobal('cancelAnimationFrame', vi.fn())
   mockApi(() => jsonResponse({}))
 })
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); useMapStore.setState({ splitPaneActive: false }) })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)))
 
@@ -149,8 +148,7 @@ it.each<[string, Partial<ComponentProps<typeof SplatCanvas>>]>([
 })
 
 it('releases each resource once when the reconstruction is switched, then on unmount', async () => {
-  useMapStore.setState({ splitPaneActive: true })
-  const { viewer, rerender, unmount } = await mountReady()
+  const { viewer, rerender, unmount } = await mountReady({ followMap: true })
   await waitFor(() => expect(viewer.threeScene.children).toHaveLength(4))
   const first = watch(viewer.threeScene)
 

@@ -9,12 +9,14 @@ import { easeOut } from '../../shared/motion'
 import type { GeoTransform, CoverageGapCell, Annotation } from '../../types/api'
 import { worldToGps } from './useViewerCoords'
 import type { LocatePoint } from './useViewerCoords'
-import { mountPlyViewer, setClickToFocus } from './plyViewer'
+import { lookAtPoint, mountPlyViewer, setClickToFocus, setRendering } from './plyViewer'
 import type { SplatViewerHandle } from './plyViewer'
 import type { ActiveTool, MeasurePoint, SemanticOverlay } from './types'
 import LabelPopover from './LabelPopover'
 import FlythroughControls from './FlythroughControls'
 import PresentationOverlay from './PresentationOverlay'
+import type { MeasureMode } from './measureDrawing'
+import SceneSurface from './SceneSurface'
 import {
   useAnnotationLayer, useCoverageGapLayer, useLayerLoadFailure, useMeasurementLayer,
   useSemanticLayer,
@@ -35,7 +37,7 @@ interface SplatCanvasProps {
   annotations: Annotation[]
   onAnnotationCreated: () => void
   measurePoints: MeasurePoint[]
-  measureMode: 'measure-dist' | 'measure-area' | 'measure-profile' | 'measure-volume' | null
+  measureMode: MeasureMode | null
   onMeasurePoint: (pt: MeasurePoint) => void
   onMeasureClose: () => void
   /** Changes whenever the drawing is cleared; clicks still being placed belong to the old one. */
@@ -45,6 +47,15 @@ interface SplatCanvasProps {
   presenting: boolean
   onEnterPresentation: () => void
   onExitPresentation: () => void
+  /** False while the panel is hidden: nothing is drawn and playback stops. */
+  visible?: boolean
+  /** Publish the camera so the map beside the scene follows it. */
+  followMap?: boolean
+  /** A point to turn the view to; a new object each time it is asked for. */
+  focus?: { x: number; y: number; z: number } | null
+  /** A finished measurement or result, for the status text. */
+  announcement?: string | null
+  onLeaveTool?: () => void
 }
 
 export default function SplatCanvas({
@@ -67,6 +78,11 @@ export default function SplatCanvas({
   presenting,
   onEnterPresentation,
   onExitPresentation,
+  visible = true,
+  followMap = false,
+  focus = null,
+  announcement = null,
+  onLeaveTool = () => {},
 }: SplatCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<SplatViewerHandle | null>(null)
@@ -75,7 +91,6 @@ export default function SplatCanvas({
   const [viewerReady, setViewerReady] = useState(false)
   const queryClient = useQueryClient()
   const { addToast } = useToast()
-  const splitPaneActive = useMapStore((s) => s.splitPaneActive)
 
   const {
     flythroughKeyframes, recording, flythroughMessage, setFlythroughMessage, flythroughStatus,
@@ -129,11 +144,25 @@ export default function SplatCanvas({
     }
   }, [reconstructionId, stopFlythrough, stopPlayback])
 
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (!viewer || !viewerReady) return
+    setRendering(viewer, visible)
+    if (visible) return
+    stopFlythrough()
+    if (presenting) onExitPresentation()
+  }, [visible, viewerReady, presenting, stopFlythrough, onExitPresentation])
+
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (viewer && viewerReady && focus) lookAtPoint(viewer, focus)
+  }, [focus, viewerReady])
+
   // Sync 3D camera → Leaflet via syncedViewport.
-  // Only while the split pane is up: nothing consumes the synced viewport
+  // Only while the map is beside the scene: nothing consumes the synced viewport
   // otherwise, and OrbitControls fires `change` at pointer-move rate (#664).
   useEffect(() => {
-    if (!splitPaneActive || !viewerReady || !geoTransform) return
+    if (!followMap || !viewerReady || !geoTransform) return
     const viewer = viewerRef.current
     if (!viewer) return
 
@@ -161,11 +190,13 @@ export default function SplatCanvas({
     }
 
     controls.addEventListener('change', onCameraChange)
+    // Where the camera is now, once the map has had a chance to listen.
+    onCameraChange()
     return () => {
       if (frame !== null) cancelAnimationFrame(frame)
       controls.removeEventListener('change', onCameraChange)
     }
-  }, [splitPaneActive, viewerReady, geoTransform])
+  }, [followMap, viewerReady, geoTransform])
 
   // While a tool is active a click places a point, so it must not also move the camera:
   // every corner would be placed in a different view.
@@ -176,7 +207,7 @@ export default function SplatCanvas({
     return () => setClickToFocus(viewer, true)
   }, [activeTool, viewerReady])
 
-  const { clickNote, pendingAnnotation, setPendingAnnotation } = useCanvasTools({
+  const { clickNote, pendingAnnotation, setPendingAnnotation, placing, placeAtCentre, finish } = useCanvasTools({
     viewerRef, containerRef, viewerReady, activeTool, geoTransform, onMeasurePoint, onMeasureClose,
     drawing, locateClick,
   })
@@ -200,7 +231,7 @@ export default function SplatCanvas({
   }
 
   return (
-    <div style={{ position: 'relative', flex: 1 }}>
+    <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
       <AnimatePresence>
         {loading && (
           <motion.div
@@ -219,20 +250,18 @@ export default function SplatCanvas({
           </motion.div>
         )}
       </AnimatePresence>
-      <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
-      {clickNote && (
-        <p
-          role={clickNote.kind === 'error' ? 'alert' : 'status'}
-          style={{
-            position: 'absolute', left: 12, top: 12, zIndex: 20, margin: 0, maxWidth: 320,
-            padding: '6px 10px', borderRadius: 'var(--radius-md)', pointerEvents: 'none',
-            background: 'var(--scene-panel)', border: '1px solid var(--scene-border)',
-            color: clickNote.kind === 'error' ? 'var(--scene-danger)' : 'var(--scene-text-soft)', fontSize: 11,
-          }}
-        >
-          {clickNote.text}
-        </p>
-      )}
+      <SceneSurface
+        runId={reconstructionId}
+        containerRef={containerRef}
+        viewerRef={viewerRef}
+        activeTool={activeTool}
+        corners={measurePoints.length + placing}
+        clickNote={clickNote}
+        announcement={announcement}
+        onEnter={placeAtCentre}
+        onFinish={finish}
+        onLeaveTool={onLeaveTool}
+      />
       {viewerReady && !presenting && (
         <FlythroughControls
           reconstructionId={reconstructionId}
@@ -273,8 +302,12 @@ export default function SplatCanvas({
               createAnnotation.mutate({ label, lat: gps.lat, lon: gps.lon, alt_m: gps.alt, color })
             }
             setPendingAnnotation(null)
+            containerRef.current?.focus({ preventScroll: true })
           }}
-          onCancel={() => setPendingAnnotation(null)}
+          onCancel={() => {
+            setPendingAnnotation(null)
+            containerRef.current?.focus({ preventScroll: true })
+          }}
         />
       )}
     </div>

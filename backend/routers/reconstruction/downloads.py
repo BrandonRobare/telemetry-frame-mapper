@@ -8,10 +8,12 @@ from fastapi import Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session as DBSession
 
+from ...core.config import get_config
 from ...db.database import get_db
 from ...db.models import Reconstruction
 from ...services.reconstruction.pointcloud import _export_point_cloud
 from .._errors import unexpected_error
+from ..images import stored_picture_response
 from ._common import (
     _reconstruction_artifact_path,
     _safe_export_http_path,
@@ -21,6 +23,21 @@ from ._common import (
 )
 
 router = subrouter()
+
+
+@router.get("/{reconstruction_id}/thumbnail", response_class=FileResponse)
+def get_thumbnail(rec: Reconstruction = Depends(get_reconstruction_or_404)):
+    """The still rendered when the run finished; the path comes from the row alone."""
+    stored = Path(rec.thumb_path or "")
+    # Older versions stored it relative, as processed/thumbs/splat_1.jpg.
+    if stored.parts[:1] == ("processed",):
+        processed = Path(get_config().processed_dir).resolve()
+        stored = processed.joinpath(*stored.parts[1:])
+        if ".." in stored.parts or not stored.resolve().is_relative_to(processed):
+            raise HTTPException(status_code=404, detail="Thumbnail not found")
+    return stored_picture_response(
+        str(stored), "Thumbnail not found", "Thumbnail is not a JPEG or PNG"
+    )
 
 
 @router.get("/{reconstruction_id}/splat")

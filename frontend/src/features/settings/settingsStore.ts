@@ -17,6 +17,7 @@ export type SettingsTab =
   | 'jobs'
   | 'storage'
   | 'splat'
+  | 'side-by-side'
   | 'compare'
   | 'settings'
   | 'projects'

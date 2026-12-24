@@ -16,7 +16,8 @@ export interface SemanticOverlay {
 export type ActiveTool = 'none' | 'annotate' | 'measure-dist' | 'measure-area' | 'measure-profile' | 'measure-volume'
 
 export interface MeasurePoint {
-  worldPos: { x: number; y: number; z: number }
+  /** onPlane: placed on the flat plane at height 0, not on the reconstructed surface. */
+  worldPos: { x: number; y: number; z: number; onPlane?: boolean }
   gps: { lat: number; lon: number; alt: number } | null
 }
 
