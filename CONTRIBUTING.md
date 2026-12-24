@@ -56,6 +56,28 @@ cd frontend && npm test -- --run
 
 Tests must assert clear, actionable failures for missing external tools instead of raw `FileNotFoundError`, traceback-only import failures, or silent hard imports.
 
+### What CI runs on a pull request
+
+`tools/ci_lanes.py` picks jobs from the changed paths. A change that touches several rows
+runs all of them. Pushes to `main`, the nightly run, releases and manual
+runs always run everything.
+
+| Change | Runs |
+| --- | --- |
+| Docs only | Supply-chain checks in the `test` jobs, `ci-gate` |
+| Frontend only | `frontend`, Python contract tests on 3.12 |
+| Backend, CLI, scripts, Python tests | Full Python suite on 3.11 and 3.12 with coverage. `frontend` too for routers, `response_schemas.py`, `main.py` and contract fixtures |
+| Docker, launchers, `packaging/`, `alembic.ini`, `LICENSE` | Full Python, Docker, wheel, Windows, macOS |
+| `e2e/` | `docker-build` with browser tests |
+| Lock files, `pyproject.toml`, `config.yaml`, `.github/`, `tools/`, any unmapped path | Everything |
+
+Two labels add jobs: `run-packaging` (full Python, Docker, wheel, Windows, macOS) and
+`run-e2e` (`docker-build` with browser tests). Adding a label starts a new run. A new
+top-level folder fails `tests/test_ci_lane_map.py` until `tools/ci_lanes.py` maps it.
+
+`ci-gate` passes only when every job succeeded or was skipped on the selector's say-so.
+If the selector fails, every job runs and the gate still fails.
+
 ### Coverage
 
 Run from the repository root with Python 3.12, Node 22, both workspace installs

@@ -41,6 +41,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Which jobs this run needs. Pull requests select by changed path and label
+  # (tools/ci_lanes.py); every other event selects everything.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      frontend: ${{ steps.lanes.outputs.frontend }}
+      docker-build: ${{ steps.lanes.outputs.docker-build }}
+      distribution: ${{ steps.lanes.outputs.distribution }}
+      windows-package: ${{ steps.lanes.outputs.windows-package }}
+      macos-package: ${{ steps.lanes.outputs.macos-package }}
+      e2e: ${{ steps.lanes.outputs.e2e }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The merge commit and its parents, which is all the diff needs.
+          fetch-depth: 2
+
+      - name: Select jobs
+        id: lanes
+        env:
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: python3 tools/ci_lanes.py select
+
+  # No job-level `if` and no `needs`: branch protection waits for "test (3.11)" and
+  # "test (3.12)" by name, so this job always starts and selects for itself.
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -53,6 +80,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+
+      # install=false: docs checks only. full=false: Python contract tests only.
+      - name: Select checks
+        id: lanes
+        env:
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          PYTHON_VERSION: ${{ matrix.python-version }}
+        run: python3 tools/ci_lanes.py select
 
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -68,13 +103,15 @@ jobs:
         run: python tests/test_supply_chain_configuration.py
 
       - name: Check Python lock metadata
+        if: steps.lanes.outputs.install != 'false'
         run: uv lock --check
 
       - name: Install locked test environment
+        if: steps.lanes.outputs.install != 'false'
         run: uv sync --frozen --group backend --group reconstruction --group dev --group audit
 
       - name: Set up Node for real splat export tests
-        if: matrix.python-version == '3.12'
+        if: matrix.python-version == '3.12' && steps.lanes.outputs.full != 'false'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
@@ -82,18 +119,23 @@ jobs:
           cache-dependency-path: tools/splat-transform/package-lock.json
 
       - name: Install the locked splat CLI for pytest
-        if: matrix.python-version == '3.12'
+        if: matrix.python-version == '3.12' && steps.lanes.outputs.full != 'false'
         run: npm ci --prefix tools/splat-transform
 
       - name: Lint
+        if: steps.lanes.outputs.full != 'false'
         run: uv run --frozen --no-sync ruff check .
 
       - name: Test on Python 3.11
-        if: matrix.python-version == '3.11'
+        if: matrix.python-version == '3.11' && steps.lanes.outputs.full != 'false'
         run: uv run --frozen --no-sync pytest
 
+      - name: Test Python contracts
+        if: steps.lanes.outputs.install != 'false' && steps.lanes.outputs.full == 'false'
+        run: uv run --frozen --no-sync pytest -m contract
+
       - name: Test with branch coverage
-        if: matrix.python-version == '3.12'
+        if: matrix.python-version == '3.12' && steps.lanes.outputs.full != 'false'
         run: >-
           uv run --frozen --no-sync pytest --cov --cov-branch
           --cov-report=json:coverage/python/coverage.json
@@ -101,13 +143,13 @@ jobs:
           --cov-report=xml:coverage/python/coverage.xml
 
       - name: Check Python coverage by area
-        if: matrix.python-version == '3.12'
+        if: matrix.python-version == '3.12' && steps.lanes.outputs.full != 'false'
         env:
           COVERAGE_BASE: ${{ github.event.pull_request.base.sha }}
         run: python3 tools/coverage_gate.py python
 
       - name: Upload Python coverage
-        if: always() && matrix.python-version == '3.12'
+        if: always() && matrix.python-version == '3.12' && steps.lanes.outputs.full != 'false'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: python-coverage
@@ -116,15 +158,19 @@ jobs:
           retention-days: 14
 
       - name: Audit locked runtime dependencies
+        if: steps.lanes.outputs.full != 'false'
         run: |
           uv export --frozen --no-dev --no-emit-project --group backend --group reconstruction --format requirements-txt --output-file /tmp/runtime-requirements.txt
           uv run --frozen --no-sync python tools/audit_dependencies.py --runtime /tmp/runtime-requirements.txt
 
       - name: Audit every locked Python dependency group and platform
-        if: matrix.python-version == '3.12'
+        if: matrix.python-version == '3.12' && steps.lanes.outputs.full != 'false'
         run: uv run --frozen --no-sync python tools/audit_dependencies.py
 
   frontend:
+    needs: changes
+    # Also runs when the selector fails or says nothing.
+    if: ${{ !cancelled() && needs.changes.outputs.frontend != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -192,10 +238,13 @@ jobs:
         run: npm audit --package-lock-only --audit-level=moderate
 
   docker-build:
+    needs: changes
+    # Also runs when the selector fails or says nothing.
+    if: ${{ !cancelled() && needs.changes.outputs.docker-build != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
-      RUN_E2E: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-e2e') }}
+      RUN_E2E: ${{ github.event_name != 'pull_request' || needs.changes.outputs.e2e != 'false' }}
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -276,7 +325,11 @@ jobs:
           retention-days: 7
 
   distribution:
+    needs: changes
+    # Also runs when the selector fails or says nothing.
+    if: ${{ !cancelled() && needs.changes.outputs.distribution != 'false' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -303,7 +356,11 @@ jobs:
           "$RUNNER_TEMP/wheel-venv/bin/dvg-pipeline" --help
 
   windows-package:
+    needs: changes
+    # Also runs when the selector fails or says nothing.
+    if: ${{ !cancelled() && needs.changes.outputs.windows-package != 'false' }}
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -367,7 +424,11 @@ jobs:
           if-no-files-found: error
 
   macos-package:
+    needs: changes
+    # Also runs when the selector fails or says nothing.
+    if: ${{ !cancelled() && needs.changes.outputs.macos-package != 'false' }}
     runs-on: macos-latest
+    timeout-minutes: 45
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -479,6 +540,21 @@ jobs:
         run: |
           uv export --frozen --no-dev --no-emit-project --group backend --group reconstruction --group splat-metal --format requirements-txt --output-file /tmp/macos-runtime-requirements.txt
           uv run --frozen --no-sync python tools/audit_dependencies.py --runtime /tmp/macos-runtime-requirements.txt
+
+  # The one check that answers for all of the above. Hardware jobs stay out of it.
+  ci-gate:
+    needs: [changes, test, frontend, docker-build, distribution, windows-package, macos-package]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Require every selected job
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: python3 tools/ci_lanes.py gate
 
   metal-preset-benchmark:
     if: github.event_name == 'workflow_dispatch' && inputs.run_metal_preset_benchmark

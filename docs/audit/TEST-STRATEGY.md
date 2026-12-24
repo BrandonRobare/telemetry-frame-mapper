@@ -74,7 +74,7 @@ The lowest-covered backend files are the tiles router (35.7%), terrain (50%), re
 
 ## 3. Coverage areas and path map
 
-Each area owns backend paths, frontend paths and its tests. The CI `changes` job maps changed paths to areas; PRs run unit + integration (+ component) for the affected areas and the contract lane when either side of a contract changed. Changes to shared foundations fan out: `backend/core/**`, `backend/db/models.py`, `tests/conftest.py` -> all Python areas; `frontend-shared` -> all frontend feature folders; `pyproject.toml`, `uv.lock`, `frontend/package-lock.json`, `.github/workflows/**` -> everything.
+Each area owns backend paths, frontend paths and its tests. Areas drive coverage floors and local `--area` runs. CI does not select by area: see [4.3](#43-ci-lanes).
 
 | Area | Scope | Backend / CLI paths | Frontend paths | Tests |
 |---|---|---|---|---|
@@ -89,7 +89,7 @@ Each area owns backend paths, frontend paths and its tests. The CI `changes` job
 | `frontend-shared` | Shared frontend code used by every feature | — | `frontend/src/shared/**`<br>`frontend/src/types/**`<br>`frontend/package*.json`<br>`frontend/vite.config.ts`<br>`frontend/tsconfig*.json`<br>`frontend/eslint.config.js` | `frontend/src/shared/**/*.test.ts*` |
 | `packaging-release` | Docker, launchers, desktop packaging, CI, supply chain | `Dockerfile`<br>`.dockerignore`<br>`run.*`<br>`dev.*`<br>`packaging/**`<br>`.github/**`<br>`pyproject.toml`<br>`uv.lock` | — | `tests/test_supply_chain_configuration.py, tests/backend/test_{windows,macos}_packaging.py, tests/backend/test_dev_launcher_contract.py, tests/cli/test_wheel_contract.py` |
 
-Docs-only changes (`docs/**`, `*.md`, `release-notes/**`) run only the gate job and docs checks.
+Docs-only changes (top-level guides, and Markdown and images under `docs/` and `release-notes/`) run only the docs checks and the gate.
 
 ## 4. How to implement the split
 
@@ -155,26 +155,17 @@ PR selection: `vitest run --project unit --project component --changed origin/ma
 
 ### 4.3 CI lanes
 
-```yaml
-# .github/workflows/ci.yml (structure sketch; pin every action by SHA as today)
-on:
-  pull_request:
-  push: { branches: [main] }
-  schedule: [{ cron: '17 3 * * *' }]   # nightly full run
-  workflow_dispatch: ...                 # existing hardware inputs unchanged
-jobs:
-  changes:          # dorny/paths-filter -> outputs one boolean per area + 'full'
-  python-areas:     # needs: changes; matrix over affected areas; pytest -m 'unit or integration' --area ${{ matrix.area }}
-  contract:         # runs if backend routers/db/export or frontend api/features/packaging changed
-  frontend:         # runs if any frontend path changed; lint + tsc + vitest (affected folders)
-  e2e:              # nightly/main/release, or PR label run-e2e
-  docker-build / distribution / windows-package / macos-package:
-                    # PR only if packaging-release changed (or label run-packaging); always on main/nightly/release
-  coverage-full:    # nightly + main: all areas, --cov-branch, thresholds, artifacts
-  ci-gate:          # always runs; fails if any selected job failed -> the only required status check
-```
+`changes` runs [`tools/ci_lanes.py`](../../tools/ci_lanes.py), which maps each changed path to
+jobs. [CONTRIBUTING](../../CONTRIBUTING.md#what-ci-runs-on-a-pull-request) lists what runs when.
 
-Python 3.11 runs on PRs for the affected areas; the 3.11 + 3.12 matrix runs in full on main and nightly. Every job gets `timeout-minutes`.
+- A path nobody mapped, an empty diff, or any event other than `pull_request` runs everything.
+- Python changes run the whole suite, not single areas: it takes a few minutes and the
+  area coverage floors need a complete run.
+- `test` has no `needs` or job-level `if`, so `test (3.11)` and `test (3.12)` always report.
+  It runs the selector itself.
+- The other jobs skip only when the selector says `false`; they run if it fails.
+- `ci-gate` needs every normal job and fails on failure, cancellation, an unexpected skip
+  or a failed selector. Owner-dispatched hardware jobs stay outside it.
 
 ### 4.4 Coverage thresholds
 
