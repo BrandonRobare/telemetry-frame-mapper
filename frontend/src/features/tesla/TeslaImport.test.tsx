@@ -48,9 +48,11 @@ interface Fake {
   /** Answers for a step, used up one by one before it succeeds. */
   fail?: Partial<Record<'select' | 'create' | 'inspect', string[]>>
   capture?: (url: string) => unknown
+  /** Holds the answer to the inspection request back. */
+  beforeInspect?: () => Promise<unknown>
 }
 
-function api({ roots = ['/media/one', '/media/two'], fail = {}, capture: found = () => capture() }: Fake = {}) {
+function api({ roots = ['/media/one', '/media/two'], fail = {}, capture: found = () => capture(), beforeInspect }: Fake = {}) {
   let created = false
   const posts: { url: string; body: unknown }[] = []
   const gets: string[] = []
@@ -58,8 +60,9 @@ function api({ roots = ['/media/one', '/media/two'], fail = {}, capture: found =
     const detail = fail[step]?.shift()
     return detail === undefined ? null : jsonResponse({ detail }, 422)
   }
-  mockApi((url, init) => {
+  mockApi(async (url, init) => {
     if (init.method === 'POST') {
+      if (url.endsWith('/tesla/inspect')) await beforeInspect?.()
       posts.push({ url, body: init.body ? JSON.parse(String(init.body)) : undefined })
       if (url === '/tesla/selections') return refused('select') ?? jsonResponse({ selection_id: 's1', expires_in_s: 900 })
       if (url === '/sessions/tesla') {
@@ -109,6 +112,26 @@ it('chooses, creates and inspects in that order, then opens Clips', async () => 
   expect(posts[0]!.body).toEqual({ folder: '/media/one' })
   expect(window.location.href).not.toContain('media')
   expect(JSON.stringify(localStorage)).not.toContain('media')
+})
+
+it('follows the inspection even when the page asked before it had started', async () => {
+  let started = false
+  const { posts, gets } = api({
+    capture: () => {
+      if (posts.some((p) => p.url.endsWith('/tesla/inspect'))) started = true
+      return started
+        ? capture()
+        : capture({ inspection_state: 'not_inspected', manifest_state: 'none', total_groups: 0, groups: [] })
+    },
+    beforeInspect: () => waitFor(() => expect(gets.some((url) => url.includes('/tesla/capture'))).toBe(true)),
+  })
+  const { client } = renderWithQuery(<Shell />)
+  client.setDefaultOptions({ queries: { retry: false, staleTime: 30_000 } }) // as in the app
+  await userEvent.click((await screen.findAllByRole('button', { name: /import/i }))[0]!)
+  const view = await fill(await openTeslaForm())
+  await userEvent.click(view.getByRole('button', { name: 'Create and inspect' }))
+
+  expect(await screen.findByText('The inspection is done.')).toBeTruthy()
 })
 
 it('offers every allowed folder and sends several locations as files', async () => {

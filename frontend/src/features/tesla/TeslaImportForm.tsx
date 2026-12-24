@@ -6,6 +6,7 @@ import Button from '../../shared/components/Button'
 import { useMapStore } from '../../shared/stores/mapStore'
 import type { Session } from '../../types/api'
 import { useSettings } from '../settings/api'
+import { teslaCaptureKey } from './useTeslaCapture'
 
 interface Props {
   name: string
@@ -89,7 +90,11 @@ export default function TeslaImportForm({ name, onNameChange, backendDown, onBus
     running.current = false
     setBusy(false)
     onBusyChange(false)
-    if (id !== null && started) open(id)
+    if (id !== null && started) {
+      // The page behind may have read the session before the inspection started.
+      void queryClient.invalidateQueries({ queryKey: teslaCaptureKey(id) })
+      open(id)
+    }
   }
 
   const locked = busy || sessionId !== null
