@@ -309,10 +309,24 @@ select {
   display: none;
 }
 
+/* Stacked, each panel keeps a usable height and the section scrolls. */
 @media (max-width: 767px) {
   .fm-view {
     flex-direction: column;
   }
+
+  .fm-view-both {
+    overflow-y: auto;
+  }
+
+  .fm-view-both > .fm-view-panel {
+    flex: 0 0 420px;
+  }
+}
+
+/* A short sidebar scrolls; its rows keep their height. */
+.fm-scene-sidebar > * {
+  flex-shrink: 0;
 }
 
 .fm-scene-canvas {

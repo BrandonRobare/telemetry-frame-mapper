@@ -90,6 +90,7 @@ export default function SplatSidebar({
   const semanticAvailable = semanticWorkflow?.available ?? false
   return (
     <div
+      className="fm-scene-sidebar"
       style={{
         width: 200, padding: 12, borderRight: '1px solid var(--border)',
         background: 'var(--surface)', display: 'flex', flexDirection: 'column', gap: 8,

@@ -32,7 +32,7 @@ export default function ViewSection({ screen, onImport }: { screen: ScreenId; on
   if (!same || next.scene !== kept.scene || next.map !== kept.map) setKept(next)
 
   return (
-    <div className="fm-view">
+    <div className={both ? 'fm-view fm-view-both' : 'fm-view'}>
       {next.scene && (
         <ViewPanel hidden={!scene}><SplatViewerTab visible={scene} followMap={both} /></ViewPanel>
       )}
