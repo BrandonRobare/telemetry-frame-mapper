@@ -136,7 +136,9 @@ class VideoStream:
     # 64-bit integers: 8 bytes a frame, immutable, and no float or frame-rate assumption.
     pts: bytes = field(repr=False)
     keyframes: tuple[int, ...] = field(default=(), repr=False)  # native frame IDs
-    discarded: tuple[int, ...] = ()  # positions of discarded packets among this stream's, in file order
+    discarded: tuple[
+        int, ...
+    ] = ()  # positions of discarded packets among this stream's, in file order
 
     @property
     def time_base(self) -> Fraction:
@@ -498,28 +500,41 @@ def _container(stream: BinaryIO, size: int) -> None:
         raise _Rejected(ClipState.PARTIAL_COPY)
 
 
-def _probe_argv(ffprobe: str, path: Path) -> list[str]:
-    """One demuxer, local files only, no external track references. Nothing is decoded to disk."""
+_ENTRIES = (
+    "stream=index,id,codec_type,codec_name,width,height,time_base,duration_ts"
+    ":stream_disposition=attached_pic:stream_side_data=rotation:stream_tags=rotate"
+    ":packet=stream_index,pts,flags"
+)
+
+
+def _input_argv(path: Path) -> list[str]:
+    """One demuxer, local files only, no external track references."""
     return [
-        ffprobe,
-        *("-v", "error"),
         *("-max_alloc", str(_MAX_ALLOC)),
         *("-protocol_whitelist", "file"),
         *("-format_whitelist", "mov"),
         *("-f", "mov"),
         *("-enable_drefs", "0"),
         *("-use_absolute_path", "0"),
-        *("-max_streams", str(MAX_STREAMS * 2)),
-        "-show_entries",
-        "stream=index,id,codec_type,codec_name,width,height,time_base,duration_ts"
-        ":stream_disposition=attached_pic:stream_side_data=rotation:stream_tags=rotate"
-        ":packet=stream_index,pts,flags",
-        *("-of", "json=compact=1"),
         *("-i", f"file:{path}"),
     ]
 
 
-def _run(argv: list[str], cancel: Cancel) -> bytes:
+def _probe_argv(ffprobe: str, path: Path, entries: str = _ENTRIES) -> list[str]:
+    """Nothing is decoded to disk."""
+    *options, flag, source = _input_argv(path)
+    return [
+        ffprobe,
+        *("-v", "error"),
+        *options,
+        *("-max_streams", str(MAX_STREAMS * 2)),
+        *("-show_entries", entries),
+        *("-of", "json=compact=1"),
+        *(flag, source),
+    ]
+
+
+def _run(argv: list[str], cancel: Cancel, timeout_s: float | None = None) -> bytes:
     """Output goes to a temporary file, so a flood can neither fill memory nor block the child."""
     with tempfile.TemporaryFile() as out:
         try:
@@ -528,7 +543,7 @@ def _run(argv: list[str], cancel: Cancel) -> bytes:
             )
         except OSError:
             raise _Rejected(ClipState.NOT_PROBED) from None
-        deadline = time.monotonic() + PROBE_TIMEOUT_S
+        deadline = time.monotonic() + (PROBE_TIMEOUT_S if timeout_s is None else timeout_s)
         try:
             while True:
                 _check(cancel)
