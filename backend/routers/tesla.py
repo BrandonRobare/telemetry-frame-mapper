@@ -296,6 +296,7 @@ class TeslaCameraTimingOut(BaseModel):
 class TeslaMinuteOut(BaseModel):
     index: int
     start_us: int
+    end_us: int
     placement: str  # first, counter (measured) or filename (to about a second)
     cameras: list[TeslaCameraTimingOut]
 
@@ -428,15 +429,19 @@ def get_tesla_timing(
     stored = measure.read_measurement(row)
     state, error = measure.state(db, row, readable=stored is not None)
     clocks = stored["clocks"] if stored else []
+    spans = stored["alignments"]["groups"] if stored else []  # [start, end, ...] per minute
     minutes = [
         {
             **clock,
+            "end_us": span[1],
             "cameras": [
                 {**c, "telemetry": dict(c["telemetry"]), "reason_message": sync.reason_text(c)}
                 for c in clock["cameras"]
             ],
         }
-        for clock in clocks[offset : offset + limit]
+        for clock, span in zip(
+            clocks[offset : offset + limit], spans[offset : offset + limit], strict=True
+        )
     ]
     return TeslaTimingOut(
         session_id=session_id,
@@ -445,9 +450,7 @@ def get_tesla_timing(
         error=error,
         job_id=row.job_id if row else None,
         measurement=row.measurement if stored else None,
-        duration_us=max((g[1] for g in stored["alignments"]["groups"]), default=0)
-        if stored
-        else None,
+        duration_us=max((g[1] for g in spans), default=0) if stored else None,
         max_window_us=measure.MAX_SAVED_WINDOW_US,
         total_minutes=len(clocks),
         offset=offset,
