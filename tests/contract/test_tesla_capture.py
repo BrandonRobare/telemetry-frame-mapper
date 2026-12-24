@@ -84,7 +84,7 @@ def test_the_drive_timing_and_window_answers_hold_what_the_screen_needs(local, d
         *("max_window_us", "total_minutes", "offset", "minutes", "window"),
     }
     minute = found["minutes"][0]
-    assert set(minute) == {"index", "start_us", "placement", "cameras"}
+    assert set(minute) == {"index", "start_us", "end_us", "placement", "cameras"}
     assert set(minute["cameras"][0]) == {
         *("role", "clip_id", "offset_us", "method", "residual_us", "drift_us"),
         *("counter_difference", "dropped_frames", "telemetry", "position_present"),
