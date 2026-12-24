@@ -111,11 +111,16 @@ export interface SessionStatus {
   stages: Record<StageKey, StageState>
 }
 
-/** The newest run that left a 3D scene. A `colmap_only` run has camera poses but no splat. */
+/** Whether a run left a 3D scene. A `colmap_only` run has camera poses but no splat. */
+export function hasScene(job: Pick<Job, 'status'> & { step?: string }): boolean {
+  return job.status === 'complete' && job.step !== 'colmap_only'
+}
+
+/** The newest run that left a 3D scene. */
 export function latestScene<T extends Pick<Job, 'id' | 'status'> & { step?: string }>(jobs: T[]): T | null {
   return (
     jobs
-      .filter((job) => job.status === 'complete' && job.step !== 'colmap_only')
+      .filter(hasScene)
       .sort((a, b) => b.id - a.id)[0] ?? null
   )
 }

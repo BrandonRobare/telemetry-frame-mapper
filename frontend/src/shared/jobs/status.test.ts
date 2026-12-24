@@ -4,6 +4,7 @@ import {
   RECONSTRUCTION_STATUS_BADGES,
   formatDuration,
   isLiveJobStatus,
+  jobEta,
   reconstructionStatusBadge,
 } from './status'
 
@@ -36,5 +37,16 @@ describe('formatDuration', () => {
   it('shows seconds below a minute, then minutes and seconds', () => {
     expect(formatDuration('2026-01-01T00:00:00Z', '2026-01-01T00:00:59Z')).toBe('59s')
     expect(formatDuration('2026-01-01T00:00:00Z', '2026-01-01T01:02:00Z')).toBe('62m 0s')
+  })
+})
+
+describe('jobEta', () => {
+  const job = { started_at: new Date(Date.now() - 600_000).toISOString(), progress_pct: 50 }
+
+  it('estimates only a job that is still being worked on', () => {
+    expect(jobEta({ ...job, status: 'running_colmap' })).toBe('~10 min remaining')
+    for (const status of ['failed', 'cancelled', 'complete', 'archived', 'cancelling'] as const) {
+      expect(jobEta({ ...job, status })).toBeNull()
+    }
   })
 })

@@ -32,3 +32,19 @@ it('auto-selects a session and updates its status and jobs when the operator cha
   expect(session.textContent).toContain('Stage 3/6 · Failed')
   expect(screen.getByRole('link', { name: 'Full app →' }).getAttribute('href')).toBe('/')
 })
+
+it('promises no time remaining for a job that failed', async () => {
+  const job = {
+    id: 9, session_id: 1, status: 'failed', progress_pct: 25, step: 'Alignment failed',
+    started_at: new Date(Date.now() - 600_000).toISOString(),
+  }
+  mockApi((url) => {
+    if (url === '/sessions') return jsonResponse([{ id: 1, name: 'North' }])
+    if (url === '/jobs/') return jsonResponse([job])
+    if (url === '/sessions/1') return jsonResponse({ id: 1, name: 'North', photo_count: 1, usable_count: 1 })
+    return jsonResponse(null)
+  })
+  renderWithQuery(<MobileQuickCheck />)
+  expect(await screen.findByText(/Alignment failed/)).toBeTruthy()
+  expect(screen.queryByText(/remaining/)).toBeNull()
+})
