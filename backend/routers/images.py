@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel, field_serializer
 from sqlalchemy.orm import Session as DBSession
 
@@ -153,6 +153,37 @@ def patch_image(image_id: int, body: ImagePatch, db: DBSession = Depends(get_db)
     db.commit()
     db.refresh(img)
     return img
+
+
+# What a file starts with, for the two formats every browser can show.
+_ORIGINAL_TYPES = {b"\xff\xd8\xff": "image/jpeg", b"\x89PNG\r\n\x1a\n": "image/png"}
+
+
+@router.get("/{image_id}/file", response_class=FileResponse)
+def get_original(image_id: int, db: DBSession = Depends(get_db)):
+    """The original photo, when it is a JPEG or PNG that is still on disk.
+
+    The path comes from the database row alone. Originals live wherever they were
+    imported from, so there is no one directory to confine them to; a relative path
+    or a symlink put in a file's place is refused, and the content decides the type.
+    """
+    img = db.query(Image).filter(Image.id == image_id).first()
+    if not img:
+        raise HTTPException(status_code=404, detail="Image not found")
+    path = Path(img.filepath)
+    try:
+        if not path.is_absolute() or path.is_symlink() or not path.is_file():
+            raise OSError
+        with path.open("rb") as file:
+            head = file.read(8)
+    except (OSError, ValueError):
+        raise HTTPException(status_code=404, detail="Original file not found") from None
+    for magic, media_type in _ORIGINAL_TYPES.items():
+        if head.startswith(magic):
+            return FileResponse(
+                path, media_type=media_type, headers={"X-Content-Type-Options": "nosniff"}
+            )
+    raise HTTPException(status_code=415, detail="Original is not a JPEG or PNG")
 
 
 @router.get("/{image_id}/thumb")
