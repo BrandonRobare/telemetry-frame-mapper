@@ -112,5 +112,6 @@ def test_a_relative_symlink_is_refused(client, processed, tmp_path):
         (processed / "away").symlink_to(tmp_path, target_is_directory=True)
     except OSError:
         pytest.skip("symlinks are not available")
-    for stored in ("processed/thumbs/out.jpg", "processed/thumbs/in.jpg", "processed/away/outside.jpg"):
+    links = ("thumbs/out.jpg", "thumbs/in.jpg", "away/outside.jpg")
+    for stored in (f"processed/{link}" for link in links):
         assert client.get(f"/reconstruction/{_run(stored)}/thumbnail").status_code == 404
