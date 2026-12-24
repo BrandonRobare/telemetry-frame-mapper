@@ -63,6 +63,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Internal
 
+- Metal training met the preregistered quality thresholds against CUDA on one public scene, with an
+  M5 Mac and an RTX 3050 Ti laptop ([result](docs/benchmarks/cuda-metal-heldout-parity.md#result-2026-12-24-pass)). It stays experimental ([#784](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/784)).
+- The CUDA benchmark no longer crashes on its fixed background, and its CI job looks for gsplat's
+  compiled extension in the right place ([#1161](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1161), [#1162](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1162)).
 - The reconstruction service and routes are packages with one module per stage or subresource.
   API paths and responses are unchanged. Import from the submodule, such as
   `backend.services.reconstruction.pipeline` ([#977](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/977), [#1149](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1149), [#1151](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1151)).

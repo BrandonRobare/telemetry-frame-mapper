@@ -11,7 +11,7 @@ One-table capabilities across distribution and hardware boundaries, per #791/#81
 | `colmap_only` output | ✅ | ✅ | ✅ | ✅ |
 | Semantic segmentation (per-frame, CPU) | ✅ (transformers group) | ⚠️ install `semantic` group manually | ✅ (since #872) | ✅ |
 | Native splat training — CUDA | ⚠️ manual torch/gsplat, NVIDIA GPU | ⚠️ manual | ⚭ not installed | — |
-| Native splat training — Metal (msplat) | ⚠️ experimental, Mac with `splat-metal` | — | — | ⚠️ experimental; arm64 + macOS 14+, validated on Apple M5 only |
+| Native splat training — Metal (msplat) | ⚠️ experimental, Mac with `splat-metal` | — | — | ⚠️ experimental; arm64 + macOS 14+, validated on Apple M5 only, [compared with CUDA on one scene](benchmarks/cuda-metal-heldout-parity.md#result-2026-12-24-pass) |
 | Splat viewing / annotations / measurements / flythrough | ✅ | ✅ (CUDA-trained splats) | ✅ | ✅ |
 | Splat cleanup and compression | Optional, run `npm ci --prefix tools/splat-transform` | — | — | — |
 | Exports (survey report, geopackage, KML, USD, potree, orthomosaic) | ✅ | ✅ | ✅ | ✅ |
