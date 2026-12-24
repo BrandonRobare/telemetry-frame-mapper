@@ -2,7 +2,7 @@
 // The same table as sessionState.test.ts, asserted against what each screen renders.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor } from '@testing-library/react'
-import { StatusHud } from '../components/StatusHud'
+import { SessionHeader } from '../navigation/SessionHeader'
 import { usePipelineStatus } from './usePipelineStatus'
 import OverviewTab from '../../features/overview/OverviewTab'
 import MobileQuickCheck from '../../features/mobile/MobileQuickCheck'
@@ -20,7 +20,8 @@ vi.mock('../api/reconstructionStatusEvents', async (importOriginal) => ({
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); useMapStore.setState({ selectedSessionId: null }) })
 
 function Hud() {
-  return <StatusHud status={usePipelineStatus(useMapStore((s) => s.selectedSessionId))} onGoToTab={() => {}} />
+  const status = usePipelineStatus(useMapStore((s) => s.selectedSessionId))
+  return <SessionHeader screen="overview" status={status} onSelect={() => {}} onImport={() => {}} />
 }
 
 function show(testCase: SessionCase, ui: React.ReactElement) {
@@ -31,7 +32,7 @@ function show(testCase: SessionCase, ui: React.ReactElement) {
 
 const line = ({ expected }: SessionCase) => `${expected.label} · Next: ${expected.next}`
 
-// The status bar and phone page show nothing without a loaded session.
+// The session header and phone page show nothing without a loaded session.
 const LOADED = SESSION_CASES.filter((c) => c.inputs.session != null)
 
 /** Jobs shows placeholders until its own job list answers, and no line without a session. */
@@ -52,7 +53,7 @@ describe.each([
   })
 })
 
-describe('status bar', () => {
+describe('session header', () => {
   it.each(LOADED)('$name', async (testCase) => {
     show(testCase, <Hud />)
     await expectLine(testCase)

@@ -71,8 +71,8 @@ def _compute_summary(db: DBSession) -> dict:
         "imports": measure("imports", Path(cfg.imports_dir)),
         "processed": measure("processed", processed),
         "exports": measure("exports", Path(cfg.exports_dir)),
-        # Only DB and config files count for the data directory.
-        "data": measure("data", Path(cfg.data_dir), {".db", ".yaml", ".yml", ".json"}),
+        # Only DB, config and log files count for the data directory.
+        "data": measure("data", Path(cfg.data_dir), {".db", ".yaml", ".yml", ".json", ".log"}),
     }
     # Uses the same cache TTL as the top-level summary; cache is invalidated
     # on delete / import completion.

@@ -172,7 +172,7 @@ export default function SessionSidebar({ session, coverage, frameCount, isLoadin
         <div className="text-xs uppercase tracking-wide mb-2" style={{ color: 'var(--text-muted)' }}>
           Downloads
         </div>
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid gap-1.5" style={{ gridTemplateColumns: 'max-content 1fr 1fr' }}>
           {(['geojson', 'kml', 'kmz'] as const).map((format) => (
             <button
               key={`footprints-${format}`}

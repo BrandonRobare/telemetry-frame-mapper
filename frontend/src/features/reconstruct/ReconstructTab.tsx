@@ -14,8 +14,8 @@ import { Field } from '../../shared/components/Field'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import TabHeader from '../../shared/components/TabHeader'
 import EmptyState from '../../shared/components/EmptyState'
-import { formatDuration, reconstructionStatusBadge } from '../../shared/jobs/status'
-import { formatEta } from '../../shared/time'
+import { formatDuration, jobEta, reconstructionStatusBadge } from '../../shared/jobs/status'
+import { hasScene, latestScene } from '../../shared/pipeline/stages'
 import type {
   Job,
   PreflightQualityReport,
@@ -317,7 +317,9 @@ export default function ReconstructTab() {
   const sessionJobs = (allJobs ?? []).filter((j) => activeSessionIds.includes(j.session_id))
   const activeJob = sessionJobs.find((j) => isLiveReconstructionStatus(j.status))
   const selectedCount = frameSelection?.image_ids.length ?? 0
-  const activeEta = activeJob ? formatEta(activeJob.started_at, activeJob.progress_pct) : null
+  const activeEta = activeJob ? jobEta(activeJob) : null
+  // "View result" opens the selected session's scene, so there has to be one.
+  const hasResult = latestScene((allJobs ?? []).filter((j) => j.session_id === selectedSessionId)) !== null
 
   const startMutation = useMutation({
     mutationFn: () => {
@@ -394,7 +396,7 @@ export default function ReconstructTab() {
       <TabHeader
         title="Reconstruct"
         description="Run COLMAP alignment and Gaussian-splat training for this session."
-        nextTab="splat"
+        nextTab={hasResult ? 'splat' : undefined}
         nextLabel="View result"
       />
       <div className="flex-1 overflow-y-auto p-6" style={{ color: 'var(--text)' }}>
@@ -479,7 +481,7 @@ export default function ReconstructTab() {
 
           {selectedCount > 0 && (
             <p className="text-xs" style={{ color: 'var(--accent-strong)', margin: 0 }}>
-              {selectedCount} frames manually selected (Review tab). Only these frames will be used.
+              {selectedCount} frames manually selected (under Frames). Only these frames will be used.
             </p>
           )}
 
@@ -685,7 +687,7 @@ export default function ReconstructTab() {
                         {formatDuration(job.started_at, job.completed_at)}
                       </span>
                     )}
-                    {job.status === 'complete' && (
+                    {hasScene(job) && (
                       <a
                         href={apiUrl(`/reconstruction/${job.id}/splat?lod=full`)}
                         download={`splat_${job.id}.ply`}

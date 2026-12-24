@@ -448,7 +448,7 @@ const DIR_META: Record<string, { label: string; color: string; description: stri
   imports:   { label: 'Imports',   color: 'var(--accent)', description: 'Raw imported session folders' },
   processed: { label: 'Processed', color: 'var(--tan)', description: 'Thumbnails and COLMAP workspaces' },
   exports:   { label: 'Exports',   color: 'var(--sage)', description: 'WebODM CSV zips and GeoJSON files' },
-  data:      { label: 'Data',      color: 'var(--warning-accent)', description: 'SQLite database and config files' },
+  data:      { label: 'Data',      color: 'var(--warning-accent)', description: 'Database, config files and run logs' },
 }
 
 export default function StorageTab() {

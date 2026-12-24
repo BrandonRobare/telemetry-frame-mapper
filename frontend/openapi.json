@@ -6937,6 +6937,53 @@
         "title": "RenderVideoIn",
         "type": "object"
       },
+      "RestartIn": {
+        "description": "Explicit acknowledgement before a run is started again.",
+        "properties": {
+          "confirm": {
+            "default": false,
+            "title": "Confirm",
+            "type": "boolean"
+          }
+        },
+        "title": "RestartIn",
+        "type": "object"
+      },
+      "RestartPlanOut": {
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "photo_count": {
+            "title": "Photo Count",
+            "type": "integer"
+          },
+          "preset": {
+            "title": "Preset",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "allowed",
+          "reason",
+          "preset",
+          "photo_count"
+        ],
+        "title": "RestartPlanOut",
+        "type": "object"
+      },
       "RestoreRequest": {
         "properties": {
           "zip_path": {
@@ -14687,6 +14734,102 @@
           }
         },
         "summary": "Render Video",
+        "tags": [
+          "reconstruction"
+        ]
+      }
+    },
+    "/reconstruction/{reconstruction_id}/restart": {
+      "post": {
+        "description": "Queue a new run with the failed one's preset and photos, leaving that one as it is.",
+        "operationId": "restart_reconstruction__reconstruction_id__restart_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reconstruction_id",
+            "required": true,
+            "schema": {
+              "title": "Reconstruction Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestartIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconstructionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restart",
+        "tags": [
+          "reconstruction"
+        ]
+      }
+    },
+    "/reconstruction/{reconstruction_id}/restart-plan": {
+      "get": {
+        "description": "Say whether a failed or cancelled run can start again; this never starts work.",
+        "operationId": "get_restart_plan_reconstruction__reconstruction_id__restart_plan_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reconstruction_id",
+            "required": true,
+            "schema": {
+              "title": "Reconstruction Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestartPlanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Restart Plan",
         "tags": [
           "reconstruction"
         ]

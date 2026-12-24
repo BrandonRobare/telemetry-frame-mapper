@@ -26,7 +26,7 @@ export default function BulkSessionOperations({ sessions }: Props) {
   const qc = useQueryClient()
   const { addToast } = useToast()
   const { data: projects } = useProjects()
-  const { selectedSessionId, setSession, setRequestedTab } = useMapStore()
+  const { selectedProjectId, selectedSessionId, setSession, setRequestedTab } = useMapStore()
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [projectId, setProjectId] = useState('')
   const [tagInput, setTagInput] = useState('')
@@ -38,10 +38,15 @@ export default function BulkSessionOperations({ sessions }: Props) {
   const mutation = useMutation({
     mutationFn: (body: ReturnType<typeof buildBulkRequest>) =>
       post<BulkSessionResponse>('/sessions/bulk', body),
-    onSuccess: (data) => {
+    onSuccess: (data, body) => {
       setResult(data)
-      if (data.operation === 'delete' && selectedVisibleIds.includes(selectedSessionId ?? -1)) {
-        setSession(null)
+      const left = data.operation === 'delete'
+        || (data.operation === 'assign_project' && selectedProjectId !== null && body.project_id !== selectedProjectId)
+      if (left) {
+        const gone = data.outcomes.filter((outcome) => outcome.ok).map((outcome) => outcome.session_id)
+        // Taken off the list before the selection is cleared, or the next pick could be one of them.
+        qc.setQueryData<Session[]>(['sessions', selectedProjectId], (list) => list?.filter((s) => !gone.includes(s.id)))
+        if (selectedSessionId !== null && gone.includes(selectedSessionId)) setSession(null)
       }
       setSelectedIds((ids) => ids.filter((id) => !data.outcomes.some(
         (outcome) => outcome.session_id === id && outcome.ok,
@@ -85,7 +90,7 @@ export default function BulkSessionOperations({ sessions }: Props) {
         className="absolute"
         style={{
           top: 32,
-          right: 0,
+          left: 0,
           zIndex: 50,
           width: 310,
           padding: 8,

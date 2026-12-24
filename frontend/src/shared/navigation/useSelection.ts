@@ -1,0 +1,79 @@
+/* Which project and session are selected, whether or not a picker is on screen. */
+import { useEffect } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useProjects } from '../../features/sessions/useProjects'
+import { useSessions } from '../../features/sessions/useSessions'
+import type { Session } from '../../types/api'
+import { ApiError, get } from '../api/client'
+import { getUrlParam, setUrlParam } from '../hooks/useUrlState'
+import { useMapStore } from '../stores/mapStore'
+
+const STORAGE_KEY = 'fm-selection'
+
+function parseId(value: unknown): number | null {
+  const text = String(value)
+  return /^[1-9]\d*$/.test(text) ? Number(text) : null
+}
+
+function savedSelection(): { project: number | null; session: number | null } {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as Record<string, unknown> | null
+    return { project: parseId(saved?.project), session: parseId(saved?.session) }
+  } catch {
+    return { project: null, session: null }
+  }
+}
+
+/** Puts the remembered ids in the store: the address's, else the last ones used here. */
+export function restoreSelection(): void {
+  let project = parseId(getUrlParam('project'))
+  let session = parseId(getUrlParam('session'))
+  // Never mix the two: a stored session would overrule the project a link names.
+  if (project === null && session === null) ({ project, session } = savedSelection())
+  if (project !== null || session !== null) {
+    useMapStore.setState({ selectedProjectId: project, selectedSessionId: session })
+  }
+}
+
+const isGone = (error: unknown) => error instanceof ApiError && error.status === 404
+
+/** Newest project, newest session, and a selected session always decides the project. */
+export function useSelection(): void {
+  const projectId = useMapStore((s) => s.selectedProjectId)
+  const sessionId = useMapStore((s) => s.selectedSessionId)
+  const setProject = useMapStore((s) => s.setProject)
+  const setSession = useMapStore((s) => s.setSession)
+  const { data: projects } = useProjects()
+  const { data: sessions, error: listError } = useSessions(projectId)
+  const listed = sessions?.find((s) => s.id === sessionId)
+  // Only asked about a session the list does not hold: deleted, or in another project.
+  const lookup = useQuery<Session>({
+    queryKey: ['session-owner', sessionId],
+    queryFn: () => get<Session>(`/sessions/${sessionId}`),
+    enabled: sessionId !== null && !listed && (sessions !== undefined || listError !== null),
+    retry: (count, error) => !isGone(error) && count < 2,
+  })
+  const owner = listed ?? (lookup.isFetching ? undefined : lookup.data)
+
+  useEffect(() => {
+    if (sessionId !== null) {
+      if (!listed && isGone(lookup.error)) setSession(null)
+      else if (owner?.project_id !== undefined && owner.project_id !== projectId) setProject(owner.project_id)
+      return
+    }
+    if (!projects) return
+    const newest = projects[0]?.id ?? null
+    if (projectId === null ? newest !== null : isGone(listError)) setProject(newest)
+    else if (sessions?.[0]) setSession(sessions[0].id)
+  }, [projects, sessions, listError, lookup.error, listed, owner, projectId, sessionId, setProject, setSession])
+
+  useEffect(() => {
+    setUrlParam('project', projectId === null ? null : String(projectId))
+    setUrlParam('session', sessionId === null ? null : String(sessionId))
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ project: projectId, session: sessionId }))
+    } catch {
+      // Storage can be unavailable; the address still carries the selection.
+    }
+  }, [projectId, sessionId])
+}

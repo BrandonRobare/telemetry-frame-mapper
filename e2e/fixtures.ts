@@ -53,13 +53,25 @@ export async function importCapture(page: Page, app: App) {
   ])
   expect(upload.ok()).toBe(true)
   await expect(page.getByRole('dialog', { name: 'Import Session' })).toBeHidden()
-  await selectTab(page, 'Map')
+  await selectTab(page, 'View')
   await expect(page.locator('.leaflet-overlay-pane path.leaflet-interactive')).toHaveCount(4)
   return (await upload.json()).session.id as number
 }
 
-export async function selectTab(page: Page, name: string) {
-  await page.getByRole('navigation').getByRole('button', { name, exact: true }).click()
+const MAIN = ['Projects', 'Plan', 'Activity', 'Settings']
+
+/** Opens a main place or a session section, and optionally the other screen it holds. */
+export async function selectTab(page: Page, name: string, panel?: string) {
+  const nav = page.getByRole('navigation', { name: MAIN.includes(name) ? 'Main' : 'Session', exact: true })
+  // The session sections are not on screen from a main place.
+  if (!MAIN.includes(name) && !await nav.isVisible()) {
+    await page.getByRole('button', { name: 'Back to session' }).click()
+  }
+  await nav.getByRole('button', { name, exact: true }).click()
+  // Always set: a place opens on its first screen only when it is not already open.
+  if (panel) {
+    await page.getByRole('group', { name: `${name} views` }).getByRole('button', { name: panel, exact: true }).click()
+  }
 }
 
 export async function reconstruct(page: Page) {

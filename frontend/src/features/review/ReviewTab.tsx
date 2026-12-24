@@ -617,7 +617,7 @@ export default function ReviewTab() {
     return (
       <EmptyState
         title="No session selected"
-        description="Pick a session from the top bar, or use + Import to add a flight. Review lets you flag frames and choose what to reconstruct."
+        description="Pick a session above, or use + Import to add a flight. Review lets you flag frames and choose what to reconstruct."
         actionLabel="Open Overview"
         onAction={() => setRequestedTab('overview')}
       />
