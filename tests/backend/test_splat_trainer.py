@@ -465,7 +465,35 @@ def test_render_flythrough_reaps_ffmpeg_when_a_frame_fails(tmp_path: Path):
     assert process.stdin.closed
     assert process.killed, "ffmpeg was left running after the render blew up"
     assert process.returncode is not None
+    assert not (tmp_path / "flythrough.mp4").exists(), "partial .mp4 survived the failure"
     # The lock has to be free for the next GPU job, whatever happened here.
+    assert splat_trainer._GPU_LOCK.acquire(timeout=0)
+    splat_trainer._GPU_LOCK.release()
+
+
+@pytest.mark.parametrize("message", [b"No space left on device\n", b""])
+def test_render_flythrough_reports_why_ffmpeg_stopped_early(tmp_path: Path, message: bytes):
+    """#1168: an ffmpeg that dies mid-render was reported only as a broken pipe."""
+    spawned: list[_FakeFfmpeg] = []
+
+    def dies_on_third_frame(self):
+        if self.stdin.frames_written == 3:
+            self._stderr_sink.write(message)
+            self.returncode = 228
+        if self.returncode is not None:
+            raise BrokenPipeError(32, "Broken pipe")
+
+    with (
+        _fake_render_stack(spawned),
+        patch.object(_FakeFfmpeg, "consume_frame", dies_on_third_frame),
+        # A real pipe flushes on close, so closing fails too once the reader is gone.
+        patch.object(_FakeStdin, "close", side_effect=BrokenPipeError(32, "Broken pipe")),
+        pytest.raises(RuntimeError, match="ffmpeg failed") as caught,
+    ):
+        _render_flythrough(tmp_path)
+
+    assert (message.decode().strip() or "exit code 228") in str(caught.value)
+    assert not (tmp_path / "flythrough.mp4").exists()
     assert splat_trainer._GPU_LOCK.acquire(timeout=0)
     splat_trainer._GPU_LOCK.release()
 

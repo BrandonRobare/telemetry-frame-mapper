@@ -1,0 +1,416 @@
+{
+  "background_color": [
+    0.613,
+    0.0101,
+    0.3984
+  ],
+  "comparison_git_commit": "a07037269b611e93db02c1801c156c0726a936a4",
+  "count_alert": false,
+  "cuda": {
+    "means": {
+      "psnr": 20.40267851867574,
+      "ssim": 0.4354150801897049
+    },
+    "run": {
+      "fixture": {
+        "fixture_id": "aukerman-colmap-v1",
+        "image_manifest_sha256": "e03b500730f4a94c5dc6a67d7978d336c0c4b2bdde3e7ee28bd0151da96fefb3",
+        "license": "CC0-1.0",
+        "name": "OpenDroneMap Aukerman",
+        "registered_view_count": 75,
+        "schema_version": 1,
+        "source_commit": "4e8031630f4193494c79b1c1d3524108826d1ba9",
+        "sparse_archive_sha256": "23d420aac01e86cf263242003798db39af92611f7a9d94aad55afddf38d2dfe4",
+        "sparse_model_sha256": "06722b99e2482ce493bfa7ce203e9dcd9c0cb0ca1287fe52451db5da35c8428a",
+        "sparse_point_count": 10883,
+        "split": {
+          "heldout_view_count": 10,
+          "heldout_view_names": [
+            "DSC00229.JPG",
+            "DSC00238.JPG",
+            "DSC00247.JPG",
+            "DSC00257.JPG",
+            "DSC00267.JPG",
+            "DSC00277.JPG",
+            "DSC00285.JPG",
+            "DSC00293.JPG",
+            "DSC00301.JPG",
+            "DSC00309.JPG"
+          ],
+          "registered_view_names_sha256": "f41219ec66a2021ee7718be5fcb9e6548900c8c553d2617c96ee33eb8ef33a1c",
+          "rule": "filename-sorted registered view index i is held out iff i % test_every == 0",
+          "test_every": 8,
+          "train_view_count": 65
+        }
+      },
+      "gaussian_count": 23188,
+      "git_commit": "a07037269b611e93db02c1801c156c0726a936a4",
+      "iterations_per_second": 12.155008477966524,
+      "kind": "cuda",
+      "maximum_rss_bytes": 1787138048,
+      "per_tile_overflow_warnings": 0,
+      "policy": {
+        "background_color": [
+          0.613,
+          0.0101,
+          0.3984
+        ],
+        "benchmark_heldout_split": true,
+        "benchmark_test_every": 8,
+        "downscale_factor": 4,
+        "eval_every": 0,
+        "init_opacity": 0.1,
+        "iterations": 1250,
+        "max_gaussians": 350000,
+        "refine_every": 100,
+        "refine_start_iter": 300,
+        "refine_stop_iter": 625,
+        "reset_every": 3000,
+        "sh_degree": 1,
+        "sh_warmup_every": 500,
+        "ssim_lambda": 0.2
+      },
+      "policy_fingerprint": "31f8341cb63091fd0e3f7522d8380f7f66b4c66187dc5144a85e4cb0cd5dfd39",
+      "runtime": {
+        "accelerator": {
+          "capability": [
+            8,
+            6
+          ],
+          "cudnn": 90100,
+          "driver": "621.47",
+          "memory_bytes": 4294443008,
+          "name": "NVIDIA GeForce RTX 3050 Ti Laptop GPU",
+          "torch_cuda": "12.4"
+        },
+        "cpu_count": 16,
+        "kind": "cuda",
+        "machine": "x86_64",
+        "packages": {
+          "gsplat": "1.5.3",
+          "msplat": null,
+          "numpy": "2.5.1",
+          "pillow": "13.0.0",
+          "torch": "2.6.0+cu124"
+        },
+        "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+        "processor": "x86_64",
+        "python": "3.12.13"
+      },
+      "schema_version": 1,
+      "splat_sha256": "cc5f4745fd625fa622874f95fcea83eeb12681e7d396ce231b29c870a04564dd",
+      "sync_confirmation": true,
+      "wall_seconds": 102.83826640400001
+    },
+    "views": [
+      {
+        "name": "DSC00229.JPG",
+        "psnr": 17.27834509427996,
+        "render_png_sha256": "011c51adc60a1d2ff3a9aae837d83ef2cede812fa6f3f20684790c4b8004043b",
+        "render_rgb_sha256": "a3cc6c35abcef561e4ac79e4dcbd649c0ec7c274847e0846768b7ffc50a55175",
+        "ssim": 0.3089241087436676
+      },
+      {
+        "name": "DSC00238.JPG",
+        "psnr": 18.570267936913407,
+        "render_png_sha256": "b3ccaac3ee3dbbcd2a783bbefbc22c83d4c6829ca3854a9586a4d2582406a8d2",
+        "render_rgb_sha256": "34d61d0c767b95fa8c4a519897721c57c0e36820a663a855a7a91e60e1342fed",
+        "ssim": 0.46081268787384033
+      },
+      {
+        "name": "DSC00247.JPG",
+        "psnr": 20.671720926579802,
+        "render_png_sha256": "f71e2dd21ba827829642a493e741e8590f836608a4a6ed7ebe2eaf9d5792f555",
+        "render_rgb_sha256": "165287870395c31901ce4d84c307fc8c040949df6dfdfc920cb832bf06c19764",
+        "ssim": 0.5856334567070007
+      },
+      {
+        "name": "DSC00257.JPG",
+        "psnr": 21.02026607445968,
+        "render_png_sha256": "0b35bc0652f232a669a861d62691541264246b8377be1f8f17016ccc71528495",
+        "render_rgb_sha256": "eb351b7dd43bf21a70f4b8131d020c0937af9d9e6da2d8ea726d0c1210f8426b",
+        "ssim": 0.34310999512672424
+      },
+      {
+        "name": "DSC00267.JPG",
+        "psnr": 19.311793570215535,
+        "render_png_sha256": "fe384d841d84836bd47d64c8a36bf281b7ca0fccb944b7383f50cd6a34eef448",
+        "render_rgb_sha256": "1bd7db182bf68584ef4eeabc318ca507b361c058c7375e2b507e6e0bd4eacb52",
+        "ssim": 0.4724561870098114
+      },
+      {
+        "name": "DSC00277.JPG",
+        "psnr": 19.603459246858577,
+        "render_png_sha256": "e71d11fb9c3cc02e06864410f10518b57ebb477a422f3e6c39b742cee657f4f1",
+        "render_rgb_sha256": "12ddbb80d744034133ecfc969a32e36c574502d5a1f86f9ffc5a29ae4db0f7be",
+        "ssim": 0.47439706325531006
+      },
+      {
+        "name": "DSC00285.JPG",
+        "psnr": 18.525666442344072,
+        "render_png_sha256": "1d6a9e9172dd2aeac32f072a8e4c4d4a3f29b4f1fa841851dd04c80455e0a457",
+        "render_rgb_sha256": "a4f85e21ec14865ac13fecec36e024863eee0e427a521a13cb6c1dd0213f2875",
+        "ssim": 0.3181636929512024
+      },
+      {
+        "name": "DSC00293.JPG",
+        "psnr": 22.948163317819386,
+        "render_png_sha256": "87ba21e1b312ad037ba37514cf7359a9b7a9521fcde871b10bce951607136229",
+        "render_rgb_sha256": "81d139ccf2e5bf1b59d642915ae904a2ab742fbbb46bb9364b86b81ce5ed507f",
+        "ssim": 0.46153566241264343
+      },
+      {
+        "name": "DSC00301.JPG",
+        "psnr": 20.004134921508854,
+        "render_png_sha256": "e0c7166d707cc563d244c4cd2b989393905468f5795c3e7f87ffac4a14aa6ee6",
+        "render_rgb_sha256": "360127b2731669872b71291ab9b74a96eeccf3131f847961f9458f32379a7304",
+        "ssim": 0.33824774622917175
+      },
+      {
+        "name": "DSC00309.JPG",
+        "psnr": 26.092967655778114,
+        "render_png_sha256": "f2835a617ee24cbfa4ac29f3da2b5e99e4ff4b0a74c0eb5b257b8376e1fe64c7",
+        "render_rgb_sha256": "e8102b3f74483898461f5016cf326925833512e392096c5376a9d7079572b485",
+        "ssim": 0.590870201587677
+      }
+    ]
+  },
+  "deltas": {
+    "psnr": 0.13681903971815146,
+    "ssim": -0.005027973651885953
+  },
+  "evaluator_runtime": {
+    "accelerator": {
+      "capability": [
+        8,
+        6
+      ],
+      "cudnn": 90100,
+      "driver": "621.47",
+      "memory_bytes": 4294443008,
+      "name": "NVIDIA GeForce RTX 3050 Ti Laptop GPU",
+      "torch_cuda": "12.4"
+    },
+    "cpu_count": 16,
+    "kind": "cuda",
+    "machine": "x86_64",
+    "packages": {
+      "gsplat": "1.5.3",
+      "msplat": null,
+      "numpy": "2.5.1",
+      "pillow": "13.0.0",
+      "torch": "2.6.0+cu124"
+    },
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "processor": "x86_64",
+    "python": "3.12.13"
+  },
+  "fixture": {
+    "fixture_id": "aukerman-colmap-v1",
+    "image_manifest_sha256": "e03b500730f4a94c5dc6a67d7978d336c0c4b2bdde3e7ee28bd0151da96fefb3",
+    "license": "CC0-1.0",
+    "name": "OpenDroneMap Aukerman",
+    "registered_view_count": 75,
+    "schema_version": 1,
+    "source_commit": "4e8031630f4193494c79b1c1d3524108826d1ba9",
+    "sparse_archive_sha256": "23d420aac01e86cf263242003798db39af92611f7a9d94aad55afddf38d2dfe4",
+    "sparse_model_sha256": "06722b99e2482ce493bfa7ce203e9dcd9c0cb0ca1287fe52451db5da35c8428a",
+    "sparse_point_count": 10883,
+    "split": {
+      "heldout_view_count": 10,
+      "heldout_view_names": [
+        "DSC00229.JPG",
+        "DSC00238.JPG",
+        "DSC00247.JPG",
+        "DSC00257.JPG",
+        "DSC00267.JPG",
+        "DSC00277.JPG",
+        "DSC00285.JPG",
+        "DSC00293.JPG",
+        "DSC00301.JPG",
+        "DSC00309.JPG"
+      ],
+      "registered_view_names_sha256": "f41219ec66a2021ee7718be5fcb9e6548900c8c553d2617c96ee33eb8ef33a1c",
+      "rule": "filename-sorted registered view index i is held out iff i % test_every == 0",
+      "test_every": 8,
+      "train_view_count": 65
+    }
+  },
+  "gaussian_count_ratio_metal_to_cuda": 1.0606779368638952,
+  "metal": {
+    "means": {
+      "psnr": 20.53949755839389,
+      "ssim": 0.4303871065378189
+    },
+    "run": {
+      "fixture": {
+        "fixture_id": "aukerman-colmap-v1",
+        "image_manifest_sha256": "e03b500730f4a94c5dc6a67d7978d336c0c4b2bdde3e7ee28bd0151da96fefb3",
+        "license": "CC0-1.0",
+        "name": "OpenDroneMap Aukerman",
+        "registered_view_count": 75,
+        "schema_version": 1,
+        "source_commit": "4e8031630f4193494c79b1c1d3524108826d1ba9",
+        "sparse_archive_sha256": "23d420aac01e86cf263242003798db39af92611f7a9d94aad55afddf38d2dfe4",
+        "sparse_model_sha256": "06722b99e2482ce493bfa7ce203e9dcd9c0cb0ca1287fe52451db5da35c8428a",
+        "sparse_point_count": 10883,
+        "split": {
+          "heldout_view_count": 10,
+          "heldout_view_names": [
+            "DSC00229.JPG",
+            "DSC00238.JPG",
+            "DSC00247.JPG",
+            "DSC00257.JPG",
+            "DSC00267.JPG",
+            "DSC00277.JPG",
+            "DSC00285.JPG",
+            "DSC00293.JPG",
+            "DSC00301.JPG",
+            "DSC00309.JPG"
+          ],
+          "registered_view_names_sha256": "f41219ec66a2021ee7718be5fcb9e6548900c8c553d2617c96ee33eb8ef33a1c",
+          "rule": "filename-sorted registered view index i is held out iff i % test_every == 0",
+          "test_every": 8,
+          "train_view_count": 65
+        }
+      },
+      "gaussian_count": 24595,
+      "git_commit": "a07037269b611e93db02c1801c156c0726a936a4",
+      "iterations_per_second": 73.82825642147657,
+      "kind": "metal",
+      "maximum_rss_bytes": 3872800768,
+      "per_tile_overflow_warnings": 0,
+      "policy": {
+        "background_color": [
+          0.613,
+          0.0101,
+          0.3984
+        ],
+        "benchmark_heldout_split": true,
+        "benchmark_test_every": 8,
+        "downscale_factor": 4,
+        "eval_every": 0,
+        "init_opacity": 0.1,
+        "iterations": 1250,
+        "max_gaussians": 350000,
+        "refine_every": 100,
+        "refine_start_iter": 300,
+        "refine_stop_iter": 625,
+        "reset_every": 3000,
+        "sh_degree": 1,
+        "sh_warmup_every": 500,
+        "ssim_lambda": 0.2
+      },
+      "policy_fingerprint": "31f8341cb63091fd0e3f7522d8380f7f66b4c66187dc5144a85e4cb0cd5dfd39",
+      "runtime": {
+        "accelerator": {
+          "machine_model": "Mac17,2",
+          "memory": "32 GB",
+          "name": "Apple M5"
+        },
+        "cpu_count": 10,
+        "kind": "metal",
+        "machine": "arm64",
+        "packages": {
+          "gsplat": null,
+          "msplat": "1.1.4",
+          "numpy": "2.5.1",
+          "pillow": "13.0.0",
+          "torch": null
+        },
+        "platform": "macOS-27.3-arm64-arm-64bit",
+        "processor": "arm",
+        "python": "3.12.14"
+      },
+      "schema_version": 1,
+      "splat_sha256": "ea0ca369a50ba0cd2dfb9e45687e95d300f16558542517daa1304a6e7c703d38",
+      "sync_confirmation": true,
+      "wall_seconds": 16.931186792004155
+    },
+    "views": [
+      {
+        "name": "DSC00229.JPG",
+        "psnr": 18.489030773356923,
+        "render_png_sha256": "4520377042eaa007163b29ba79e5c637a3bb03165332bc87b8a6830d7aa40377",
+        "render_rgb_sha256": "e45bf50592cc14f735d4ddb911e2918999166e16c8a4ad734ff7edcda721cd52",
+        "ssim": 0.31136593222618103
+      },
+      {
+        "name": "DSC00238.JPG",
+        "psnr": 18.518165766416057,
+        "render_png_sha256": "71542ab4d9809178d261adc061382d05abd01ff2312176917cdb401317beea2d",
+        "render_rgb_sha256": "91988dc5f4d0a39be394180b60e153a61aa1cc3ed1bcacf00f788e28b5e52f1f",
+        "ssim": 0.4502450227737427
+      },
+      {
+        "name": "DSC00247.JPG",
+        "psnr": 20.211512742471612,
+        "render_png_sha256": "d9c3f0d3a96f445fde9c0da1eb2f5570bd124a17eac0af37115db407a3028b0c",
+        "render_rgb_sha256": "80e355f238feffcd0c0199a066b39714d42cab6d055a33823921cfdbc29f0dad",
+        "ssim": 0.5784298181533813
+      },
+      {
+        "name": "DSC00257.JPG",
+        "psnr": 21.185610958188306,
+        "render_png_sha256": "c21fcd0cf1558206f56f1c70c9c7f73881da87aecfd099f2995642a4a553987e",
+        "render_rgb_sha256": "6ce61f76c2393c554de8d64940acc6f99aefdf5d777c3432052b9550608b8389",
+        "ssim": 0.3402719795703888
+      },
+      {
+        "name": "DSC00267.JPG",
+        "psnr": 20.0253044025882,
+        "render_png_sha256": "920697fea9275ca7ccfae55aafe08cc362d8f108004ff36a75128c291bb9d846",
+        "render_rgb_sha256": "207aea9311b29e640fee4afdf8b62ff3d356425f72a2e0990fa87a1906522f78",
+        "ssim": 0.47129249572753906
+      },
+      {
+        "name": "DSC00277.JPG",
+        "psnr": 20.187413070621346,
+        "render_png_sha256": "307c538126f9532d86ea2d7a3f786bb6b97f589efb9e8e76eb47bdaf9cc5dc81",
+        "render_rgb_sha256": "6d795a17c15ad18c352343748ed64e07e2054d6a514b7690f30eb219750fe5f5",
+        "ssim": 0.47691553831100464
+      },
+      {
+        "name": "DSC00285.JPG",
+        "psnr": 18.157116358184233,
+        "render_png_sha256": "ee96b207c84592988a10f39ea42a31e4889c268b9afbd69da617f149c340b20d",
+        "render_rgb_sha256": "1252b938ec976427ecedee217e0ae61cd9f6cbd53a1a5d465a1ddb89ccec11aa",
+        "ssim": 0.3159102499485016
+      },
+      {
+        "name": "DSC00293.JPG",
+        "psnr": 22.776575249604058,
+        "render_png_sha256": "a5ccd46be99b7ac958964d8efe977dc95afa47d81f912c893644efeb515e2995",
+        "render_rgb_sha256": "f60abe7ca178e19f287ccb8d1c029068220b5ef6543f753fc512b29addb1954e",
+        "ssim": 0.44947347044944763
+      },
+      {
+        "name": "DSC00301.JPG",
+        "psnr": 19.812274717652187,
+        "render_png_sha256": "3630c873726e29148f2214aebee945fd6d05e7350f9ac847e178d41c42daf750",
+        "render_rgb_sha256": "b907be28704b0257903d440defde820cb02116b073ff3c9aee5314398dfeb0e5",
+        "ssim": 0.33667895197868347
+      },
+      {
+        "name": "DSC00309.JPG",
+        "psnr": 26.031971544855978,
+        "render_png_sha256": "6e563f61faea84dc963bf76cadd1b24585aed59621406a6e7b8227bd20eba040",
+        "render_rgb_sha256": "06c681bc0f0946c70ed05ff621ab217c3d8dc65486c5f76c9db55a0427d57f74",
+        "ssim": 0.5732876062393188
+      }
+    ]
+  },
+  "policy_fingerprint": "31f8341cb63091fd0e3f7522d8380f7f66b4c66187dc5144a85e4cb0cd5dfd39",
+  "schema_version": 1,
+  "thresholds": {
+    "psnr_delta_min": -1.0,
+    "ssim_delta_min": -0.03
+  },
+  "timing": {
+    "cuda_wall_seconds": 102.83826640400001,
+    "metal_to_cuda_throughput_ratio": 6.073895921611705,
+    "metal_to_cuda_wall_ratio": 0.16463897519907625,
+    "metal_wall_seconds": 16.931186792004155
+  },
+  "verdict": "PASS"
+}

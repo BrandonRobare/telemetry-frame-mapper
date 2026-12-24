@@ -36,6 +36,7 @@ One GPU job runs at a time (``_GPU_LOCK``): the target card has 4 GB of VRAM.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import math
@@ -819,6 +820,12 @@ def render_thumbnail(
         accelerator.empty_cache(torch, allow_metal=False)
 
 
+def _ffmpeg_failure(returncode: int, stderr_file) -> str:
+    stderr_file.seek(0)
+    detail = stderr_file.read().decode("utf-8", errors="replace").strip()
+    return f"ffmpeg failed while encoding the flythrough: {detail or f'exit code {returncode}'}"
+
+
 def render_flythrough(
     splat_path: Path,
     output_path: Path,
@@ -905,6 +912,7 @@ def render_flythrough(
                 stdout=subprocess.DEVNULL,
                 stderr=stderr_file,
             )
+            finished = False
             try:
                 with torch.no_grad():
                     for segment in range(len(keyframes) - 1):
@@ -955,27 +963,31 @@ def render_flythrough(
                     process.stdin.write((render.cpu().numpy() * 255.0).astype(np.uint8).tobytes())
                 process.stdin.close()
                 returncode = process.wait()
-                stderr_file.seek(0)
-                stderr = stderr_file.read().decode("utf-8", errors="replace")
                 if returncode != 0:
-                    raise RuntimeError(f"ffmpeg failed while encoding the flythrough: {stderr}")
+                    raise RuntimeError(_ffmpeg_failure(returncode, stderr_file))
                 if not output_path.exists():
                     raise RuntimeError("ffmpeg reported success but produced no output file")
+                finished = True
                 return output_path
+            except OSError as exc:
+                # ffmpeg stopped taking frames. It knows why; the broken pipe does not.
+                with contextlib.suppress(OSError):
+                    process.stdin.close()
+                returncode = process.wait(timeout=10)
+                raise RuntimeError(_ffmpeg_failure(returncode, stderr_file)) from exc
             finally:
                 # Reap unconditionally: a raise mid-loop must not leave an ffmpeg
                 # holding the GPU while this thread walks away. kill() is a no-op
                 # once wait() above has already collected the process.
                 if process.stdin is not None:
-                    process.stdin.close()
+                    with contextlib.suppress(OSError):  # it flushes, and ffmpeg may be gone
+                        process.stdin.close()
                 process.kill()
                 process.wait(timeout=10)
                 stderr_file.close()
-        except ReconstructionCancelled:
-            # Runs after the inner finally has reaped ffmpeg, so nothing can be
-            # writing to the file when it goes: a half-encoded .mp4 must never
-            # be left where a completed render would be.
-            output_path.unlink(missing_ok=True)
-            raise
+                if not finished:
+                    # ffmpeg has been reaped, so nothing is writing to the file: a
+                    # half-encoded .mp4 must never be left where a completed render would be.
+                    output_path.unlink(missing_ok=True)
         finally:
             accelerator.empty_cache(torch, allow_metal=False)
