@@ -133,6 +133,9 @@ export default function ClipsTab() {
     mutationFn: (path: string) => post(path),
     onSettled: () => qc.invalidateQueries({ queryKey: teslaCaptureKey(sessionId) }),
   })
+  // Another session must not show this one's failure.
+  const { reset } = run
+  useEffect(reset, [sessionId, reset])
 
   if (sessionId === null) {
     return (

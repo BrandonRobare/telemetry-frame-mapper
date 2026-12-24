@@ -55,7 +55,7 @@ BACKEND = {
         pin_lock delete_guard _errors __init__""",
 }
 FEATURES = {
-    "ingest-import": "import sessions review",
+    "ingest-import": "import sessions review tesla",
     "flight-log-gps": "gps-sync session-log",
     "coverage-planning": "map plan compare mobile",
     "reconstruction-splat": "reconstruct splat jobs hero",

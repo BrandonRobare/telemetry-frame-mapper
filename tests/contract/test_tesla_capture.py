@@ -1,10 +1,12 @@
 """The response shapes the Tesla screens rely on, with made-up clips and a stand-in ffprobe."""
 
+# ruff: noqa: F811 - the fixtures are imported, then named as arguments
+
 import pytest
 
 from backend.services.tesla import store
 from tests.backend.test_tesla_inventory import EVENT, FOUR, clips
-from tests.backend.test_tesla_sessions import (  # noqa: F401 - fixtures
+from tests.backend.test_tesla_sessions import (  # noqa: F401
     capture,
     create,
     inspect,
@@ -31,7 +33,11 @@ def test_capture_counts_every_minute_and_not_only_the_page(local, probe, roots, 
     session_id = create(local, root)
 
     empty = capture(local, session_id)
-    assert (empty["total_groups"], empty["complete_groups"], empty["incomplete_groups"]) == (0, 0, 0)
+    assert (empty["total_groups"], empty["complete_groups"], empty["incomplete_groups"]) == (
+        0,
+        0,
+        0,
+    )
 
     inspect(local, session_id)
     found = capture(local, session_id, limit=1)

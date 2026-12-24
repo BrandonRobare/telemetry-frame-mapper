@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ApiError, post } from '../../shared/api/client'
 import { addImportedSession } from '../../shared/api/mutations'
@@ -35,7 +35,6 @@ export default function TeslaImportForm({ name, onNameChange, backendDown, onBus
   const projectId = useMapStore((s) => s.selectedProjectId)
   const setSession = useMapStore((s) => s.setSession)
   const setRequestedTab = useMapStore((s) => s.setRequestedTab)
-  useEffect(() => onBusyChange(busy), [busy, onBusyChange])
 
   const folder = typed ?? roots?.[0] ?? ''
   const lines = files.split('\n').map(unquote).filter(Boolean)
@@ -73,6 +72,7 @@ export default function TeslaImportForm({ name, onNameChange, backendDown, onBus
     if (running.current || !ready) return
     running.current = true
     setBusy(true)
+    onBusyChange(true) // the dialog must not close part way
     setError(null)
     const id = sessionId ?? await createSession()
     let started = false
