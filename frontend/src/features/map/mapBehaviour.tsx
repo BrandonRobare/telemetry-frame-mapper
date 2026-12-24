@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { latLngBounds } from 'leaflet'
 import { useMap } from 'react-leaflet'
 import { prefersReducedMotion } from '../../shared/motion/reducedMotion'
 import { useMapStore } from '../../shared/stores/mapStore'
@@ -36,8 +37,9 @@ export function ShowSelected({ footprint }: { footprint: Footprint }) {
   const map = useMap()
   useEffect(() => {
     try {
-      const [lon, lat] = (JSON.parse(footprint.geom_geojson ?? '') as { coordinates: number[][][] }).coordinates[0]![0]!
-      map.panInside([lat!, lon!], { padding: [40, 40], animate: !prefersReducedMotion() })
+      const ring = (JSON.parse(footprint.geom_geojson ?? '') as { coordinates: number[][][] }).coordinates[0]!
+      const centre = latLngBounds(ring.map(([lon, lat]): [number, number] => [lat!, lon!])).getCenter()
+      map.panInside(centre, { padding: [40, 40], animate: !prefersReducedMotion() })
     } catch {
       // A footprint that is not drawn has nowhere to go.
     }

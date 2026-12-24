@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { MapContainer, TileLayer, GeoJSON, ImageOverlay, ZoomControl, useMap } from 'react-leaflet'
 import type { LatLngBoundsExpression, Layer } from 'leaflet'
@@ -8,7 +8,6 @@ import { useMapStore } from '../../shared/stores/mapStore'
 import { isRenderableGeoJSON, parseRenderableGeoJSON } from '../../shared/utils/geojson'
 import { prefersReducedMotion } from '../../shared/motion/reducedMotion'
 import { FollowCamera, ShowSelected, TrackSize } from './mapBehaviour'
-import { openFootprintScene } from './openFootprint'
 
 const BASEMAPS = {
   esri_satellite: {
@@ -41,7 +40,6 @@ interface Props {
   error: Error | null
   slopeOverlay: { imageUrl: string; bounds: [[number, number], [number, number]] } | null
   selected?: number | null
-  onSelect?: (id: number) => void
   /** The scene is beside the map: follow its camera. */
   follow?: boolean
 }
@@ -82,16 +80,13 @@ function FitBounds({ footprints, sessionId }: { footprints: Footprint[]; session
 }
 
 export default function LeafletMapView({
-  footprints, coverage, isLoading, error, slopeOverlay, selected = null, onSelect, follow = false,
+  footprints, coverage, isLoading, error, slopeOverlay, selected = null, follow = false,
 }: Props) {
   // Not the whole store: the camera beside the map writes to it on every move (#664).
   const { activeLayers, basemapId, setBasemapId, slopeOpacity, selectedSessionId } = useMapStore(useShallow((s) => ({
     activeLayers: s.activeLayers, basemapId: s.basemapId, setBasemapId: s.setBasemapId,
     slopeOpacity: s.slopeOpacity, selectedSessionId: s.selectedSessionId,
   })))
-  // The layers keep the handler they were made with.
-  const followRef = useRef(follow)
-  useLayoutEffect(() => { followRef.current = follow }, [follow])
   const chosen = footprints.find((fp) => fp.id === selected)
   const animate = !prefersReducedMotion()
   const basemap = BASEMAPS[basemapId as keyof typeof BASEMAPS] ?? BASEMAPS.esri_satellite
@@ -118,10 +113,12 @@ export default function LeafletMapView({
     )
   }
 
-  function onEachFootprint(feature: { properties?: { id?: number } | null }, layer: Layer) {
+  function onEachFootprint(_feature: unknown, layer: Layer) {
     layer.on('click', () => {
-      if (feature.properties?.id != null) onSelect?.(feature.properties.id)
-      openFootprintScene(followRef.current)
+      const { selectedSessionId, setTargetSessionId, setRequestedTab } = useMapStore.getState()
+      if (selectedSessionId == null) return
+      setTargetSessionId(selectedSessionId)
+      setRequestedTab('splat')
     })
   }
 

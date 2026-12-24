@@ -12,7 +12,6 @@ import LayerControls from './LayerControls'
 import SessionSidebar from './SessionSidebar'
 import NoLocation from './NoLocation'
 import { useMapLocation } from './useMapLocation'
-import { openFootprintScene } from './openFootprint'
 
 // Code-split: three.js only ships when the no-session hero is shown.
 const GlassHero3D = lazy(() => import('../hero/GlassHero3D'))
@@ -118,7 +117,6 @@ export default function MapTab({ onImport, secondary = false, follow = false }: 
               isLoading={isLoading || location.loading}
               error={error ?? location.error}
               selected={selected}
-              onSelect={select}
               follow={follow}
             />
             <LayerControls
@@ -166,10 +164,7 @@ export default function MapTab({ onImport, secondary = false, follow = false }: 
         isLoading={isLoading}
         footprints={footprints}
         selected={selected}
-        onSelect={(id) => {
-          select(id)
-          openFootprintScene(follow)
-        }}
+        onSelect={select}
       />
     </div>
   )

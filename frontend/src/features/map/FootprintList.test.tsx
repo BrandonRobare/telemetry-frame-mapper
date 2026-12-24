@@ -32,25 +32,29 @@ const state = () => {
   return { requestedTab, targetSessionId }
 }
 
-it('selects the same footprint from the list as a click on the map', async () => {
+const paths = () => document.querySelectorAll<SVGPathElement>('path.leaflet-interactive')
+
+it('selects a footprint from the list and stays on the map', async () => {
   api(3)
   renderWithQuery(<MapTab />)
-  const paths = () => document.querySelectorAll<SVGPathElement>('path.leaflet-interactive')
   await waitFor(() => expect(paths()).toHaveLength(3))
-  fireEvent.click(paths()[1]!)
-  const clicked = state()
-  expect(clicked).toEqual({ requestedTab: 'splat', targetSessionId: 4 })
-  const button = within(await list()).getByRole('button', { name: 'frame_2.jpg' })
-  await waitFor(() => expect(button.getAttribute('aria-pressed')).toBe('true'))
-
-  useMapStore.setState({ requestedTab: null, targetSessionId: null })
+  const second = within(await list()).getByRole('button', { name: 'frame_2.jpg' })
   const third = within(await list()).getByRole('button', { name: 'frame_3.jpg' })
+  await userEvent.click(second)
   await userEvent.click(third)
-  expect(state()).toEqual(clicked)
+  expect(state()).toEqual({ requestedTab: null, targetSessionId: null })
   expect(third.getAttribute('aria-pressed')).toBe('true')
-  expect(button.getAttribute('aria-pressed')).toBe('false')
+  expect(second.getAttribute('aria-pressed')).toBe('false')
   await waitFor(() => expect(paths()[2]!.getAttribute('stroke-width')).toBe('4'))
   expect(paths()[1]!.getAttribute('stroke-width')).toBe('1.5')
+})
+
+it.each([false, true])('opens the scene from a click on the map itself (side by side: %s)', async (follow) => {
+  api(3)
+  renderWithQuery(<MapTab follow={follow} />)
+  await waitFor(() => expect(paths()).toHaveLength(3))
+  fireEvent.click(paths()[1]!)
+  expect(state()).toEqual({ requestedTab: 'splat', targetSessionId: 4 })
 })
 
 it('draws one page of a large survey at a time', async () => {

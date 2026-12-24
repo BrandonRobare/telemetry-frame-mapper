@@ -241,7 +241,8 @@ it. It opens by itself when training ends. Runs on a remote worker do not count.
 otherwise all measuring tools are off and the scene says so. After drawing a distance or an area,
 **Save** keeps it, with an optional name, in metres or square metres. Saved measurements are listed
 beside the scene, where they can be shown, deleted or exported as CSV or GeoJSON. Profile and
-volume results cannot be saved. Tesla scenes offer no measuring.
+volume results cannot be saved, nor can a distance or area with a point on the flat plane used when
+surface heights cannot be read. Tesla scenes offer no measuring.
 
 **Keyboard.** Tab to the 3D canvas, then:
 
@@ -255,8 +256,9 @@ volume results cannot be saved. Tesla scenes offer no measuring.
 | Escape | Leave the tool |
 
 Area, Profile and Volume also have a **Finish** button; double-click still works. Annotations and
-saved measurements are listed as text beside the canvas, and the map has a list of footprints by
-file name, 25 at a time, that selects the same footprint as clicking it.
+saved measurements are listed as text beside the canvas. The map has a list of footprints by file
+name, 25 at a time; choosing one marks it and brings it into view on the map. Clicking a footprint
+on the map itself opens the scene.
 
 Light/dark theme with persistence.
 
