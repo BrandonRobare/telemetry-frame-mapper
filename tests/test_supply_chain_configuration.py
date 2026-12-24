@@ -268,7 +268,8 @@ def test_packaged_browser_checks_use_the_smoked_image_and_keep_failure_traces() 
     assert re.search(r"^  pull_request:\n    types: .*labeled", ci, re.MULTILINE)
     job = ci.split("\n  docker-build:", 1)[1].split("\n  distribution:", 1)[0]
     assert "github.event_name != 'pull_request'" in job
-    assert "contains(github.event.pull_request.labels.*.name, 'run-e2e')" in job
+    # tools/ci_lanes.py reads the run-e2e label now; tests/test_ci_lane_map.py covers it.
+    assert "needs.changes.outputs.e2e != 'false'" in job
     assert job.index("docker build") < job.index("Smoke container health") < job.index("npm ci")
     assert "npm audit --audit-level=moderate" in job
     assert "playwright install --with-deps chromium" in job
@@ -372,6 +373,8 @@ def test_docker_uses_locked_uv_runtime_environment_and_ci_smokes_health() -> Non
     ci = CI_WORKFLOW.read_text(encoding="utf-8")
 
     assert "COPY pyproject.toml uv.lock README.md LICENSE ./" in dockerfile
+    # A pull request that only removes the README runs this script and no image build.
+    assert (ROOT / "README.md").is_file()
     assert "uv sync --frozen --no-dev --group backend --group reconstruction" in dockerfile
     assert "pip install" not in dockerfile
     assert "docker run --detach" in ci
@@ -490,6 +493,7 @@ def test_dependabot_keeps_github_actions_updates_enabled() -> None:
 if __name__ == "__main__":
     test_release_version_declarations_agree()
     test_ci_uses_locked_uv_environment_and_audits_runtime_groups()
+    test_an_advisory_cannot_hide_test_results()
     test_ci_audits_all_locked_groups_and_platforms_and_both_npm_lockfiles()
     test_dependency_audit_preserves_every_platform_and_python_version()
     test_measure_coverage_on_pull_requests_and_nightly()

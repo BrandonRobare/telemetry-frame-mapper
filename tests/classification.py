@@ -94,7 +94,7 @@ AREA_FILES = {
         test_dependency_audit.py
         backend/test_dev_launcher_contract.py backend/test_macos_packaging.py
         backend/test_windows_packaging.py cli/test_wheel_contract.py
-        test_supply_chain_configuration.py
+        test_supply_chain_configuration.py test_ci_lane_map.py
     """,
 }
 AREA_BY_FILE = {}
@@ -113,7 +113,7 @@ LEVEL_BY_FILE = {
         backend/test_windows_packaging.py cli/test_wheel_contract.py
         contract/test_frontend_api_contract.py contract/test_openapi_types.py
         contract/test_export_contract.py test_markers_contract.py
-        test_supply_chain_configuration.py""".split(),
+        test_supply_chain_configuration.py test_ci_lane_map.py""".split(),
         "contract",
     ),
     "backend/test_colmap_parser_compat.py": "integration",
