@@ -382,7 +382,7 @@ export default function CompareTab() {
           className="p-5 flex flex-col gap-4"
           style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
         >
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
                 Diff Overlay
@@ -391,7 +391,7 @@ export default function CompareTab() {
                 {formatComparisonSummary(diff)}
               </p>
             </div>
-            <div className="flex items-center gap-4 text-xs" style={{ color: 'var(--text-muted)' }}>
+            <div className="flex flex-wrap items-center gap-4 text-xs" style={{ color: 'var(--text-muted)' }}>
               <label className="flex items-center gap-1">
                 <input
                   type="checkbox"
