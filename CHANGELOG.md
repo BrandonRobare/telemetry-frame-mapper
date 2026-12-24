@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- The backend can make a **Tesla Dashcam** session from local recordings and inspect them without
+  changing them; everything else refuses such a session. No screen for it yet
+  ([#1052](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1052)).
 - Distances and areas measured in a scene can be saved with a name, shown again, deleted and
   exported as CSV or GeoJSON ([#1136](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1136)).
 - The 3D canvas works from the keyboard: orbit, pan, zoom, first view, and placing, finishing and

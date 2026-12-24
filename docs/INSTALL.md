@@ -127,6 +127,8 @@ A `config.yaml` with a wrong type of value stops the app at startup with a messa
 
 Optional mission parameters (camera FOV, overlap targets, CRS, directories) live in [config.yaml](../config.yaml).
 
+`tesla_media_roots` (a list of folders, empty by default) says where Tesla Dashcam recordings may be chosen from; it can only be changed in `config.yaml`.
+
 ### Optional local PIN lock
 
 For a single-user deployment on a trusted local network, set `pin_lock.enabled: true` in

@@ -2294,6 +2294,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sessions/{session_id}/tesla/capture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Tesla Capture */
+        get: operations["get_tesla_capture_sessions__session_id__tesla_capture_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{session_id}/tesla/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Inspect Tesla Session */
+        post: operations["inspect_tesla_session_sessions__session_id__tesla_inspect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sessions/bulk": {
         parameters: {
             query?: never;
@@ -2369,6 +2403,23 @@ export interface paths {
         get: operations["search_sessions_sessions_search_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/tesla": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Tesla Session */
+        post: operations["create_tesla_session_sessions_tesla_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2716,6 +2767,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tesla/selections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Selection */
+        post: operations["create_selection_tesla_selections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tiles/{reconstruction_id}/wms": {
         parameters: {
             query?: never;
@@ -2988,6 +3056,7 @@ export interface components {
             mission: components["schemas"]["MissionSettingsRead"];
             reconstruction: components["schemas"]["ReconstructionSettingsRead"];
             render: components["schemas"]["RenderSettingsRead"];
+            tesla?: components["schemas"]["TeslaSettingsRead"];
         };
         /** ImportRequest */
         backend__routers__projects__ImportRequest: {
@@ -3977,6 +4046,11 @@ export interface components {
             thumbnail_size_px: number;
         } & {
             [key: string]: unknown;
+        };
+        /** InspectionStarted */
+        InspectionStarted: {
+            /** Job Id */
+            job_id: number;
         };
         /** Job */
         Job: {
@@ -5034,6 +5108,20 @@ export interface components {
             /** To Lane */
             to_lane: number;
         };
+        /** SelectionOut */
+        SelectionOut: {
+            /** Expires In S */
+            expires_in_s: number;
+            /** Selection Id */
+            selection_id: string;
+        };
+        /** SelectionRequest */
+        SelectionRequest: {
+            /** Files */
+            files?: string[] | null;
+            /** Folder */
+            folder?: string | null;
+        };
         /** SemanticClassCounts */
         SemanticClassCounts: {
             /** Ground */
@@ -5095,6 +5183,12 @@ export interface components {
             photo_count: number;
             /** Project Id */
             project_id?: number | null;
+            /**
+             * Source
+             * @default drone
+             * @enum {string}
+             */
+            source?: "drone" | "tesla";
             /**
              * Tags
              * @default []
@@ -5159,6 +5253,12 @@ export interface components {
             photo_count: number;
             /** Project Id */
             project_id?: number | null;
+            /**
+             * Source
+             * @default drone
+             * @enum {string}
+             */
+            source?: "drone" | "tesla";
             /**
              * Tags
              * @default []
@@ -5813,6 +5913,100 @@ export interface components {
             name: string;
             /** Value */
             value: string | number | boolean;
+        };
+        /** TeslaCaptureOut */
+        TeslaCaptureOut: {
+            /** Digest */
+            digest: string | null;
+            /** Encrypted Folder */
+            encrypted_folder: boolean;
+            /** Frame Tables Stored */
+            frame_tables_stored: boolean;
+            /** Groups */
+            groups: components["schemas"]["TeslaGroupOut"][];
+            /** Inspection Error */
+            inspection_error: string | null;
+            /** Inspection Job Id */
+            inspection_job_id: number | null;
+            /**
+             * Inspection State
+             * @enum {string}
+             */
+            inspection_state: "not_inspected" | "pending" | "running" | "complete" | "failed" | "cancelled" | "interrupted";
+            /**
+             * Manifest State
+             * @enum {string}
+             */
+            manifest_state: "none" | "ready" | "inspect_again";
+            /** Media Available */
+            media_available: boolean;
+            /** Offset */
+            offset: number;
+            /** Quarantine */
+            quarantine: components["schemas"]["TeslaQuarantinedOut"][];
+            /** Schema Version */
+            schema_version: number | null;
+            /** Session Id */
+            session_id: number;
+            /** Total Groups */
+            total_groups: number;
+        };
+        /** TeslaClipOut */
+        TeslaClipOut: {
+            /** Clip Id */
+            clip_id: string;
+            /** Message */
+            message: string;
+            /** Name */
+            name: string;
+            /** Role */
+            role: string;
+            /** Size Bytes */
+            size_bytes: number | null;
+            /** State */
+            state: string;
+        };
+        /** TeslaGroupOut */
+        TeslaGroupOut: {
+            /** Clips */
+            clips: components["schemas"]["TeslaClipOut"][];
+            /** Event */
+            event: string;
+            /** Folder */
+            folder: string;
+            /** Local Time */
+            local_time: string;
+            /** Missing Roles */
+            missing_roles: string[];
+            /** Partial */
+            partial: boolean;
+            /** Timestamp Text */
+            timestamp_text: string;
+        };
+        /** TeslaQuarantinedOut */
+        TeslaQuarantinedOut: {
+            /** Clip Id */
+            clip_id: string;
+            /** Message */
+            message: string;
+            /** Name */
+            name: string;
+            /** Reason */
+            reason: string;
+        };
+        /** TeslaSessionRequest */
+        TeslaSessionRequest: {
+            /** Name */
+            name: string;
+            /** Project Id */
+            project_id?: number | null;
+            /** Selection Id */
+            selection_id: string;
+        };
+        /** TeslaSettingsRead */
+        TeslaSettingsRead: {
+            /** Media Roots */
+            media_roots: string[];
         };
         /** TrainingMetricPoint */
         TrainingMetricPoint: {
@@ -10276,6 +10470,71 @@ export interface operations {
             };
         };
     };
+    get_tesla_capture_sessions__session_id__tesla_capture_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeslaCaptureOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    inspect_tesla_session_sessions__session_id__tesla_inspect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InspectionStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     bulk_sessions_sessions_bulk_post: {
         parameters: {
             query?: never;
@@ -10412,6 +10671,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    create_tesla_session_sessions_tesla_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeslaSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -10949,6 +11241,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeleteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_selection_tesla_selections_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SelectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelectionOut"];
                 };
             };
             /** @description Validation Error */
