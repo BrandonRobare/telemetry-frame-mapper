@@ -6,18 +6,10 @@ import EmptyState from '../../shared/components/EmptyState'
 import Progress from '../../shared/components/Progress'
 import TabHeader from '../../shared/components/TabHeader'
 import { useMapStore } from '../../shared/stores/mapStore'
-import { isInspecting, teslaCaptureKey, useTeslaCapture, type TeslaCapture } from './useTeslaCapture'
+import DriveSection from './DriveSection'
+import { isInspecting, ROLES, teslaCaptureKey, useTeslaCapture, type TeslaCapture } from './useTeslaCapture'
 
 type Group = TeslaCapture['groups'][number]
-
-const ROLES = [
-  ['front', 'Front'],
-  ['back', 'Back'],
-  ['left_repeater', 'Left repeater'],
-  ['right_repeater', 'Right repeater'],
-  ['left_pillar', 'Left pillar'],
-  ['right_pillar', 'Right pillar'],
-] as const
 
 const PROBLEMS: Record<string, string> = {
   partial_copy: 'Incomplete copy',
@@ -216,6 +208,12 @@ export default function ClipsTab() {
                     at dashcam.tesla.com, then select the result.
                   </p>
                 )}
+                <DriveSection
+                  key={sessionId}
+                  sessionId={sessionId}
+                  inspected={found.digest}
+                  canMeasure={found.media_available && !busy}
+                />
                 {groups.length > 0 ? <Minutes groups={groups} /> : <p style={muted}>No clips were found.</p>}
                 {hasNextPage && (
                   <div className="flex items-center gap-2 flex-wrap" style={{ marginTop: 8 }}>

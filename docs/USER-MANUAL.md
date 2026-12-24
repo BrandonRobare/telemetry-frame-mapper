@@ -850,6 +850,25 @@ It cannot make a scene from them yet.
 
 If the drive is not connected, the last result stays readable. Connect it and return to the window.
 
+**Choose a window.** Above the table, **Drives** lists what was found, each as not measured,
+measuring, measured, failed, or window saved. Pick one if there are several.
+
+1. **Measure timing** works out how the cameras of that drive line up. It starts only when you ask,
+   took about 5 seconds per recorded minute on one Mac, and can be cancelled. It needs the
+   recordings to be connected.
+2. **What was measured** shows each minute and camera. Open a cell to see whether it is lined up,
+   how far it starts from the front camera, lost frames, and whether telemetry and a position were
+   found (never the position itself). **Details** lists what each method found. Parked minutes
+   carry no telemetry and often cannot be lined up; that is normal.
+3. **Window.** Set the start and end with the sliders or type them as minutes:seconds, then press
+   **Save window**. The strip shows minutes, those not lined up, and gaps, and says the same in
+   words. The answer is **Ready** or **Blocked** with the reasons, and says separately for each
+   solver whether the window qualifies. A window can be saved while the recordings are not
+   connected.
+
+**Reconstruct** shows the saved window's answer and, separately, whether this computer has what the
+runner needs (**Check again** asks anew). The app cannot run a Tesla reconstruction yet.
+
 ### SD-card and watch-folder auto-import
 
 Set `auto_import.enabled` and list each mounted card or staging folder explicitly, then restart the

@@ -41,3 +41,22 @@ it.each([
   expect([status.state, status.nextAction.label, status.nextAction.tab]).toEqual([state, label, 'review'])
   expect(status.result).toBe(inspection === 'complete' ? 'frames' : 'none')
 })
+
+const driveIn = (measurement_state: string, window_saved = false) => ({ measurement_state, window_saved })
+
+it.each([
+  [[], 'active', 'review', 'Look at the clips', 'review'],
+  [[driveIn('not_measured')], 'active', 'review', 'Measure a drive', 'review'],
+  [[driveIn('cancelled')], 'active', 'review', 'Measure a drive', 'review'],
+  [[driveIn('running'), driveIn('complete', true)], 'active', 'review', 'Watch the measurement', 'review'],
+  [[driveIn('failed')], 'failed', 'review', 'Measure the drive again', 'review'],
+  [[driveIn('measure_again')], 'stale', 'review', 'Measure the drive again', 'review'],
+  [[driveIn('failed'), driveIn('complete')], 'active', 'review', 'Choose a window', 'review'],
+  [[driveIn('complete'), driveIn('failed', true)], 'active', 'align', 'Check Reconstruct', 'reconstruct'],
+])('leads a Tesla session from a measured drive to a window: %o', (drives, state, stage, label, tab) => {
+  const status = deriveSessionState({
+    source: 'tesla', session: { photo_count: 0, usable_count: 0 }, jobs: [], inspection: 'complete',
+    drives: drives as SessionInputs['drives'],
+  })
+  expect([status.state, status.stage, status.nextAction.label, status.nextAction.tab]).toEqual([state, stage, label, tab])
+})

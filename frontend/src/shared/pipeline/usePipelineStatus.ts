@@ -5,7 +5,7 @@ import { isLiveReconstructionStatus } from '../api/reconstructionStatusEvents'
 import { useSession } from '../../features/map/hooks/useSession'
 import { useCoverageResult } from '../../features/map/hooks/useCoverageResult'
 import { useSystemResources } from '../../features/splat/queries'
-import { useTeslaCapture } from '../../features/tesla/useTeslaCapture'
+import { useTeslaCapture, useTeslaDrives } from '../../features/tesla/useTeslaCapture'
 import { useSourceOf } from './useSessionSource'
 import { deriveSessionState, latestScene, type CaptureSource, type PipelineStage, type SessionStatus, type StageKey, type StageState } from './stages'
 
@@ -55,6 +55,10 @@ export function usePipelineStatus(sessionId: number | null): PipelineStatus {
   const source = known ?? 'drone'
   const capture = useTeslaCapture(known === 'tesla' ? sessionId : null)
   const found = capture.data?.pages[0]
+  const drives = useTeslaDrives(
+    known === 'tesla' ? sessionId : null,
+    found?.manifest_state === 'ready' ? found.digest : null,
+  )
   const { data: jobs } = useQuery<Job[]>({
     queryKey: ['jobs'],
     queryFn: () => get<Job[]>('/jobs/'),
@@ -90,6 +94,7 @@ export function usePipelineStatus(sessionId: number | null): PipelineStatus {
         ? 'inspect_again'
         : found.inspection_state
       : capture.isError ? 'unavailable' : undefined,
+    drives: drives.data?.drives,
   })
   const activeStage =
     status.state === 'finished' ? null : status.stageList.find((s) => s.key === status.stage)!
