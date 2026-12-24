@@ -1,8 +1,14 @@
-// Pipeline source of truth for drone-survey stages, state derivation, and stage colors.
-import type { Session, Reconstruction, Job, CoverageResult } from '../../types/api'
+// Source of truth for a session's stages, its state, and the stage colors.
+import type { Session, Job, CoverageResult, PreflightQualityReport, SystemResources } from '../../types/api'
+import { isLiveReconstructionStatus } from '../api/reconstructionStatusEvents'
 
 export type StageKey = 'import' | 'review' | 'align' | 'train' | 'view' | 'export'
-export type StageState = 'pending' | 'active' | 'done' | 'failed'
+/** `unknown` means the data needed to decide has not arrived, or failed to load. */
+export type SessionState = 'active' | 'blocked' | 'needs_review' | 'stale' | 'failed' | 'finished' | 'unknown'
+export type StageState = 'pending' | 'done' | Exclude<SessionState, 'finished'>
+export type BestResult = 'scene' | 'map' | 'frames' | 'none'
+/** The API has no source field yet (#1052), so every session is a drone session. */
+export type CaptureSource = 'drone'
 
 export interface PipelineStage {
   key: StageKey
@@ -12,7 +18,9 @@ export interface PipelineStage {
   tab: string
 }
 
-export const PIPELINE_STAGES: [PipelineStage, ...PipelineStage[]] = [
+export type StageList = [PipelineStage, ...PipelineStage[]]
+
+const DRONE_STAGES: StageList = [
   {
     key: 'import',
     name: 'Import',
@@ -57,6 +65,8 @@ export const PIPELINE_STAGES: [PipelineStage, ...PipelineStage[]] = [
   },
 ]
 
+export const STAGES_BY_SOURCE: Record<CaptureSource, StageList> = { drone: DRONE_STAGES }
+
 // Stage status colors — kept as literal hex (not CSS vars) because they feed
 // Three.js materials in ReconstructionLogo3D, which can't resolve var(). They mirror
 // --tan / --accent / --sage / --danger-accent in index.css — keep in sync.
@@ -65,60 +75,127 @@ const STAGE_COLORS: Record<StageState, string> = {
   active: '#B87C4C',
   done: '#A8BBA3',
   failed: '#B5503C',
+  blocked: '#B87C4C',
+  needs_review: '#B87C4C',
+  stale: '#B87C4C',
+  unknown: '#C4A484',
 }
 
-export function deriveStageStates(input: {
-  session?: Session | null
-  reconstruction?: Reconstruction | Job | null
+export interface SessionInputs {
+  source?: CaptureSource
+  /** null: no session is selected. undefined: not loaded. */
+  session?: Pick<Session, 'photo_count' | 'usable_count'> | null
+  /** This session's runs. undefined: not loaded. */
+  jobs?: (Pick<Job, 'id' | 'status'> & { step?: string })[]
   coverage?: CoverageResult | null
-}): Record<StageKey, StageState> {
-  const { session, reconstruction } = input
+  preflight?: {
+    safe_to_reconstruct: PreflightQualityReport['safe_to_reconstruct']
+    coverage: Pick<PreflightQualityReport['coverage'], 'footprint_count'>
+  }
+  tools?: {
+    colmap_available: boolean
+    accelerator: Pick<SystemResources['accelerator'], 'splat_backend_available'>
+  }
+  /** An orthophoto, mesh or flythrough of the 3D scene has been made. */
+  exported?: boolean
+  /** The result no longer matches its frames. Nothing in the API reports this yet. */
+  stale?: boolean
+}
 
-  if (!session) {
-    return {
-      import: 'active',
-      review: 'pending',
-      align: 'pending',
-      train: 'pending',
-      view: 'pending',
-      export: 'pending',
-    }
+export interface SessionStatus {
+  stageList: StageList
+  stage: StageKey
+  state: SessionState
+  nextAction: { label: string; tab: string }
+  result: BestResult
+  stages: Record<StageKey, StageState>
+}
+
+/** The newest run that left a 3D scene. A `colmap_only` run has camera poses but no splat. */
+export function latestScene<T extends Pick<Job, 'id' | 'status'> & { step?: string }>(jobs: T[]): T | null {
+  return (
+    jobs
+      .filter((job) => job.status === 'complete' && job.step !== 'colmap_only')
+      .sort((a, b) => b.id - a.id)[0] ?? null
+  )
+}
+
+export function deriveSessionState(input: SessionInputs): SessionStatus {
+  const { session, jobs, coverage, preflight, tools } = input
+  const stageList = STAGES_BY_SOURCE[input.source ?? 'drone']
+  const latest = [...(jobs ?? [])].sort((a, b) => b.id - a.id)[0]
+  const scene = latestScene(jobs ?? [])
+  const result: BestResult = scene
+    ? 'scene'
+    : coverage || (preflight?.coverage.footprint_count ?? 0) > 0
+      ? 'map'
+      : (session?.photo_count ?? 0) > 0
+        ? 'frames'
+        : 'none'
+
+  const at = (stage: StageKey, state: SessionState, label: string, tab?: string): SessionStatus => {
+    const index = stageList.findIndex((s) => s.key === stage)
+    const stages = Object.fromEntries(
+      stageList.map((s, i) => [
+        s.key,
+        state === 'finished' || i < index ? 'done' : i > index ? 'pending' : state,
+      ]),
+    ) as Record<StageKey, StageState>
+    const nextAction = { label, tab: tab ?? stageList[index]!.tab }
+    return { stageList, stage, state, nextAction, result, stages }
+  }
+  const unknown = (stage: StageKey) => at(stage, 'unknown', 'Waiting for session data')
+
+  if (session === null) return at('import', 'active', 'Import frames')
+  if (session === undefined) return unknown('import')
+
+  const firstUndone: StageKey = !session.photo_count ? 'import' : !session.usable_count ? 'review' : 'align'
+  if (jobs === undefined) return unknown(firstUndone)
+
+  if (latest && isLiveReconstructionStatus(latest.status)) {
+    return at(
+      latest.status === 'running_gsplat' ? 'train' : 'align',
+      'active',
+      latest.status === 'cancelling' ? 'Wait for the run to stop' : 'Watch progress',
+    )
+  }
+  if (latest?.status === 'failed') return at('align', 'failed', 'Check the failed run')
+
+  if (scene) {
+    if (input.stale) return at('align', 'stale', 'Run reconstruction again')
+    return input.exported
+      ? at('export', 'finished', 'View the result', 'splat')
+      : at('export', 'active', 'Export results')
+  }
+  if (jobs.some((job) => job.status === 'complete')) {
+    if (!tools) return unknown('train')
+    return tools.accelerator.splat_backend_available
+      ? at('train', 'active', 'Run reconstruction again')
+      : at('train', 'blocked', 'Install a splat trainer', 'jobs')
   }
 
-  const reconstructionStatus = reconstruction?.status
-  const done: Record<StageKey, boolean> = {
-    import: session.photo_count > 0,
-    review: session.usable_count > 0,
-    align: reconstructionStatus === 'running_gsplat' || reconstructionStatus === 'complete',
-    train: reconstructionStatus === 'complete',
-    view: reconstructionStatus === 'complete',
-    export: false,
+  if (!session.photo_count) return at('import', 'active', 'Import frames')
+  if (!session.usable_count) return at('review', 'blocked', 'Review frames')
+  if (tools && !tools.colmap_available) return at('align', 'blocked', 'Install COLMAP', 'jobs')
+  if (!tools || !preflight) return unknown('align')
+  if (preflight.safe_to_reconstruct !== 'yes') {
+    return at('align', 'needs_review', 'Check frame quality', 'review')
   }
+  return at('align', 'active', 'Start reconstruction')
+}
 
-  const activeStageKey = PIPELINE_STAGES.find((stage) => !done[stage.key])?.key ?? 'export'
-  const stateForActiveStage: StageState = reconstructionStatus === 'failed' ? 'failed' : 'active'
-  const states: Record<StageKey, StageState> = {
-    import: 'pending',
-    review: 'pending',
-    align: 'pending',
-    train: 'pending',
-    view: 'pending',
-    export: 'pending',
-  }
+const STATE_LABELS: Record<Exclude<SessionState, 'active'>, string> = {
+  blocked: 'Blocked',
+  needs_review: 'Needs review',
+  stale: 'Stale',
+  failed: 'Failed',
+  finished: 'Finished',
+  unknown: 'Unknown',
+}
 
-  let reachedActiveStage = false
-
-  for (const stage of PIPELINE_STAGES) {
-    if (stage.key === activeStageKey) {
-      states[stage.key] = stateForActiveStage
-      reachedActiveStage = true
-      continue
-    }
-
-    states[stage.key] = reachedActiveStage ? 'pending' : 'done'
-  }
-
-  return states
+/** The words every screen uses for a session's state. */
+export function describeState({ stageList, stage, state }: Pick<SessionStatus, 'stageList' | 'stage' | 'state'>): string {
+  return state === 'active' ? stageList.find((s) => s.key === stage)!.name : STATE_LABELS[state]
 }
 
 export function stageColor(state: StageState): string {
@@ -135,7 +212,7 @@ export interface LogoMotion {
   bloom: number
   /** 0..1 — terrain landform resolve (View/Export). */
   solid: number
-  /** Index of the active stage in PIPELINE_STAGES, or -1 if no stage is active (including when a stage is failed). */
+  /** Index of the active stage in the drone stage list, or -1 if no stage is active (including when a stage is failed). */
   activeIndex: number
   failed: boolean
 }
@@ -150,7 +227,7 @@ export function deriveLogoMotion(states: Record<StageKey, StageState>): LogoMoti
   let doneCount = 0
   let activeIndex = -1
   let failed = false
-  PIPELINE_STAGES.forEach((stage, i) => {
+  DRONE_STAGES.forEach((stage, i) => {
     const st = states[stage.key]
     if (st === 'done') doneCount += 1
     if (st === 'active' && activeIndex === -1) activeIndex = i

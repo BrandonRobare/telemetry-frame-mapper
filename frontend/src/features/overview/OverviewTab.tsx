@@ -1,12 +1,7 @@
-import { useQuery } from '@tanstack/react-query'
 import { useMapStore } from '../../shared/stores/mapStore'
-import { useSession } from '../map/hooks/useSession'
 import { useQuickReport } from '../map/hooks/useQuickReport'
-import { useCoverageResult } from '../map/hooks/useCoverageResult'
-import { get } from '../../shared/api/client'
-import { isLiveReconstructionStatus } from '../../shared/api/reconstructionStatusEvents'
-import type { Job } from '../../types/api'
-import { deriveStageStates } from '../../shared/pipeline/stages'
+import { usePipelineStatus } from '../../shared/pipeline/usePipelineStatus'
+import { SessionStateLine } from '../../shared/pipeline/SessionStateLine'
 import PipelineOverview from './PipelineOverview'
 import RapidQACard from './RapidQACard'
 import ReconstructionLogo3D from '../hero/ReconstructionLogo3D'
@@ -38,22 +33,9 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
 
 export default function OverviewTab({ onImport }: Props) {
   const selectedSessionId = useMapStore((s) => s.selectedSessionId)
-  const { data: session } = useSession(selectedSessionId)
-  const { data: coverage } = useCoverageResult(selectedSessionId)
   const { data: quickReport } = useQuickReport(selectedSessionId)
-  const { data: jobs = [] } = useQuery<Job[]>({
-    queryKey: ['jobs'],
-    queryFn: () => get<Job[]>('/jobs/'),
-    refetchInterval: (q) => {
-      const js = (q.state.data ?? []) as Job[]
-      return js.some((j) => isLiveReconstructionStatus(j.status)) ? 3000 : false
-    },
-  })
-
-  const latest = jobs
-    .filter((j) => j.session_id === selectedSessionId)
-    .sort((a, b) => b.id - a.id)[0]
-  const states = deriveStageStates({ session, reconstruction: latest ?? null, coverage })
+  const status = usePipelineStatus(selectedSessionId)
+  const { session, coverage, latest, states } = status
   const covPct = coverage?.coverage_pct ?? null
 
   return (
@@ -82,7 +64,11 @@ export default function OverviewTab({ onImport }: Props) {
         {/* Rapid QA card */}
         {quickReport && (
           <div className="mt-5">
-            <RapidQACard report={quickReport} />
+            {/* The report's advice is about the frames; otherwise the session's state has the say. */}
+            <RapidQACard
+              report={quickReport}
+              nextStep={status.state === 'needs_review' ? undefined : status.nextAction.label}
+            />
           </div>
         )}
 
@@ -96,7 +82,11 @@ export default function OverviewTab({ onImport }: Props) {
               {session ? `Session · ${session.name}` : 'No session yet'}
             </span>
           </div>
-          <PipelineOverview stageStates={states} variant="full" onImport={onImport} />
+          <p className="mb-3" style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+            <SessionStateLine status={status} />
+          </p>
+          {/* Keyed so the described stage follows the session and its progress. */}
+          <PipelineOverview key={`${selectedSessionId}-${status.stage}`} stageStates={states} stageList={status.stageList} variant="full" onImport={onImport} />
         </div>
 
         {/* Session summary or import CTA */}
@@ -108,7 +98,7 @@ export default function OverviewTab({ onImport }: Props) {
             <Stat label="Frames" value={session.photo_count} />
             <Stat label="Usable" value={session.usable_count} />
             <Stat label="Coverage" value={covPct !== null ? `${covPct.toFixed(0)}%` : '—'} />
-            <Stat label="Reconstruction" value={latest ? latest.status.replace('running_', '') : 'none'} />
+            <Stat label="Reconstruction" value={latest ? latest.status.replace('running_', '') : latest === null ? 'none' : '—'} />
           </div>
         ) : (
           <div

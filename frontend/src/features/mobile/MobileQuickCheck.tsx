@@ -8,7 +8,7 @@ import { usePipelineStatus } from '../../shared/pipeline/usePipelineStatus'
 import { get } from '../../shared/api/client'
 import { formatEta } from '../../shared/time'
 import { RECONSTRUCTION_ACTIVITY_LABELS } from '../../shared/jobs/status'
-import { PIPELINE_STAGES } from '../../shared/pipeline/stages'
+import { SessionStateLine } from '../../shared/pipeline/SessionStateLine'
 import type { Job } from '../../types/api'
 import LogoMark from '../../shared/components/LogoMark'
 import { Skeleton, SkeletonText } from '../../shared/components/Skeleton'
@@ -145,9 +145,7 @@ export default function MobileQuickCheck() {
   const runningJobs = selectRunningJobs(allJobs)
   const otherRunningJobs = runningJobs.filter((j) => j.session_id !== selectedSessionId)
 
-  const stageIndex = status.activeStage
-    ? PIPELINE_STAGES.findIndex((s) => s.key === status.activeStage!.key) + 1
-    : PIPELINE_STAGES.length
+  const stageIndex = status.stageList.findIndex((s) => s.key === status.stage) + 1
 
   return (
     <div
@@ -232,10 +230,8 @@ export default function MobileQuickCheck() {
                 <StatChip label="Progress" value={`${status.progress}%`} tone="var(--success)" />
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                Stage {stageIndex}/{PIPELINE_STAGES.length} ·{' '}
-                <span style={{ color: status.failed ? 'var(--danger)' : 'var(--accent-strong)', fontWeight: 600 }}>
-                  {status.failed ? 'Failed' : status.activeStage ? status.activeStage.name : 'Complete'}
-                </span>
+                Stage {stageIndex}/{status.stageList.length} ·{' '}
+                <SessionStateLine status={status} />
               </div>
             </Section>
 

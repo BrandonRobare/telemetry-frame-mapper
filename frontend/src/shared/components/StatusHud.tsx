@@ -1,4 +1,5 @@
-import { PIPELINE_STAGES, stageColor } from '../pipeline/stages'
+import { stageColor } from '../pipeline/stages'
+import { SessionStateLine } from '../pipeline/SessionStateLine'
 import type { PipelineStatus } from '../pipeline/usePipelineStatus'
 import { RECONSTRUCTION_ACTIVITY_LABELS } from '../jobs/status'
 import type { Job } from '../../types/api'
@@ -13,16 +14,16 @@ interface StatusHudProps {
    Surfaces the current stage, whole-pipeline progress, frame counts and
    coverage at a glance, so the operator never has to hunt across tabs. */
 export function StatusHud({ status, onGoToTab }: StatusHudProps) {
-  const { session, coverage, latest, states, activeStage, failed, progress } = status
+  const { session, coverage, latest, states, stageList, stage, state, nextAction, failed, progress } = status
   if (!session) return null
 
-  const stageIndex = activeStage ? PIPELINE_STAGES.findIndex((s) => s.key === activeStage.key) + 1 : PIPELINE_STAGES.length
-  const dot = stageColor(activeStage ? states[activeStage.key] : 'done')
+  const stageIndex = stageList.findIndex((s) => s.key === stage) + 1
+  const dot = stageColor(states[stage])
   const covPct = coverage?.coverage_pct ?? null
   // Old rows can hold a status that is no longer in use.
   const recon = latest
     ? (RECONSTRUCTION_ACTIVITY_LABELS[latest.status as Job['status']] ?? latest.status.replace('running_', ''))
-    : 'none'
+    : latest === null ? 'none' : '—'
 
   const readout = (label: string, value: string, color?: string) => (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
@@ -48,17 +49,15 @@ export function StatusHud({ status, onGoToTab }: StatusHudProps) {
     >
       {/* current stage — click to jump */}
       <button
-        onClick={() => activeStage && onGoToTab(activeStage.tab)}
+        onClick={() => onGoToTab(nextAction.tab)}
         className="flex items-center shrink-0 cursor-pointer border-none bg-transparent"
         style={{ gap: 7, color: 'var(--text)', fontFamily: 'inherit', fontSize: 'inherit', padding: 0 }}
-        title={failed ? 'Go to the failed reconstruction' : activeStage ? `Go to ${activeStage.name}` : 'Pipeline complete'}
+        title={failed ? 'Go to the failed reconstruction' : state === 'finished' ? 'Session finished' : nextAction.label}
       >
         <span style={{ width: 7, height: 7, borderRadius: '50%', background: dot }} />
         <span style={{ color: 'var(--text-faint)', letterSpacing: '0.06em' }}>STAGE</span>
-        <span style={{ fontWeight: 500 }}>{stageIndex}/{PIPELINE_STAGES.length}</span>
-        <span style={{ color: failed ? 'var(--danger)' : 'var(--accent-strong)', fontWeight: 500 }}>
-          {failed ? 'Failed' : activeStage ? activeStage.name : 'Complete'}
-        </span>
+        <span style={{ fontWeight: 500 }}>{stageIndex}/{stageList.length}</span>
+        <SessionStateLine status={status} />
       </button>
 
       {/* whole-pipeline progress bar */}
