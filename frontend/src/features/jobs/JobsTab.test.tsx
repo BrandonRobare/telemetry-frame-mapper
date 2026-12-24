@@ -171,7 +171,9 @@ describe('JobsTab system accelerator', () => {
 
     renderJobsTab()
 
-    expect(await screen.findByText(/gsplat is CUDA-only/)).toBeTruthy()
+    const hint = await screen.findByText(/gsplat is CUDA-only/)
+    // A hint can hold a web address longer than the card; it has to break.
+    expect(hint.parentElement!.style.overflowWrap).toBe('anywhere')
     expect(screen.queryByRole('button', { name: 'Copy install' })).toBeNull()
   })
 })

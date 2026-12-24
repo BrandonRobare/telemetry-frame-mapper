@@ -125,7 +125,7 @@ function ToolStatusCard({ tool }: { tool: SystemTool }) {
           <StatusBadge color={tool.available ? 'sage' : 'red'} label={tool.available ? 'Available' : 'Unavailable'} />
         </span>
       </div>
-      <div style={{ color: 'var(--text-muted)', fontSize: 11, lineHeight: 1.5 }}>
+      <div style={{ color: 'var(--text-muted)', fontSize: 11, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
         <div title={tool.path ?? undefined} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           Path: {tool.path ?? 'Not found'}
         </div>
