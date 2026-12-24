@@ -18,6 +18,8 @@ export function useFlythrough(
 ) {
   const recorderRef = useRef<MediaRecorder | null>(null)
   const rafRef = useRef<number | null>(null)
+  // Settles the preview in flight: true when it reached the last keyframe.
+  const endPreviewRef = useRef<((finished: boolean) => void) | null>(null)
   const [flythroughKeyframes, setFlythroughKeyframes] = useState<FlythroughKeyframe[]>([])
   const [recording, setRecording] = useState(false)
   const [flythroughMessage, setFlythroughMessage] = useState<string | null>(null)
@@ -54,24 +56,33 @@ export function useFlythrough(
     setFlythroughMessage('Keyframe saved.')
   }
 
-  function previewFlythrough(): Promise<void> {
+  /** Only one loop may move the camera, so whatever starts next calls this. */
+  const stopPreview = useCallback(() => {
+    if (rafRef.current !== null) window.cancelAnimationFrame(rafRef.current)
+    rafRef.current = null
+    endPreviewRef.current?.(false)
+    endPreviewRef.current = null
+  }, [])
+
+  function previewFlythrough(): Promise<boolean> {
     const viewer = viewerRef.current
     if (!viewer || flythroughKeyframes.length < 2) {
       setFlythroughMessage('Add at least two keyframes.')
-      return Promise.resolve()
+      return Promise.resolve(false)
     }
     const { camera, controls } = viewer
 
+    stopPreview()
     return new Promise((resolve) => {
+      endPreviewRef.current = resolve
       let segment = 0
       let startTime: number | null = null
-      rafRef.current = null
 
       function step(now: number) {
         const current = flythroughKeyframes[segment]
         const next = flythroughKeyframes[segment + 1]
         if (!current || !next) {
-          resolve()
+          resolve(true)
           return
         }
         if (startTime === null) startTime = now
@@ -90,7 +101,7 @@ export function useFlythrough(
         startTime = now
         if (segment >= flythroughKeyframes.length - 1) {
           rafRef.current = null
-          resolve()
+          resolve(true)
         } else {
           rafRef.current = window.requestAnimationFrame(step)
         }
@@ -139,12 +150,14 @@ export function useFlythrough(
 
   /** For viewer teardown: ends a preview or recording in progress. */
   const stopFlythrough = useCallback(() => {
+    stopPreview()
     cleanupFlythroughRecording({ rafRef, recorderRef })
     setRecording(false)
-  }, [])
+  }, [stopPreview])
 
   return {
     flythroughKeyframes, recording, flythroughMessage, setFlythroughMessage, flythroughStatus,
-    renderVideo, captureCurrentKeyframe, previewFlythrough, recordFlythrough, stopFlythrough,
+    renderVideo, captureCurrentKeyframe, previewFlythrough, recordFlythrough, stopPreview,
+    stopFlythrough,
   }
 }

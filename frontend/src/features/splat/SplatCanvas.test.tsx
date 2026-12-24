@@ -8,6 +8,8 @@ import SplatCanvas from './SplatCanvas'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import type { Annotation } from '../../types/api'
 
+vi.mock('../../shared/utils/downloadBlob', () => ({ downloadBlob: vi.fn() }))
+
 // The real plyViewer drives a fake library, so loading and disposal are the app's own.
 const library = vi.hoisted(() => ({ viewers: [] as FakeViewer[] }))
 interface FakeViewer {
@@ -30,6 +32,7 @@ vi.mock('@mkkellogg/gaussian-splats-3d', async () => {
       finishLoading = () => {}
       addSplatScene = () => new Promise<void>((resolve) => { this.finishLoading = resolve })
       start = vi.fn()
+      stop = vi.fn()
       render() {}
       forceRenderNextFrame() {}
       dispose = vi.fn(async () => {})
@@ -226,4 +229,55 @@ it('records keyframes, previews them, and steers the presentation from the keybo
   fireEvent.keyDown(window, { key: 'Escape' })
   expect(exit).toHaveBeenCalledOnce()
   expect(cancelAnimationFrame).toHaveBeenCalled()
+})
+
+/** Frames that can really be cancelled, so a superseded loop shows up as a second one. */
+function flightClock() {
+  const pending = new Map<number, FrameRequestCallback>()
+  let id = 0
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { pending.set(++id, callback); return id })
+  vi.stubGlobal('cancelAnimationFrame', (handle: number) => { pending.delete(handle) })
+  const run = (now: number) => act(async () => {
+    const due = [...pending.values()]
+    pending.clear()
+    for (const frame of due) frame(now)
+  })
+  return { pending, run }
+}
+
+class FakeRecorder {
+  static isTypeSupported = () => true
+  state = 'inactive'
+  ondataavailable: unknown = null
+  onstop: (() => void) | null = null
+  start() { this.state = 'recording' }
+  stop() { this.state = 'inactive'; this.onstop?.() }
+}
+
+async function mountFlight(changes: Partial<ComponentProps<typeof SplatCanvas>> = {}) {
+  vi.stubGlobal('MediaRecorder', FakeRecorder)
+  const view = await mountReady(changes)
+  const canvas = document.createElement('canvas')
+  Object.assign(canvas, { captureStream: () => ({ getTracks: () => [] }) })
+  screen.getByRole('application').append(canvas)
+  view.viewer.camera.position.set(0, 0, 0)
+  fireEvent.click(screen.getByRole('button', { name: 'Add Keyframe' }))
+  view.viewer.camera.position.set(10, 0, 0)
+  fireEvent.click(screen.getByRole('button', { name: 'Add Keyframe' }))
+  return view
+}
+
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+
+it.each(['Preview', 'Record', '\u25b6 Present'])('lets %s take over from a running preview', async (next) => {
+  const clock = flightClock()
+  const view = await mountFlight()
+  press('Preview')
+  await clock.run(0)
+  await clock.run(1500)
+  press(next)
+  expect(clock.pending.size).toBe(next === '\u25b6 Present' ? 0 : 1)
+  await settle()
+  expect(screen.queryByText('Preview complete.')).toBeNull()
+  view.unmount()
 })
