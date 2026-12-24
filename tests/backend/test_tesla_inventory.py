@@ -365,7 +365,7 @@ def test_encrypted_folder_is_never_opened(tmp_path, probe, monkeypatch):
     clip = only_clip(manifest)
     assert (clip.state, clip.sha256) == (ClipState.ENCRYPTED, None)
     assert manifest.encrypted_folder and probe.runs == []
-    assert "dashcam.tesla.com" in clip.message and "key" not in clip.message.lower()
+    assert "dashcam.tesla.com," in clip.message.split() and "key" not in clip.message.lower()
 
 
 def test_an_encrypted_folder_with_other_names_is_still_reported(tmp_path, probe):
