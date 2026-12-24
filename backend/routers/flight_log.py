@@ -23,6 +23,7 @@ from ..services.flight_log_sync import (
 )
 from ..services.ingest_orchestrator import build_footprint
 from ..services.upload_reader import read_upload_with_limit
+from ._errors import unexpected_error
 
 logger = logging.getLogger(__name__)
 
@@ -238,10 +239,12 @@ async def _upload_dji_binary(
     try:
         result = parse_dji_binary_bytes(content, api_key=api_key)
     except RuntimeError as exc:
-        msg = str(exc)
-        if "API key" in msg.lower() or "decrypt" in msg.lower():
-            raise HTTPException(status_code=422, detail=msg) from exc
-        raise HTTPException(status_code=422, detail=msg) from exc
+        # The parser's text carries subprocess output and temp paths: log it only.
+        raise unexpected_error(
+            422,
+            "Could not read this DJI log; logs from version 13 on also need a DJI Developer "
+            "API key (DJI_API_KEY)",
+        ) from exc
 
     return _persist_dji_result(session_id, filename, content, result, db, start_time)
 
