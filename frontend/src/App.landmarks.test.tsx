@@ -1,6 +1,6 @@
 // level: component; area: frontend-shared
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import App from './App'
@@ -16,7 +16,8 @@ afterEach(() => {
 
 function renderAt(url: string) {
   mockApi((path) => jsonResponse(path === '/system/resources' ? { tools: [], workflows: [] } : []))
-  useMapStore.setState({ selectedSessionId: null })
+  localStorage.removeItem('fm-selection')
+  useMapStore.setState({ selectedProjectId: null, selectedSessionId: null })
   useSettingsStore.setState({ lastActiveTab: null })
   window.history.replaceState(null, '', url)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -43,7 +44,7 @@ async function expectSkipLinkReachesMain() {
 describe('landmarks and headings', () => {
   it.each([
     'overview', 'map', 'gps-sync', 'review', 'plan', 'export', 'session-log', 'checklist',
-    'reconstruct', 'jobs', 'storage', 'splat', 'compare', 'settings',
+    'reconstruct', 'jobs', 'storage', 'splat', 'compare', 'settings', 'projects',
   ])('%s has one main and one h1', async (tab) => {
     renderAt(`/?tab=${tab}`)
     await expectOneMainAndHeading()
@@ -52,7 +53,16 @@ describe('landmarks and headings', () => {
   it('moves focus into main from the skip link', async () => {
     renderAt('/?tab=checklist')
     await expectSkipLinkReachesMain()
-    expect(window.location.search).toContain('tab=checklist')
+    expect(window.location.search).toBe('?view=plan&panel=checklist')
+  })
+
+  it('keeps the selection out of the phone and share addresses', async () => {
+    for (const path of ['/mobile', '/view/share/']) {
+      renderAt(path)
+      await expectOneMainAndHeading()
+      expect(window.location.search).toBe('')
+      cleanup()
+    }
   })
 
   it('has the same on the phone page', async () => {
@@ -68,15 +78,44 @@ describe('landmarks and headings', () => {
 
   it('marks the active navigation item', async () => {
     renderAt('/?tab=review')
-    expect(screen.getByRole('button', { name: 'Review' }).getAttribute('aria-current')).toBe('page')
-    expect(screen.getByRole('button', { name: 'Map' }).getAttribute('aria-current')).toBeNull()
+    const current = (region: string) =>
+      within(screen.getByRole('navigation', { name: region }))
+        .getAllByRole('button')
+        .filter((b) => b.getAttribute('aria-current') === 'page')
+        .map((b) => b.textContent)
+    expect(current('Session')).toEqual(['Frames'])
+    expect(current('Main')).toEqual([])
 
-    await userEvent.click(screen.getByRole('button', { name: /Tools/ }))
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Jobs' }))
-    expect(screen.getByRole('button', { name: 'Review' }).getAttribute('aria-current')).toBeNull()
-    const tools = screen.getByRole('button', { name: /^Jobs/ })
-    expect(tools.getAttribute('aria-current')).toBe('true')
-    await userEvent.click(tools)
-    expect(screen.getByRole('menuitem', { name: 'Jobs' }).getAttribute('aria-current')).toBe('page')
+    await userEvent.click(screen.getByRole('button', { name: 'Activity' }))
+    expect(current('Main')).toEqual(['Activity'])
+    expect(screen.queryByRole('navigation', { name: 'Session' })).toBeNull()
+    expect(window.location.search).toBe('?view=activity')
   })
+
+  it('returns to the session section last open', async () => {
+    renderAt('/?tab=gps-sync')
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Back to session' }))
+    expect(window.location.search).toContain('view=frames&panel=gps-sync')
+    expect(screen.queryByRole('button', { name: 'Back to session' })).toBeNull()
+  })
+
+  it.each([
+    ['overview', 'Overview views', ['Summary', 'Log']],
+    ['review', 'Frames views', ['Review', 'GPS Sync']],
+    ['map', 'View views', ['Map', '3D']],
+    ['plan', 'Plan views', ['Mission', 'Checklist']],
+    ['settings', 'Settings views', ['Preferences', 'Storage']],
+    ['projects', 'Projects views', ['Sessions', 'Compare']],
+  ])('switches between the two screens from %s', async (tab, group, labels) => {
+    renderAt(`/?tab=${tab}`)
+    const buttons = () => within(screen.getByRole('group', { name: group })).getAllByRole('button')
+    expect(buttons().map((b) => b.textContent)).toEqual(labels)
+    await userEvent.click(buttons()[1]!)
+    expect(buttons()[1]!.getAttribute('aria-current')).toBe('true')
+    expect(window.location.search).toContain('panel=')
+    await expectOneMainAndHeading()
+    await userEvent.click(buttons()[0]!)
+    expect(window.location.search).not.toContain('panel=')
+  }, 15_000)
 })

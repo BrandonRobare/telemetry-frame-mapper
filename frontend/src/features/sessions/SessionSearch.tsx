@@ -63,7 +63,7 @@ export default function SessionSearch({ onSelect }: Props) {
           role="listbox"
           aria-label="Session search results"
           className="absolute"
-          style={{ top: 34, right: 0, width: 320, zIndex: 50, background: 'var(--surface)', border: '1px solid var(--border-strong)', boxShadow: 'var(--shadow-2)', padding: 4 }}
+          style={{ top: 34, left: 0, width: 320, maxWidth: 'calc(100vw - 24px)', zIndex: 50, background: 'var(--surface)', border: '1px solid var(--border-strong)', boxShadow: 'var(--shadow-2)', padding: 4 }}
         >
           {search.isLoading && <div style={{ padding: 8, fontSize: 12, color: 'var(--text-muted)' }}>Searching…</div>}
           {search.isError && <div style={{ padding: 8, fontSize: 12, color: 'var(--danger)' }}>Search failed</div>}

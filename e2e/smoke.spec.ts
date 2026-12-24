@@ -20,25 +20,26 @@ test('import a capture, review a frame, reconstruct, share and revoke', async ({
   // The project, search and tag controls must not squeeze the tabs.
   await page.request.patch(`${app.origin}/sessions/${sessionId}`, { data: { tags: ['roof'] } })
   await page.reload()
+  await selectTab(page, 'Projects')
   await expect(page.getByLabel('Filter sessions by tag')).toBeVisible()
+  await selectTab(page, 'View')
   for (const width of [768, 1280, 1440]) {
     await page.setViewportSize({ width, height: 800 })
-    const tabs = await page.locator('.fm-pipeline-nav > button').evaluateAll(buttons => buttons.map(b => {
+    const tabs = await page.locator('.fm-section-nav > button').evaluateAll(buttons => buttons.map(b => {
       const box = b.getBoundingClientRect()
-      const label = b.querySelector('span')!.getBoundingClientRect()
-      return { left: box.left, right: box.right, fits: label.left >= box.left && label.right <= box.right }
+      return { left: box.left, right: box.right, fits: b.scrollWidth <= b.clientWidth }
     }))
-    expect(tabs).toHaveLength(6)
+    expect(tabs).toHaveLength(5)
     expect(tabs.every(tab => tab.fits && tab.left >= 0 && tab.right <= width), JSON.stringify({ width, tabs })).toBe(true)
   }
 
   // Playwright only clicks what a pointer can reach.
-  await selectTab(page, 'Map')
+  await selectTab(page, 'View', 'Map')
   await page.getByRole('button', { name: 'Zoom out' }).click({ trial: true })
   await page.getByLabel('Basemap').click({ trial: true })
 
   // When the grid scrolls, cards must keep their full height so every control shows.
-  await selectTab(page, 'Review')
+  await selectTab(page, 'Frames', 'Review')
   await page.setViewportSize({ width: 768, height: 480 })
   const cards = page.locator('.fm-review-grid > div')
   await expect(cards).toHaveCount(4)
@@ -55,7 +56,7 @@ test('import a capture, review a frame, reconstruct, share and revoke', async ({
   await reconstruct(page)
   const [preview] = await Promise.all([
     page.waitForResponse(/\/splat\?lod=preview$/),
-    selectTab(page, 'Splat Viewer'),
+    selectTab(page, 'View', '3D'),
   ])
   expect(preview.status()).toBe(200)
   await expect(page.getByRole('button', { name: 'Add Keyframe' })).toBeVisible()

@@ -8,6 +8,8 @@ import ReconstructionLogo3D from '../hero/ReconstructionLogo3D'
 import LogoMark from '../../shared/components/LogoMark'
 import CornerTicks from '../../shared/components/CornerTicks'
 import Button from '../../shared/components/Button'
+import { RECONSTRUCTION_ACTIVITY_LABELS } from '../../shared/jobs/status'
+import type { Job } from '../../types/api'
 
 interface Props {
   onImport?: () => void
@@ -29,6 +31,12 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
       </div>
     </div>
   )
+}
+
+// Old rows can hold a status that is no longer in use.
+function runLabel(latest: Job | null | undefined): string {
+  if (!latest) return latest === null ? 'none' : '—'
+  return RECONSTRUCTION_ACTIVITY_LABELS[latest.status] ?? latest.status.replace('running_', '')
 }
 
 export default function OverviewTab({ onImport }: Props) {
@@ -99,7 +107,7 @@ export default function OverviewTab({ onImport }: Props) {
             <Stat label="Frames" value={session.photo_count} />
             <Stat label="Usable" value={session.usable_count} />
             <Stat label="Coverage" value={covPct !== null ? `${covPct.toFixed(0)}%` : '—'} />
-            <Stat label="Reconstruction" value={latest ? latest.status.replace('running_', '') : latest === null ? 'none' : '—'} />
+            <Stat label="Reconstruction" value={runLabel(latest)} />
           </div>
         ) : (
           <div
