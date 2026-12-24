@@ -31,7 +31,7 @@ from typing import BinaryIO
 
 from backend.core.paths import confine_path
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 ROLES = ("front", "back", "left_repeater", "right_repeater", "left_pillar", "right_pillar")
 _ALIASES = {"rear": "back"}
 _PILLARS = {"left_pillar", "right_pillar"}
@@ -130,9 +130,13 @@ class VideoStream:
     time_base_num: int
     time_base_den: int
     duration_ts: int | None
-    # Presentation timestamps in time-base units, sorted, packed as signed 64-bit integers:
-    # 8 bytes a frame, immutable, and no float or frame-rate assumption.
+    # A native frame ID is the index of a shown frame in presentation order, starting at 0.
+    # Packets the demuxer marks as discarded are never shown, so they are not frames.
+    # Presentation timestamps of the shown frames in time-base units, sorted, packed as signed
+    # 64-bit integers: 8 bytes a frame, immutable, and no float or frame-rate assumption.
     pts: bytes = field(repr=False)
+    keyframes: tuple[int, ...] = field(default=(), repr=False)  # native frame IDs
+    discarded: tuple[int, ...] = ()  # positions of discarded packets among this stream's, in file order
 
     @property
     def time_base(self) -> Fraction:
@@ -509,7 +513,7 @@ def _probe_argv(ffprobe: str, path: Path) -> list[str]:
         "-show_entries",
         "stream=index,id,codec_type,codec_name,width,height,time_base,duration_ts"
         ":stream_disposition=attached_pic:stream_side_data=rotation:stream_tags=rotate"
-        ":packet=stream_index,pts",
+        ":packet=stream_index,pts,flags",
         *("-of", "json=compact=1"),
         *("-i", f"file:{path}"),
     ]
@@ -577,10 +581,15 @@ def _video(data: dict) -> VideoStream:
     num, den = (int(part) for part in stream["time_base"].split("/"))
     # A tick of a second or more is no video clock. ffprobe substitutes 1/1 for a zero timescale.
     _require(0 < num < den)
-    values = [p.get("pts") for p in data["packets"] if p.get("stream_index") == index]
-    _require(len(values) <= MAX_PACKETS, ClipState.TOO_LARGE)
+    packets = [p for p in data["packets"] if p.get("stream_index") == index]
+    _require(len(packets) <= MAX_PACKETS, ClipState.TOO_LARGE)
+    discarded = tuple(i for i, p in enumerate(packets) if "D" in p.get("flags", ""))
+    shown = [p for p in packets if "D" not in p.get("flags", "")]
+    values = [p.get("pts") for p in shown]
     # Negative times are normal with edit lists. Missing or repeated ones are ambiguous.
     _require(bool(values) and all(map(_integer, values)) and len(set(values)) == len(values))
+    ordered = sorted(values)
+    keys = {p["pts"] for p in shown if "K" in p.get("flags", "")}
     duration = stream.get("duration_ts")
     track = stream.get("id")
     return VideoStream(
@@ -593,7 +602,9 @@ def _video(data: dict) -> VideoStream:
         num,
         den,
         duration if _integer(duration) else None,
-        array("q", sorted(values)).tobytes(),
+        array("q", ordered).tobytes(),
+        tuple(i for i, value in enumerate(ordered) if value in keys),
+        discarded,
     )
 
 

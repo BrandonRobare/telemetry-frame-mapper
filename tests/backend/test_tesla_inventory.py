@@ -587,3 +587,39 @@ def test_a_hard_linked_clip_is_refused(tmp_path, probe):
     folder.mkdir(parents=True)
     os.link(outside, folder / outside.name)
     assert [entry.reason for entry in inspect_capture(drive(tmp_path)).quarantine] == ["linked"]
+
+
+def flagged(*packets):
+    """A probe reply from (pts, flags) pairs given in file order."""
+    reply = probe_json()
+    reply["packets"] = [{"stream_index": 0, "pts": pts, "flags": flags} for pts, flags in packets]
+    return reply
+
+
+def test_discarded_packets_are_not_frames_and_keyframes_are_frame_ids(tmp_path, probe):
+    front, back = clips(drive(tmp_path) / "RecentClips", roles=("front", "back"))
+    # File order differs from presentation order: B-frames. The last packet is never shown.
+    probe.replies[front.name] = flagged(
+        (0, "K__"), (3003, "___"), (1001, "___"), (2002, "K__"), (4004, "_D_")
+    )
+    probe.replies[back.name] = flagged((0, "K__"), (1001, "___"))
+    first, second = all_clips(inspect_capture(drive(tmp_path)))
+    assert list(first.video.timestamps()) == [0, 1001, 2002, 3003]
+    assert (first.video.frame_count, first.video.discarded) == (4, (4,))
+    assert first.video.keyframes == (0, 2)
+    # A clip with no discarded packet keeps its last frame.
+    assert (second.video.frame_count, second.video.discarded) == (2, ())
+    described = inspect_capture(drive(tmp_path)).to_dict()["groups"][0]["clips"][0]["video"]
+    assert (described["discarded"], described["keyframes"]) == ((4,), (0, 2))
+
+
+def test_the_manifest_says_it_changed_shape(tmp_path, probe):
+    clips(drive(tmp_path) / "RecentClips", roles=("front",))
+    assert inspect_capture(drive(tmp_path)).schema_version == 2
+    assert ":packet=stream_index,pts,flags" in " ".join(probe.runs[0].argv)
+
+
+def test_a_clip_of_only_discarded_packets_is_corrupt(tmp_path, probe):
+    (path,) = clips(drive(tmp_path) / "RecentClips", roles=("front",))
+    probe.replies[path.name] = flagged((0, "_D_"))
+    assert only_clip(inspect_capture([path])).state is ClipState.CORRUPT
