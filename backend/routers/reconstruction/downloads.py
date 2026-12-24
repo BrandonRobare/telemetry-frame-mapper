@@ -12,6 +12,7 @@ from ...db.database import get_db
 from ...db.models import Reconstruction
 from ...services.reconstruction.pointcloud import _export_point_cloud
 from .._errors import unexpected_error
+from ..images import stored_picture_response
 from ._common import (
     _reconstruction_artifact_path,
     _safe_export_http_path,
@@ -21,6 +22,14 @@ from ._common import (
 )
 
 router = subrouter()
+
+
+@router.get("/{reconstruction_id}/thumbnail", response_class=FileResponse)
+def get_thumbnail(rec: Reconstruction = Depends(get_reconstruction_or_404)):
+    """The still rendered when the run finished; the path comes from the row alone."""
+    return stored_picture_response(
+        rec.thumb_path or "", "Thumbnail not found", "Thumbnail is not a JPEG or PNG"
+    )
 
 
 @router.get("/{reconstruction_id}/splat")
