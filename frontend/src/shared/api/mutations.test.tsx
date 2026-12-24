@@ -21,8 +21,10 @@ it('refreshes what each write changed', async () => {
   result.current.flag.mutate({ id: 3, flag: 'good' })
   result.current.plan.mutate({ target_area_id: 1, altitude_ft: 200, side_overlap_pct: 70, forward_overlap_pct: 80 })
 
-  await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(4))
+  await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(5))
   expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual(expect.arrayContaining([
     ['session', 7], ['footprints', 7], ['images', 7], ['plans'],
   ]))
+  // Once for the flag and once for the positions a flight log adds.
+  expect(invalidate.mock.calls.filter(([filters]) => filters?.queryKey?.[0] === 'images')).toHaveLength(2)
 })

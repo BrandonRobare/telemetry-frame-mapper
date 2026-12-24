@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import OverviewTab from './OverviewTab'
-import { mockApi, renderWithQuery } from '../../test/api'
+import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import { SESSION_CASES, sessionApi } from '../../test/sessionStates'
 import { useMapStore } from '../../shared/stores/mapStore'
 
@@ -38,6 +38,17 @@ it.each(['training', 'failed', 'no usable frames'])('%s: puts the state and next
   show(name)
   const expected = SESSION_CASES.find((c) => c.name === name)!.expected
   await waitFor(() => expect(within(best()).getByTestId('session-state').textContent).toBe(`${expected.label} · Next: ${expected.next}`))
+})
+
+it('shows only the last line of a long failure, where the cause is', async () => {
+  const testCase = SESSION_CASES.find((c) => c.name === 'failed')!
+  const api = sessionApi(testCase)
+  const failed = { id: 9, session_id: 4, status: 'failed', error_msg: 'matching block 1\nmatching block 2\nno good initial pair\n' }
+  mockApi((url) => (url.startsWith('/jobs/') ? jsonResponse([failed]) : api(url)))
+  useMapStore.setState({ selectedSessionId: 4 })
+  renderWithQuery(<OverviewTab />)
+  expect(await within(best()).findByText('no good initial pair')).toBeTruthy()
+  expect(within(best()).queryByText(/matching block/)).toBeNull()
 })
 
 it('does not claim there is nothing while the session is loading', async () => {

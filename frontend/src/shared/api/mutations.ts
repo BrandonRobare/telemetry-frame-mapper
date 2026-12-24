@@ -28,6 +28,7 @@ export function useApplyFlightSync() {
     onSuccess: (_, { sessionId }) => {
       void qc.invalidateQueries({ queryKey: ['session', sessionId] })
       void qc.invalidateQueries({ queryKey: ['footprints', sessionId] })
+      void qc.invalidateQueries({ queryKey: ['images', sessionId] })
       addToast('GPS sync applied', 'success')
     },
     onError: (e: Error) => addToast(e.message, 'error'),

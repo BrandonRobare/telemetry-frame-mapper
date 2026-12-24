@@ -19,7 +19,8 @@ function describe({ result, state, session, source }: PipelineStatus) {
 export default function BestResultCard({ status }: { status: PipelineStatus }) {
   const setRequestedTab = useMapStore((s) => s.setRequestedTab)
   const { title, open, tab } = describe(status)
-  const error = status.failed ? status.latest?.error_msg : null
+  // A tool's log can run to pages and ends with the cause; Activity has all of it.
+  const error = status.failed ? status.latest?.error_msg?.trim().split('\n').at(-1) : null
 
   return (
     <section

@@ -724,7 +724,8 @@ export default function ExportTab() {
               className="text-sm mt-1"
               style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}
             >
-              Professional survey report with session metadata, quality assessment,              {tesla ? '' : ' coverage summary,'} annotations, and reconstruction metrics.
+              Professional survey report with session metadata, quality assessment,
+              {tesla ? '' : ' coverage summary,'} annotations, and reconstruction metrics.
             </p>
           </div>
 
@@ -870,7 +871,7 @@ export default function ExportTab() {
               Download footprint polygons and latest coverage gaps/overlaps for QGIS or Google Earth.
             </p>
             {noLocation && <Reason>No frame in this session has a location, so there are no footprints yet.</Reason>}
-            {coverage === null && <Reason>No coverage analysis yet. Run it from the Map.</Reason>}
+            {!noLocation && coverage === null && <Reason>No coverage analysis yet. Run it from the Map.</Reason>}
           </div>
 
           <div className="flex flex-col gap-3">
