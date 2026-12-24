@@ -79,7 +79,7 @@ function Drawing({ segments, at }: { segments: Segment[]; at: Sample | null }) {
       role="img"
       aria-label={`Route from above, north up. The scale bar is ${bar} metres.`}
       viewBox={`${x} ${y} ${size} ${size}`}
-      style={{ display: 'block', width: '100%', maxWidth: 560, aspectRatio: '1', background: 'var(--surface)', border: '1px solid var(--border)' }}
+      style={{ display: 'block', width: '100%', maxWidth: 'min(560px, max(280px, 55vh))', aspectRatio: '1', background: 'var(--surface)', border: '1px solid var(--border)' }}
     >
       {drawn.map((line) =>
         line.length > 1 ? (
@@ -110,7 +110,7 @@ function Drawing({ segments, at }: { segments: Segment[]; at: Sample | null }) {
       )}
       <line x1={x + unit * 4} y1={y + size - unit * 5} x2={x + unit * 4 + bar} y2={y + size - unit * 5} stroke="var(--text)" strokeWidth={unit * 0.8} />
       <text x={x + unit * 4} y={y + size - unit * 7} style={text}>{`${bar} m`}</text>
-      <text x={x + size - unit * 6} y={y + unit * 6} style={text}>N ↑</text>
+      <text x={x + size - unit * 8} y={y + unit * 6} style={text}>N ↑</text>
     </svg>
   )
 }
