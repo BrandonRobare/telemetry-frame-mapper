@@ -324,26 +324,6 @@ def _relink_workspaces(cfg: AppConfig, old: Path, new: Path) -> None:
             logger.warning("Could not update workspace link %s", link, exc_info=True)
 
 
-def _archive_session_folder(db: DBSession, cfg: AppConfig, folder: Path, destination: Path) -> None:
-    """Move a session's photos and every stored path to them, or neither (#969)."""
-    rows = _paths_inside(db, folder)
-    shutil.move(str(folder), str(destination))
-    try:
-        for row, column, relative in rows:
-            setattr(row, column, str(destination / relative))
-        db.commit()
-    except SQLAlchemyError:
-        db.rollback()
-        shutil.move(str(destination), str(folder))
-        raise
-    _relink_workspaces(cfg, folder, destination)
-
-
-def _log_raw_frames(db: DBSession, session_id: int, event_type: str, message: str) -> None:
-    db.add(SessionLogEntry(session_id=session_id, event_type=event_type, message=message))
-    db.commit()
-
-
 def _clear_db_reference(db: DBSession, cand: dict) -> bool:
     """Null the Reconstruction column whose artifact this policy just swept.
 
@@ -363,15 +343,17 @@ def _clear_db_reference(db: DBSession, cand: dict) -> bool:
     return True
 
 
-def _write_archive_manifest(entries: list[dict], cfg: AppConfig) -> str:
-    """Append the archive destinations to a manifest so they stay recoverable."""
-    manifest = _archive_root(cfg) / "manifest.jsonl"
+def _manifest_path(cfg: AppConfig) -> Path:
+    return _archive_root(cfg) / "manifest.jsonl"
+
+
+def _write_archive_manifest(entry: dict, cfg: AppConfig) -> None:
+    """Append one archive destination to the manifest so it stays recoverable."""
+    manifest = _manifest_path(cfg)
     manifest.parent.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).isoformat()
     with manifest.open("a", encoding="utf-8") as fh:
-        for entry in entries:
-            fh.write(json.dumps({"archived_at": stamp, **entry}) + "\n")
-    return str(manifest)
+        fh.write(json.dumps({"archived_at": stamp, **entry}) + "\n")
 
 
 # ---- Orphaned browser uploads ----------------------------------------------
@@ -462,18 +444,14 @@ def _collect_candidates(rules: list[PolicyRule], cfg: AppConfig, db: DBSession) 
 def _archive_candidate(
     cand: dict, path: Path, resolved: Path, cfg: AppConfig, db: DBSession
 ) -> dict:
-    """Move one candidate into the archive and return its manifest entry."""
+    """Move one candidate into the archive, list it and update its rows, or do neither.
+
+    Returns its manifest entry. The manifest comes before the commit: a line for a
+    move that was undone is harmless, a moved file nobody lists is not.
+    """
     session_id = cand.get("session_id")
     destination = _archive_destination(path, cfg)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    if session_id is not None:
-        _archive_session_folder(db, cfg, resolved, destination)
-        _log_raw_frames(
-            db, session_id, "raw_frames_archived",
-            f"Storage cleanup moved the original photos to {destination}",
-        )
-    else:
-        shutil.move(str(path), str(destination))
     entry = {
         "path": str(resolved),
         "archive_path": str(destination),
@@ -481,6 +459,28 @@ def _archive_candidate(
     if cand.get("rec_id") is not None:
         entry["reconstruction_id"] = cand["rec_id"]
         entry["field"] = cand["field"]
+    rows = [] if session_id is None else _paths_inside(db, resolved)
+    shutil.move(str(resolved), str(destination))
+    try:
+        _write_archive_manifest(entry, cfg)
+        for row, column, relative in rows:
+            setattr(row, column, str(destination / relative))
+        if session_id is not None:
+            db.add(
+                SessionLogEntry(
+                    session_id=session_id,
+                    event_type="raw_frames_archived",
+                    message=f"Storage cleanup moved the original photos to {destination}",
+                )
+            )
+        _clear_db_reference(db, cand)
+        db.commit()
+    except (OSError, SQLAlchemyError):
+        db.rollback()
+        shutil.move(str(destination), str(resolved))
+        raise
+    if session_id is not None:
+        _relink_workspaces(cfg, resolved, destination)
     return entry
 
 
@@ -494,10 +494,14 @@ def _delete_candidate(
     removed.append(str(resolved))
     session_id = cand.get("session_id")
     if session_id is not None:
-        _log_raw_frames(
-            db, session_id, "raw_frames_deleted",
-            "Storage cleanup deleted the original photos to free disk space",
+        db.add(
+            SessionLogEntry(
+                session_id=session_id,
+                event_type="raw_frames_deleted",
+                message="Storage cleanup deleted the original photos to free disk space",
+            )
         )
+        db.commit()
 
 
 def _sweep_candidate(
@@ -527,8 +531,8 @@ def _sweep_candidate(
     try:
         if cand.get("action") == "archive":
             archived.append(_archive_candidate(cand, p, resolved, cfg, db))
-        else:
-            _delete_candidate(cand, p, resolved, db, removed)
+            return
+        _delete_candidate(cand, p, resolved, db, removed)
     except (OSError, ValueError, SQLAlchemyError):
         logger.warning("Storage cleanup failed for %s", resolved, exc_info=True)
         failed.append({"path": str(resolved), "reason": "operation failed"})
@@ -547,17 +551,11 @@ def _execute_candidates(candidates: list[dict], cfg: AppConfig, db: DBSession) -
     for cand in candidates:
         _sweep_candidate(cand, cfg, db, roots, removed, archived, failed)
 
-    manifest = None
-    if archived:
-        # Written after the moves so a manifest failure can't be mistaken for
-        # a failed move; the archive root is provably writable by this point.
-        manifest = _write_archive_manifest(archived, cfg)
-
     return {
         "removed": removed,
         "archived": archived,
         "failed": failed,
-        "manifest": manifest,
+        "manifest": str(_manifest_path(cfg)) if archived else None,
     }
 
 
