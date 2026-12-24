@@ -70,6 +70,9 @@ All notable changes to this project are documented here. The format follows [Kee
 - Ruff rejects functions over complexity 15 ([#979](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/979), [#1148](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1148)), and the frontend builds with
   strict types, checked indexed access and promise lint rules ([#983](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/983), [#1147](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1147)).
 - Unused backend code and duplicate map-coordinate helpers are gone ([#978](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/978), [#1146](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1146)).
+- A library call inventories TeslaCam folders or clips without changing them: camera groups,
+  quarantined files, and each clip's codec, frame timestamps, hash and state. Nothing in the app
+  calls it yet ([#1053](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1053)).
 
 ## [3.5.0] — 2026-12-23
 
