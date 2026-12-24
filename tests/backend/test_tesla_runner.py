@@ -597,3 +597,46 @@ def test_the_mock_leaves_a_child_to_stop(install):
         report = json.loads(process.stdout.readline())
         assert os.getpgid(report["child"]) == process.pid
         os.killpg(process.pid, signal.SIGKILL)
+
+
+def test_a_checkout_on_a_branch_is_read_through_its_ref(install):
+    _git(install, "checkout", "-qb", "pinned")
+    assert _codes(install) == set()
+    _git(install, "pack-refs", "--all")
+    assert _codes(install) == set()
+    _write(install / ".git/HEAD", "ref: refs/../../outside\n")
+    assert _codes(install) == {"checkout_not_checked"}
+
+
+def test_links_tracked_by_the_checkout_must_keep_their_target(install, monkeypatch):
+    (install / "deploy/link").symlink_to("serve.ts")
+    _git(install, "add", "deploy/link")
+    _git(install, "commit", "-qm", "link")
+    monkeypatch.setattr(runner, "PIN", _git(install, "rev-parse", "HEAD"))
+    assert _codes(install) == set()
+    (install / "deploy/link").unlink()
+    (install / "deploy/link").symlink_to("other.ts")
+    assert _codes(install) == {"modified"}
+
+
+def test_too_much_in_the_work_folder_or_an_unreadable_setting_blocks(install, monkeypatch):
+    monkeypatch.setattr(runner, "MAX_WORK_ENTRIES", 1)
+    assert _codes(install) == {"work_not_checked"}
+
+    def fail():
+        raise ConfigError("processed_dir must be a single value")
+
+    monkeypatch.setattr(runner, "_served_folders", fail)
+    assert _codes(install) == {"folder_not_checked"}
+
+
+def test_the_served_folders_and_platform_are_the_apps_own():
+    assert [p.name for p in runner._served_folders()][-1] == "dist"
+    assert len(runner._platform()) == 2
+
+
+def test_no_command_without_a_folder(tmp_path):
+    with pytest.raises(ValueError):
+        runner_env(RunnerConfig())
+    with pytest.raises(ValueError):
+        build_argv(RunnerConfig("rel"), Preset(), attempt=1, footage=tmp_path, window=(0, 1))
