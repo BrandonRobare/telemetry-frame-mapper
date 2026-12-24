@@ -20,15 +20,20 @@ const CONTROLS = '.fm-top-nav button, .fm-session-header select, .fm-session-hea
 
 /** Every navigation control is on screen, big enough and clear of the others. */
 async function expectUsableLayout(page: Page, where: string) {
-  const { width, scroll, boxes } = await page.evaluate(selector => ({
+  const { width, scroll, squashed, boxes } = await page.evaluate(selector => ({
     width: window.innerWidth,
     scroll: document.documentElement.scrollWidth,
+    // A button narrower than its label draws over the one beside it.
+    squashed: Array.from(document.querySelectorAll<HTMLElement>('main button'))
+      .filter(el => el.scrollWidth > el.clientWidth + 2 && getComputedStyle(el).overflowX === 'visible')
+      .map(el => el.textContent?.trim()),
     boxes: Array.from(document.querySelectorAll<HTMLElement>(selector), el => {
       const { left, right, top, bottom } = el.getBoundingClientRect()
       return { name: el.textContent?.trim().slice(0, 30), left, right, top, bottom }
     }),
   }), CONTROLS)
   expect(scroll, `${where}: sideways scroll`).toBeLessThanOrEqual(width)
+  expect(squashed, `${where}: labels wider than their buttons`).toEqual([])
   for (const [i, a] of boxes.entries()) {
     expect(a.left >= 0 && a.right <= width, `${where}: off screen ${JSON.stringify(a)}`).toBe(true)
     expect(a.right - a.left >= 24 && a.bottom - a.top >= 24, `${where}: small ${JSON.stringify(a)}`).toBe(true)

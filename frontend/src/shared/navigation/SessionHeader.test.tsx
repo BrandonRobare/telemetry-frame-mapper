@@ -60,4 +60,13 @@ it('offers the import when no session is selected', async () => {
   await waitFor(() => expect(screen.getByRole('button', { name: 'Import frames' })).toBeTruthy())
   await userEvent.click(screen.getByRole('button', { name: 'Import frames' }))
   expect(onImport).toHaveBeenCalled()
+  expect(screen.queryByText('Drone')).toBeNull()
+})
+
+it('has no main button on the screen it would open', async () => {
+  api([{ id: 3, session_id: 4, status: 'failed' }])
+  useMapStore.setState({ selectedSessionId: 4 })
+  renderWithQuery(<Header screen="reconstruct" />)
+  await waitFor(() => expect(screen.getByTestId('session-state').textContent).toBe('Failed · Next: Check the failed run'))
+  expect(screen.queryByRole('button', { name: 'Check the failed run' })).toBeNull()
 })

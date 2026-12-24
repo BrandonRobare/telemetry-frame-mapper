@@ -4,8 +4,20 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## Unreleased
 
+### Added
+
+- **Projects** lists a project's sessions, with search, tags and bulk edits. The app remembers the
+  selected project and session after a reload and puts them in the address ([#1133](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1133), [#1156](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1156)).
+
 ### Changed
 
+- The 14 tabs are now four places, **Projects**, **Plan**, **Activity** and **Settings**, and five
+  session sections, **Overview**, **Frames**, **Reconstruct**, **View** and **Export**. Old `?tab=`
+  links still work. The user manual lists where each tab went ([#1133](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1133), [#1156](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1156)).
+- Every screen shows the same session status and next step, and a failed run is no longer shown as
+  complete ([#1132](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1132), [#1154](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1154)).
+- Error messages stay until dismissed. Settings are labelled for screen readers, and the first Tab
+  press offers **Skip to content** ([#1131](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1131), [#1155](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1155)).
 - Text and buttons in both themes meet the WCAG AA contrast level, and viewer panels no longer use
   very small text. Glass, tilt and glow effects are gone. The reduced-motion setting now also
   covers panel and tab animations ([#1130](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1130), [#1145](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1145)).
@@ -18,6 +30,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- The **Compare** form and the **Review** toolbars fit a 375 px wide screen ([#1156](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1156)).
 - The Splat Viewer says so when the library that draws annotations, measurements and coverage gaps
   cannot load. They used to be missing without a message ([#981](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/981), [#1150](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1150)).
 - Point-cloud export and coverage gaps refuse a truncated or big-endian PLY file with a clear

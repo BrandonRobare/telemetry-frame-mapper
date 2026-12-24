@@ -38,18 +38,21 @@ export function SessionHeader({ screen, status, onSelect, onImport }: Props) {
           ))}
         </select>
         {/* Every session is a drone session until the API has a source field (#1052). */}
-        <span className="fm-source-badge">Drone</span>
+        {sessionId !== null && <span className="fm-source-badge">Drone</span>}
         <p className="fm-session-status">
           <SessionStateLine status={status} />
         </p>
-        <Button
-          size="sm"
-          disabled={state === 'unknown'}
-          // With no session the step is the import itself, not a screen to open.
-          onClick={() => (sessionId === null ? onImport() : onSelect(nextAction.tab as ScreenId))}
-        >
-          {nextAction.label}
-        </Button>
+        {/* On the screen the step belongs to, that screen has the control for it. */}
+        {(sessionId === null || nextAction.tab !== screen) && (
+          <Button
+            size="sm"
+            disabled={state === 'unknown'}
+            // With no session the step is the import itself, not a screen to open.
+            onClick={() => (sessionId === null ? onImport() : onSelect(nextAction.tab as ScreenId))}
+          >
+            {nextAction.label}
+          </Button>
+        )}
       </div>
       <nav aria-label="Session" className="fm-section-nav flex flex-wrap">
         {SECTIONS.map((place) => (
