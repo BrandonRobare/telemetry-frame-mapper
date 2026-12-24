@@ -116,7 +116,7 @@ A small trial page outside the repository loaded the same PLY with either engine
 - **Scenes.** The public CC0 [Aukerman](metal-quick-preset.md) drone splat (spherical harmonics degree 1), trained once with Metal and once with CUDA. The Tesla fixture from `build_scene` in [`test_tesla_scene.py`](../../tests/backend/test_tesla_scene.py), converted by [`snapshot.py`](../../backend/services/tesla/snapshot.py). A surfaces scene made the same way: 10 m of flat ground, a roof 2 m up and a wall, Gaussians 5 cm wide on an 8 cm grid. The 1M and 3M files are 41 and 122 copies of the Metal drone splat.
 - **Load.** From the call until the first frame equal to the one still shown 2.5 s after the last change.
 - **Frames per second.** One orbit in 5 s, rendering without `requestAnimationFrame` and reading back one pixel after each frame so the GPU had to finish. Rates far above the display's refresh show there was no cap. The page stayed visible.
-- **Memory.** macOS physical footprint of all browser processes, less the empty page. Sampled about every 100 ms for the peak. A fresh browser for each run.
+- **Memory.** macOS physical footprint of all browser processes, less the empty page. Sampled about every 100 ms for the peak. A fresh browser for each run. Peaks are the least certain figures here. A separate check run gave load times, frame rates and steady memory close to the table, but peaks of 1,291 MB for Spark at 1M and 3,616 MB for the current viewer at 3M.
 - **Clicks.** Project a known point to the screen, click it, and measure from the returned point to the known one. "Server" is `SplatSurface.first_hit` in [`surface_heights.py`](../../backend/services/surface_heights.py).
 
 ### Phone check still to do
