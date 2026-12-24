@@ -204,7 +204,8 @@ and the app remembers the last selection in this browser. Old `?tab=` links stil
 | **Session > Frames, GPS Sync** | GPS Sync | DJI FlightRecord CSV matching with timing deltas |
 | **Session > Reconstruct** | Reconstruct | Start quick/full reconstruction jobs |
 | **Session > View, Map** | Map | Leaflet + ESRI satellite basemap, footprint polygons, coverage overlay, session stats sidebar with tags and operator notes. While a session is still importing, footprints stream in live (an "Importing…" badge shows frame progress) so coverage gaps are visible before the import finishes — the coverage-gap analysis itself still requires the explicit "Run coverage analysis" button |
-| **Session > View, 3D** | Splat Viewer | In-browser gaussian-splat rendering, PSNR/SSIM sparklines, coverage-gap heatmap, GPS-pinned annotations, distance/area/profile/volume measurement, ortho/3D split view, flythrough recording, presentation/narration mode |
+| **Session > View, Scene** | Splat Viewer | In-browser gaussian-splat rendering, PSNR/SSIM sparklines, coverage-gap heatmap, GPS-pinned annotations, distance/area/profile/volume measurement with saved distances and areas, flythrough recording, presentation/narration mode. See **View** below |
+| **Session > View, Side by side** | (the Split View button) | The scene and the map together; the map follows the 3D camera. Below 768 px wide they stack |
 | **Session > Export** | Export | WebODM georeferencing CSV-only zip, GeoJSON, LAS point cloud, mesh (GLB/OBJ/MTL) |
 | **Projects, Compare** | Compare | Voxel change detection between two reconstructions of the same site (both must be georeferenced; otherwise the request is refused with `422`), plus a selected-project trend table of existing session quality, coverage, and completed-reconstruction metrics. `—` means a metric has not yet been recorded. **Saved comparisons** lists earlier comparisons and lets you delete ones that block deleting a session, project or reconstruction. |
 | **Plan, Mission** | Plan | Target-area drawing, lawnmower plan generation, KML/GPX export, shutter-interval calculator (photo spacing and timed-shot interval from speed, altitude, overlap, and camera FOV); plan validation includes RTH/terrain sanity checks (return-path terrain clearance, cruise-below-terrain, battery-reserve distance) when a DEM is configured |
@@ -224,8 +225,38 @@ Blurry, No GPS) sets **Usable** at import and does not decide anything after tha
 chosen in Reconstruct narrows the photos further.
 
 **Sessions without GPS.** When no photo in a session has a location, **View > Map** explains this
-instead of showing an empty map and links to GPS Sync, Frames and the 3D scene. If there is a 3D
-scene, **View** opens on it.
+instead of showing an empty map and links to GPS Sync, Frames and the 3D scene.
+
+### View
+
+**View** has three panels, **Scene**, **Map** and **Side by side**. It opens on Scene when the
+session has a finished scene and on Map otherwise. Switching panels keeps the loaded scene, the
+camera, a drawing in progress and the map position; leaving View releases them.
+
+**While training.** While a run on this computer is training, a scene that is not already open
+shows its still image instead of loading, because both use the GPU. **Open the scene anyway** loads
+it. It opens by itself when training ends. Runs on a remote worker do not count.
+
+**Measuring.** Measuring needs a scene with a proven scale and location (GPS or control points);
+otherwise all measuring tools are off and the scene says so. After drawing a distance or an area,
+**Save** keeps it, with an optional name, in metres or square metres. Saved measurements are listed
+beside the scene, where they can be shown, deleted or exported as CSV or GeoJSON. Profile and
+volume results cannot be saved. Tesla scenes offer no measuring.
+
+**Keyboard.** Tab to the 3D canvas, then:
+
+| Key | Action |
+|-----|--------|
+| Arrow keys | Orbit |
+| Shift + arrow keys | Pan |
+| + and − | Zoom |
+| 0 | Return to the first view |
+| Enter | With a tool active, place a point at the crosshair in the middle |
+| Escape | Leave the tool |
+
+Area, Profile and Volume also have a **Finish** button; double-click still works. Annotations and
+saved measurements are listed as text beside the canvas, and the map has a list of footprints by
+file name, 25 at a time, that selects the same footprint as clicking it.
 
 Light/dark theme with persistence.
 

@@ -186,7 +186,8 @@ def get_original(image_id: int, db: DBSession = Depends(get_db)):
     """The original photo, when it is a JPEG or PNG that is still on disk.
 
     The path comes from the database row alone. Originals live wherever they were
-    imported from, so there is no one directory to confine them to.
+    imported from, so there is no one directory to confine them to; a relative path
+    or a symlink put in a file's place is refused, and the content decides the type.
     """
     img = db.query(Image).filter(Image.id == image_id).first()
     if not img:

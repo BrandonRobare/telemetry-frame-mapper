@@ -154,12 +154,16 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
 
   if (running.length === 0 && completed.length === 0) {
     return (
-      <EmptyState
-        title="No 3D scene yet"
-        description="No reconstructions for this session. Start one in the Reconstruct tab."
-        actionLabel="Open Reconstruct"
-        onAction={() => setRequestedTab('reconstruct')}
-      />
+      <>
+        <h1 className="sr-only">Splat Viewer</h1>
+        <EmptyState
+          heading="h2"
+          title="No 3D scene yet"
+          description="No reconstructions for this session. Start one in the Reconstruct tab."
+          actionLabel="Open Reconstruct"
+          onAction={() => setRequestedTab('reconstruct')}
+        />
+      </>
     )
   }
 

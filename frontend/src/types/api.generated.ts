@@ -860,8 +860,7 @@ export interface paths {
          * @description The original photo, when it is a JPEG or PNG that is still on disk.
          *
          *     The path comes from the database row alone. Originals live wherever they were
-         *     imported from, so there is no one directory to confine them to; a relative path
-         *     or a symlink put in a file's place is refused, and the content decides the type.
+         *     imported from, so there is no one directory to confine them to.
          */
         get: operations["get_original_images__image_id__file_get"];
         put?: never;
@@ -1962,6 +1961,26 @@ export interface paths {
          *     to match ``surface-heights``.
          */
         post: operations["query_surface_point_reconstruction__reconstruction_id__surface_point_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reconstruction/{reconstruction_id}/thumbnail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Thumbnail
+         * @description The still rendered when the run finished; the path comes from the row alone.
+         */
+        get: operations["get_thumbnail_reconstruction__reconstruction_id__thumbnail_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9478,6 +9497,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SurfacePointOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_thumbnail_reconstruction__reconstruction_id__thumbnail_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reconstruction_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

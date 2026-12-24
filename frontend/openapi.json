@@ -12170,7 +12170,7 @@
     },
     "/images/{image_id}/file": {
       "get": {
-        "description": "The original photo, when it is a JPEG or PNG that is still on disk.\n\nThe path comes from the database row alone. Originals live wherever they were\nimported from, so there is no one directory to confine them to; a relative path\nor a symlink put in a file's place is refused, and the content decides the type.",
+        "description": "The original photo, when it is a JPEG or PNG that is still on disk.\n\nThe path comes from the database row alone. Originals live wherever they were\nimported from, so there is no one directory to confine them to.",
         "operationId": "get_original_images__image_id__file_get",
         "parameters": [
           {
@@ -15409,6 +15409,42 @@
           }
         },
         "summary": "Query Surface Point",
+        "tags": [
+          "reconstruction"
+        ]
+      }
+    },
+    "/reconstruction/{reconstruction_id}/thumbnail": {
+      "get": {
+        "description": "The still rendered when the run finished; the path comes from the row alone.",
+        "operationId": "get_thumbnail_reconstruction__reconstruction_id__thumbnail_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reconstruction_id",
+            "required": true,
+            "schema": {
+              "title": "Reconstruction Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Thumbnail",
         "tags": [
           "reconstruction"
         ]
