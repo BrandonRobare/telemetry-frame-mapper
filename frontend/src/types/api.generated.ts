@@ -2328,6 +2328,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sessions/{session_id}/tesla/drives/{digest}/route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tesla Route
+         * @description The saved window's route, read from the recordings now. Nothing of it is stored.
+         */
+        get: operations["get_tesla_route_sessions__session_id__tesla_drives__digest__route_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sessions/{session_id}/tesla/drives/{digest}/timing": {
         parameters: {
             query?: never;
@@ -6188,6 +6208,56 @@ export interface components {
             code: string;
             /** Message */
             message: string;
+        };
+        /** TeslaRouteOut */
+        TeslaRouteOut: {
+            /** End Us */
+            end_us: number | null;
+            /** Gaps */
+            gaps: [
+                number,
+                number
+            ][];
+            /** Has Position */
+            has_position: boolean;
+            /** Message */
+            message: string | null;
+            /** Segments */
+            segments: components["schemas"]["TeslaRouteSegmentOut"][];
+            /** Start Us */
+            start_us: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "no_window" | "not_connected" | "measure_again" | "unreadable";
+        };
+        /**
+         * TeslaRouteSampleOut
+         * @description A value the car did not record is null. Zero is not sent either, so it is null too.
+         */
+        TeslaRouteSampleOut: {
+            /** East M */
+            east_m: number | null;
+            /** Gear */
+            gear: ("park" | "drive" | "reverse" | "neutral") | null;
+            /** Heading Deg */
+            heading_deg: number | null;
+            /** North M */
+            north_m: number | null;
+            /** Speed Mps */
+            speed_mps: number | null;
+            /** T Us */
+            t_us: number;
+        };
+        /** TeslaRouteSegmentOut */
+        TeslaRouteSegmentOut: {
+            /** End Us */
+            end_us: number;
+            /** Samples */
+            samples: components["schemas"]["TeslaRouteSampleOut"][];
+            /** Start Us */
+            start_us: number;
         };
         /** TeslaRunnerOut */
         TeslaRunnerOut: {
@@ -10783,6 +10853,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TeslaDrivesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tesla_route_sessions__session_id__tesla_drives__digest__route_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                digest: string;
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeslaRouteOut"];
                 };
             };
             /** @description Validation Error */
