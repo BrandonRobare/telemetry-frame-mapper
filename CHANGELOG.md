@@ -63,6 +63,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Internal
 
+- A check of a separately installed, pinned Dashsplat reports what is missing for a TeslaCam
+  reconstruction and builds its command line. Nothing calls it or runs Dashsplat yet ([#1057](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1057)).
 - The reconstruction service and routes are packages with one module per stage or subresource.
   API paths and responses are unchanged. Import from the submodule, such as
   `backend.services.reconstruction.pipeline` ([#977](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/977), [#1149](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1149), [#1151](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1151)).
