@@ -6,7 +6,6 @@ import Button from '../../shared/components/Button'
 import { useMapStore } from '../../shared/stores/mapStore'
 import type { Session } from '../../types/api'
 import { useSettings } from '../settings/api'
-import { teslaCaptureKey } from './useTeslaCapture'
 
 interface Props {
   name: string
@@ -42,6 +41,7 @@ export default function TeslaImportForm({ name, onNameChange, backendDown, onBus
   const noRoots = roots?.length === 0
   const ready = sessionId !== null || (!noRoots && !!name.trim() && (lines.length > 0 || !!unquote(folder)))
 
+  // Selecting waits for the inspection: a page that asks earlier hears "not inspected" and stops asking.
   function open(id: number) {
     setSession(id)
     setRequestedTab('review')
@@ -59,7 +59,6 @@ export default function TeslaImportForm({ name, onNameChange, backendDown, onBus
         selection_id, name: name.trim(), project_id: projectId,
       })
       addImportedSession(queryClient, session)
-      setSession(session.id)
       setSessionId(session.id)
       return session.id
     } catch (err) {
@@ -90,11 +89,7 @@ export default function TeslaImportForm({ name, onNameChange, backendDown, onBus
     running.current = false
     setBusy(false)
     onBusyChange(false)
-    if (id !== null && started) {
-      // The page behind may have read the session before the inspection started.
-      void queryClient.invalidateQueries({ queryKey: teslaCaptureKey(id) })
-      open(id)
-    }
+    if (id !== null && started) open(id)
   }
 
   const locked = busy || sessionId !== null
