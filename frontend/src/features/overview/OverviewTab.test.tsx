@@ -43,3 +43,14 @@ it('opens the import dialog from the import step', async () => {
   expect(onImport).toHaveBeenCalledTimes(2)
   expect(useMapStore.getState().requestedTab).toBeNull()
 })
+
+it('names a remote run as the mobile view does', async () => {
+  useMapStore.setState({ selectedSessionId: 4 })
+  mockApi((url) => {
+    if (url === '/sessions/4') return jsonResponse({ id: 4, name: 'Roof', photo_count: 32, usable_count: 25 })
+    if (url === '/jobs/') return jsonResponse([{ id: 3, session_id: 4, status: 'running_remote' }])
+    return jsonResponse(null)
+  })
+  renderWithQuery(<OverviewTab />)
+  expect(await screen.findByText('Remote worker')).toBeTruthy()
+})

@@ -52,11 +52,12 @@ export function TopBar({ screen, sessionScreen, status, onSelect, onImport }: Pr
           <button
             type="button"
             className="fm-return"
-            aria-label="Back to session"
             title={session ? `Back to ${session.name}` : 'Back to the session'}
             onClick={() => onSelect(sessionScreen)}
           >
-            ← {session?.name ?? 'Session'}
+            <span aria-hidden="true">← </span>
+            {/* The name a screen reader hears still holds the text on screen. */}
+            {session ? <><span className="sr-only">Back to session </span>{session.name}</> : 'Back to session'}
           </button>
         )}
         <button
