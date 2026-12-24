@@ -37,4 +37,13 @@ export function Badge({ color, children, className = '', style, title }: BadgePr
   );
 }
 
+/** A state shown as words on a tint, so the colour is never the only signal. */
+export function StatusBadge({ label, color, title }: { label: string; color: BadgeColor; title?: string }) {
+  return (
+    <Badge color={color} title={title} style={{ borderRadius: 'var(--edge)', padding: '2px 8px', whiteSpace: 'nowrap' }}>
+      {label || 'Unknown'}
+    </Badge>
+  );
+}
+
 export default Badge;

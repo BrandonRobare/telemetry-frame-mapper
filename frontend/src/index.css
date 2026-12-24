@@ -209,6 +209,78 @@ a[download] {
   min-height: 24px;
 }
 
+/* Form controls used with shared/components/Field. */
+.fm-control {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 5px 8px;
+  color: var(--text);
+  font-size: 13px;
+  font-family: inherit;
+}
+
+select.fm-control {
+  cursor: pointer;
+}
+
+.fm-control[aria-invalid="true"] {
+  border-color: var(--danger-accent);
+}
+
+/* shared/components/Table */
+.fm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.fm-table tr {
+  border-bottom: 1px solid var(--border);
+}
+
+.fm-table th {
+  padding: 6px 10px;
+  text-align: left;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.fm-table td {
+  padding: 8px 10px;
+  color: var(--text-muted);
+}
+
+/* shared/components/LogPanel */
+.fm-log {
+  margin-top: 6px;
+  font-size: 11px;
+}
+
+.fm-log > summary {
+  min-height: 24px;
+  cursor: pointer;
+  color: var(--text-muted);
+  align-content: center;
+}
+
+.fm-log > pre {
+  margin: 4px 0 0;
+  padding: 6px 8px;
+  max-height: 180px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
 /* The documented spacing exception, and currently its only use.
    SC 2.5.8 exempts a target whose size is "essential" to the information it
    conveys. The GPS offset histogram (GpsSyncTab) draws each preview offset as

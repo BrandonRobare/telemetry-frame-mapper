@@ -67,6 +67,8 @@ const pairs: Pair[] = [
   // Focus ring, active-tab underline and other non-text marks.
   ...onSurfaces('--accent-strong', 3),
   ['--accent', ['--surface'], 3],
+  // Border of an invalid form control.
+  ['--danger-accent', ['--surface'], 3],
   // Panels floating over the 3D canvas.
   ...['--scene-text', '--scene-text-muted', '--scene-text-soft', '--scene-accent', '--scene-danger']
     .map((text): Pair => [text, ['--scene-bg', '--scene-panel'], 4.5]),
