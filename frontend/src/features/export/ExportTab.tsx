@@ -482,7 +482,7 @@ export default function ExportTab() {
   const { data: session, isLoading: sessionLoading } = useSession(selectedSessionId)
   const { data: coverage } = useCoverageResult(selectedSessionId)
   const tesla = useSessionSource() === 'tesla'
-  const noLocation = useHasLocatedPhoto(selectedSessionId) === false
+  const noLocation = useHasLocatedPhoto(tesla ? null : selectedSessionId) === false
   const { data: completedReconstructions, isLoading: reconstructionsLoading } =
     useCompletedReconstructions(selectedSessionId)
 
@@ -584,6 +584,18 @@ export default function ExportTab() {
     )
   }
 
+  // Everything below needs photos or a scene, and a Tesla session has neither.
+  if (tesla) {
+    return (
+      <div className="flex flex-col flex-1 overflow-hidden">
+        <TabHeader title="Export" description="Download what was built from this session." />
+        <p className="p-6 text-sm" style={{ color: 'var(--text-muted)', margin: 0 }}>
+          There is nothing to export: a Tesla Dashcam session cannot be made into a scene yet.
+        </p>
+      </div>
+    )
+  }
+
   // ---- zip filename helper ----
   const zipFilename = visibleWebodmResult
     ? (visibleWebodmResult.zip_path.split('/').pop() ?? visibleWebodmResult.zip_path)
@@ -594,7 +606,7 @@ export default function ExportTab() {
     <div className="flex flex-col flex-1 overflow-hidden">
       <TabHeader
         title="Export"
-        description={tesla ? 'Download point clouds, meshes, and flythroughs.' : 'Download orthophotos, point clouds, meshes, and flythroughs.'}
+        description="Download orthophotos, point clouds, meshes, and flythroughs."
       />
       <div
         className="flex-1 overflow-y-auto p-6"
@@ -633,14 +645,10 @@ export default function ExportTab() {
               <dt style={{ color: 'var(--text-muted)' }}>Imported</dt>
               <dd style={{ color: 'var(--text)', margin: 0 }}>{formatDate(session.imported_at ?? '')}</dd>
 
-              {!tesla && (
-                <>
-                  <dt style={{ color: 'var(--text-muted)' }}>Coverage</dt>
-                  <dd style={{ color: coverage?.coverage_pct != null ? 'var(--text)' : 'var(--text-muted)', margin: 0 }}>
-                    {formatCoveragePct(coverage?.coverage_pct)}
-                  </dd>
-                </>
-              )}
+              <dt style={{ color: 'var(--text-muted)' }}>Coverage</dt>
+              <dd style={{ color: coverage?.coverage_pct != null ? 'var(--text)' : 'var(--text-muted)', margin: 0 }}>
+                {formatCoveragePct(coverage?.coverage_pct)}
+              </dd>
             </dl>
           )}
         </section>
@@ -725,7 +733,7 @@ export default function ExportTab() {
               style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}
             >
               Professional survey report with session metadata, quality assessment,
-              {tesla ? '' : ' coverage summary,'} annotations, and reconstruction metrics.
+              coverage summary, annotations, and reconstruction metrics.
             </p>
           </div>
 
@@ -852,7 +860,6 @@ export default function ExportTab() {
         </section>
 
         {/* ---- Geometry Export card ---- */}
-        {!tesla && (
         <section
           className="rounded-lg p-5 flex flex-col gap-4"
           style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
@@ -908,7 +915,6 @@ export default function ExportTab() {
             </div>
           </div>
         </section>
-        )}
 
         {/* ---- Point Cloud Export card ---- */}
         <section
@@ -1000,7 +1006,6 @@ export default function ExportTab() {
         </section>
 
         {/* ---- Orthomosaic Export card ---- */}
-        {!tesla && (
         <section
           className="p-5 flex flex-col gap-4"
           style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
@@ -1040,7 +1045,6 @@ export default function ExportTab() {
           </div>
           )}
         </section>
-        )}
       </div>
       </div>
     </div>

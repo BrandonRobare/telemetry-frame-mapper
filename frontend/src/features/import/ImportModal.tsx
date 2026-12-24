@@ -14,6 +14,7 @@ import RapidQACard from '../overview/RapidQACard'
 import { Button } from '../../shared/components/Button'
 import { apiUrl } from '../../shared/api/client'
 import { validateImportPath } from './validateImportPath'
+import TeslaImportForm from '../tesla/TeslaImportForm'
 
 type HealthStatus = 'checking' | 'ok' | 'down'
 type ImportMode = 'browser' | 'server-path'
@@ -74,6 +75,10 @@ interface ImportModalProps {
 
 export default function ImportModal({ open, onClose }: ImportModalProps) {
   const [mode, setMode] = useState<ImportMode>('browser')
+  const [source, setSource] = useState<'drone' | 'tesla'>('drone')
+  // The Tesla form stays mounted once opened, so switching keeps what was typed.
+  const [teslaOpened, setTeslaOpened] = useState(false)
+  const [teslaBusy, setTeslaBusy] = useState(false)
   const [name, setName] = useState('')
   const [folderPath, setFolderPath] = useState('')
   const [pathError, setPathError] = useState<string | null>(null)
@@ -109,9 +114,9 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
   // Keep Tab focus inside the dialog.
   function trapTab(e: React.KeyboardEvent) {
     if (e.key !== 'Tab' || !dialogRef.current) return
-    const nodes = dialogRef.current.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), input:not([disabled]), [href], select, textarea, [tabindex]:not([tabindex="-1"])',
-    )
+    const nodes = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), input:not([disabled]), [href], select, textarea, summary, [tabindex]:not([tabindex="-1"])',
+    )).filter((node) => !node.closest('[hidden]') && !node.closest('details:not([open]) > :not(summary)'))
     const first = nodes[0]
     const last = nodes[nodes.length - 1]
     if (!first || !last) return
@@ -157,7 +162,7 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
   // Terminal 'unknown' state: the server lost this import's in-memory progress (e.g. after
   // an API restart, #507). Treat it as not-busy so the user can close/dismiss the modal.
   const progressUnavailable = isImporting && progress?.status === 'unknown'
-  const isBusy = (isPending || isImporting || isBrowserUploading) && !progressUnavailable
+  const isBusy = ((isPending || isImporting || isBrowserUploading) && !progressUnavailable) || teslaBusy
   const backendDown = backendStatus === 'down'
   const errorMessage = browserError
     || (isError
@@ -178,6 +183,8 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
   function handleClose() {
     if (isBusy) return
     setName('')
+    setSource('drone')
+    setTeslaOpened(false)
     setFolderPath('')
     setPathError(null)
     resetBrowserState()
@@ -347,8 +354,27 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
           </div>
         )}
 
+        <fieldset className="flex gap-4 flex-wrap text-sm" disabled={isBusy}
+          style={{ border: 'none', padding: 0, margin: '0 0 16px', color: 'var(--text)' }}>
+          <legend className="sr-only">Source</legend>
+          {([['drone', 'Drone'], ['tesla', 'Tesla Dashcam']] as const).map(([value, label]) => (
+            <label key={value} className="flex items-center gap-1.5 cursor-pointer" style={{ minHeight: 24 }}>
+              <input type="radio" name="import-source" checked={source === value}
+                onChange={() => { setSource(value); if (value === 'tesla') setTeslaOpened(true) }} />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+
+        {teslaOpened && (
+          <div hidden={source !== 'tesla'}>
+            <TeslaImportForm name={name} onNameChange={setName} backendDown={backendDown}
+              onBusyChange={setTeslaBusy} onClose={handleClose} />
+          </div>
+        )}
+
         {/* Form */}
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} hidden={source !== 'drone'}>
           <div style={{ marginBottom: 16 }}>
             <label
               htmlFor="import-name"

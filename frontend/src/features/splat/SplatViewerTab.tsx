@@ -159,9 +159,11 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
         <EmptyState
           heading="h2"
           title="No 3D scene yet"
-          description="No reconstructions for this session. Start one in the Reconstruct tab."
-          actionLabel="Open Reconstruct"
-          onAction={() => setRequestedTab('reconstruct')}
+          description={tesla
+            ? 'A Tesla Dashcam session cannot be made into a scene yet.'
+            : 'No reconstructions for this session. Start one in the Reconstruct tab.'}
+          actionLabel={tesla ? 'Open Clips' : 'Open Reconstruct'}
+          onAction={() => setRequestedTab(tesla ? 'review' : 'reconstruct')}
         />
       </>
     )

@@ -106,9 +106,13 @@ export default function OverviewTab({ onImport }: Props) {
             className="mt-5 grid gap-3"
             style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}
           >
-            <Stat label="Frames" value={session.photo_count} />
-            <Stat label="Usable" value={session.usable_count} />
-            {status.source !== 'tesla' && <Stat label="Coverage" value={covPct !== null ? `${covPct.toFixed(0)}%` : '—'} />}
+            {status.source !== 'tesla' && (
+              <>
+                <Stat label="Frames" value={session.photo_count} />
+                <Stat label="Usable" value={session.usable_count} />
+                <Stat label="Coverage" value={covPct !== null ? `${covPct.toFixed(0)}%` : '—'} />
+              </>
+            )}
             <Stat label="Reconstruction" value={runLabel(latest)} />
           </div>
         ) : (

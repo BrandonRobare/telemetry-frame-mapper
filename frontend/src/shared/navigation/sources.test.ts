@@ -37,7 +37,7 @@ it('gives Tesla no stage that leads to a screen it does not have, and no map res
   }
   const status = deriveSessionState({
     source: 'tesla', session: { photo_count: 3, usable_count: 3 }, jobs: [],
-    coverage: { coverage_pct: 80 } as never,
+    coverage: { coverage_pct: 80 } as never, inspection: 'complete',
   })
   expect(status.result).toBe('frames')
 })

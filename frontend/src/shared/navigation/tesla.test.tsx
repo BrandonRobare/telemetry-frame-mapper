@@ -1,5 +1,5 @@
 // level: component; area: frontend-shared
-// A made-up Tesla session: the API cannot describe one yet.
+// A made-up Tesla session.
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -11,9 +11,8 @@ import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import { useMapStore } from '../stores/mapStore'
 import { useSettingsStore } from '../../features/settings/settingsStore'
 
-vi.mock('../pipeline/source', () => ({ sessionSource: () => 'tesla' }))
 vi.mock('../../features/hero/ReconstructionLogo3D', () => ({ default: () => null }))
-vi.mock('../../features/review/ReviewTab', () => ({ default: () => <h1>Review</h1> }))
+vi.mock('../../features/tesla/ClipsTab', () => ({ default: () => <h1>Clips</h1> }))
 vi.mock('../../features/splat/SplatViewerTab', () => ({ default: () => <h1>Splat Viewer</h1> }))
 vi.mock('../../features/gps-sync/GpsSyncTab', () => ({ default: () => <h1>GPS Sync</h1> }))
 vi.mock('../../features/map/MapTab', () => ({ default: () => <h1>Map</h1> }))
@@ -27,25 +26,24 @@ afterEach(() => {
   window.history.replaceState(null, '', '/')
 })
 
+const SESSION = { id: 4, name: 'Drive', source: 'tesla', photo_count: 0, usable_count: 0, project_id: 1 }
+
 function api() {
   mockApi((url) => {
-    if (url === '/sessions/4') return jsonResponse({ id: 4, name: 'Drive', photo_count: 6, usable_count: 6, project_id: 1 })
-    if (url.startsWith('/sessions/4/quick-report')) return jsonResponse({
-      safe_to_reconstruct: 'yes', score: 90, recommended_action: 'x', total_frames: 6, usable_frames: 6,
-      gps_completeness_pct: 0, timestamp_completeness_pct: 100, blur_pct: 0, exposure_issue_pct: 0,
-      estimated_overlap_pct: 60, warnings: [],
+    if (url === '/sessions/4') return jsonResponse(SESSION)
+    if (url.startsWith('/sessions/4/tesla/capture')) return jsonResponse({
+      inspection_state: 'complete', manifest_state: 'ready', total_groups: 1, offset: 0, groups: [{}],
     })
-    if (url.includes('sessions')) return jsonResponse(url.endsWith('progress') ? { status: 'unknown' } : [{ id: 4, name: 'Drive' }])
+    if (url.endsWith('/sessions')) return jsonResponse([SESSION])
     if (url === '/projects') return jsonResponse([{ id: 1, name: 'P' }])
     if (url === '/jobs/') return jsonResponse([])
-    if (url.startsWith('/images?')) return jsonResponse([])
     return jsonResponse(null)
   })
   useMapStore.setState({ selectedSessionId: 4, selectedProjectId: 1 })
 }
 
 it.each([
-  ['?tab=gps-sync', 'Review', 'view=frames'],
+  ['?tab=gps-sync', 'Clips', 'view=frames'],
   ['?view=view', 'Splat Viewer', 'view=view'],
 ])('opens a screen the source has for %s', async (address, heading, rewritten) => {
   window.history.replaceState(null, '', `/${address}&session=4&project=1`)
@@ -73,20 +71,20 @@ it('badges the session, names Clips and shows no drone-only control', async () =
   expect(screen.queryByRole('group', { name: 'Clips views' })).toBeNull()
 })
 
-it('hides coverage and overlap in Overview', async () => {
+it('shows no photo or coverage figure in Overview', async () => {
   api()
   renderWithQuery(<OverviewTab />)
-  expect(await screen.findByText('Post-landing QA')).toBeTruthy()
-  expect(screen.queryByText('Coverage')).toBeNull()
-  expect(screen.queryByText('Overlap')).toBeNull()
+  expect(await screen.findByText('Inspected clips')).toBeTruthy()
+  expect(screen.getByTestId('session-state').textContent).toBe('Inspect · Next: Look at the clips')
+  for (const label of ['Frames', 'Usable', 'Coverage', 'Overlap']) expect(screen.queryByText(label)).toBeNull()
 })
 
-it('hides footprints, coverage and orthomosaics in Export', async () => {
+it('offers no export for a session without a scene', async () => {
   api()
   renderWithQuery(<ExportTab />)
-  expect(await screen.findByText('Drive')).toBeTruthy()
-  expect(screen.queryByText(/footprint|coverage|orthomosaic|orthophoto/i)).toBeNull()
-  expect(await screen.findAllByText(/No frame in this session has a location/)).toHaveLength(2)
+  expect(await screen.findByText(/There is nothing to export/)).toBeTruthy()
+  expect(screen.queryByRole('button')).toBeNull()
+  expect(screen.queryByRole('link')).toBeNull()
 })
 
 it('says the Tesla pipeline is not available in Reconstruct', async () => {

@@ -68,7 +68,7 @@ const DRONE_STAGES: StageList = [
    because there is no map to open. */
 const TESLA_DESCRIPTIONS: Record<StageKey, string> = {
   import: 'Add the clips of a drive.',
-  review: 'Check the frames and pick the usable set.',
+  review: 'Check which cameras recorded each minute and whether the clips can be used.',
   align: "Work out each frame's camera pose.",
   train: 'Build the 3D scene from the posed frames.',
   view: 'Explore the 3D scene.',
@@ -78,8 +78,26 @@ const TESLA_DESCRIPTIONS: Record<StageKey, string> = {
 const TESLA_STAGES = DRONE_STAGES.map((stage) => ({
   ...stage,
   tab: stage.key === 'import' ? 'review' : stage.tab,
+  name: stage.key === 'review' ? 'Inspect' : stage.name,
   description: TESLA_DESCRIPTIONS[stage.key],
 })) as StageList
+
+/** How far a Tesla session's inspection is. `inspect_again`: stored by another version. */
+export type Inspection =
+  | 'not_inspected' | 'pending' | 'running' | 'complete' | 'failed' | 'cancelled' | 'interrupted'
+  | 'inspect_again' | 'unavailable'
+
+const AFTER_INSPECTION: Record<Inspection, [Exclude<StageState, 'pending' | 'done'>, string]> = {
+  not_inspected: ['active', 'Inspect the clips'],
+  pending: ['active', 'Watch the inspection'],
+  running: ['active', 'Watch the inspection'],
+  complete: ['active', 'Look at the clips'],
+  failed: ['failed', 'Inspect the clips again'],
+  interrupted: ['failed', 'Inspect the clips again'],
+  cancelled: ['active', 'Inspect the clips'],
+  inspect_again: ['stale', 'Inspect the clips again'],
+  unavailable: ['blocked', 'Open the clips'],
+}
 
 export const STAGES_BY_SOURCE: Record<CaptureSource, StageList> = { drone: DRONE_STAGES, tesla: TESLA_STAGES }
 
@@ -116,6 +134,8 @@ export interface SessionInputs {
   exported?: boolean
   /** The result no longer matches its frames. Nothing in the API reports this yet. */
   stale?: boolean
+  /** Tesla only. undefined: not loaded. */
+  inspection?: Inspection
 }
 
 export interface SessionStatus {
@@ -147,13 +167,16 @@ export function deriveSessionState(input: SessionInputs): SessionStatus {
   const stageList = STAGES_BY_SOURCE[source]
   const latest = [...(jobs ?? [])].sort((a, b) => b.id - a.id)[0]
   const scene = latestScene(jobs ?? [])
+  // A Tesla session has no map and no photos: what it has to show is inspected clips.
   const result: BestResult = scene
     ? 'scene'
-    : source !== 'tesla' && (coverage || (preflight?.coverage.footprint_count ?? 0) > 0)
-      ? 'map'
-      : (session?.photo_count ?? 0) > 0
-        ? 'frames'
-        : 'none'
+    : source === 'tesla'
+      ? input.inspection === 'complete' ? 'frames' : 'none'
+      : coverage || (preflight?.coverage.footprint_count ?? 0) > 0
+        ? 'map'
+        : (session?.photo_count ?? 0) > 0
+          ? 'frames'
+          : 'none'
 
   const at = (stage: StageKey, state: SessionState, label: string, tab?: string): SessionStatus => {
     const index = stageList.findIndex((s) => s.key === stage)
@@ -170,6 +193,12 @@ export function deriveSessionState(input: SessionInputs): SessionStatus {
 
   if (session === null) return at('import', 'active', 'Import frames')
   if (session === undefined) return unknown('import')
+
+  if (source === 'tesla') {
+    if (!input.inspection) return unknown('review')
+    const [state, label] = AFTER_INSPECTION[input.inspection]
+    return at('review', state, label)
+  }
 
   const firstUndone: StageKey = !session.photo_count ? 'import' : !session.usable_count ? 'review' : 'align'
   if (jobs === undefined) return unknown(firstUndone)

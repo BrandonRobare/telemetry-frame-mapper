@@ -220,13 +220,15 @@ export default function MobileQuickCheck() {
             {/* Session status: import progress, photo/usable counts, pipeline stage */}
             <Section title="Session status">
               <div className="flex flex-wrap" style={{ gap: 8, marginBottom: 8 }}>
-                <StatChip label="Frames" value={session.photo_count} />
-                <StatChip label="Usable" value={session.usable_count} />
                 {status.source !== 'tesla' && (
-                  <StatChip
-                    label="Coverage"
-                    value={status.coverage?.coverage_pct != null ? `${status.coverage.coverage_pct.toFixed(0)}%` : '—'}
-                  />
+                  <>
+                    <StatChip label="Frames" value={session.photo_count} />
+                    <StatChip label="Usable" value={session.usable_count} />
+                    <StatChip
+                      label="Coverage"
+                      value={status.coverage?.coverage_pct != null ? `${status.coverage.coverage_pct.toFixed(0)}%` : '—'}
+                    />
+                  </>
                 )}
                 <StatChip label="Progress" value={`${status.progress}%`} tone="var(--success)" />
               </div>
@@ -236,22 +238,26 @@ export default function MobileQuickCheck() {
               </div>
             </Section>
 
-            {/* Post-landing quick QA summary — reuses RapidQACard + useQuickReport,
-                but with GPS-lock warnings surfaced first (tight vertical space). */}
-            <Section title="Quick QA">
-              {reportLoading ? (
-                <SkeletonText lines={3} />
-              ) : quickReport ? (
-                <RapidQACard
-                  report={{ ...quickReport, warnings: prioritizeWarnings(quickReport.warnings, 4) }}
-                  compact
-                />
-              ) : (
-                <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0 }}>
-                  No quick report available for this session yet.
-                </p>
-              )}
-            </Section>
+            {status.source !== 'tesla' && (
+              <>
+              {/* Post-landing quick QA summary — reuses RapidQACard + useQuickReport,
+                  but with GPS-lock warnings surfaced first (tight vertical space). */}
+              <Section title="Quick QA">
+                {reportLoading ? (
+                  <SkeletonText lines={3} />
+                ) : quickReport ? (
+                  <RapidQACard
+                    report={{ ...quickReport, warnings: prioritizeWarnings(quickReport.warnings, 4) }}
+                    compact
+                  />
+                ) : (
+                  <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0 }}>
+                    No quick report available for this session yet.
+                  </p>
+                )}
+              </Section>
+              </>
+            )}
 
             {/* This session's jobs */}
             <Section title="This session's jobs">

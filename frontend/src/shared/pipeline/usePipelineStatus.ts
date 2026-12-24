@@ -5,7 +5,8 @@ import { isLiveReconstructionStatus } from '../api/reconstructionStatusEvents'
 import { useSession } from '../../features/map/hooks/useSession'
 import { useCoverageResult } from '../../features/map/hooks/useCoverageResult'
 import { useSystemResources } from '../../features/splat/queries'
-import { sessionSource } from './source'
+import { useTeslaCapture } from '../../features/tesla/useTeslaCapture'
+import { useSourceOf } from './useSessionSource'
 import { deriveSessionState, latestScene, type CaptureSource, type PipelineStage, type SessionStatus, type StageKey, type StageState } from './stages'
 
 export interface PipelineStatus extends Omit<SessionStatus, 'stages'> {
@@ -50,6 +51,10 @@ function useExported(reconstructionId: number | null): boolean {
 export function usePipelineStatus(sessionId: number | null): PipelineStatus {
   const { data: session } = useSession(sessionId)
   const { data: coverage } = useCoverageResult(sessionId)
+  const known = useSourceOf(sessionId)
+  const source = known ?? 'drone'
+  const capture = useTeslaCapture(known === 'tesla' ? sessionId : null)
+  const found = capture.data?.pages[0]
   const { data: jobs } = useQuery<Job[]>({
     queryKey: ['jobs'],
     queryFn: () => get<Job[]>('/jobs/'),
@@ -65,14 +70,13 @@ export function usePipelineStatus(sessionId: number | null): PipelineStatus {
   const { data: preflight } = useQuery<PreflightQualityReport>({
     queryKey: ['session', sessionId, 'preflight'],
     queryFn: () => get<PreflightQualityReport>(`/reconstruction/preflight/${sessionId}`),
-    enabled: sessionId !== null && sessionJobs !== undefined && !scene,
+    enabled: sessionId !== null && known === 'drone' && sessionJobs !== undefined && !scene,
     staleTime: 30_000,
   })
   const { data: tools } = useSystemResources()
 
   const exported = useExported(scene?.id ?? null)
 
-  const source = sessionSource(session)
   const { stages, ...status } = deriveSessionState({
     source,
     session: sessionId === null ? null : session,
@@ -81,6 +85,11 @@ export function usePipelineStatus(sessionId: number | null): PipelineStatus {
     preflight,
     tools,
     exported,
+    inspection: found
+      ? found.inspection_state === 'complete' && found.manifest_state === 'inspect_again'
+        ? 'inspect_again'
+        : found.inspection_state
+      : capture.isError ? 'unavailable' : undefined,
   })
   const activeStage =
     status.state === 'finished' ? null : status.stageList.find((s) => s.key === status.stage)!
