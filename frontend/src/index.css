@@ -593,6 +593,16 @@ select.fm-control {
   animation: fm-trio-pulse 1.6s ease-in-out infinite;
 }
 
+/* These rows scroll; without this their buttons shrink until the labels overlap. */
+.fm-review-stats {
+  overflow-x: auto;
+}
+
+.fm-review-stats > *,
+.fm-review-batch > * {
+  flex-shrink: 0;
+}
+
 /* ---------------------------------------------------------------------------
    Phone-sized responsive layout
    Keep core controls reachable at 320/375/430px by stacking panels, letting
@@ -696,12 +706,6 @@ select.fm-control {
     overflow-x: auto;
     white-space: nowrap;
     scrollbar-width: thin;
-  }
-
-  /* These rows scroll; without this their buttons shrink until the labels overlap. */
-  .fm-review-stats > *,
-  .fm-review-batch > * {
-    flex-shrink: 0;
   }
 
   .fm-review-stats > span:last-child {

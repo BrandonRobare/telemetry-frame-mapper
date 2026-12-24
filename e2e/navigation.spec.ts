@@ -33,7 +33,7 @@ async function expectUsableLayout(page: Page, where: string) {
     }),
   }), CONTROLS)
   expect(scroll, `${where}: sideways scroll`).toBeLessThanOrEqual(width)
-  expect(squashed, `${where}: labels wider than their buttons`).toEqual([])
+  expect.soft(squashed, `${where}: labels wider than their buttons`).toEqual([])
   for (const [i, a] of boxes.entries()) {
     expect(a.left >= 0 && a.right <= width, `${where}: off screen ${JSON.stringify(a)}`).toBe(true)
     expect(a.right - a.left >= 24 && a.bottom - a.top >= 24, `${where}: small ${JSON.stringify(a)}`).toBe(true)

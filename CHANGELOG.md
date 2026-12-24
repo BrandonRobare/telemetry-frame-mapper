@@ -30,7 +30,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
-- The **Compare** form and the **Review** toolbars fit a 375 px wide screen ([#1156](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1156)).
+- Labels no longer overlap in the **Review** toolbars and the map's download buttons, and the
+  **Compare** form fits a 375 px wide screen ([#1156](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1156)).
 - The Splat Viewer says so when the library that draws annotations, measurements and coverage gaps
   cannot load. They used to be missing without a message ([#981](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/981), [#1150](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1150)).
 - Point-cloud export and coverage gaps refuse a truncated or big-endian PLY file with a clear
