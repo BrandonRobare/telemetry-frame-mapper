@@ -85,7 +85,8 @@ export default function OverviewTab({ onImport }: Props) {
           <p className="mb-3" style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
             <SessionStateLine status={status} />
           </p>
-          <PipelineOverview stageStates={states} stageList={status.stageList} variant="full" onImport={onImport} />
+          {/* Keyed so the described stage follows the session and its progress. */}
+          <PipelineOverview key={`${selectedSessionId}-${status.stage}`} stageStates={states} stageList={status.stageList} variant="full" onImport={onImport} />
         </div>
 
         {/* Session summary or import CTA */}

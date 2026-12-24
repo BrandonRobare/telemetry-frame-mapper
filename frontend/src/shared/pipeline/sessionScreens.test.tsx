@@ -96,3 +96,13 @@ describe('preflight', () => {
     expect(fetchMock.mock.calls.map(([url]) => url)).not.toContain('/reconstruction/preflight/4')
   })
 })
+
+it('describes the current stage on Overview once it is known', async () => {
+  const testCase = SESSION_CASES.find((c) => c.name === 'no usable frames')!
+  show(testCase, <OverviewTab />)
+  expect(screen.getByText('1. Import')).toBeTruthy()
+
+  await expectLine(testCase)
+
+  expect(screen.getByText('2. Review')).toBeTruthy()
+})
