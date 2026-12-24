@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## Unreleased
 
+### Security
+
+- Another website can no longer make your browser act on the app, such as resetting settings,
+  archiving a session or cancelling a job. Such requests are refused with `403`. Behind a proxy
+  that uses another name over plain HTTP, add that address to `deployment.cors_origins`.
+  (PRLINK)
+
 ### Added
 
 - Distances and areas measured in a scene can be saved with a name, shown again, deleted and
