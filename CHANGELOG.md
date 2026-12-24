@@ -8,8 +8,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - Another website can no longer make your browser act on the app, such as resetting settings,
   archiving a session or cancelling a job. Such requests are refused with `403`. Behind a proxy
-  that uses another name over plain HTTP, add that address to `deployment.cors_origins`.
-  (PRLINK)
+  that uses another name over plain HTTP, add that address to `deployment.cors_origins`
+  ([#1176](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1176)).
 
 ### Added
 
