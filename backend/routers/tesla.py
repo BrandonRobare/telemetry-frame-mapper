@@ -118,6 +118,9 @@ class TeslaCaptureOut(BaseModel):
     digest: str | None
     encrypted_folder: bool
     total_groups: int
+    # Over every group, not only the page asked for.
+    complete_groups: int  # every expected camera is there and usable
+    incomplete_groups: int  # at least one expected camera has no file
     offset: int
     groups: list[TeslaGroupOut]
     quarantine: list[TeslaQuarantinedOut]
@@ -221,6 +224,11 @@ def get_tesla_capture(
         digest=capture.digest if manifest else None,
         encrypted_folder=found["encrypted_folder"],
         total_groups=len(found["groups"]),
+        complete_groups=sum(
+            not g["missing_roles"] and all(c["state"] == "usable" for c in g["clips"])
+            for g in found["groups"]
+        ),
+        incomplete_groups=sum(bool(g["missing_roles"]) for g in found["groups"]),
         offset=offset,
         # The response models name what leaves: no frame tables, hashes or stream details.
         groups=found["groups"][offset : offset + limit],

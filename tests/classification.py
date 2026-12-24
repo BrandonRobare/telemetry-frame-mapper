@@ -72,6 +72,7 @@ AREA_FILES = {
         backend/test_share_bundle_export.py backend/test_share_links.py backend/test_splat_export.py
         backend/test_survey_report.py backend/test_usd_export.py backend/test_webodm.py
         contract/test_frontend_api_contract.py contract/test_export_contract.py
+        contract/test_tesla_capture.py
         backend/test_webodm_package_export.py
     """,
     "platform-ops": """
@@ -114,7 +115,7 @@ LEVEL_BY_FILE = {
         backend/test_dev_launcher_contract.py backend/test_macos_packaging.py
         backend/test_windows_packaging.py cli/test_wheel_contract.py
         contract/test_frontend_api_contract.py contract/test_openapi_types.py
-        contract/test_export_contract.py test_markers_contract.py
+        contract/test_export_contract.py contract/test_tesla_capture.py test_markers_contract.py
         test_supply_chain_configuration.py test_ci_lane_map.py""".split(),
         "contract",
     ),

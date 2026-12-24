@@ -94,7 +94,7 @@ def _media_roots() -> list[str]:
 
 
 def _real(text: str, roots: list[str]) -> str:
-    path = Path(text)
+    path = Path(os.path.expanduser(text))  # roots may be written with ~ in config.yaml
     if "\0" in text or not path.is_absolute() or ".." in path.parts:
         raise MediaError(NOT_ALLOWED)
     real = os.path.realpath(path)
@@ -216,7 +216,7 @@ def refuse_if_inspecting(db: DBSession, session_ids: Collection[int]) -> None:
     )
     if busy:
         raise DeleteBlocked(
-            f"Session {busy[0]} is being inspected. Cancel the inspection in Activity or "
+            f"Session {busy[0]} is being inspected. Cancel the inspection under Clips or "
             "wait for it to finish; nothing was deleted.",
             [],
         )

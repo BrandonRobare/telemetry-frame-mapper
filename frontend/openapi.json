@@ -9667,6 +9667,10 @@
       },
       "TeslaCaptureOut": {
         "properties": {
+          "complete_groups": {
+            "title": "Complete Groups",
+            "type": "integer"
+          },
           "digest": {
             "anyOf": [
               {
@@ -9692,6 +9696,10 @@
             },
             "title": "Groups",
             "type": "array"
+          },
+          "incomplete_groups": {
+            "title": "Incomplete Groups",
+            "type": "integer"
           },
           "inspection_error": {
             "anyOf": [
@@ -9783,6 +9791,8 @@
           "digest",
           "encrypted_folder",
           "total_groups",
+          "complete_groups",
+          "incomplete_groups",
           "offset",
           "groups",
           "quarantine",

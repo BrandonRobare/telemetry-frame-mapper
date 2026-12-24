@@ -5916,6 +5916,8 @@ export interface components {
         };
         /** TeslaCaptureOut */
         TeslaCaptureOut: {
+            /** Complete Groups */
+            complete_groups: number;
             /** Digest */
             digest: string | null;
             /** Encrypted Folder */
@@ -5924,6 +5926,8 @@ export interface components {
             frame_tables_stored: boolean;
             /** Groups */
             groups: components["schemas"]["TeslaGroupOut"][];
+            /** Incomplete Groups */
+            incomplete_groups: number;
             /** Inspection Error */
             inspection_error: string | null;
             /** Inspection Job Id */
