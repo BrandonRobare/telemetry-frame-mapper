@@ -4,7 +4,7 @@ import { useProjects } from './useProjects'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { Skeleton } from '../../shared/components/Skeleton'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
-import { del, post } from '../../shared/api/client'
+import { ApiError, del, post } from '../../shared/api/client'
 import type { Project } from '../../types/api'
 
 /** Sentinel option value — real ids are numbers. */
@@ -201,7 +201,8 @@ export default function ProjectPicker() {
               {deleteProject.error.message || 'Could not delete project'}
             </div>
           )}
-          {deleteProject.error?.message.includes('Compare tab') && (
+          {deleteProject.error instanceof ApiError
+            && deleteProject.error.blockingReferences.some((ref) => ref.type === 'comparison') && (
             <button
               type="button"
               onClick={() => { closeDelete(); setRequestedTab('compare') }}
