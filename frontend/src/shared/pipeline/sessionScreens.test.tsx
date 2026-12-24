@@ -1,0 +1,74 @@
+// level: component; area: frontend-shared
+// The same table as sessionState.test.ts, asserted against what each screen renders.
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, screen, waitFor } from '@testing-library/react'
+import { StatusHud } from '../components/StatusHud'
+import { usePipelineStatus } from './usePipelineStatus'
+import OverviewTab from '../../features/overview/OverviewTab'
+import MobileQuickCheck from '../../features/mobile/MobileQuickCheck'
+import JobsTab from '../../features/jobs/JobsTab'
+import { useMapStore } from '../stores/mapStore'
+import { mockApi, renderWithQuery } from '../../test/api'
+import { SESSION_CASES, sessionApi, type SessionCase } from '../../test/sessionStates'
+
+vi.mock('../../features/hero/ReconstructionLogo3D', () => ({ default: () => null }))
+vi.mock('../api/reconstructionStatusEvents', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/reconstructionStatusEvents')>()),
+  useReconstructionStatusEvents: () => undefined,
+}))
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); useMapStore.setState({ selectedSessionId: null }) })
+
+function Hud() {
+  return <StatusHud status={usePipelineStatus(useMapStore((s) => s.selectedSessionId))} onGoToTab={() => {}} />
+}
+
+function show(testCase: SessionCase, ui: React.ReactElement) {
+  mockApi(sessionApi(testCase))
+  useMapStore.setState({ selectedSessionId: testCase.inputs.session === null ? null : 4 })
+  return renderWithQuery(ui)
+}
+
+const line = ({ expected }: SessionCase) => `${expected.label} · Next: ${expected.next}`
+
+// The status bar and phone page show nothing without a loaded session.
+const LOADED = SESSION_CASES.filter((c) => c.inputs.session != null)
+
+/** Jobs shows placeholders until its own job list answers, and no line without a session. */
+const WITH_JOBS = LOADED.filter((c) => c.inputs.jobs !== undefined)
+
+async function expectLine(testCase: SessionCase) {
+  await waitFor(() => expect(screen.getByTestId('session-state').textContent).toBe(line(testCase)))
+}
+
+describe.each([
+  { screenName: 'Overview', ui: () => <OverviewTab />, cases: SESSION_CASES },
+  { screenName: 'phone page', ui: () => <MobileQuickCheck />, cases: LOADED },
+  { screenName: 'Jobs', ui: () => <JobsTab />, cases: WITH_JOBS },
+])('$screenName', ({ ui, cases }) => {
+  it.each(cases)('$name', async (testCase) => {
+    show(testCase, ui())
+    await expectLine(testCase)
+  })
+})
+
+describe('status bar', () => {
+  it.each(LOADED)('$name', async (testCase) => {
+    show(testCase, <Hud />)
+    await expectLine(testCase)
+  })
+})
+
+describe('quality card', () => {
+  it.each(LOADED)('$name', async (testCase) => {
+    show(testCase, <OverviewTab />)
+    await expectLine(testCase)
+    // Its recommendation only speaks for itself when the frames are what needs attention.
+    const advice = testCase.expected.state === 'needs_review'
+      ? 'Proceed with full reconstruction'
+      : testCase.expected.next
+    await waitFor(() =>
+      expect(screen.getByText('Recommended:').parentElement!.textContent).toBe(`Recommended: ${advice}`),
+    )
+  })
+})

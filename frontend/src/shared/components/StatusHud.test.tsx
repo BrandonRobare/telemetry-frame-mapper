@@ -21,7 +21,7 @@ it('says a failed run failed and links to it, not that the pipeline is complete'
   const onGoToTab = vi.fn()
   renderWithQuery(<Hud onGoToTab={onGoToTab} />)
   const stage = await screen.findByTitle('Go to the failed reconstruction')
-  expect(stage.textContent).toBe('STAGE3/6Failed')
+  expect(stage.textContent).toBe('STAGE3/6Failed · Next: Check the failed run')
   expect(screen.queryByText('Complete')).toBeNull()
   await userEvent.click(stage)
   expect(onGoToTab).toHaveBeenCalledWith('reconstruct')

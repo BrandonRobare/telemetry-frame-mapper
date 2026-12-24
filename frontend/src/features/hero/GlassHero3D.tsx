@@ -2,7 +2,7 @@ import Button from '../../shared/components/Button'
 import LogoMark from '../../shared/components/LogoMark'
 import ReconstructionLogo3D from './ReconstructionLogo3D'
 import PipelineOverview from '../overview/PipelineOverview'
-import { deriveStageStates } from '../../shared/pipeline/stages'
+import { deriveSessionState } from '../../shared/pipeline/stages'
 
 interface Props {
   onImport?: () => void
@@ -13,7 +13,7 @@ interface Props {
    compact pipeline overview replaces the marketing catchphrase. With no session
    loaded the pipeline reads "Import" as the active next step. */
 export default function GlassHero3D({ onImport }: Props) {
-  const states = deriveStageStates({ session: null })
+  const { stages: states } = deriveSessionState({ session: null })
 
   return (
     <div className="tg-topo-backdrop relative flex-1 overflow-hidden flex items-center" style={{ minHeight: 0 }}>

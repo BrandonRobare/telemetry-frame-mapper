@@ -165,10 +165,12 @@ describe('ReviewTab usable count', () => {
     useMapStore.setState({ selectedSessionId: 42 })
     const queryClient = renderReviewTab()
     queryClient.setQueryData(['session', 42], { usable_count: 1 })
+    queryClient.setQueryData(['preflight-quality', 42], { safe_to_reconstruct: 'yes' })
 
     await userEvent.click(await findButton())
 
     await waitFor(() => expect(queryClient.getQueryState(['session', 42])?.isInvalidated).toBe(true))
+    await waitFor(() => expect(queryClient.getQueryState(['preflight-quality', 42])?.isInvalidated).toBe(true))
   })
 })
 

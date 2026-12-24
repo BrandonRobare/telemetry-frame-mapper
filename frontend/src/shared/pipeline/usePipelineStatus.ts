@@ -1,36 +1,54 @@
 import { useQuery } from '@tanstack/react-query'
-import type { Job } from '../../types/api'
+import type { FlythroughStatus, Job, MeshStatus, OrthoStatus, PreflightQualityReport } from '../../types/api'
 import { get } from '../api/client'
 import { isLiveReconstructionStatus } from '../api/reconstructionStatusEvents'
 import { useSession } from '../../features/map/hooks/useSession'
 import { useCoverageResult } from '../../features/map/hooks/useCoverageResult'
-import {
-  PIPELINE_STAGES,
-  deriveStageStates,
-  type PipelineStage,
-  type StageKey,
-  type StageState,
-} from './stages'
+import { useSystemResources } from '../../features/splat/queries'
+import { deriveSessionState, latestScene, type PipelineStage, type SessionStatus, type StageKey, type StageState } from './stages'
 
-export interface PipelineStatus {
+export interface PipelineStatus extends Omit<SessionStatus, 'stages'> {
   session: ReturnType<typeof useSession>['data']
   coverage: ReturnType<typeof useCoverageResult>['data']
-  latest: Job | null
+  /** null: no run. undefined: the job list has not loaded. */
+  latest: Job | null | undefined
   states: Record<StageKey, StageState>
-  /** The stage in progress, or the one that failed. */
+  /** The current stage, or null once the session is finished. */
   activeStage: PipelineStage | null
   failed: boolean
-  doneCount: number
   /** Whole-pipeline completion, 0..100. */
   progress: number
 }
 
-/* Single source of pipeline status for the app shell (nav hex meter + telemetry
-   HUD). Mirrors OverviewTab's data wiring; react-query dedupes the shared keys. */
+/* Whether an orthophoto, mesh or flythrough of the scene exists. Same keys as the
+   Export tab and the viewer, asked once: those screens do the polling. */
+function useExported(reconstructionId: number | null): boolean {
+  const enabled = reconstructionId !== null
+  const root = `/reconstruction/${reconstructionId}`
+  const { data: ortho } = useQuery<OrthoStatus>({
+    queryKey: ['ortho-status', reconstructionId],
+    queryFn: () => get<OrthoStatus>(`${root}/ortho/status`),
+    enabled,
+  })
+  const { data: mesh } = useQuery<MeshStatus>({
+    queryKey: ['mesh-status', reconstructionId],
+    queryFn: () => get<MeshStatus>(`${root}/mesh/status`),
+    enabled,
+  })
+  const { data: flythrough } = useQuery<FlythroughStatus>({
+    queryKey: ['flythrough-status', reconstructionId],
+    queryFn: () => get<FlythroughStatus>(`${root}/flythrough/status`),
+    enabled,
+  })
+  return [ortho?.ortho_status, mesh?.mesh_status, flythrough?.flythrough_status].includes('complete')
+}
+
+/* The one place screens get a session's state from. react-query dedupes the
+   shared keys, so several callers cost no extra requests. */
 export function usePipelineStatus(sessionId: number | null): PipelineStatus {
   const { data: session } = useSession(sessionId)
   const { data: coverage } = useCoverageResult(sessionId)
-  const { data: jobs = [] } = useQuery<Job[]>({
+  const { data: jobs } = useQuery<Job[]>({
     queryKey: ['jobs'],
     queryFn: () => get<Job[]>('/jobs/'),
     refetchInterval: (q) => {
@@ -38,14 +56,37 @@ export function usePipelineStatus(sessionId: number | null): PipelineStatus {
       return js.some((j) => isLiveReconstructionStatus(j.status)) ? 3000 : false
     },
   })
+  const { data: preflight } = useQuery<PreflightQualityReport>({
+    queryKey: ['preflight-quality', sessionId],
+    queryFn: () => get<PreflightQualityReport>(`/reconstruction/preflight/${sessionId}`),
+    enabled: sessionId !== null,
+    staleTime: 30_000,
+  })
+  const { data: tools } = useSystemResources()
 
-  const latest =
-    jobs.filter((j) => j.session_id === sessionId).sort((a, b) => b.id - a.id)[0] ?? null
-  const states = deriveStageStates({ session, reconstruction: latest, coverage })
-  const activeStage = PIPELINE_STAGES.find((s) => states[s.key] === 'active' || states[s.key] === 'failed') ?? null
-  const failed = activeStage !== null && states[activeStage.key] === 'failed'
-  const doneCount = PIPELINE_STAGES.filter((s) => states[s.key] === 'done').length
-  const progress = Math.round((doneCount / PIPELINE_STAGES.length) * 100)
+  const sessionJobs = jobs?.filter((j) => j.session_id === sessionId).sort((a, b) => b.id - a.id)
+  const exported = useExported(latestScene(sessionJobs ?? [])?.id ?? null)
 
-  return { session, coverage, latest, states, activeStage, failed, doneCount, progress }
+  const { stages, ...status } = deriveSessionState({
+    session: sessionId === null ? null : session,
+    jobs: sessionJobs,
+    coverage,
+    preflight,
+    tools,
+    exported,
+  })
+  const activeStage =
+    status.state === 'finished' ? null : status.stageList.find((s) => s.key === status.stage)!
+  const done = status.stageList.filter((s) => stages[s.key] === 'done').length
+
+  return {
+    ...status,
+    session,
+    coverage,
+    latest: sessionJobs && (sessionJobs[0] ?? null),
+    states: stages,
+    activeStage,
+    failed: status.state === 'failed',
+    progress: Math.round((done / status.stageList.length) * 100),
+  }
 }

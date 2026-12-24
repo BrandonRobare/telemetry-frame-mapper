@@ -40,10 +40,11 @@ function useSetFrameSelection(sessionId: number | null) {
   })
 }
 
-// The session's usable count is shown outside this tab.
+// The usable count, and the preflight verdict on it, are shown outside this tab.
 function invalidateUsableCount(qc: QueryClient, sessionId: number | null) {
   void qc.invalidateQueries({ queryKey: ['sessions'] })
   void qc.invalidateQueries({ queryKey: ['session', sessionId] })
+  void qc.invalidateQueries({ queryKey: ['preflight-quality', sessionId] })
 }
 
 // Bulk flag/usable edit over many images in a single request (backend /images/bulk).
