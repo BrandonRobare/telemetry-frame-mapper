@@ -425,6 +425,7 @@ export default function JobsTab() {
                         aria-expanded={open}
                         aria-controls={open ? `job-${job.id}-details` : undefined}
                         aria-label={`Details for job #${job.id}`}
+                        style={{ whiteSpace: 'nowrap' }}
                         onClick={() => setOpenId(open ? null : job.id)}
                       >
                         {open ? '▾' : '▸'} {job.id}
