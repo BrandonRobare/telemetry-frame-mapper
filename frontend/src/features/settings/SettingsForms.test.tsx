@@ -116,7 +116,7 @@ it.each([
     fireEvent.change(await screen.findByLabelText(label), { target: { value } })
   }
   await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
-  const body = JSON.parse(String(fetchMock.mock.calls.find(([, init]) => init?.method === 'PATCH')![1].body))
+  const body = JSON.parse(String(fetchMock.mock.calls.find(([, init]) => init?.method === 'PATCH')![1]!.body))
   const saved = keys.map((key) => String(body[section][key]))
   expect(saved).toEqual(Object.values(values).map((v) => (v === '.jpg, .tif' ? '.jpg,.tif' : v)))
 })
@@ -142,7 +142,7 @@ it('saves the ingest checkbox, the display preferences and every splat field', a
   fireEvent.change(screen.getAllByLabelText('Downscale Factor')[0]!, { target: { value: '8' } })
   for (const save of screen.getAllByRole('button', { name: 'Save changes' })) await userEvent.click(save)
 
-  const bodies = fetchMock.mock.calls.filter(([, init]) => init?.method === 'PATCH').map(([, init]) => JSON.parse(String(init.body)))
+  const bodies = fetchMock.mock.calls.filter(([, init]) => init?.method === 'PATCH').map(([, init]) => JSON.parse(String(init!.body)))
   expect(bodies[0].ingest.filter_zero_gps).toBe(!settingsFixture.ingest.filter_zero_gps)
   expect(bodies[1]).toEqual({
     reconstruction: { presets: { quick: { iterations: 2000, max_gaussians: 500000, sh_degree: 2, downscale_factor: 8 } } },
