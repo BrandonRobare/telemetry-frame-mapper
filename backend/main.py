@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlparse
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -40,6 +40,7 @@ from backend.services.pin_lock import (
     valid_api_key,
     valid_pin,
 )
+from backend.services.tesla.guard import refuse_tesla_requests
 
 from .routers import annotations as annotations_router
 from .routers import auto_import as auto_import_router
@@ -66,6 +67,7 @@ from .routers import srt as srt_router
 from .routers import storage as storage_router
 from .routers import system as system_router
 from .routers import target_areas as target_areas_router
+from .routers import tesla as tesla_router
 from .routers import tiles as tiles_router
 from .routers import uploads as uploads_router
 from .routers import webodm as webodm_router
@@ -161,7 +163,9 @@ async def lifespan(app: FastAPI):
         shutdown_worker(timeout=10.0)
 
 
-app = FastAPI(title="Telemetry Frame Mapper API", version="3.5.0", lifespan=lifespan)
+# Tesla sessions are inspect-only: every route that reaches one is refused unless listed.
+app = FastAPI(title="Telemetry Frame Mapper API", version="3.5.0", lifespan=lifespan,
+              dependencies=[Depends(refuse_tesla_requests)])  # fmt: skip
 
 
 def _json_safe(value: object) -> object:
@@ -176,14 +180,18 @@ def _json_safe(value: object) -> object:
 
 
 @app.exception_handler(RequestValidationError)
-async def validation_error_response(_: Request, exc: RequestValidationError) -> JSONResponse:
+async def validation_error_response(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
     # FastAPI's default handler echoes the raw input, so a NaN body became a 500 (#1006).
-    return JSONResponse(
-        status_code=422, content={"detail": _json_safe(jsonable_encoder(exc.errors()))}
-    )
+    errors = exc.errors()
+    if request.url.path == "/tesla/selections":  # its input is file locations
+        errors = [{k: v for k, v in e.items() if k not in ("input", "ctx")} for e in errors]
+    return JSONResponse(status_code=422, content={"detail": _json_safe(jsonable_encoder(errors))})
 
 
 app.include_router(sessions_router.router)
+app.include_router(tesla_router.router)
 app.include_router(target_areas_router.router)
 app.include_router(coverage_router.router)
 app.include_router(flight_log_router.router)

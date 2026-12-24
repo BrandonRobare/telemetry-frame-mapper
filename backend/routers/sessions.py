@@ -31,6 +31,8 @@ from ..services.delete_guard import DeleteBlocked, commit_delete, refuse_if_comp
 from ..services.ingest_orchestrator import get_progress, start_import
 from ..services.preflight_quality import build_quick_report
 from ..services.reconstruction.pipeline import cancel_reconstruction
+from ..services.tesla.guard import refuse_tesla_session
+from ..services.tesla.store import refuse_if_inspecting
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +53,7 @@ class SessionOut(BaseModel):
     project_id: int | None = None
     tags: list[str] = []
     notes: str | None = None
+    source: Literal["drone", "tesla"] = "drone"
 
     model_config = {"from_attributes": True}
 
@@ -272,6 +275,7 @@ def _stage_session_delete(s: SessionModel, db: DBSession) -> Callable[[], object
     uses the session. The caller commits first and removes files second (#945), so a
     refused commit leaves every row pointing at files that still exist.
     """
+    refuse_if_inspecting(db, [s.id])
     reconstructions = db.query(Reconstruction).filter(Reconstruction.session_id == s.id).all()
     refuse_if_compared(
         db,
@@ -319,6 +323,7 @@ def bulk_sessions(body: BulkSessionRequest, db: DBSession = Depends(get_db)):
             if body.operation == "archive":
                 from ..services.session_bundle import build_session_archive
 
+                refuse_tesla_session(s)
                 zip_path = Path(get_config().exports_dir) / f"session_{int(s.id)}_archive.zip"
                 archive = build_session_archive(zip_path, s, db)
                 outcomes.append(

@@ -513,6 +513,7 @@ def complete_browser_import_upload(upload_id: str, db: DBSession = Depends(get_d
             "photo_count": session.photo_count,
             "usable_count": session.usable_count,
             "project_id": session.project_id,
+            "source": session.source,
         },
     )
 

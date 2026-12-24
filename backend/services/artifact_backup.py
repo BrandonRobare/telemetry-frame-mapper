@@ -88,6 +88,19 @@ def copy_sqlite_database(source: Path, destination: Path) -> None:
         source_db.close()
 
 
+def _strip_tesla_captures(database: Path) -> None:
+    """Remove the private dashcam selections and manifests from a copy that leaves this machine."""
+    connection = sqlite3.connect(database)
+    try:
+        query = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'tesla_captures'"
+        if connection.execute(query).fetchone():
+            connection.execute("DELETE FROM tesla_captures")
+            connection.commit()
+            connection.execute("VACUUM")  # deleted rows would otherwise stay in the file
+    finally:
+        connection.close()
+
+
 def _copy_artifacts(source: Path, destination: Path) -> None:
     if not source.exists():
         return
@@ -198,8 +211,12 @@ def _build_snapshot(
     cfg: AppConfig,
     config_path: Path,
     database_path: Path,
+    off_host: bool = False,
 ) -> dict:
-    copy_sqlite_database(database_path, snapshot / "database" / database_path.name)
+    database_copy = snapshot / "database" / database_path.name
+    copy_sqlite_database(database_path, database_copy)
+    if off_host:
+        _strip_tesla_captures(database_copy)
     _write_sanitized_config(config_path, snapshot / "config.yaml")
     roots = {
         "imports": Path(cfg.imports_dir),
@@ -299,6 +316,7 @@ def create_backup(
             cfg=cfg,
             config_path=config_path,
             database_path=database_path,
+            off_host=True,
         )
         remote_snapshot = f"{remote}/{snapshot_name}"
         try:

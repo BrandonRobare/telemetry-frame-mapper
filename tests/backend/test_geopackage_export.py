@@ -360,7 +360,7 @@ def test_geopackage_flight_paths_use_a_constant_statement_count(
         response = client.get(f"/export/reconstructions/{reconstruction.id}/geopackage")
 
     assert response.status_code == 200
-    assert len(statements) == 6
+    assert len(statements) == 7  # one is the Tesla guard's look at the reconstruction's session
     package_path = tmp_path / "flights.gpkg"
     package_path.write_bytes(response.content)
     paths = geopandas.read_file(package_path, layer="flight_paths")

@@ -541,6 +541,18 @@ def get_browser_upload_config(path: str = "config.yaml") -> dict:
     return {**defaults, **_checked(defaults, _section(data, "browser_uploads"), "browser_uploads.")}
 
 
+def get_tesla_media_roots(path: str = "config.yaml") -> list[str]:
+    """Return the folders dashcam recordings may be chosen from; none by default.
+
+    Kept out of AppConfig, so that neither a settings change nor a reset can touch it.
+    """
+    data = read_config_yaml(path)
+    roots = _checked({"tesla_media_roots": []}, data).get("tesla_media_roots", [])
+    if not all(isinstance(root, str) for root in roots):
+        raise ConfigError("tesla_media_roots must be a list of folders")
+    return [root for root in roots if root.strip()]
+
+
 def get_backup_config(path: str = "config.yaml") -> dict:
     """Return the secret-free destinations allowed for artifact backups."""
     data = read_config_yaml(path)
@@ -770,6 +782,7 @@ def validate_config(path: str = "config.yaml") -> None:
         get_webodm_config,
         get_ingest_config,
         get_auto_import_config,
+        get_tesla_media_roots,
         get_render_config,
         get_upload_limits_config,
         get_browser_upload_config,

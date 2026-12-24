@@ -82,6 +82,7 @@ def fail_interrupted_imports(db_factory) -> int:
         interrupted = [
             row.id
             for row in db.query(SessionModel.id).filter(
+                SessionModel.source == "drone",  # a Tesla session has nothing to import
                 func.coalesce(SessionModel.photo_count, 0) == 0,
                 SessionModel.id.not_in(ended),
             )

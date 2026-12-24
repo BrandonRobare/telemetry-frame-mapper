@@ -16,6 +16,7 @@ from ..db.models import Project as ProjectModel
 from ..db.models import Session as SessionModel
 from ..services.delete_guard import DeleteBlocked, commit_delete, refuse_if_compared
 from ..services.ingest_orchestrator import start_import
+from ..services.tesla.store import refuse_if_inspecting
 from .sessions import SessionOut, _stage_session_delete
 
 router = APIRouter(prefix="/projects", tags=["projects"])
@@ -169,6 +170,7 @@ def delete_project(project_id: int, db: DBSession = Depends(get_db)):
             session_ids=session_ids,
             reconstruction_ids=reconstruction_ids,
         )
+        refuse_if_inspecting(db, session_ids)
         remove_files = [_stage_session_delete(session, db) for session in sessions]
     except DeleteBlocked as blocked:
         db.rollback()

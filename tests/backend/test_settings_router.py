@@ -99,7 +99,14 @@ def test_get_settings_has_all_five_sections(client, tmp_config):
     resp = client.get("/settings")
     assert resp.status_code == 200
     data = resp.json()
-    assert set(data.keys()) == {"general", "mission", "ingest", "reconstruction", "render"}
+    assert set(data.keys()) == {
+        "general",
+        "mission",
+        "ingest",
+        "reconstruction",
+        "render",
+        "tesla",
+    }
 
 
 def test_get_settings_general_keys(client, tmp_config):
@@ -694,7 +701,14 @@ def test_reset_returns_full_response_shape(client, tmp_config):
     resp = client.post("/settings/reset")
     assert resp.status_code == 200
     data = resp.json()
-    assert set(data.keys()) == {"general", "mission", "ingest", "reconstruction", "render"}
+    assert set(data.keys()) == {
+        "general",
+        "mission",
+        "ingest",
+        "reconstruction",
+        "render",
+        "tesla",
+    }
 
 
 # ---------------------------------------------------------------------------
