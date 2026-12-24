@@ -4,6 +4,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import App from './App'
+import { jsonResponse, mockApi } from './test/api'
 import { useMapStore } from './shared/stores/mapStore'
 import { useSettingsStore } from './features/settings/settingsStore'
 
@@ -14,9 +15,7 @@ afterEach(() => {
 })
 
 function renderAt(url: string) {
-  vi.stubGlobal('fetch', vi.fn(async () =>
-    new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } }),
-  ))
+  mockApi((path) => jsonResponse(path === '/system/resources' ? { tools: [], workflows: [] } : []))
   useMapStore.setState({ selectedSessionId: null })
   useSettingsStore.setState({ lastActiveTab: null })
   window.history.replaceState(null, '', url)
