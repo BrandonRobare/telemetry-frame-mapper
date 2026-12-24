@@ -62,7 +62,7 @@ _SUPPORTED_CAMERA_MODELS: dict[int, tuple[str, int]] = {
     1: ("PINHOLE", 4),  # fx, fy, cx, cy
 }
 
-_SUPPORTED_CAMERA_MODEL_NAMES: dict[str, int] = {
+SUPPORTED_CAMERA_MODEL_NAMES: dict[str, int] = {
     name: num_params for name, num_params in _SUPPORTED_CAMERA_MODELS.values()
 }
 
@@ -126,8 +126,8 @@ def _camera_model_from_id(model_id: int) -> tuple[str, int]:
 
 def _num_params_for_name(model_name: str) -> int:
     """Return num_params for a supported model name, else raise."""
-    if model_name in _SUPPORTED_CAMERA_MODEL_NAMES:
-        return _SUPPORTED_CAMERA_MODEL_NAMES[model_name]
+    if model_name in SUPPORTED_CAMERA_MODEL_NAMES:
+        return SUPPORTED_CAMERA_MODEL_NAMES[model_name]
     raise _unsupported_model_error(model_name)
 
 
