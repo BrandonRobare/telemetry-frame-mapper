@@ -1,10 +1,14 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { MapContainer, TileLayer, GeoJSON, ImageOverlay, ZoomControl, useMap } from 'react-leaflet'
 import type { LatLngBoundsExpression, Layer } from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { Footprint, CoverageResult } from '../../types/api'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { isRenderableGeoJSON, parseRenderableGeoJSON } from '../../shared/utils/geojson'
+import { prefersReducedMotion } from '../../shared/motion/reducedMotion'
+import { FollowCamera, ShowSelected, TrackSize } from './mapBehaviour'
+import { openFootprintScene } from './openFootprint'
 
 const BASEMAPS = {
   esri_satellite: {
@@ -36,6 +40,10 @@ interface Props {
   isLoading: boolean
   error: Error | null
   slopeOverlay: { imageUrl: string; bounds: [[number, number], [number, number]] } | null
+  selected?: number | null
+  onSelect?: (id: number) => void
+  /** The scene is beside the map: follow its camera. */
+  follow?: boolean
 }
 
 function FitBounds({ footprints, sessionId }: { footprints: Footprint[]; sessionId: number | null }) {
@@ -65,7 +73,7 @@ function FitBounds({ footprints, sessionId }: { footprints: Footprint[]; session
       }
     })
     if (coords.length > 0) {
-      map.fitBounds(coords as LatLngBoundsExpression, { padding: [20, 20] })
+      map.fitBounds(coords as LatLngBoundsExpression, { padding: [20, 20], animate: !prefersReducedMotion() })
       fittedSessionId.current = sessionId
     }
   }, [footprints, map, sessionId])
@@ -73,8 +81,19 @@ function FitBounds({ footprints, sessionId }: { footprints: Footprint[]; session
   return null
 }
 
-export default function LeafletMapView({ footprints, coverage, isLoading, error, slopeOverlay }: Props) {
-  const { activeLayers, basemapId, setBasemapId, slopeOpacity, selectedSessionId } = useMapStore()
+export default function LeafletMapView({
+  footprints, coverage, isLoading, error, slopeOverlay, selected = null, onSelect, follow = false,
+}: Props) {
+  // Not the whole store: the camera beside the map writes to it on every move (#664).
+  const { activeLayers, basemapId, setBasemapId, slopeOpacity, selectedSessionId } = useMapStore(useShallow((s) => ({
+    activeLayers: s.activeLayers, basemapId: s.basemapId, setBasemapId: s.setBasemapId,
+    slopeOpacity: s.slopeOpacity, selectedSessionId: s.selectedSessionId,
+  })))
+  // The layers keep the handler they were made with.
+  const followRef = useRef(follow)
+  useLayoutEffect(() => { followRef.current = follow }, [follow])
+  const chosen = footprints.find((fp) => fp.id === selected)
+  const animate = !prefersReducedMotion()
   const basemap = BASEMAPS[basemapId as keyof typeof BASEMAPS] ?? BASEMAPS.esri_satellite
 
   const gapGeoJSON = useMemo(() => {
@@ -99,12 +118,10 @@ export default function LeafletMapView({ footprints, coverage, isLoading, error,
     )
   }
 
-  function onEachFootprint(_feature: unknown, layer: Layer) {
+  function onEachFootprint(feature: { properties?: { id?: number } | null }, layer: Layer) {
     layer.on('click', () => {
-      const { selectedSessionId, setTargetSessionId, setRequestedTab } = useMapStore.getState()
-      if (selectedSessionId == null) return
-      setTargetSessionId(selectedSessionId)
-      setRequestedTab('splat')
+      if (feature.properties?.id != null) onSelect?.(feature.properties.id)
+      openFootprintScene(followRef.current)
     })
   }
 
@@ -192,7 +209,15 @@ export default function LeafletMapView({ footprints, coverage, isLoading, error,
         zoom={4}
         style={{ height: '100%', width: '100%' }}
         zoomControl={false}
+        trackResize={false}
+        zoomAnimation={animate}
+        fadeAnimation={animate}
+        markerZoomAnimation={animate}
+        inertia={animate}
       >
+        <TrackSize />
+        {follow && <FollowCamera />}
+        {chosen && <ShowSelected footprint={chosen} />}
         {/* The layer controls cover the default corner. */}
         <ZoomControl position="bottomright" />
         <TileLayer
@@ -204,11 +229,14 @@ export default function LeafletMapView({ footprints, coverage, isLoading, error,
           <GeoJSON
             key={JSON.stringify(footprintGeoJSON).length}
             data={footprintGeoJSON}
-            style={{
-              color: FOOTPRINT_COLOR,
-              fillColor: FOOTPRINT_COLOR,
-              fillOpacity: 0.13,
-              weight: 1.5,
+            style={(feature) => {
+              const picked = selected !== null && feature?.properties?.id === selected
+              return {
+                color: FOOTPRINT_COLOR,
+                fillColor: FOOTPRINT_COLOR,
+                fillOpacity: picked ? 0.4 : 0.13,
+                weight: picked ? 4 : 1.5,
+              }
             }}
             onEachFeature={onEachFootprint}
           />

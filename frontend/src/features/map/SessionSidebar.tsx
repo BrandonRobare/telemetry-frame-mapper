@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import type { Session, CoverageResult } from '../../types/api'
+import type { Session, CoverageResult, Footprint } from '../../types/api'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { apiUrl, get } from '../../shared/api/client'
 import { useRunCoverage } from '../../shared/api/mutations'
 import { Skeleton } from '../../shared/components/Skeleton'
 import SessionTagsNotes from '../sessions/SessionTagsNotes'
+import FootprintList from './FootprintList'
 
 interface TargetAreaOption { id: number; name: string }
 
@@ -15,6 +16,9 @@ interface Props {
   coverage: CoverageResult | null | undefined
   frameCount: number
   isLoading?: boolean
+  footprints?: Footprint[]
+  selected?: number | null
+  onSelect?: (id: number) => void
 }
 
 function StatCard({ label, value, color }: { label: string; value: React.ReactNode; color?: string }) {
@@ -54,7 +58,9 @@ function SidebarSkeleton() {
   )
 }
 
-export default function SessionSidebar({ session, coverage, frameCount, isLoading }: Props) {
+export default function SessionSidebar({
+  session, coverage, frameCount, isLoading, footprints = [], selected = null, onSelect = () => {},
+}: Props) {
   const { sidebarOpen, toggleSidebar } = useMapStore()
   const [targetAreaId, setTargetAreaId] = useState<number | null>(null)
   const runCoverage = useRunCoverage()
@@ -120,6 +126,16 @@ export default function SessionSidebar({ session, coverage, frameCount, isLoadin
         <div className="text-sm font-semibold" style={{ color: 'var(--text)' }}>{session.name}</div>
         <div className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>Imported {importedAgo}</div>
       </div>
+
+      {footprints.length > 0 && (
+        <FootprintList
+          key={session.id}
+          sessionId={session.id}
+          footprints={footprints}
+          selected={selected}
+          onSelect={onSelect}
+        />
+      )}
 
       {/* Stats grid */}
       <div className="p-3" style={{ borderBottom: '1px solid var(--border)' }}>

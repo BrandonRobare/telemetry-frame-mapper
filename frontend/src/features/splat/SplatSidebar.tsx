@@ -1,5 +1,5 @@
 import { useSessionSource } from '../../shared/pipeline/useSessionSource'
-import type { Dispatch, SetStateAction } from 'react'
+import type { Dispatch, ReactNode, SetStateAction } from 'react'
 import { apiUrl } from '../../shared/api/client'
 import { isLiveJobStatus } from '../../shared/jobs/status'
 import type {
@@ -30,8 +30,10 @@ interface SplatSidebarProps {
   onClearMeasure: () => void
   surfaceToolsUnavailableReason: string | null
   surfaceStatus: { kind: 'loading' | 'error' | 'ready'; text: string } | null
-  splitPaneActive: boolean
-  toggleSplitPane: () => void
+  /** The scene is not loaded, so nothing can be drawn in it. */
+  sceneHeld: boolean
+  onShowAnnotation?: (annotation: Annotation) => void
+  measurements: ReactNode
   showCoverageGaps: boolean
   setShowCoverageGaps: Dispatch<SetStateAction<boolean>>
   gapsFetching: boolean
@@ -64,8 +66,9 @@ export default function SplatSidebar({
   onClearMeasure,
   surfaceToolsUnavailableReason,
   surfaceStatus,
-  splitPaneActive,
-  toggleSplitPane,
+  sceneHeld,
+  onShowAnnotation,
+  measurements,
   showCoverageGaps,
   setShowCoverageGaps,
   gapsFetching,
@@ -143,27 +146,18 @@ export default function SplatSidebar({
 
       {activeId !== null && selectedJobComplete && (
         <>
-          <ViewerToolbar
-            activeTool={activeTool}
-            onToolChange={onToolChange}
-            geoTransformAvailable={geoAvailable}
-            hasMeasurePoints={hasMeasurePoints}
-            onClearMeasure={onClearMeasure}
-            surfaceToolsUnavailableReason={surfaceToolsUnavailableReason}
-            surfaceStatus={surfaceStatus}
-          />
-          <button
-            onClick={toggleSplitPane}
-            style={{
-              padding: '4px 8px', borderRadius: 'var(--radius-sm)', fontSize: 11, marginTop: 4,
-              border: splitPaneActive ? '1px solid var(--accent)' : '1px solid var(--border)',
-              background: splitPaneActive ? 'var(--accent-soft)' : 'var(--surface-2)',
-              color: splitPaneActive ? 'var(--accent-strong)' : 'var(--text-muted)',
-              cursor: 'pointer', fontFamily: 'inherit', width: '100%', textAlign: 'left',
-            }}
-          >
-            {splitPaneActive ? '⊟ Full 3D' : '⊞ Split View'}
-          </button>
+          {!sceneHeld && (
+            <ViewerToolbar
+              activeTool={activeTool}
+              onToolChange={onToolChange}
+              geoTransformAvailable={geoAvailable}
+              hasMeasurePoints={hasMeasurePoints}
+              onClearMeasure={onClearMeasure}
+              surfaceToolsUnavailableReason={geoAvailable ? surfaceToolsUnavailableReason : null}
+              surfaceStatus={surfaceStatus}
+              measuring={!tesla}
+            />
+          )}
           <a
             href={apiUrl(`/reconstruction/${activeId}/pointcloud`)}
             download={`pointcloud_${activeId}.las`}
@@ -283,8 +277,10 @@ export default function SplatSidebar({
 
 
       {activeId !== null && (
-        <AnnotationsList reconstructionId={activeId} annotations={annotations} />
+        <AnnotationsList reconstructionId={activeId} annotations={annotations} onShow={onShowAnnotation} />
       )}
+
+      {measurements}
 
       <ProfilePanel samples={profileSamples} onClear={onClearMeasure} />
 

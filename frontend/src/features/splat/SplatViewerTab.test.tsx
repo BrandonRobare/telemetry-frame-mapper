@@ -101,11 +101,15 @@ it('keeps both points when two measure clicks resolve before a re-render', async
       { id: 8, session_id: 4, status: 'complete', preset: 'quick', progress_pct: 100 },
     ])
     if (url === '/system/resources') return jsonResponse({ workflows: [] })
+    if (url.endsWith('/geo-transform')) {
+      return jsonResponse({ scale: 1, rotation: [[1, 0, 0], [0, 0, 1], [0, -1, 0]], translation: [0, 0, 0], utm_zone: '17N', utm_origin: [500000, 4000000] })
+    }
     return new Response('nope', { status: 404 })
   })
   renderWithQuery(<SplatViewerTab />)
   await userEvent.click(await screen.findByText('#8 · quick'))
-  await userEvent.click(await screen.findByRole('button', { name: /distance/i }))
+  await waitFor(() => expect((screen.getByRole('button', { name: /distance/i }) as HTMLButtonElement).disabled).toBe(false))
+  await userEvent.click(screen.getByRole('button', { name: /distance/i }))
   await waitFor(() => expect(canvas.style.cursor).toBe('crosshair'))
 
   fireEvent.click(canvas)
@@ -199,14 +203,6 @@ describe('profile and volume', () => {
       await start(tool)
       expect(await locateClick!(ray)).toEqual({ x: 0, y: -6, z: 0 })
     }
-  })
-
-  it('says that clicks land on a flat plane when there is no geo-transform', async () => {
-    await open(block, null)
-    await start(/Distance/)
-    expect((await screen.findByRole('alert')).textContent).toMatch(/flat plane at scene Y = 0/)
-    expect(await locateClick!({ origin: { x: 1, y: -3, z: 2 }, direction: { x: 0, y: 1, z: 0 } }))
-      .toEqual({ x: 1, y: 0, z: 2 })
   })
 
   it('saves no annotation at a made-up height when the surface cannot be read', async () => {
@@ -361,10 +357,12 @@ describe('profile and volume', () => {
     expect(screen.queryByText('Cut / Fill Volume')).toBeNull()
   })
 
-  it('stays off without a geo-transform', async () => {
+  it('offers no measuring tool without a geo-transform', async () => {
     await open(block, null)
-    expect(await screen.findByText(/not georeferenced/)).toBeTruthy()
-    expect((screen.getByRole('button', { name: /Profile/ }) as HTMLButtonElement).disabled).toBe(true)
+    expect(await screen.findByText(/no proven scale or location, so measuring is off/)).toBeTruthy()
+    for (const tool of [/Distance/, /Area/, /Profile/, /Volume/]) {
+      expect((screen.getByRole('button', { name: tool }) as HTMLButtonElement).disabled).toBe(true)
+    }
   })
 
   it('counts the last corner when the double-click comes before its ray cast is done', async () => {

@@ -295,6 +295,40 @@ select {
   font-size: 13px;
 }
 
+/* View: the scene and the map stay mounted and are shown one at a time or side by side. */
+.fm-view,
+.fm-view-panel {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.fm-view-panel[hidden] {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .fm-view {
+    flex-direction: column;
+  }
+}
+
+.fm-scene-canvas {
+  position: relative;
+  outline: none;
+}
+
+/* Drawn over the canvas, which would cover an outline. */
+.fm-scene-canvas:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--scene-accent);
+  pointer-events: none;
+}
+
 /* Projects page */
 .fm-link {
   border: none;
