@@ -9,10 +9,11 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
+from backend.core.config import get_reconstruction_config
 from backend.db.models import Reconstruction, ReconstructionFrame, SessionComparison
 from backend.db.models import Session as SessionModel
 from backend.services.errors import AlreadyRunningError
@@ -694,6 +695,42 @@ def test_run_colmap_passes_cpu_options_to_extraction_and_matching(tmp_path):
         commands[0][1], commands[1][1]
     ]
     assert commands[0][1] == "feature_extractor" and commands[1][1].endswith("_matcher")
+
+
+def test_run_colmap_limits_extraction_threads(tmp_path):
+    import threading
+    from unittest.mock import patch
+
+    from backend.services.reconstruction.colmap import _run_colmap
+
+    colmap_dir = tmp_path / "colmap"
+    colmap_dir.mkdir()
+    _write_fake_images_txt(colmap_dir, 1)
+
+    with patch("backend.services.colmap_capabilities.extraction_thread_options",
+               return_value=["--X.num_threads", "2"]) as options, \
+         patch("backend.services.reconstruction.colmap.subprocess.Popen",
+               return_value=_fake_colmap_popen()) as run:
+        _run_colmap(colmap_dir, lambda *_args: None, threading.Event())
+
+    options.assert_called_once_with(colmap_dir / "images", 8)
+    commands = [call.args[0] for call in run.call_args_list]
+    assert [c[1] for c in commands if "--X.num_threads" in c] == ["feature_extractor"]
+
+
+def test_run_colmap_says_when_the_system_killed_it(tmp_path):
+    """#1165: Linux kills COLMAP when memory runs out, and stderr then holds only its banner."""
+    import threading
+    from unittest.mock import patch
+
+    from backend.services.reconstruction.colmap import _run_colmap
+
+    with patch("backend.services.reconstruction.colmap.subprocess.Popen",
+               return_value=_fake_colmap_popen(returncode=-9, stderr="Feature extraction\n")):
+        with pytest.raises(RuntimeError, match="feature extraction.*ran out of memory") as caught:
+            _run_colmap(tmp_path, lambda *_args: None, threading.Event())
+
+    assert "COLMAP threads" in str(caught.value)
 
 
 def test_run_colmap_supports_guided_matcher(tmp_path):
@@ -1492,8 +1529,8 @@ def test_run_pipeline_oom_maps_to_preset_hint(setup_test_db):
 
 
 def test_run_pipeline_unsupported_camera_model_fails(setup_test_db):
-    """#625: SIMPLE_RADIAL is actively suggested for wide lenses, so this is the
-    realistic trigger. The trainer raises a plain RuntimeError; it must land as
+    """#625: a lens model set by hand in config.yaml is the realistic trigger.
+    The trainer raises a plain RuntimeError; it must land as
     failed with the message, not complete/colmap_only."""
     from backend.main import app
 
@@ -1509,6 +1546,39 @@ def test_run_pipeline_unsupported_camera_model_fails(setup_test_db):
     assert rec.status == "failed"
     assert rec.error_msg is not None
     assert "SIMPLE_RADIAL" in rec.error_msg
+
+
+@pytest.mark.parametrize("trainer_available", [True, False])
+def test_unsupported_camera_model_stops_a_training_run_before_colmap(
+    setup_test_db, trainer_available
+):
+    """#1167: COLMAP can run for hours before training rejects the lens model."""
+    from backend.main import app
+
+    db = app.state.test_db_session
+    colmap_run = MagicMock(return_value=1)
+    no_trainer = MagicMock(side_effect=TrainerUnavailableError("COLMAP sparse cloud only"))
+    with tempfile.TemporaryDirectory() as tmp:
+        rec, img, colmap_dir = _pipeline_fixture(db, tmp)
+        with (
+            patch(
+                "backend.services.reconstruction.pipeline.get_reconstruction_config",
+                return_value={**get_reconstruction_config(), "camera_model": "SIMPLE_RADIAL"},
+            ),
+            patch("backend.services.reconstruction.pipeline.get_training_backend") as backend,
+        ):
+            backend.return_value.is_available.return_value = trainer_available
+            _run_pipeline_with_gsplat(
+                db, tmp, rec, img, colmap_dir, no_trainer, colmap_mock=colmap_run
+            )
+
+    if trainer_available:
+        colmap_run.assert_not_called()
+        assert rec.status == "failed"
+        assert "SIMPLE_RADIAL" in rec.error_msg and "SIMPLE_PINHOLE" in rec.error_msg
+    else:
+        colmap_run.assert_called_once()
+        assert (rec.status, rec.step) == ("complete", "colmap_only")
 
 
 def test_run_pipeline_trainer_runtime_error_fails_not_colmap_only(setup_test_db):

@@ -60,15 +60,17 @@ def test_match_camera_profile_by_make_model_and_lens():
     assert match["name"] == "mini"
 
 
-def test_suggest_colmap_camera_model_prefers_profile_then_lens_hint():
+def test_suggested_camera_model_is_always_one_training_accepts():
+    """#1167: SIMPLE_RADIAL was suggested for wide lenses, and training always rejects it."""
     image = SimpleNamespace(
-        camera_model="ActionCam",
-        lens_model="wide fisheye",
-        focal_length_mm=None,
+        camera_model="ActionCam", lens_model="wide fisheye", focal_length_mm=None
     )
 
-    assert suggest_colmap_camera_model(image, {"colmap_camera_model": "opencv"}) == "OPENCV"
-    assert suggest_colmap_camera_model(image, None) == "SIMPLE_RADIAL"
+    assert suggest_colmap_camera_model(image, {"colmap_camera_model": "pinhole"}) == "PINHOLE"
+    assert suggest_colmap_camera_model(image, {"colmap_camera_model": "opencv"}) == (
+        "SIMPLE_PINHOLE"
+    )
+    assert suggest_colmap_camera_model(image, None) == "SIMPLE_PINHOLE"
 
 
 def test_focal_pixels_uses_exif_focal_length_and_profile_sensor_width():

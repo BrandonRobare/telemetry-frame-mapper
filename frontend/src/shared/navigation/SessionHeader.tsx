@@ -3,8 +3,7 @@ import Button from '../components/Button'
 import { SessionStateLine } from '../pipeline/SessionStateLine'
 import type { PipelineStatus } from '../pipeline/usePipelineStatus'
 import { useMapStore } from '../stores/mapStore'
-import { PLACES, SCREENS, SOURCES, placeLabel, type Place, type ScreenId } from './screens'
-import { useViewScreen } from './useViewScreen'
+import { PLACES, SCREENS, SOURCES, openingScreen, placeLabel, type Place, type ScreenId } from './screens'
 
 interface Props {
   screen: ScreenId
@@ -22,7 +21,6 @@ export function SessionHeader({ screen, status, onSelect, onImport }: Props) {
   const setSession = useMapStore((s) => s.setSession)
   const { data: sessions = [] } = useSessions(projectId)
   const { nextAction, state, source } = status
-  const firstScreen = useViewScreen(sessionId, status)
 
   return (
     <div className="shrink-0" style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
@@ -62,7 +60,7 @@ export function SessionHeader({ screen, status, onSelect, onImport }: Props) {
             type="button"
             className="fm-nav-item"
             aria-current={SCREENS[screen].place === place ? 'page' : undefined}
-            onClick={() => onSelect(firstScreen(place))}
+            onClick={() => onSelect(openingScreen(place, status))}
           >
             {placeLabel(place, source)}
           </button>

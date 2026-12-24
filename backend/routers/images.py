@@ -159,6 +159,28 @@ def patch_image(image_id: int, body: ImagePatch, db: DBSession = Depends(get_db)
 _ORIGINAL_TYPES = {b"\xff\xd8\xff": "image/jpeg", b"\x89PNG\r\n\x1a\n": "image/png"}
 
 
+def stored_picture_response(stored: str, missing: str, wrong_type: str) -> FileResponse:
+    """Serve a JPEG or PNG a database row names.
+
+    A relative path or a symlink put in a file's place is refused, and the content
+    decides the type.
+    """
+    path = Path(stored)
+    try:
+        if not path.is_absolute() or path.is_symlink() or not path.is_file():
+            raise OSError
+        with path.open("rb") as file:
+            head = file.read(8)
+    except (OSError, ValueError):
+        raise HTTPException(status_code=404, detail=missing) from None
+    for magic, media_type in _ORIGINAL_TYPES.items():
+        if head.startswith(magic):
+            return FileResponse(
+                path, media_type=media_type, headers={"X-Content-Type-Options": "nosniff"}
+            )
+    raise HTTPException(status_code=415, detail=wrong_type)
+
+
 @router.get("/{image_id}/file", response_class=FileResponse)
 def get_original(image_id: int, db: DBSession = Depends(get_db)):
     """The original photo, when it is a JPEG or PNG that is still on disk.
@@ -170,20 +192,9 @@ def get_original(image_id: int, db: DBSession = Depends(get_db)):
     img = db.query(Image).filter(Image.id == image_id).first()
     if not img:
         raise HTTPException(status_code=404, detail="Image not found")
-    path = Path(img.filepath)
-    try:
-        if not path.is_absolute() or path.is_symlink() or not path.is_file():
-            raise OSError
-        with path.open("rb") as file:
-            head = file.read(8)
-    except (OSError, ValueError):
-        raise HTTPException(status_code=404, detail="Original file not found") from None
-    for magic, media_type in _ORIGINAL_TYPES.items():
-        if head.startswith(magic):
-            return FileResponse(
-                path, media_type=media_type, headers={"X-Content-Type-Options": "nosniff"}
-            )
-    raise HTTPException(status_code=415, detail="Original is not a JPEG or PNG")
+    return stored_picture_response(
+        img.filepath, "Original file not found", "Original is not a JPEG or PNG"
+    )
 
 
 @router.get("/{image_id}/thumb")
