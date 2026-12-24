@@ -242,8 +242,8 @@ async def _upload_dji_binary(
         # The parser's text carries subprocess output and temp paths: log it only.
         raise unexpected_error(
             422,
-            "Could not read this DJI log; logs from version 13 on also need a DJI Developer "
-            "API key (DJI_API_KEY)",
+            "Could not read this DJI log; logs from version 13 on are encrypted and need a "
+            "DJI Developer API key (DJI_API_KEY) to decrypt",
         ) from exc
 
     return _persist_dji_result(session_id, filename, content, result, db, start_time)
