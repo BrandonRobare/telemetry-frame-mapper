@@ -258,7 +258,7 @@ startup or the test suite.
 
 | Tool | Needed for | What happens without it |
 |---|---|---|
-| `colmap` | Reconstruct tab SfM | The job fails with `COLMAP executable not found` and install guidance. |
+| `colmap` | Reconstruction SfM | The job fails with `COLMAP executable not found` and install guidance. |
 | `torch` + `gsplat` + CUDA GPU | Splat training, GPU thumbnails, server-side video render | The job completes COLMAP-only; thumbnails degrade quietly; server video rendering tells you to record in the browser instead. Manual two-step install — see [SETUP.md](SETUP.md). |
 | SuGaR | Mesh export | Mesh export fails with `SuGaR is not installed`. No pip package exists; install from the upstream project. |
 | PotreeConverter | Potree export | Install the [PotreeConverter](https://github.com/potree/PotreeConverter) executable on `PATH`, or point `POTREE_CONVERTER` at it. Download a reconstruction LAS first, then choose **Generate Potree**; the API writes `exports/{id}/potree/metadata.json` and its hierarchy. |

@@ -58,17 +58,17 @@ The backend creates `data/drone_mapping.db` (SQLite) on first run. Start it from
 ## 4. Import a session
 
 1. Move or copy your geotagged folder **under the repo's `imports/` directory**, e.g. `imports/2026-06-11-tower-site/`.
-2. In the UI, open the import modal and enter the path **relative to `imports/`** — just `2026-06-11-tower-site`. Absolute paths and `..` are rejected by design (path-traversal hardening).
-3. The progress bar polls until done; the session then appears in the sidebar.
+2. In the UI, click **+ Import**, choose **Server path** and enter the path **relative to `imports/`** — just `2026-06-11-tower-site`. Absolute paths and `..` are rejected by design (path-traversal hardening).
+3. The progress bar polls until done; the session is then listed under **Projects**.
 
 During import the backend reads GPS EXIF and DJI XMP (relative altitude, yaw, gimbal pitch), scores each image for sharpness/brightness, computes ground footprints, and generates thumbnails. Files that cannot be opened or decoded as images (for example a copy cut short) are skipped and recorded as `image_skipped` in the Session Log. A frame whose quality scoring fails is kept with the `unscored` flag and is not usable (`quality_failed` in the log); a missing thumbnail is logged as `thumbnail_failed`.
 
-When the import finishes, the modal shows a Quick QA card. Alongside completeness and blur checks it runs GPS-lock heuristics over the imported coordinates: frames stuck at (0, 0), coordinates frozen across many consecutive frames, and implausible position jumps all produce warnings. It also flags variable lighting when the persisted per-frame brightness scores have a 10th-to-90th percentile spread of 60 or more (with at least five scored frames), which avoids a single outlier while surfacing shadows or changing exposure that may hurt reconstruction consistency. If any appear, re-check the flight's GPS quality (or sync a flight log in the GPS Sync tab) before reconstructing.
+When the import finishes, the modal shows a Quick QA card. Alongside completeness and blur checks it runs GPS-lock heuristics over the imported coordinates: frames stuck at (0, 0), coordinates frozen across many consecutive frames, and implausible position jumps all produce warnings. It also flags variable lighting when the persisted per-frame brightness scores have a 10th-to-90th percentile spread of 60 or more (with at least five scored frames), which avoids a single outlier while surfacing shadows or changing exposure that may hurt reconstruction consistency. If any appear, re-check the flight's GPS quality (or sync a flight log under **Frames > GPS Sync**) before reconstructing.
 
 ## 5. Review on the map, plan, and flag
 
-- **Map tab** — footprint polygons and the coverage overlay on ESRI satellite imagery. The sidebar shows session stats, coverage %, quality flags, and editable session tags and operator notes; "Run Coverage Analysis" recomputes coverage. The session picker in the top bar can filter by tag and its **Bulk** menu can archive, assign a project, add/replace tags, or delete selected visible sessions. Type `DELETE` to enable a bulk delete.
-- **Review tab** — thumbnail grid; cycle per-image flags (good / blurry / no_gps / dark / bright; import sets `unscored` when scoring failed), and toggle which frames feed reconstruction. After a reconstruction has run, per-frame COLMAP reprojection-error badges appear here — sort by them to find weak frames.
+- **View > Map** — footprint polygons and the coverage overlay on ESRI satellite imagery. The sidebar shows session stats, coverage %, quality flags, and editable session tags and operator notes; "Run coverage analysis" recomputes coverage. **Projects** can filter the session list by tag, and its **Bulk** menu can archive, assign a project, add/replace tags, or delete selected visible sessions. Type `DELETE` to enable a bulk delete.
+- **Frames > Review** — thumbnail grid; cycle per-image flags (good / blurry / no_gps / dark / bright; import sets `unscored` when scoring failed), and toggle which frames feed reconstruction. After a reconstruction has run, per-frame COLMAP reprojection-error badges appear here — sort by them to find weak frames.
 
 ### Dense rerun for weak registration
 
@@ -84,41 +84,41 @@ Review that plan, then explicitly queue its child reconstruction with
 session's saved frame selection or overwrites the original reconstruction. It returns 422 when
 COLMAP did not produce per-frame error data, no span meets the threshold, or no denser viable
 selection exists; it returns 409 while an earlier dense child is still running.
-- **Plan tab** — draw a target-area polygon, set altitude/overlap, generate a lawnmower flight plan, export KML/GPX (written under `exports/`). The Shutter Interval panel converts the current altitude/overlap plus a flight speed and camera preset into the photo spacing (m) and timed-shot interval (s) to dial into the DJI controller, and warns when the interval drops below the ~2 s DJI minimum. The Weather Advisor panel fetches the current + next few hours' forecast for the drawn area from Open-Meteo (no API key needed) and shows a GO / CAUTION / NO-GO signal based on sustained wind, gusts, precipitation chance, and temperature — it lists the specific factor(s) driving the verdict, and reports "weather unavailable" instead of failing if the request can't complete (e.g. offline).
-- **GPS Sync tab** — optionally match a DJI FlightRecord CSV against the session to refine timestamps.
+- **Plan > Mission** — draw a target-area polygon, set altitude/overlap, generate a lawnmower flight plan, export KML/GPX (written under `exports/`). The Shutter Interval panel converts the current altitude/overlap plus a flight speed and camera preset into the photo spacing (m) and timed-shot interval (s) to dial into the DJI controller, and warns when the interval drops below the ~2 s DJI minimum. The Weather Advisor panel fetches the current + next few hours' forecast for the drawn area from Open-Meteo (no API key needed) and shows a GO / CAUTION / NO-GO signal based on sustained wind, gusts, precipitation chance, and temperature — it lists the specific factor(s) driving the verdict, and reports "weather unavailable" instead of failing if the request can't complete (e.g. offline).
+- **Frames > GPS Sync** — optionally match a DJI FlightRecord CSV against the session to refine timestamps.
 
 ## 6. Reconstruct: COLMAP → gaussian splat
 
-**Reconstruct tab** → pick a preset → Start.
+**Reconstruct** → pick a preset → **Start Reconstruction**.
 
 | Preset | Iterations | Intended use |
 |---|---|---|
 | `quick` | 1 000 | sanity check, small frame subsets, CPU-feasible COLMAP |
 | `full` | 30 000 | final quality; expect hours, GPU required for training |
 
-Optional: crop to a drawn target area, or use the Review tab's frame selection to limit input frames.
+Optional: crop to a drawn target area, or use the frame selection under **Frames > Review** to limit input frames.
 
-The job pipeline (watch it in the **Jobs tab**, which also shows CPU/RAM/GPU/VRAM):
+The job pipeline (watch it in **Activity**, which also shows CPU/RAM/GPU/VRAM):
 
 1. `running_colmap` (0–95 %): feature extraction → matching → sparse mapping. CPU-heavy; ~4 min for 40 4K frames on a typical desktop, much longer for hundreds of frames.
 2. `running_gsplat` (95–100 %): gaussian-splat training on the COLMAP poses *(requires the T1–T6 trainer plus the GPU setup in [SETUP.md](SETUP.md))*. Produces `exports/{id}/splat.ply` plus 10 % / 50 % LOD variants and a nadir thumbnail.
 3. `complete` — or `complete / colmap_only` if training dependencies are absent (you still get the sparse cloud, LAS export, and coverage gaps; the splat-specific features stay empty).
 
-If a job fails, the Jobs tab's log panel has the stage-specific error; match it against [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
+If a job fails, open it in **Activity**: its error and saved log have the stage-specific error; match it against [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
-When a job finishes (complete, failed, or cancelled) the app shows a toast from any tab, so you don't have to sit on the Jobs tab. If you grant the browser's notification permission (the app asks once, while a job is running), a desktop notification also fires when the tab is in the background.
+When a job finishes (complete, failed, or cancelled) the app shows a toast on any screen, so you don't have to stay on **Activity**. If you grant the browser's notification permission (the app asks once, while a job is running), a desktop notification also fires when the tab is in the background.
 
 ## 7. View the splat
 
-**Splat Viewer tab** (needs a `complete` reconstruction with a splat):
+**View > Scene** (needs a `complete` reconstruction with a splat):
 - streams the preview LOD into an interactive 3D canvas; PSNR/SSIM training sparklines in the sidebar,
-- GPS-pinned annotations (exportable as GeoJSON), distance/area measurement tools, ortho/3D split view synced with the Leaflet map,
+- GPS-pinned annotations (exportable as GeoJSON), distance/area measurement tools; **View > Side by side** puts the scene next to a map that follows the camera,
 - coverage-gap heatmap overlay showing under-observed regions — use it to plan a re-fly,
 - flythrough: set keyframes, preview, and record in-browser (WebM) or request a server-rendered MP4.
 
 ## 8. Export
 
-**Export tab:**
+**Export:**
 - **WebODM georeferencing CSV** — zip containing only `odm_georeferencing.csv` for ODM processing;
   the button builds it (`POST /export/webodm-georeferencing-csv?session_id=…`), then the browser
   downloads it from `GET /export/webodm-georeferencing-csv/download?session_id=…`,
@@ -129,8 +129,8 @@ When a job finishes (complete, failed, or cancelled) the app shows a toast from 
 - **GeoJSON** — frame positions/footprints,
 - **Point cloud (LAS 1.4)** — from the COLMAP sparse model, colorized from the splat when present, UTM CRS embedded,
 - **DSM GeoTIFF** — `POST /export/reconstructions/{id}/elevation?product=dsm&resolution_m=0.25`
-- **Slope heatmap** — after exporting that DSM, enable **Slope** in the Map tab's Layers
-  control. The map requests `GET /export/reconstructions/{id}/slope`, which caches a transparent
+- **Slope heatmap** — after exporting that DSM, enable **Slope** in the **Layers**
+  control of **View > Map**. The map requests `GET /export/reconstructions/{id}/slope`, which caches a transparent
   PNG at `exports/{id}/slope.png`; its `X-Slope-Bounds` header provides Leaflet bounds. Pixels without
   neighbouring DSM elevations remain transparent, and a missing DSM returns 422 rather than a fake slope.
   rasterizes the cached LAS point cloud at the requested metre grid resolution. Empty cells are `-9999` nodata.
@@ -142,7 +142,7 @@ When a job finishes (complete, failed, or cancelled) the app shows a toast from 
   `mesh.usd.georef.json`. It preserves the stored local-to-UTM similarity transform, but does not
   claim surveyed accuracy; use GCP/checkpoint validation when accuracy matters.
 
-**Compare tab** — after a second flight of the same site, run voxel change detection between two reconstructions: green = new, red = removed, exportable as GeoJSON.
+**Projects > Compare** — after a second flight of the same site, run voxel change detection between two reconstructions: green = new, red = removed, exportable as GeoJSON.
 
 ---
 
@@ -154,5 +154,5 @@ drone-video-geotagger --video DJI_0081.MP4 --frames frames --takeoff-altitude 33
 mv frames_geotagged imports/tower-site
 uv run --no-sync python -m backend    # terminal 1: one API process
 cd frontend && npm run dev          # terminal 2
-# UI: import "tower-site" → Review → Reconstruct (quick) → Splat Viewer → Export
+# UI: import "tower-site" → Frames → Reconstruct (quick) → View → Export
 ```
