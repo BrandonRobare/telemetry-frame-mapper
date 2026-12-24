@@ -5,8 +5,8 @@ that evidence. All times are integer microseconds, windows are half-open, and ze
 camera's first shown frame in the first group.
 
 A camera's offset is ``front clip time - camera clip time`` for one moment. It is accepted when
-two of these agree within one frame, at least one of them from the last two: the frame counter,
-the clip ends, the telemetry values, the picture's vertical shake.
+two of these agree, at least one of them from the last two: the frame counter, the clip ends, the
+telemetry values, the picture's vertical shake.
 """
 
 from __future__ import annotations
@@ -51,7 +51,13 @@ MAX_CLIP_US = 3_600_000_000  # a file claiming to run longer is left out
 MIN_OVERLAP = 72  # frames two cameras must share before values or motion are compared
 MIN_COUNTS = 10  # counter values needed to use a counter
 MAX_COUNTER_ERROR = 64  # counter differences tried around the plausible ones
-MAX_DRIFT_FRAMES = 0.5  # change of the offset within one file, in front frame steps
+# Agreement and drift, in front frame steps. Times on real recordings jitter by about a third of a
+# step in blocks of a few seconds, and a file may end a frame earlier or later than its partner.
+AGREE_FRAMES = 1.5  # telemetry or motion against another method; only within 1 can it answer
+MAX_DRIFT_FRAMES = 0.5  # change the trend makes over one whole file
+MIN_TREND_FRAMES = 0.4  # a trend smaller than this over the matched part is taken as jitter
+MAX_STEP_FRAMES = 0.65  # spread of the medians; more is a lasting step or a large drift
+MATCH_LIMIT = 0.3  # telemetry difference at the best shift, against the typical one
 DRIFT_FRAMES = 32  # frames per median when looking for a step or drift within one file
 HOLE_FACTOR = 1.75  # a step longer than this many median frame steps is a missing interval
 MAX_HOLE_US = 1_000_000  # longest missing interval a solver is offered; files lose up to 0.55 s
@@ -308,7 +314,7 @@ def _counter_differences(front: _Track, cam: _Track):
     near = [(i, cam.seq[i] - base) for i in theirs if abs(cam.seq[i] - base) < 2**40]
     values = np.array([v for _, v in near], dtype=np.int64)
     times = cam.times[[i for i, _ in near]]
-    claimed = best = scatter = None
+    claimed = best = roughness = None
     end = _by_clip_end(front, cam)[0]
     at_end = np.minimum(np.searchsorted(front.times[ours], times + end), len(counts) - 1)
     usual = int(np.median(values - counts[at_end])) if len(values) else 0
@@ -320,9 +326,14 @@ def _counter_differences(front: _Track, cam: _Track):
             continue
         found = front.times[ours][at[same]] - times[same]
         claimed = found if shift == 0 else claimed
-        spread = np.percentile(np.abs(found - np.median(found)), 95)
-        if scatter is None or spread < scatter:
-            best, scatter = (found, times[same]), spread
+        # The right constant changes least from frame to frame: jitter comes in blocks and drift is
+        # smooth, while a wrong one adds the unevenness of the frame steps to every frame.
+        rough = np.abs(np.diff(found)).mean()
+        if roughness is None or rough < roughness:
+            best, roughness = (found, times[same]), rough
+    scatter = None
+    if best is not None:
+        scatter = np.percentile(np.abs(best[0] - np.median(best[0])), 95)
     return claimed, best, scatter, "" if best is not None else "the counters do not overlap"
 
 
@@ -386,7 +397,7 @@ def _by_telemetry(front: _Track, cam: _Track):
         return None, None, "too little changing telemetry in common"
     best = int(np.argmin(cost))
     lowest = cost[best]
-    if lowest > 0.2 * np.median(cost[np.isfinite(cost)]):
+    if lowest > MATCH_LIMIT * np.median(cost[np.isfinite(cost)]):
         return None, None, "no shift makes the values match"
     far = np.isfinite(cost) & (np.abs(shifts - shifts[best]) > front.interval)
     if not far.any() or cost[far].min() < 1.5 * lowest + 1e-6:
@@ -461,23 +472,33 @@ def _uncertainty(method: str, spread: int, interval: int) -> int:
 
 
 def _choose(found: dict, interval: int) -> tuple[str | None, str | None]:
-    """(method whose offset is accepted, or why none is)."""
+    """(method whose offset is accepted, or why none is).
+
+    A method up to ``AGREE_FRAMES`` from the telemetry or motion offset supports it, but only one
+    within a frame of it can give the answer, however precise it claims to be.
+    """
+    reach = AGREE_FRAMES * interval
     offsets = {name: value[0] for name, value in found.items() if value[0] is not None}
     supported = {}
     for anchor in _INDEPENDENT:
         if anchor in offsets:
-            agreeing = [n for n, o in offsets.items() if abs(o - offsets[anchor]) <= interval]
+            agreeing = [n for n, o in offsets.items() if abs(o - offsets[anchor]) <= reach]
             if len(agreeing) > 1:
                 supported[anchor] = agreeing
     anchors = [offsets[a] for a in supported]
-    if anchors and max(anchors) - min(anchors) > interval:
+    if anchors and max(anchors) - min(anchors) > reach:
         return None, "clocks_disagree"
     if not supported:
         conflict = len(offsets) > 1 and any(a in offsets for a in _INDEPENDENT)
         return None, "clocks_disagree" if conflict else "not_enough_evidence"
-    agreeing = {name for names in supported.values() for name in names}
+    answers = {
+        name
+        for anchor, names in supported.items()
+        for name in names
+        if abs(offsets[name] - offsets[anchor]) <= interval
+    }
     best = min(
-        agreeing,
+        answers,
         key=lambda n: (_uncertainty(n, found[n][1], interval), _PREFERENCE.index(n)),
     )
     return best, None
@@ -503,16 +524,25 @@ def _has_values_throughout(track: _Track) -> bool:
 
 
 def _counter_drift(front: _Track, cam: _Track) -> tuple[int, bool] | None:
-    """Drift by the counters, scaled up to the whole file when they cover only part of it."""
+    """(change of the offset over the matched part, whether the clocks move apart).
+
+    Medians of short runs are compared. A lasting step or a large drift spreads them far apart.
+    A slow drift shows as a trend, taken as the median of all pairwise slopes so that blocks of
+    jitter that come back do not make one; only the trend is carried over to unmatched parts.
+    """
     _, matched, _, _ = _counter_differences(front, cam)
     if matched is None or len(matched[0]) < 2 * DRIFT_FRAMES:
         return None
     found, when = matched
-    parts = [np.median(p) for p in np.array_split(found, len(found) // DRIFT_FRAMES)]
-    covered = max(int(when[-1] - when[0]), 1)
-    stretch = max(int(cam.times[-1] - cam.times[0]) / covered, 1)
-    unsteady = (max(parts) - min(parts)) * stretch > MAX_DRIFT_FRAMES * front.interval
-    return int(parts[-1] - parts[0]), bool(unsteady)
+    count = len(found) // DRIFT_FRAMES
+    parts = np.array([np.median(p) for p in np.array_split(found, count)])
+    middles = np.array([np.median(p) for p in np.array_split(when, count)])
+    early, late = np.triu_indices(count, 1)
+    slope = np.median((parts[late] - parts[early]) / np.maximum(middles[late] - middles[early], 1))
+    seen = abs(slope * (middles[-1] - middles[0])) > MIN_TREND_FRAMES * front.interval
+    whole = abs(slope * (cam.times[-1] - cam.times[0])) > MAX_DRIFT_FRAMES * front.interval
+    stepped = parts.max() - parts.min() > MAX_STEP_FRAMES * front.interval
+    return int(parts[-1] - parts[0]), bool(stepped or (seen and whole))
 
 
 def _drift(front: _Track, cam: _Track) -> tuple[int | None, bool]:
@@ -527,7 +557,7 @@ def _drift(front: _Track, cam: _Track) -> tuple[int | None, bool]:
             if len(found) == 4 and max(found.values()) - min(found.values()) <= limit:
                 return found[3] - found[0], False
         return counted
-    # ponytail: without a counter a step inside the first or last quarter can go unseen.
+    # Without a counter a step inside the first or last quarter can go unseen.
     for method in _INDEPENDENT:
         found = _by_quarters(front, cam, method)
         if len(found) > 1:
@@ -573,7 +603,7 @@ def _align(front: _Track, cam: _Track) -> _Alignment:
     estimates = []
     for name, (value, precision, why) in found.items():
         residual = None if value is None or offset is None else value - offset
-        used = residual is not None and abs(residual) <= front.interval
+        used = residual is not None and abs(residual) <= AGREE_FRAMES * front.interval
         if value is not None and not used:
             why = f"{why}, but " + ("it disagrees" if method else "it is not confirmed")
         estimates.append(Estimate(name, value, precision, residual, used, why))
@@ -1034,7 +1064,7 @@ def _needs_motion(proofs: dict[str, ClipEvidence], clips: list[Clip]) -> set[str
         values = _by_telemetry(front, track)[0]
         others = (_by_sequence(front, track)[0], _by_clip_end(front, track)[0])
         if values is None or not any(
-            o is not None and abs(o - values) <= front.interval for o in others
+            o is not None and abs(o - values) <= AGREE_FRAMES * front.interval for o in others
         ):
             wanted |= {front_clip.clip_id, clip.clip_id}
     return wanted
