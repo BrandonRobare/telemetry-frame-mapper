@@ -237,6 +237,54 @@ class CaptureManifest:
         """Frame tables are large and left out unless asked for."""
         return {**self._body(frames), "digest": self.digest}
 
+    @classmethod
+    def from_dict(cls, data: dict) -> CaptureManifest:
+        """The inverse of ``to_dict(frames=True)``; ValueError unless the digest comes back."""
+        groups = tuple(
+            ClipGroup(
+                g["folder"],
+                g["event"],
+                g["timestamp_text"],
+                g["local_time"],
+                tuple(_clip_from_dict(c) for c in g["clips"]),
+                tuple(g["missing_roles"]),
+            )
+            for g in data["groups"]
+        )
+        quarantine = tuple(
+            Quarantined(q["clip_id"], q["name"], q["reason"]) for q in data["quarantine"]
+        )
+        found = cls(data["schema_version"], groups, quarantine, data["encrypted_folder"])
+        if found.digest != data["digest"]:
+            raise ValueError("the manifest does not match its digest")
+        return found
+
+
+def _clip_from_dict(data: dict) -> Clip:
+    v = data["video"]
+    video = v and VideoStream(
+        v["index"],
+        v["track_id"],
+        v["codec"],
+        v["width"],
+        v["height"],
+        v["rotation"],
+        *v["time_base"],
+        v["duration_ts"],
+        array("q", v["pts"]).tobytes(),
+        tuple(v["keyframes"]),
+        tuple(v["discarded"]),
+    )
+    return Clip(
+        data["clip_id"],
+        data["name"],
+        data["role"],
+        ClipState(data["state"]),
+        data["size_bytes"],
+        data["sha256"],
+        video,
+    )
+
 
 @dataclass(frozen=True)
 class _Entry:

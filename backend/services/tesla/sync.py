@@ -17,10 +17,12 @@ import json
 import shutil
 from bisect import bisect_right
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, astuple, dataclass, field, fields, replace
 from datetime import datetime
 from fractions import Fraction
+from functools import cached_property
 from itertools import pairwise
+from operator import attrgetter
 from pathlib import Path
 
 import numpy as np
@@ -38,6 +40,8 @@ from backend.services.tesla.inventory import (
 from backend.services.tesla.telemetry import (
     ClipTelemetry,
     EvidenceError,
+    Sample,
+    SampleStatus,
     read_telemetry,
     verified,
 )
@@ -111,6 +115,9 @@ class SeveralDrives(CaptureError):
     pass
 
 
+_SAMPLE = attrgetter(*(f.name for f in fields(Sample)))
+
+
 @dataclass(frozen=True)
 class ClipEvidence:
     clip_id: str
@@ -119,6 +126,32 @@ class ClipEvidence:
     # Vertical shake by native frame ID as little-endian float64, NaN where unknown.
     motion: bytes | None = field(default=None, repr=False)
     motion_problem: str | None = None
+
+    def encode(self) -> bytes:
+        """Holds positions, like the evidence itself."""
+        body = {
+            "clip_id": self.clip_id,
+            "sha256": self.sha256,
+            "problem": self.telemetry.problem,
+            "samples": [_SAMPLE(sample) for sample in self.telemetry.samples],
+            "motion": None if self.motion is None else _base64(self.motion),
+            "motion_problem": self.motion_problem,
+        }
+        return json.dumps(body, separators=(",", ":")).encode()
+
+    @classmethod
+    def decode(cls, raw: bytes) -> ClipEvidence:
+        body = json.loads(raw)
+        samples = tuple(Sample(SampleStatus(row[0]), *row[1:]) for row in body["samples"])
+        telemetry = ClipTelemetry(body["clip_id"], body["sha256"], samples, body["problem"])
+        motion = None if body["motion"] is None else base64.b64decode(body["motion"])
+        found = cls(body["clip_id"], body["sha256"], telemetry, motion, body["motion_problem"])
+        found.__dict__["fingerprint"] = hashlib.sha256(raw).hexdigest()  # already at hand
+        return found
+
+    @cached_property
+    def fingerprint(self) -> str:
+        return hashlib.sha256(self.encode()).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -613,6 +646,39 @@ def _align(front: _Track, cam: _Track) -> _Alignment:
 # --- the drive --------------------------------------------------------------------------------
 
 
+def _runs(groups: tuple[ClipGroup, ...]) -> list[list[ClipGroup]]:
+    """The groups of each drive or event, in time order. The one rule for what a drive is."""
+    runs: list[list[ClipGroup]] = []
+    place = moment = None
+    for group in sorted(groups, key=lambda g: (g.folder, g.event, g.local_time)):
+        before, moment = moment, datetime.fromisoformat(group.local_time)
+        apart = (group.folder, group.event) != place
+        if apart or (moment - before).total_seconds() > MAX_GROUP_SPACING_S:
+            runs.append([])
+        place = group.folder, group.event
+        runs[-1].append(group)
+    return runs
+
+
+def split_drives(manifest: CaptureManifest) -> tuple[CaptureManifest, ...]:
+    """Each drive as a manifest of its own, so with its own digest.
+
+    Nothing that belongs to the selection as a whole goes into it: no quarantined files, and
+    which cameras are missing is judged within the drive. Adding another drive changes none.
+    """
+    out = []
+    for run in _runs(manifest.groups):
+        pillars = any(c.role in inventory._PILLARS for g in run for c in g.clips)
+        expected = [r for r in ROLES if pillars or r not in inventory._PILLARS]
+        groups = []
+        for group in run:
+            present = {c.role for c in group.clips}
+            missing = tuple(r for r in expected if r not in present)
+            groups.append(replace(group, missing_roles=missing))
+        out.append(CaptureManifest(manifest.schema_version, tuple(groups), (), False))
+    return tuple(out)
+
+
 @dataclass
 class _Group:
     index: int
@@ -630,13 +696,11 @@ class _Group:
 
 def _drive(manifest: CaptureManifest) -> list[tuple[ClipGroup, int]]:
     """The groups of the one drive or event, with their file-name time after the first."""
-    groups = sorted(manifest.groups, key=lambda g: g.local_time)
-    several = SeveralDrives("the selection holds more than one drive or event; select one")
-    if len({(g.folder, g.event) for g in groups}) > 1:
-        raise several
+    runs = _runs(manifest.groups)
+    if len(runs) > 1:
+        raise SeveralDrives("the selection holds more than one drive or event; select one")
+    groups = runs[0] if runs else []
     moments = [datetime.fromisoformat(g.local_time) for g in groups]
-    if any((b - a).total_seconds() > MAX_GROUP_SPACING_S for a, b in pairwise(moments)):
-        raise several
     return [
         (g, int((m - moments[0]).total_seconds()) * 1_000_000)
         for g, m in zip(groups, moments, strict=True)
@@ -682,13 +746,26 @@ def _counter_step(before: _Track | None, after: _Track | None, file_gap: int) ->
     return step if abs(step - file_gap) <= _FILE_TIME_SLACK_US else None
 
 
-def _timeline(manifest: CaptureManifest, proofs: Mapping[str, ClipEvidence]) -> list[_Group]:
-    groups = []
-    for index, (group, file_us) in enumerate(_drive(manifest)):
-        clips = {c.role: c for c in _usable(group)}
-        tracks = {role: _track(c, proofs.get(c.clip_id)) for role, c in clips.items()}
-        groups.append(_Group(index, clips, tracks, file_us))
+def _load(group: _Group, proofs: Mapping[str, ClipEvidence]) -> None:
+    group.tracks = {role: _track(c, proofs.get(c.clip_id)) for role, c in group.clips.items()}
+
+
+def _timeline(
+    manifest: CaptureManifest,
+    proofs: Mapping[str, ClipEvidence],
+    known: Alignments | None = None,
+) -> list[_Group]:
+    """Each group and where it starts. With ``known`` places, no track is loaded."""
+    groups = [
+        _Group(index, {c.role: c for c in _usable(group)}, {}, file_us)
+        for index, (group, file_us) in enumerate(_drive(manifest))
+    ]
+    if known is not None:
+        for group, placed in zip(groups, known.groups, strict=True):
+            group.start, group.end, group.placement = placed.start, placed.end, placed.placement
+        return groups
     for group in groups:
+        _load(group, proofs)
         anchor = [group.front] if group.front else list(group.tracks.values())
         length = max((int(t.times[-1]) + t.interval for t in anchor), default=0)
         if group.index:
@@ -703,16 +780,77 @@ def _timeline(manifest: CaptureManifest, proofs: Mapping[str, ClipEvidence]) -> 
     return groups
 
 
+_STALE = "the evidence belongs to other files; collect it again"
+
+
 def _proofs(manifest: CaptureManifest, evidence: Evidence | None) -> dict[str, ClipEvidence]:
     if evidence is None:
         return {}
-    stale = EvidenceError("the evidence belongs to other files; collect it again")
+    stale = EvidenceError(_STALE)
     if evidence.manifest_digest != manifest.digest:
         raise stale
     hashes = {c.clip_id: c.sha256 for g in manifest.groups for c in g.clips}
     if any(hashes.get(c.clip_id) != c.sha256 for c in evidence.clips):
         raise stale
     return {c.clip_id: c for c in evidence.clips}
+
+
+# --- alignments kept for later windows ---------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class GroupAlignment:
+    start: int
+    end: int
+    placement: str
+    cameras: dict[str, _Alignment]
+
+
+@dataclass(frozen=True)
+class Alignments:
+    """Every group of one drive lined up once, and what evidence that was."""
+
+    manifest_digest: str
+    clips: dict[str, str]  # clip ID -> fingerprint of its evidence
+    groups: tuple[GroupAlignment, ...]
+
+    def to_json(self) -> dict:
+        groups = [
+            [g.start, g.end, g.placement, {role: astuple(a) for role, a in g.cameras.items()}]
+            for g in self.groups
+        ]
+        return {"manifest_digest": self.manifest_digest, "clips": self.clips, "groups": groups}
+
+    @classmethod
+    def from_json(cls, data: dict) -> Alignments:
+        groups = tuple(
+            GroupAlignment(
+                start,
+                end,
+                placement,
+                {
+                    role: _Alignment(*a[:5], tuple(Estimate(*e) for e in a[5]))
+                    for role, a in cameras.items()
+                },
+            )
+            for start, end, placement, cameras in data["groups"]
+        )
+        return cls(data["manifest_digest"], data["clips"], groups)
+
+
+def align_groups(
+    manifest: CaptureManifest, evidence: Evidence, *, cancel: Cancel = lambda: False
+) -> tuple[Alignments, tuple[GroupClock, ...]]:
+    """Line up every group of the drive, and describe each one's cameras."""
+    proofs = _proofs(manifest, evidence)
+    placed, clocks = [], []
+    for group in _timeline(manifest, proofs):
+        inventory._check(cancel)
+        found = _align_group(group)
+        placed.append(GroupAlignment(group.start, group.end, group.placement, found))
+        clocks.append(_group_clock(group, found, proofs))
+    prints = {clip_id: proof.fingerprint for clip_id, proof in proofs.items()}
+    return Alignments(manifest.digest, prints, tuple(placed)), tuple(clocks)
 
 
 # --- the window -------------------------------------------------------------------------------
@@ -839,12 +977,33 @@ def _camera_clock(
     )
 
 
+def _group_clock(
+    group: _Group, found: dict[str, _Alignment], proofs: Mapping[str, ClipEvidence]
+) -> GroupClock:
+    cameras = tuple(
+        _camera_clock(group, r, found.get(r), proofs.get(group.clips[r].clip_id))
+        for r in ROLES
+        if r in group.clips
+    )
+    return GroupClock(group.index, group.placement, group.start, _front_sequence(group), cameras)
+
+
 def _crosses_guess(groups: list[_Group], start: int, end: int) -> bool:
     """Whether the window reaches over a boundary that is only known from file names."""
     return any(
         after.placement == "filename" and start < after.start and end > before.end
         for before, after in pairwise(groups)
     )
+
+
+def _touched(groups: list[_Group], start: int, end: int) -> tuple[list[_Group], list[_Group]]:
+    """The groups the window covers, and those whose frames it may hold."""
+    touched = [g for g in groups if g.start < end and g.end > start]
+    # A neighbour joined by the counter may hold frames of this window from another camera.
+    near = {g.index for g in touched}
+    near |= {i - 1 for i in near if i and groups[i].placement == "counter"}
+    near |= {g.index for g in groups if g.index - 1 in near and g.placement == "counter"}
+    return touched, [groups[i] for i in sorted(near)]
 
 
 def _window_reasons(groups, touched, alignments, front_times, evidence, start, end) -> list[str]:
@@ -859,6 +1018,11 @@ def _window_reasons(groups, touched, alignments, front_times, evidence, start, e
         codes.append("uncertain_boundary")
     codes += [a.reason for g in touched for a in alignments[g.index].values() if a.reason]
     return list(dict.fromkeys(codes))
+
+
+def reason_text(camera: dict) -> str | None:
+    """In words why a stored camera clock is not lined up."""
+    return _TEXT.get(camera["reason"])
 
 
 def _reasons(codes) -> tuple[Reason, ...]:
@@ -931,31 +1095,59 @@ def _eligibility(touched, proofs, cameras, blocked, start, end) -> tuple[Eligibi
     return tuple(Eligibility(name, not c, _reasons(c)) for name, c in solvers.items())
 
 
+def window_clips(
+    manifest: CaptureManifest, alignments: Alignments, start_us: int, end_us: int
+) -> list[str]:
+    """The clips whose evidence ``align_window`` needs for this window."""
+    if alignments.manifest_digest != manifest.digest:
+        raise EvidenceError(_STALE)
+    groups = _timeline(manifest, {}, alignments)
+    _check_window(start_us, end_us, max((g.end for g in groups), default=0))
+    return [c.clip_id for g in _touched(groups, start_us, end_us)[1] for c in g.clips.values()]
+
+
 def align_window(
-    manifest: CaptureManifest, start_us: int, end_us: int, *, evidence: Evidence | None = None
+    manifest: CaptureManifest,
+    start_us: int,
+    end_us: int,
+    *,
+    evidence: Evidence | None = None,
+    alignments: Alignments | None = None,
 ) -> SyncReport:
-    """Describe ``[start_us, end_us)``. Without evidence the answer is a blocked window."""
+    """Describe ``[start_us, end_us)``. Without evidence the answer is a blocked window.
+
+    ``alignments`` from ``align_groups`` save lining the cameras up again. The evidence then
+    only has to hold the clips that ``window_clips`` names.
+    """
     proofs = _proofs(manifest, evidence)
-    groups = _timeline(manifest, proofs)
+    if alignments is not None and (
+        alignments.manifest_digest != manifest.digest
+        or any(alignments.clips.get(k) != p.fingerprint for k, p in proofs.items())
+    ):
+        raise EvidenceError(_STALE)
+    groups = _timeline(manifest, proofs, alignments)
     duration = max((g.end for g in groups), default=0)
     _check_window(start_us, end_us, duration)
-    touched = [g for g in groups if g.start < end_us and g.end > start_us]
-    # A neighbour joined by the counter may hold frames of this window from another camera.
-    near = {g.index for g in touched}
-    near |= {i - 1 for i in near if i and groups[i].placement == "counter"}
-    near |= {g.index for g in groups if g.index - 1 in near and g.placement == "counter"}
-    wide = [groups[i] for i in sorted(near)]
-    alignments = {g.index: _align_group(g) for g in wide}
+    touched, wide = _touched(groups, start_us, end_us)
+    if alignments is None:
+        found = {g.index: _align_group(g) for g in wide}
+    else:
+        for group in wide:
+            held = [c.clip_id for c in group.clips.values() if c.clip_id in alignments.clips]
+            if not proofs.keys() >= set(held):
+                raise EvidenceError(_STALE)
+            _load(group, proofs)
+        found = {g.index: alignments.groups[g.index].cameras for g in wide}
 
     roles = [r for r in ROLES if any(r in g.clips for g in touched)]
-    every = {r: _every_frame(r, wide, alignments) for r in dict.fromkeys(["front", *roles])}
+    every = {r: _every_frame(r, wide, found) for r in dict.fromkeys(["front", *roles])}
     inside = {r: [row for row in rows if start_us <= row[0] < end_us] for r, rows in every.items()}
     front_times = [row[0] for row in inside["front"]]
     cameras = []
     for role in roles:
         tracks = [g.tracks[role] for g in touched if role in g.tracks]
         known = all(
-            (a := alignments[g.index].get(role)) is not None and a.offset is not None
+            (a := found[g.index].get(role)) is not None and a.offset is not None
             for g in touched
             if role in g.clips
         )
@@ -966,21 +1158,11 @@ def align_window(
     pairing = tuple(
         (r, _pair(front_times, every[r], start_us, end_us, half)) for r in roles if r != "front"
     )
-    codes = _window_reasons(groups, touched, alignments, front_times, evidence, start_us, end_us)
+    codes = _window_reasons(groups, touched, found, front_times, evidence, start_us, end_us)
 
     shown = {row[1].clip_id for rows in inside.values() for row in rows}
     clocks = tuple(
-        GroupClock(
-            g.index,
-            g.placement,
-            g.start,
-            _front_sequence(g),
-            tuple(
-                _camera_clock(g, r, alignments[g.index].get(r), proofs.get(g.clips[r].clip_id))
-                for r in ROLES
-                if r in g.clips
-            ),
-        )
+        _group_clock(g, found[g.index], proofs)
         for g in wide
         if g in touched or shown & {c.clip_id for c in g.clips.values()}
     )
