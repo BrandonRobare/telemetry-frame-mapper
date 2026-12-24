@@ -1,55 +1,10 @@
 import { useState } from 'react'
 import { Button } from '../../shared/components/Button'
-import InfoHint from '../../shared/components/InfoHint'
+import { Field } from '../../shared/components/Field'
 import { AdvancedDisclosure } from './AdvancedDisclosure'
 import { useSettings, useUpdateSettings } from './api'
 import type { ReconstructionSettings as ReconstructionSettingsType } from './api'
 import { hasValidationErrors, validateReconstructionSettings } from './settingsValidation'
-
-interface FieldProps {
-  label: string
-  hint?: string
-  info?: string
-  error?: string
-  children: React.ReactNode
-}
-function Field({ label, hint, info, error, children }: FieldProps) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <label className="text-xs font-medium" style={{ color: 'var(--text)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-        {label}
-        {info && <InfoHint text={info} />}
-      </label>
-      {children}
-      {hint && (
-        <span className="text-xs" style={{ color: 'var(--text-faint)' }}>
-          {hint}
-        </span>
-      )}
-      {error && (
-        <span className="text-xs" style={{ color: 'var(--danger)' }}>
-          {error}
-        </span>
-      )}
-    </div>
-  )
-}
-
-const inputStyle: React.CSSProperties = {
-  background: 'var(--surface-2)',
-  border: '1px solid var(--border)',
-  borderRadius: 'var(--radius-sm)',
-  padding: '5px 8px',
-  color: 'var(--text)',
-  fontSize: 13,
-  fontFamily: 'inherit',
-}
-
-const selectStyle: React.CSSProperties = {
-  ...inputStyle,
-  cursor: 'pointer',
-  maxWidth: 240,
-}
 
 const DEFAULT: ReconstructionSettingsType = {
   default_preset: 'quick',
@@ -103,17 +58,21 @@ export default function ReconstructionSettings() {
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <Field label="Default Preset" error={validationErrors.default_preset}>
-          <select
-            value={form.default_preset}
-            onChange={(e) => updateTop('default_preset', e.target.value)}
-            style={selectStyle}
-          >
-            {presetKeys.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
+          {(control) => (
+            <select
+              {...control}
+              value={form.default_preset}
+              onChange={(e) => updateTop('default_preset', e.target.value)}
+              className="fm-control"
+              style={{ maxWidth: 240 }}
+            >
+              {presetKeys.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          )}
         </Field>
 
         <Field
@@ -121,14 +80,18 @@ export default function ReconstructionSettings() {
           hint="Number of parallel threads for COLMAP feature extraction"
           error={validationErrors.colmap_threads}
         >
-          <input
-            type="number"
-            min={1}
-            max={64}
-            value={form.colmap_threads}
-            onChange={(e) => updateTop('colmap_threads', Number(e.target.value))}
-            style={{ ...inputStyle, maxWidth: 120 }}
-          />
+          {(control) => (
+            <input
+              {...control}
+              type="number"
+              min={1}
+              max={64}
+              value={form.colmap_threads}
+              onChange={(e) => updateTop('colmap_threads', Number(e.target.value))}
+              className="fm-control"
+              style={{ maxWidth: 120 }}
+            />
+          )}
         </Field>
 
         <Field
@@ -137,14 +100,18 @@ export default function ReconstructionSettings() {
           info="More features = more detail and slower matching. 8192 is a good default."
           error={validationErrors.sift_max_features}
         >
-          <input
-            type="number"
-            min={256}
-            step={256}
-            value={form.sift_max_features}
-            onChange={(e) => updateTop('sift_max_features', Number(e.target.value))}
-            style={{ ...inputStyle, maxWidth: 140 }}
-          />
+          {(control) => (
+            <input
+              {...control}
+              type="number"
+              min={256}
+              step={256}
+              value={form.sift_max_features}
+              onChange={(e) => updateTop('sift_max_features', Number(e.target.value))}
+              className="fm-control"
+              style={{ maxWidth: 140 }}
+            />
+          )}
         </Field>
       </div>
 
@@ -154,16 +121,20 @@ export default function ReconstructionSettings() {
           info="Sequential matches neighbouring frames (fast, for video); Exhaustive matches all pairs (slower, more robust). Guided adds a second pass that can find more matches."
           error={validationErrors.matcher}
         >
-          <select
-            value={form.matcher}
-            onChange={(e) => updateTop('matcher', e.target.value)}
-            style={selectStyle}
-          >
-            <option value="exhaustive">Exhaustive (best quality)</option>
-            <option value="exhaustive_guided">Exhaustive, guided (slowest)</option>
-            <option value="sequential">Sequential (faster, ordered frames)</option>
-            <option value="sequential_guided">Sequential, guided</option>
-          </select>
+          {(control) => (
+            <select
+              {...control}
+              value={form.matcher}
+              onChange={(e) => updateTop('matcher', e.target.value)}
+              className="fm-control"
+              style={{ maxWidth: 240 }}
+            >
+              <option value="exhaustive">Exhaustive (best quality)</option>
+              <option value="exhaustive_guided">Exhaustive, guided (slowest)</option>
+              <option value="sequential">Sequential (faster, ordered frames)</option>
+              <option value="sequential_guided">Sequential, guided</option>
+            </select>
+          )}
         </Field>
 
         <Field
@@ -171,14 +142,18 @@ export default function ReconstructionSettings() {
           info="PINHOLE solves focal length + principal point; SIMPLE_PINHOLE assumes a centered principal point."
           error={validationErrors.camera_model}
         >
-          <select
-            value={form.camera_model}
-            onChange={(e) => updateTop('camera_model', e.target.value)}
-            style={selectStyle}
-          >
-            <option value="PINHOLE">PINHOLE (fx, fy, cx, cy)</option>
-            <option value="SIMPLE_PINHOLE">SIMPLE_PINHOLE (f, cx, cy)</option>
-          </select>
+          {(control) => (
+            <select
+              {...control}
+              value={form.camera_model}
+              onChange={(e) => updateTop('camera_model', e.target.value)}
+              className="fm-control"
+              style={{ maxWidth: 240 }}
+            >
+              <option value="PINHOLE">PINHOLE (fx, fy, cx, cy)</option>
+              <option value="SIMPLE_PINHOLE">SIMPLE_PINHOLE (f, cx, cy)</option>
+            </select>
+          )}
         </Field>
       </AdvancedDisclosure>
 

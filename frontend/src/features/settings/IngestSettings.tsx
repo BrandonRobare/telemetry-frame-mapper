@@ -1,46 +1,10 @@
 import { useState } from 'react'
 import { Button } from '../../shared/components/Button'
+import { Field } from '../../shared/components/Field'
 import { AdvancedDisclosure } from './AdvancedDisclosure'
 import { useSettings, useUpdateSettings } from './api'
 import type { IngestSettings as IngestSettingsType } from './api'
 import { hasValidationErrors, validateIngestSettings } from './settingsValidation'
-
-interface FieldProps {
-  label: string
-  hint?: string
-  error?: string
-  children: React.ReactNode
-}
-function Field({ label, hint, error, children }: FieldProps) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <label className="text-xs font-medium" style={{ color: 'var(--text)' }}>
-        {label}
-      </label>
-      {children}
-      {hint && (
-        <span className="text-xs" style={{ color: 'var(--text-faint)' }}>
-          {hint}
-        </span>
-      )}
-      {error && (
-        <span className="text-xs" style={{ color: 'var(--danger)' }}>
-          {error}
-        </span>
-      )}
-    </div>
-  )
-}
-
-const inputStyle: React.CSSProperties = {
-  background: 'var(--surface-2)',
-  border: '1px solid var(--border)',
-  borderRadius: 'var(--radius-sm)',
-  padding: '5px 8px',
-  color: 'var(--text)',
-  fontSize: 13,
-  fontFamily: 'inherit',
-}
 
 const DEFAULT: IngestSettingsType = {
   thumbnail_size_px: 200,
@@ -112,14 +76,18 @@ export default function IngestSettings() {
           hint="Pixel width/height of generated preview thumbnails"
           error={validationErrors.thumbnail_size_px}
         >
-          <input
-            type="number"
-            min={64}
-            max={1024}
-            value={form.thumbnail_size_px}
-            onChange={(e) => updateForm('thumbnail_size_px', Number(e.target.value))}
-            style={{ ...inputStyle, maxWidth: 120 }}
-          />
+          {(control) => (
+            <input
+              {...control}
+              type="number"
+              min={64}
+              max={1024}
+              value={form.thumbnail_size_px}
+              onChange={(e) => updateForm('thumbnail_size_px', Number(e.target.value))}
+              className="fm-control"
+              style={{ maxWidth: 120 }}
+            />
+          )}
         </Field>
       </div>
 
@@ -129,12 +97,16 @@ export default function IngestSettings() {
           hint="Comma-separated list (e.g. .jpg, .jpeg, .tif)"
           error={validationErrors.accepted_extensions}
         >
-          <input
-            type="text"
-            value={displayExtStr}
-            onChange={(e) => handleExtChange(e.target.value)}
-            style={{ ...inputStyle, maxWidth: 300 }}
-          />
+          {(control) => (
+            <input
+              {...control}
+              type="text"
+              value={displayExtStr}
+              onChange={(e) => handleExtChange(e.target.value)}
+              className="fm-control"
+              style={{ maxWidth: 300 }}
+            />
+          )}
         </Field>
 
         <Field
@@ -142,62 +114,81 @@ export default function IngestSettings() {
           hint="1-100; higher = larger file, better quality"
           error={validationErrors.thumbnail_jpeg_quality}
         >
-          <input
-            type="number"
-            min={1}
-            max={100}
-            value={form.thumbnail_jpeg_quality}
-            onChange={(e) => updateForm('thumbnail_jpeg_quality', Number(e.target.value))}
-            style={{ ...inputStyle, maxWidth: 120 }}
-          />
+          {(control) => (
+            <input
+              {...control}
+              type="number"
+              min={1}
+              max={100}
+              value={form.thumbnail_jpeg_quality}
+              onChange={(e) => updateForm('thumbnail_jpeg_quality', Number(e.target.value))}
+              className="fm-control"
+              style={{ maxWidth: 120 }}
+            />
+          )}
         </Field>
 
         <Field label="Blur Threshold" hint="Frames with Laplacian variance below this are flagged blurry">
-          <input
-            type="number"
-            step={0.1}
-            value={form.blur_threshold}
-            onChange={(e) => updateForm('blur_threshold', Number(e.target.value))}
-            style={{ ...inputStyle, maxWidth: 120 }}
-          />
+          {(control) => (
+            <input
+              {...control}
+              type="number"
+              step={0.1}
+              value={form.blur_threshold}
+              onChange={(e) => updateForm('blur_threshold', Number(e.target.value))}
+              className="fm-control"
+              style={{ maxWidth: 120 }}
+            />
+          )}
         </Field>
 
         <Field label="Dark Threshold" hint="Mean pixel value below this → flagged dark">
-          <input
-            type="number"
-            step={0.1}
-            min={0}
-            max={255}
-            value={form.dark_threshold}
-            onChange={(e) => updateForm('dark_threshold', Number(e.target.value))}
-            style={{ ...inputStyle, maxWidth: 120 }}
-          />
+          {(control) => (
+            <input
+              {...control}
+              type="number"
+              step={0.1}
+              min={0}
+              max={255}
+              value={form.dark_threshold}
+              onChange={(e) => updateForm('dark_threshold', Number(e.target.value))}
+              className="fm-control"
+              style={{ maxWidth: 120 }}
+            />
+          )}
         </Field>
 
         <Field label="Bright Threshold" hint="Mean pixel value above this → flagged bright">
-          <input
-            type="number"
-            step={0.1}
-            min={0}
-            max={255}
-            value={form.bright_threshold}
-            onChange={(e) => updateForm('bright_threshold', Number(e.target.value))}
-            style={{ ...inputStyle, maxWidth: 120 }}
-          />
+          {(control) => (
+            <input
+              {...control}
+              type="number"
+              step={0.1}
+              min={0}
+              max={255}
+              value={form.bright_threshold}
+              onChange={(e) => updateForm('bright_threshold', Number(e.target.value))}
+              className="fm-control"
+              style={{ maxWidth: 120 }}
+            />
+          )}
         </Field>
 
         <Field label="Filter Zero GPS" hint="Skip frames with (0, 0) GPS coordinates during ingest">
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-            <input
-              type="checkbox"
-              checked={form.filter_zero_gps}
-              onChange={(e) => updateForm('filter_zero_gps', e.target.checked)}
-              style={{ accentColor: 'var(--accent)', width: 14, height: 14 }}
-            />
-            <span className="text-sm" style={{ color: 'var(--text)' }}>
-              Enabled
-            </span>
-          </label>
+          {(control) => (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+              <input
+                {...control}
+                type="checkbox"
+                checked={form.filter_zero_gps}
+                onChange={(e) => updateForm('filter_zero_gps', e.target.checked)}
+                style={{ accentColor: 'var(--accent)', width: 14, height: 14 }}
+              />
+              <span className="text-sm" style={{ color: 'var(--text)' }}>
+                Enabled
+              </span>
+            </label>
+          )}
         </Field>
       </AdvancedDisclosure>
 

@@ -1,46 +1,9 @@
 import { useState } from 'react'
 import { Button } from '../../shared/components/Button'
+import { Field } from '../../shared/components/Field'
 import { useSettings, useUpdateSettings } from './api'
 import type { MissionSettings } from './api'
 import { hasValidationErrors, validateMissionSettings } from './settingsValidation'
-
-interface FieldProps {
-  label: string
-  hint?: string
-  error?: string
-  children: React.ReactNode
-}
-function Field({ label, hint, error, children }: FieldProps) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <label className="text-xs font-medium" style={{ color: 'var(--text)' }}>
-        {label}
-      </label>
-      {children}
-      {hint && (
-        <span className="text-xs" style={{ color: 'var(--text-faint)' }}>
-          {hint}
-        </span>
-      )}
-      {error && (
-        <span className="text-xs" style={{ color: 'var(--danger)' }}>
-          {error}
-        </span>
-      )}
-    </div>
-  )
-}
-
-const inputStyle: React.CSSProperties = {
-  background: 'var(--surface-2)',
-  border: '1px solid var(--border)',
-  borderRadius: 'var(--radius-sm)',
-  padding: '5px 8px',
-  color: 'var(--text)',
-  fontSize: 13,
-  fontFamily: 'inherit',
-  maxWidth: 160,
-}
 
 const DEFAULT: MissionSettings = {
   altitude_ft: 200,
@@ -91,140 +54,188 @@ export default function MissionPlanningSettings() {
         }}
       >
         <Field label="Default Altitude (ft)" error={validationErrors.altitude_ft}>
-          <input
-            type="number"
-            step={1}
-            min={0}
-            value={form.altitude_ft}
-            onChange={(e) => updateForm('altitude_ft', Number(e.target.value))}
-            style={inputStyle}
-          />
+          {(control) => (
+            <input
+              {...control}
+              type="number"
+              step={1}
+              min={0}
+              value={form.altitude_ft}
+              onChange={(e) => updateForm('altitude_ft', Number(e.target.value))}
+              className="fm-control"
+              style={{ maxWidth: 160 }}
+            />
+          )}
         </Field>
 
         <Field label="FOV Horizontal (°)" error={validationErrors.fov_horizontal_deg}>
-          <input
-            type="number"
-            step={0.1}
-            min={0}
-            max={180}
-            value={form.fov_horizontal_deg}
-            onChange={(e) => updateForm('fov_horizontal_deg', Number(e.target.value))}
-            style={inputStyle}
-          />
+          {(control) => (
+            <input
+              {...control}
+              type="number"
+              step={0.1}
+              min={0}
+              max={180}
+              value={form.fov_horizontal_deg}
+              onChange={(e) => updateForm('fov_horizontal_deg', Number(e.target.value))}
+              className="fm-control"
+              style={{ maxWidth: 160 }}
+            />
+          )}
         </Field>
 
         <Field label="FOV Vertical (°)" error={validationErrors.fov_vertical_deg}>
-          <input
-            type="number"
-            step={0.1}
-            min={0}
-            max={180}
-            value={form.fov_vertical_deg}
-            onChange={(e) => updateForm('fov_vertical_deg', Number(e.target.value))}
-            style={inputStyle}
-          />
+          {(control) => (
+            <input
+              {...control}
+              type="number"
+              step={0.1}
+              min={0}
+              max={180}
+              value={form.fov_vertical_deg}
+              onChange={(e) => updateForm('fov_vertical_deg', Number(e.target.value))}
+              className="fm-control"
+              style={{ maxWidth: 160 }}
+            />
+          )}
         </Field>
 
         <Field label="Image Width (px)" error={validationErrors.image_width_px}>
-          <input
-            type="number"
-            step={1}
-            min={1}
-            value={form.image_width_px}
-            onChange={(e) => updateForm('image_width_px', Number(e.target.value))}
-            style={inputStyle}
-          />
+          {(control) => (
+            <input
+              {...control}
+              type="number"
+              step={1}
+              min={1}
+              value={form.image_width_px}
+              onChange={(e) => updateForm('image_width_px', Number(e.target.value))}
+              className="fm-control"
+              style={{ maxWidth: 160 }}
+            />
+          )}
         </Field>
 
         <Field label="Image Height (px)" error={validationErrors.image_height_px}>
-          <input
-            type="number"
-            step={1}
-            min={1}
-            value={form.image_height_px}
-            onChange={(e) => updateForm('image_height_px', Number(e.target.value))}
-            style={inputStyle}
-          />
+          {(control) => (
+            <input
+              {...control}
+              type="number"
+              step={1}
+              min={1}
+              value={form.image_height_px}
+              onChange={(e) => updateForm('image_height_px', Number(e.target.value))}
+              className="fm-control"
+              style={{ maxWidth: 160 }}
+            />
+          )}
         </Field>
 
         <Field label="Side Overlap" hint="0-1 (e.g. 0.70 = 70%)" error={validationErrors.desired_side_overlap}>
-          <input
-            type="number"
-            step={0.01}
-            min={0}
-            max={1}
-            value={form.desired_side_overlap}
-            onChange={(e) => updateForm('desired_side_overlap', Number(e.target.value))}
-            style={inputStyle}
-          />
+          {(control) => (
+            <input
+              {...control}
+              type="number"
+              step={0.01}
+              min={0}
+              max={1}
+              value={form.desired_side_overlap}
+              onChange={(e) => updateForm('desired_side_overlap', Number(e.target.value))}
+              className="fm-control"
+              style={{ maxWidth: 160 }}
+            />
+          )}
         </Field>
 
         <Field label="Forward Overlap" hint="0-1 (e.g. 0.80 = 80%)" error={validationErrors.desired_forward_overlap}>
-          <input
-            type="number"
-            step={0.01}
-            min={0}
-            max={1}
-            value={form.desired_forward_overlap}
-            onChange={(e) => updateForm('desired_forward_overlap', Number(e.target.value))}
-            style={inputStyle}
-          />
+          {(control) => (
+            <input
+              {...control}
+              type="number"
+              step={0.01}
+              min={0}
+              max={1}
+              value={form.desired_forward_overlap}
+              onChange={(e) => updateForm('desired_forward_overlap', Number(e.target.value))}
+              className="fm-control"
+              style={{ maxWidth: 160 }}
+            />
+          )}
         </Field>
 
         <Field label="Lane Spacing (ft)" error={validationErrors.lane_spacing_ft}>
-          <input
-            type="number"
-            step={1}
-            min={0}
-            value={form.lane_spacing_ft}
-            onChange={(e) => updateForm('lane_spacing_ft', Number(e.target.value))}
-            style={inputStyle}
-          />
+          {(control) => (
+            <input
+              {...control}
+              type="number"
+              step={1}
+              min={0}
+              value={form.lane_spacing_ft}
+              onChange={(e) => updateForm('lane_spacing_ft', Number(e.target.value))}
+              className="fm-control"
+              style={{ maxWidth: 160 }}
+            />
+          )}
         </Field>
 
         <Field label="Default Video FPS" error={validationErrors.default_video_fps}>
-          <input
-            type="number"
-            step={0.5}
-            min={0.1}
-            value={form.default_video_fps}
-            onChange={(e) => updateForm('default_video_fps', Number(e.target.value))}
-            style={inputStyle}
-          />
+          {(control) => (
+            <input
+              {...control}
+              type="number"
+              step={0.5}
+              min={0.1}
+              value={form.default_video_fps}
+              onChange={(e) => updateForm('default_video_fps', Number(e.target.value))}
+              className="fm-control"
+              style={{ maxWidth: 160 }}
+            />
+          )}
         </Field>
 
         <Field label="Battery Range (m)" hint="Max flight distance per battery" error={validationErrors.battery_range_m}>
-          <input
-            type="number"
-            step={100}
-            min={0}
-            value={form.battery_range_m}
-            onChange={(e) => updateForm('battery_range_m', Number(e.target.value))}
-            style={inputStyle}
-          />
+          {(control) => (
+            <input
+              {...control}
+              type="number"
+              step={100}
+              min={0}
+              value={form.battery_range_m}
+              onChange={(e) => updateForm('battery_range_m', Number(e.target.value))}
+              className="fm-control"
+              style={{ maxWidth: 160 }}
+            />
+          )}
         </Field>
 
         <Field label="Mission Buffer" hint="0-1 safety margin on battery range" error={validationErrors.mission_buffer_pct}>
-          <input
-            type="number"
-            step={0.01}
-            min={0}
-            max={1}
-            value={form.mission_buffer_pct}
-            onChange={(e) => updateForm('mission_buffer_pct', Number(e.target.value))}
-            style={inputStyle}
-          />
+          {(control) => (
+            <input
+              {...control}
+              type="number"
+              step={0.01}
+              min={0}
+              max={1}
+              value={form.mission_buffer_pct}
+              onChange={(e) => updateForm('mission_buffer_pct', Number(e.target.value))}
+              className="fm-control"
+              style={{ maxWidth: 160 }}
+            />
+          )}
         </Field>
 
         <Field label="Flight Log Tolerance (s)" hint="Match window between video timestamp and flight log" error={validationErrors.flight_log_match_tolerance_sec}>
-          <input
-            type="number"
-            step={0.5}
-            min={0}
-            value={form.flight_log_match_tolerance_sec}
-            onChange={(e) => updateForm('flight_log_match_tolerance_sec', Number(e.target.value))}
-            style={inputStyle}
-          />
+          {(control) => (
+            <input
+              {...control}
+              type="number"
+              step={0.5}
+              min={0}
+              value={form.flight_log_match_tolerance_sec}
+              onChange={(e) => updateForm('flight_log_match_tolerance_sec', Number(e.target.value))}
+              className="fm-control"
+              style={{ maxWidth: 160 }}
+            />
+          )}
         </Field>
       </div>
 
