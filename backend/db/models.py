@@ -10,6 +10,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     text,
@@ -75,6 +76,7 @@ class Session(Base):
     usable_count = Column(Integer, default=0)
     notes = Column(Text)
     tags = Column(Text)  # JSON list of short strings, e.g. '["roof", "solar"]'
+    source = Column(String, nullable=False, default="drone", server_default="drone")  # or "tesla"
     images = relationship("Image", back_populates="session", cascade="all, delete-orphan")
     flight_logs = relationship("FlightLog", back_populates="session", cascade="all, delete-orphan")
     flight_entries = relationship(
@@ -93,6 +95,9 @@ class Session(Base):
     )
     defects = relationship("Defect", back_populates="session", cascade="all, delete-orphan")
     project = relationship("Project", back_populates="sessions")
+    tesla_capture = relationship(
+        "TeslaCapture", uselist=False, cascade="all, delete-orphan", passive_deletes=True
+    )
 
 
 class Image(Base):
@@ -520,3 +525,19 @@ class AutoImportRecord(Base):
     source_path = Column(String, nullable=False)
     session_id = Column(Integer, ForeignKey("sessions.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(UtcDateTime, default=lambda: datetime.now(UTC))
+
+
+class TeslaCapture(Base):
+    """What a Tesla session was made from. Private: it holds file locations.
+
+    Kept in the database, so that it is never a file that could be served, commits with
+    its session and survives a restart. Read and written by services/tesla/store.py.
+    """
+
+    __tablename__ = "tesla_captures"
+    session_id = Column(Integer, ForeignKey("sessions.id", ondelete="CASCADE"), primary_key=True)
+    selection_json = Column(Text, nullable=False)
+    job_id = Column(Integer)  # the queue entry of the last inspection
+    manifest = Column(LargeBinary)  # zlib-compressed canonical JSON, frame tables included
+    schema_version = Column(Integer)
+    digest = Column(String)
