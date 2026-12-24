@@ -68,9 +68,10 @@ def test_every_loader_refuses_a_damaged_transform(damaged, tmp_path):
 
 
 def test_a_good_transform_still_loads():
-    assert _load_geo_transform_for_reconstruction(
-        Reconstruction(geo_transform=json.dumps(_GOOD))
-    ) == _GOOD
+    assert (
+        _load_geo_transform_for_reconstruction(Reconstruction(geo_transform=json.dumps(_GOOD)))
+        == _GOOD
+    )
     assert _require_geo_transform(_GOOD, "Testing") == _GOOD
 
 
@@ -95,8 +96,17 @@ def test_routes_say_the_transform_is_damaged(client):
         f"/georeferencing/sessions/{session_id}/accuracy-report",
         json={
             "points": [
-                {k: 0 for k in ("x", "y", "z", "reconstructed_x", "reconstructed_y",
-                                "reconstructed_z")}
+                {
+                    k: 0
+                    for k in (
+                        "x",
+                        "y",
+                        "z",
+                        "reconstructed_x",
+                        "reconstructed_y",
+                        "reconstructed_z",
+                    )
+                }
             ]
         },
     )
