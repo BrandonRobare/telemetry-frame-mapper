@@ -9,6 +9,7 @@ import socket
 import struct
 import subprocess
 import sys
+import threading
 from array import array
 from dataclasses import replace
 from pathlib import Path
@@ -432,15 +433,21 @@ def test_the_folders_own_git_settings_run_nothing(install, tmp_path):
 
 def test_a_warm_cache_is_checked_without_the_network(install, monkeypatch):
     tried = []
+    mine = threading.current_thread()
 
-    def refuse(*args, **kwargs):
-        tried.append(args)
-        raise OSError("no network")
+    def refusing(real):
+        def call(*args, **kwargs):
+            if threading.current_thread() is not mine:  # threads left by other tests
+                return real(*args, **kwargs)
+            tried.append(args)
+            raise OSError("no network")
+
+        return call
 
     for name in ("connect", "connect_ex"):
-        monkeypatch.setattr(socket.socket, name, refuse)
+        monkeypatch.setattr(socket.socket, name, refusing(getattr(socket.socket, name)))
     for name in ("create_connection", "getaddrinfo"):
-        monkeypatch.setattr(socket, name, refuse)
+        monkeypatch.setattr(socket, name, refusing(getattr(socket, name)))
     assert _codes(install) == set()
     env = runner_env(_config(install))
     assert env["HF_HUB_OFFLINE"] == env["TRANSFORMERS_OFFLINE"] == "1"
