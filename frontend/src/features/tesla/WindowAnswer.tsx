@@ -10,7 +10,7 @@ function Reasons({ reasons }: { reasons: Window['reasons'] }) {
   if (reasons.length === 0) return null
   return (
     <ul style={{ margin: '2px 0 0', paddingLeft: 18 }}>
-      {reasons.map((reason) => <li key={reason.code}>{reason.message}</li>)}
+      {reasons.map((reason) => <li key={reason.message}>{reason.message}</li>)}
     </ul>
   )
 }
@@ -18,8 +18,8 @@ function Reasons({ reasons }: { reasons: Window['reasons'] }) {
 function holeText({ role, holes }: Window['holes'][number]) {
   const name = ROLE_NAMES[role] ?? role
   if (holes === null) return `${name}: gaps not known, not lined up.`
-  const spans = holes.map(([from, to]) => `${formatTime(from)} to ${formatTime(to)}`)
-  return `${name}: ${spans.length > 1 ? 'gaps' : 'gap'} ${spans.join(', ')}.`
+  const spans = holes.map(([from, to]) => `${formatTime(from)} (${((to - from) / 1e6).toFixed(2)} s)`)
+  return `${name}: ${spans.length > 1 ? 'gaps' : 'gap'} at ${spans.join(', ')}.`
 }
 
 /** What was answered when a window was saved. */

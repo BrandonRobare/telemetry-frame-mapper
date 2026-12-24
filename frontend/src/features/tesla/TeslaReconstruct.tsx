@@ -30,7 +30,7 @@ function Windows({ sessionId }: { sessionId: number }) {
   const loading = !found || (found.manifest_state === 'ready' && !drives.data)
   return (
     <section aria-labelledby="tesla-window" className="p-4" style={card}>
-      <h2 id="tesla-window" className="text-base font-semibold" style={{ margin: 0 }}>This window can be used</h2>
+      <h2 id="tesla-window" className="text-base font-semibold" style={{ margin: 0 }}>Saved window</h2>
       {error ? (
         <p role="alert" style={{ color: 'var(--danger)' }}>{error.message}</p>
       ) : loading ? (
@@ -60,20 +60,20 @@ function Computer({ sessionId }: { sessionId: number }) {
   })
   return (
     <section aria-labelledby="tesla-computer" className="p-4" style={card}>
-      <h2 id="tesla-computer" className="text-base font-semibold" style={{ margin: 0 }}>This computer is ready</h2>
+      <h2 id="tesla-computer" className="text-base font-semibold" style={{ margin: 0 }}>This computer</h2>
       <div role="status">
         {isFetching ? (
           <p style={muted}>Checking…</p>
         ) : error ? (
           <p style={{ color: 'var(--danger)' }}>{error.message}</p>
         ) : data?.usable ? (
-          <p style={{ color: 'var(--success)' }}>Yes. Nothing was found that stops the installed runner.</p>
+          <p style={{ color: 'var(--success)' }}>Ready. Nothing was found that stops the installed runner.</p>
         ) : (
           <>
-            <p style={{ color: 'var(--warning)' }}>No.</p>
+            <p style={{ color: 'var(--warning)' }}>Not ready.</p>
             <ul style={{ margin: '0 0 8px', paddingLeft: 18 }}>
               {data?.blockers.map((blocker) => (
-                <li key={blocker.code} style={{ overflowWrap: 'anywhere', marginBottom: 6 }}>
+                <li key={blocker.message} style={{ overflowWrap: 'anywhere', marginBottom: 6 }}>
                   <div>{blocker.message}</div>
                   <div style={muted}>{blocker.remedy}</div>
                 </li>

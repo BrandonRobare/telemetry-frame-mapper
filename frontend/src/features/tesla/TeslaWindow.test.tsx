@@ -243,13 +243,13 @@ it('shows the saved window again, blocked with its reasons and gaps', async () =
     window: saved({
       status: 'blocked', measurement_current: false,
       reasons: [{ code: 'not_enough_evidence', message: 'Too little agrees to line up every camera.' }],
-      holes: [{ role: 'front', holes: [[20 * SECOND, 25 * SECOND]] }, { role: 'back', holes: null }],
+      holes: [{ role: 'front', holes: [[20 * SECOND, 25 * SECOND], [60 * SECOND, 60.03 * SECOND]] }, { role: 'back', holes: null }],
     }),
   })
   renderWithQuery(<ClipsTab />)
   expect(await screen.findByText('Blocked')).toBeTruthy()
   expect([field('Start time').value, field('End time').value]).toEqual(['00:10.0', '01:10.0'])
-  expect(screen.getByText('Front: gap 00:20.0 to 00:25.0.')).toBeTruthy()
+  expect(screen.getByText('Front: gaps at 00:20.0 (5.00 s), 01:00.0 (0.03 s).')).toBeTruthy()
   expect(screen.getByText('Back: gaps not known, not lined up.')).toBeTruthy()
   expect(screen.getByText(/measured again since this window was saved/)).toBeTruthy()
 })
@@ -333,15 +333,22 @@ it('keeps the window and the computer apart, and starts nothing', async () => {
   const { gets, posts } = api({
     drives: [drive('a', { measurement_state: 'complete', window_saved: true })],
     timings: { a: timing('a', { window: saved() }) },
-    runner: { usable: false, blockers: [{ code: 'not_installed', message: 'No runner is installed.', remedy: 'Install it.' }] },
+    runner: { usable: false, blockers: [
+      { code: 'not_installed', message: 'No runner is installed.', remedy: 'Install it.' },
+      { code: 'model_terms', message: 'Model A is not approved.', remedy: 'Approve A.' },
+      { code: 'model_terms', message: 'Model B is not approved.', remedy: 'Approve B.' },
+    ] },
   })
+  const complaints = vi.spyOn(console, 'error')
   renderWithQuery(<ReconstructSection />)
-  const usable = await screen.findByRole('region', { name: 'This window can be used' })
+  const usable = await screen.findByRole('region', { name: 'Saved window' })
   expect(await within(usable).findByText('Ready')).toBeTruthy()
   expect(within(usable).getByText(/Visual rig: qualifies/)).toBeTruthy()
-  const computer = screen.getByRole('region', { name: 'This computer is ready' })
+  const computer = screen.getByRole('region', { name: 'This computer' })
   expect(await within(computer).findByText('No runner is installed.')).toBeTruthy()
   expect(within(computer).getByText('Install it.')).toBeTruthy()
+  expect(within(computer).getByText('Not ready.')).toBeTruthy()
+  expect(complaints).not.toHaveBeenCalled()
   expect(screen.getByText(/cannot run a Tesla reconstruction yet/)).toBeTruthy()
   expect(screen.queryByRole('button', { name: /start|reconstruct/i })).toBeNull()
 
