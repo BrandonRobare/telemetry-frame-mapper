@@ -310,3 +310,22 @@ it.each(['another scene', 'leaving the page', 'a hidden panel'])('drops a record
   expect(downloadBlob).not.toHaveBeenCalled()
   expect(toasts()).toEqual(['Recording stopped. The unfinished video was not saved.'])
 })
+
+it('closes the label popover when another tool or scene is chosen', async () => {
+  const located = { activeTool: 'annotate' as const, locateClick: () => ({ x: 0, y: 0, z: 0 }) }
+  const view = await mountReady(located)
+  const click = async () => {
+    fireEvent.click(screen.getByRole('application'), { detail: 1 })
+    await screen.findByText('New annotation')
+  }
+  await click()
+  view.rerender(props({ ...located, activeTool: 'measure-dist', drawing: 1 }))
+  await settle()
+  expect(screen.queryByText('New annotation')).toBeNull()
+
+  view.rerender(props({ ...located, drawing: 2 }))
+  await click()
+  view.rerender(props({ ...located, reconstructionId: 9, drawing: 2 }))
+  await settle()
+  expect(screen.queryByText('New annotation')).toBeNull()
+})

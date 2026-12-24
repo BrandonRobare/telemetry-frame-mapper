@@ -54,6 +54,8 @@ export function useCanvasTools({
   useEffect(() => () => {
     dropPendingCasts()
     lastClickFailed.current = false
+    // A label typed now would land on a point picked for something else.
+    setPendingAnnotation(null)
   }, [activeTool, drawing])
 
   // The browser also fires `click` after a drag that orbits the view.
