@@ -1,7 +1,7 @@
 // level: component; area: reconstruction-splat
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
-import { defaultScheduler, notifyManager } from '@tanstack/react-query'
+import { defaultScheduler, focusManager, notifyManager } from '@tanstack/react-query'
 import userEvent from '@testing-library/user-event'
 import { Scene } from 'three'
 import { Color, Matrix4 } from 'three'
@@ -329,6 +329,37 @@ describe('profile and volume', () => {
     await open(() => jsonResponse({ detail: 'The splat has no solid Gaussians' }, 422))
     await start(/Area/)
     expect((await screen.findByRole('alert')).textContent).toMatch(/height 0 m instead of on the ground/)
+  })
+
+  it.each([
+    ['the surface never loads', false],
+    ['the surface loads halfway through', true],
+  ])('offers no save for a distance with a point on the flat plane: %s', async (_case, recovers) => {
+    let failing = true
+    await open((points) => failing
+      ? jsonResponse({ detail: 'The splat has no solid Gaussians' }, 422)
+      : block(points))
+    await start(/Distance/)
+    await screen.findByRole('alert')
+    heldCasts = []
+    // Answer each click with whatever places points at that moment.
+    const click = async (x: number) => {
+      const before = heldCasts!.length
+      fireEvent.click(canvas)
+      await waitFor(() => expect(heldCasts).toHaveLength(before + 1))
+      const point = await locateClick!({ origin: { x, y: -3, z: 0 }, direction: { x: 0, y: 1, z: 0 } })
+      await act(async () => heldCasts![before]!(point))
+    }
+    await click(3)
+    if (recovers) {
+      failing = false
+      act(() => { focusManager.setFocused(false); focusManager.setFocused(true) })
+      expect(await screen.findByText(/Clicks land on the reconstructed surface/)).toBeTruthy()
+    }
+    await click(5)
+    expect(await screen.findByText(/cannot be saved: a point is on the flat plane/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+    focusManager.setFocused(undefined)
   })
 
   it('takes no clicks while the surface cannot be read', async () => {

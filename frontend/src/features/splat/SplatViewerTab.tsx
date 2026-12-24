@@ -84,7 +84,7 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
   const hold = useTrainingHold(selectedJobComplete ? activeId : null)
   const {
     activeTool, setActiveTool, measurePoints, measureMode, profileSamples, volumeResult, drawing,
-    unsaved, setSavedDrawing, announcement, focus, setFocus, surfaceGate, surfaceStatus, locateClick,
+    unsaved, onPlane, setSavedDrawing, announcement, focus, setFocus, surfaceGate, surfaceStatus, locateClick,
     handleMeasurePoint, handleMeasureClose, handleClearMeasure, leaveTool, showMeasurement,
   } = useDrawing({
     activeId, geoTransform, geoPending, detailsPending, hasSplat: !!reconstructionDetails?.splat_path,
@@ -189,6 +189,7 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
               key={activeId}
               reconstructionId={activeId}
               drawn={unsaved}
+              onPlane={onPlane}
               points={measurePoints}
               drawing={drawing}
               onSaved={setSavedDrawing}

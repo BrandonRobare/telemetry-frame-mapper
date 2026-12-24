@@ -47,6 +47,7 @@ export function useDrawing({ activeId, geoTransform, geoPending, detailsPending,
     return () => { cancelled = true }
   }, [finished, measurePoints, measureMode])
   const drawn = finished && measured?.points === measurePoints ? measured.result : null
+  const onPlane = measurePoints.some((point) => point.worldPos.onPlane)
   const announcement = drawn
     ? `${drawn.kind === 'distance' ? 'Distance' : 'Area'}: ${drawn.value.toFixed(1)} ${drawn.unit} horizontal.`
     : profileSamples.length ? 'Elevation profile ready.' : volumeResult ? 'Volume ready.' : null
@@ -72,7 +73,8 @@ export function useDrawing({ activeId, geoTransform, geoPending, detailsPending,
   const locateClick = useMemo<LocatePoint | null>(() => {
     if (clicksOnPlane) {
       const plane = groundPlane(geoTransform)
-      return (ray) => pointOnPlane(ray, plane)
+      // Marked: a height on the plane is made up, so the drawing is not offered for saving.
+      return (ray) => ({ ...pointOnPlane(ray, plane), onPlane: true })
     }
     return activeId !== null && surfaceReady ? (ray) => pickSurfacePoint(activeId, ray) : null
   }, [clicksOnPlane, activeId, geoTransform, surfaceReady])
@@ -201,7 +203,8 @@ export function useDrawing({ activeId, geoTransform, geoPending, detailsPending,
 
   return {
     activeTool, setActiveTool, measurePoints, measureMode, profileSamples, volumeResult, drawing,
-    drawn, unsaved: savedDrawing === drawing ? null : drawn, setSavedDrawing, announcement,
+    unsaved: savedDrawing === drawing || onPlane ? null : drawn,
+    onPlane: !!drawn && onPlane, setSavedDrawing, announcement,
     focus, setFocus, surfaceGate, surfaceStatus, locateClick,
     handleMeasurePoint, handleMeasureClose, handleClearMeasure, leaveTool, showMeasurement,
   }

@@ -16,6 +16,8 @@ interface Props {
   /** The finished, not yet saved drawing; null otherwise. */
   drawn: DrawnMeasurement | null
   points: MeasurePoint[]
+  /** A point of the finished drawing is on the flat plane, so it cannot be saved. */
+  onPlane: boolean
   /** Which drawing *points* belongs to, so a late answer is not taken for a newer one. */
   drawing: number
   onSaved: (drawing: number) => void
@@ -25,7 +27,7 @@ interface Props {
 }
 
 export default function SavedMeasurements({
-  reconstructionId, drawn, points, drawing, onSaved, onShow, offered,
+  reconstructionId, drawn, points, onPlane, drawing, onSaved, onShow, offered,
 }: Props) {
   const queryClient = useQueryClient()
   const queryKey = ['measurements', reconstructionId]
@@ -97,6 +99,11 @@ export default function SavedMeasurements({
             </p>
           )}
         </form>
+      )}
+      {onPlane && offered && (
+        <p role="status" style={{ margin: '0 0 4px', fontSize: 10, color: 'var(--danger)' }}>
+          This drawing cannot be saved: a point is on the flat plane, not the ground.
+        </p>
       )}
       {offered && (
         <p style={{ margin: '0 0 4px', fontSize: 10, color: 'var(--text-muted)' }}>
