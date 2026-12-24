@@ -6,7 +6,7 @@ Issue: [#1135](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/11
 
 Stay on `@mkkellogg/gaussian-splats-3d` for now. Switch to Spark once a phone run and one real Tesla scene pass.
 
-On the Mac, Spark loaded large scenes about four to six times faster, used about half the memory or less, kept the same orientation and colour, and recorded video the same way. Its frame rate was lower on the small scenes (still far above 60 fps), adds about 880 kB of compressed JavaScript, and draws some of the app's overlays wrongly until they are changed. The issue asks for a phone comparison, and nothing here says how either renderer behaves on one.
+On the Mac, Spark loaded large scenes about four to six times faster, used about half the memory or less, kept the same orientation and colour, and recorded video the same way. Its frame rate was lower on every scene but the largest (still above 60 fps up to 1M). It adds about 880 kB of compressed JavaScript and draws some of the app's overlays wrongly until they are changed. The issue asks for a phone comparison, and nothing here says how either renderer behaves on one.
 
 Until then, [#1136](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1136) can go ahead if it keeps the renderer behind `plyViewer.ts`.
 
@@ -86,12 +86,16 @@ In Spark, `renderOrder = 1` put the label back on top, and `depthWrite: true` ma
 
 It only paid off with a smaller budget, at the cost of load time and memory. How the reduced picture looks was not compared. Streaming from pre-built `.rad` files was not tried: the builder needs a Rust toolchain.
 
+### Full scenes
+
+The app opens the preview file, which by default keeps 10% of the splats. Every scene here was loaded whole. Both renderers opened the full drone splat and the synthetic 3M scene on the Mac, so neither needs the preview there. At 3M the current viewer added 2.9 GB of memory and Spark 1.2 GB. Whether a phone can open a full scene is part of the phone check.
+
 ## What surprised
 
 - The current viewer draws only the flat colour of each splat (the app does not ask for spherical harmonics). Spark draws all of them by default. This changed little on the drone scene and nothing in frame rate.
 - In the Tesla overview, the current viewer draws the green marker at about half brightness, as a thin sliver, although it has the same shape and opacity as the white one. Spark draws both alike. Spark also needs neither of the two shader and draw-range patches in `teslaScene.ts`.
 - The current library's `dispose()` rejects when its container is not a direct child of `<body>`, which is how the app mounts it. The app ignores the rejection. No context was left alive.
-- Spark's memory growth went away (about 500 MB, flat over 15 loads) when one renderer was kept and only the mesh was replaced. A switch should do that.
+- Spark's memory growth levelled off near 500 MB over 15 loads when one renderer was kept and only the mesh was replaced (one run: 468 MB after the first, 506 MB after the last). With a new renderer each time it went from 328 to 577 MB and kept rising. A switch should do that.
 
 ## Limits
 
@@ -133,7 +137,7 @@ A small trial page outside the repository loaded the same PLY with either engine
 | Viewer tests and mocks; re-check the pixel thresholds in the Tesla browser check | medium |
 | Package files, build config, architecture notes | small |
 
-Gained: a maintained library, faster loads, less memory, spherical harmonics, a click ray, depth for solid overlays in drone scenes, and level of detail if wanted. Lost or to be rebuilt: the built-in controls, click-to-focus and loading spinner, and about 880 kB more to download. The app passes `streamView` to the current library; how the two look while a file is still arriving was not compared. Surface clicks should stay on the server: it found every point here.
+Gained: a maintained library, faster loads, less memory, spherical harmonics, a click ray, depth for solid overlays in drone scenes, and level of detail if wanted. Lost or to be rebuilt: the built-in controls, click-to-focus and loading spinner, and about 880 kB more to download. The app passes `streamView` to the current library; how the two look while a file is still arriving was not compared. Surface clicks should stay on the server: it found all 66 points in the surfaces scene. It found none of the Tesla landmarks, which stand alone with no surface around them.
 
 ## What would change the decision
 
