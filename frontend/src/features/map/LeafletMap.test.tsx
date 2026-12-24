@@ -1,19 +1,20 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen } from '@testing-library/react'
+import { latLngBounds, type LatLngBoundsExpression } from 'leaflet'
 import LeafletMapView from './LeafletMap'
 import { ErrorBoundary } from '../../ErrorBoundary'
 import { useMapStore } from '../../shared/stores/mapStore'
 import type { CoverageResult, Footprint } from '../../types/api'
 
-const { fitBounds } = vi.hoisted(() => ({ fitBounds: vi.fn() }))
+const { fitBounds, panInside } = vi.hoisted(() => ({ fitBounds: vi.fn(), panInside: vi.fn() }))
 
 vi.mock('react-leaflet', () => ({
   MapContainer: ({ children }: { children: React.ReactNode }) => <div data-testid="map">{children}</div>,
   TileLayer: () => null,
   ZoomControl: () => null,
   GeoJSON: () => <div data-testid="geojson" />,
-  useMap: () => ({ fitBounds }),
+  useMap: () => ({ fitBounds, panInside }),
 }))
 
 const coverage: CoverageResult = {
@@ -29,6 +30,7 @@ const coverage: CoverageResult = {
 afterEach(() => {
   cleanup()
   fitBounds.mockClear()
+  panInside.mockClear()
   useMapStore.setState({
     selectedSessionId: null,
     activeLayers: { footprints: true, coverage: true, slope: false },
@@ -133,5 +135,28 @@ describe('LeafletMap short footprint coordinates', () => {
 
     expect(fitBounds).toHaveBeenCalled()
     expect(JSON.stringify(fitBounds.mock.calls[0]![0])).not.toContain('null')
+  })
+})
+
+describe('zooming to footprints', () => {
+  const ring = (lon: number, lat: number, ...height: number[]) =>
+    [[lon, lat], [lon + 1, lat], [lon + 1, lat + 1], [lon, lat]].map((p) => [...p, ...height])
+  const shaped = (geometry: object): Footprint => ({ ...footprint(1, 0), geom_geojson: JSON.stringify(geometry) })
+
+  it.each<[string, object]>([
+    ['a polygon with heights', { type: 'Polygon', coordinates: [ring(10, 20, 150)] }],
+    ['a multipolygon', { type: 'MultiPolygon', coordinates: [[ring(10, 20)], [ring(30, 40)]] }],
+  ])('frames %s, and pans to it when it is chosen', (_name, geometry) => {
+    useMapStore.setState({ selectedSessionId: 1 })
+    render(<LeafletMapView footprints={[shaped(geometry)]} coverage={null} slopeOverlay={null}
+      isLoading={false} error={null} selected={1} />)
+    const far = geometry && 'type' in geometry && geometry.type === 'MultiPolygon'
+    const expected = far ? [[20, 10], [41, 31]] : [[20, 10], [21, 11]]
+
+    expect(fitBounds).toHaveBeenCalledOnce()
+    const bounds = latLngBounds(fitBounds.mock.calls[0]![0] as LatLngBoundsExpression)
+    expect([bounds.getSouthWest(), bounds.getNorthEast()].map((p) => [p.lat, p.lng])).toEqual(expected)
+    const centre = panInside.mock.calls[0]?.[0] as { lat: number; lng: number }
+    expect([centre.lat, centre.lng]).toEqual([(expected[0]![0]! + expected[1]![0]!) / 2, (expected[0]![1]! + expected[1]![1]!) / 2])
   })
 })

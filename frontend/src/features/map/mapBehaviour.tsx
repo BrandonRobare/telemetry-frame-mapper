@@ -1,9 +1,20 @@
 import { useEffect } from 'react'
-import { latLngBounds } from 'leaflet'
+import { geoJSON, latLngBounds, type LatLngBounds } from 'leaflet'
 import { useMap } from 'react-leaflet'
 import { prefersReducedMotion } from '../../shared/motion/reducedMotion'
 import { useMapStore } from '../../shared/stores/mapStore'
+import { parseRenderableGeoJSON } from '../../shared/utils/geojson'
 import type { Footprint } from '../../types/api'
+
+/** The box around every footprint that can be drawn; not valid when none can. */
+export function footprintBounds(footprints: Footprint[]): LatLngBounds {
+  const bounds = latLngBounds([])
+  for (const footprint of footprints) {
+    const geometry = parseRenderableGeoJSON(footprint.geom_geojson)
+    if (geometry) bounds.extend(geoJSON(geometry as GeoJSON.GeoJsonObject).getBounds())
+  }
+  return bounds
+}
 
 /* A hidden panel has no size. Measuring only when there is one keeps the position
    while the map is hidden, and catches it up when it is shown or resized. */
@@ -36,13 +47,9 @@ export function FollowCamera() {
 export function ShowSelected({ footprint }: { footprint: Footprint }) {
   const map = useMap()
   useEffect(() => {
-    try {
-      const ring = (JSON.parse(footprint.geom_geojson ?? '') as { coordinates: number[][][] }).coordinates[0]!
-      const centre = latLngBounds(ring.map(([lon, lat]): [number, number] => [lat!, lon!])).getCenter()
-      map.panInside(centre, { padding: [40, 40], animate: !prefersReducedMotion() })
-    } catch {
-      // A footprint that is not drawn has nowhere to go.
-    }
+    // A footprint that is not drawn has nowhere to go.
+    const bounds = footprintBounds([footprint])
+    if (bounds.isValid()) map.panInside(bounds.getCenter(), { padding: [40, 40], animate: !prefersReducedMotion() })
   }, [map, footprint])
   return null
 }

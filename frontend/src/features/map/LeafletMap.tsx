@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { MapContainer, TileLayer, GeoJSON, ImageOverlay, ZoomControl, useMap } from 'react-leaflet'
-import type { LatLngBoundsExpression, Layer } from 'leaflet'
+import type { Layer } from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { Footprint, CoverageResult } from '../../types/api'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { isRenderableGeoJSON, parseRenderableGeoJSON } from '../../shared/utils/geojson'
 import { prefersReducedMotion } from '../../shared/motion/reducedMotion'
-import { FollowCamera, ShowSelected, TrackSize } from './mapBehaviour'
+import { FollowCamera, footprintBounds, ShowSelected, TrackSize } from './mapBehaviour'
 
 const BASEMAPS = {
   esri_satellite: {
@@ -55,24 +55,9 @@ function FitBounds({ footprints, sessionId }: { footprints: Footprint[]; session
 
   useEffect(() => {
     if (fittedSessionId.current === sessionId || footprints.length === 0) return
-    const coords: number[][] = []
-    footprints.forEach((fp) => {
-      try {
-        const geom: unknown = JSON.parse(fp.geom_geojson ?? 'null')
-        if (isRenderableGeoJSON(geom) && geom.coordinates) {
-          const flat = (geom.coordinates as number[][][]).flat(2)
-          for (let i = 0; i < flat.length; i += 2) {
-            const lon = flat[i]
-            const lat = flat[i + 1]
-            if (lon !== undefined && lat !== undefined) coords.push([lat, lon])
-          }
-        }
-      } catch {
-        // skip malformed footprints
-      }
-    })
-    if (coords.length > 0) {
-      map.fitBounds(coords as LatLngBoundsExpression, { padding: [20, 20], animate: !prefersReducedMotion() })
+    const bounds = footprintBounds(footprints)
+    if (bounds.isValid()) {
+      map.fitBounds(bounds, { padding: [20, 20], animate: !prefersReducedMotion() })
       fittedSessionId.current = sessionId
     }
   }, [footprints, map, sessionId])
