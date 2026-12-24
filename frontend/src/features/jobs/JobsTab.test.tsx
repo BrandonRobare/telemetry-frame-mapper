@@ -178,6 +178,13 @@ describe('JobsTab system accelerator', () => {
 
 
 describe('JobsTab reconstruction statuses', () => {
+  it('says where to start when there are no jobs', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+      jsonResponse(url.includes('/system/') ? resources : [])))
+    renderJobsTab()
+    expect(await screen.findByText('No jobs yet. Start a reconstruction from Reconstruct.')).toBeTruthy()
+  })
+
   it('renders CPU fallback as COLMAP-only rather than CUDA', () => {
     expect(formatEffectiveSplatSettings({
       splat_backend: null,

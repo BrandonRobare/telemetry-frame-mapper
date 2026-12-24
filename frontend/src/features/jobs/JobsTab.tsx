@@ -307,7 +307,7 @@ export default function JobsTab() {
             className="flex items-center justify-center"
             style={{ color: 'var(--text-muted)', padding: '48px 0' }}
           >
-            No jobs yet.{selectedSessionId === null && ' Start a reconstruction from the Reconstruct tab.'}
+            No jobs yet.{selectedSessionId === null && ' Start a reconstruction from Reconstruct.'}
           </div>
         )}
 
