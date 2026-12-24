@@ -258,7 +258,7 @@ surface heights cannot be read. Tesla scenes offer no measuring.
 Area, Profile and Volume also have a **Finish** button; double-click still works. Annotations and
 saved measurements are listed as text beside the canvas. The map has a list of footprints by file
 name, 25 at a time; choosing one marks it and brings it into view on the map. Clicking a footprint
-on the map itself opens the scene.
+on the map itself opens the scene, or marks the footprint when the scene is already beside the map.
 
 Light/dark theme with persistence.
 

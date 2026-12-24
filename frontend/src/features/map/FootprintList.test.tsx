@@ -49,12 +49,22 @@ it('selects a footprint from the list and stays on the map', async () => {
   expect(paths()[1]!.getAttribute('stroke-width')).toBe('1.5')
 })
 
-it.each([false, true])('opens the scene from a click on the map itself (side by side: %s)', async (follow) => {
+it('opens the scene from a click on the map itself', async () => {
   api(3)
-  renderWithQuery(<MapTab follow={follow} />)
+  renderWithQuery(<MapTab />)
   await waitFor(() => expect(paths()).toHaveLength(3))
   fireEvent.click(paths()[1]!)
   expect(state()).toEqual({ requestedTab: 'splat', targetSessionId: 4 })
+})
+
+it('marks the footprint clicked on the map and stays when the scene is beside it', async () => {
+  api(3)
+  renderWithQuery(<MapTab follow />)
+  await waitFor(() => expect(paths()).toHaveLength(3))
+  fireEvent.click(paths()[1]!)
+  expect(state()).toEqual({ requestedTab: null, targetSessionId: null })
+  const button = within(await list()).getByRole('button', { name: 'frame_2.jpg' })
+  await waitFor(() => expect(button.getAttribute('aria-pressed')).toBe('true'))
 })
 
 it('draws one page of a large survey at a time', async () => {

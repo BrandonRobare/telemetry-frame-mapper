@@ -117,6 +117,7 @@ export default function MapTab({ onImport, secondary = false, follow = false }: 
               isLoading={isLoading || location.loading}
               error={error ?? location.error}
               selected={selected}
+              onSelect={select}
               follow={follow}
             />
             <LayerControls
