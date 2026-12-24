@@ -45,7 +45,8 @@ AREA_FILES = {
         backend/test_cesium_tiles.py backend/test_colmap_capabilities.py
         backend/test_colmap_io.py backend/test_colmap_parser_compat.py
         backend/test_comparisons_metrics.py backend/test_comparisons_router.py
-        backend/test_dense_rerun.py backend/test_georeferencing_accuracy.py
+        backend/test_dense_rerun.py backend/test_failed_jobs.py
+        backend/test_georeferencing_accuracy.py
         backend/test_georeferencing_router.py backend/test_georeferencing_solve.py
         backend/test_job_queue.py backend/test_jobs_router.py backend/test_measurements_model.py
         backend/test_measurements_router.py backend/test_metal_msplat_backend.py

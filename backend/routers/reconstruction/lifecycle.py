@@ -24,6 +24,7 @@ from ...services.reconstruction.diagnostics import (
     plan_dense_rerun,
 )
 from ...services.reconstruction.pipeline import cancel_reconstruction, start_reconstruction
+from ...services.reconstruction.restart import plan_restart
 from ...services.reconstruction.state import current_reconstruction_status_version, get_rec_log
 from ._common import _raise_start_error, get_reconstruction_or_404, subrouter
 from .schemas import ReconstructionContract, ReconstructionOut
@@ -35,6 +36,19 @@ class DenseRerunIn(BaseModel):
     """Explicit acknowledgement before a weak-area rerun is queued."""
 
     confirm: bool = False
+
+
+class RestartIn(BaseModel):
+    """Explicit acknowledgement before a run is started again."""
+
+    confirm: bool = False
+
+
+class RestartPlanOut(BaseModel):
+    allowed: bool
+    reason: str | None
+    preset: str
+    photo_count: int
 
 
 class ReconstructionImageDiagnostic(BaseModel):
@@ -137,6 +151,38 @@ def start_dense_rerun(
             db,
             parent_reconstruction_id=rec.id,
             selected_image_ids=plan["rerun_image_ids"],
+        )
+    except ValueError as exc:
+        _raise_start_error(exc)
+
+
+@router.get("/{reconstruction_id}/restart-plan", response_model=RestartPlanOut)
+def get_restart_plan(
+    rec: Reconstruction = Depends(get_reconstruction_or_404), db: DBSession = Depends(get_db)
+):
+    """Say whether a failed or cancelled run can start again; this never starts work."""
+    return plan_restart(db, rec)
+
+
+@router.post("/{reconstruction_id}/restart", response_model=ReconstructionOut, status_code=201)
+def restart(reconstruction_id: int, body: RestartIn, db: DBSession = Depends(get_db)):
+    """Queue a new run with the failed one's preset and photos, leaving that one as it is."""
+    if not body.confirm:
+        raise HTTPException(status_code=422, detail="Set confirm=true to start the run again")
+    rec = get_reconstruction_or_404(reconstruction_id, db)
+    plan = plan_restart(db, rec)
+    if not plan["allowed"]:
+        raise HTTPException(status_code=409 if plan["conflict"] else 422, detail=plan["reason"])
+    try:
+        return start_reconstruction(
+            rec.session_id,
+            rec.preset,
+            db,
+            source_session_ids=(
+                json.loads(rec.source_session_ids) if rec.source_session_ids else None
+            ),
+            parent_reconstruction_id=rec.parent_reconstruction_id,
+            selected_image_ids=plan["image_ids"],
         )
     except ValueError as exc:
         _raise_start_error(exc)
