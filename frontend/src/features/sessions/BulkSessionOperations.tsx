@@ -40,7 +40,10 @@ export default function BulkSessionOperations({ sessions }: Props) {
       post<BulkSessionResponse>('/sessions/bulk', body),
     onSuccess: (data) => {
       setResult(data)
-      if (data.operation === 'delete' && selectedVisibleIds.includes(selectedSessionId ?? -1)) {
+      // A deleted or moved session leaves this list, so another one gets picked.
+      const movedAway = data.operation === 'assign_project'
+        && data.outcomes.some((outcome) => outcome.ok && outcome.session_id === selectedSessionId)
+      if (movedAway || (data.operation === 'delete' && selectedVisibleIds.includes(selectedSessionId ?? -1))) {
         setSession(null)
       }
       setSelectedIds((ids) => ids.filter((id) => !data.outcomes.some(
@@ -85,7 +88,7 @@ export default function BulkSessionOperations({ sessions }: Props) {
         className="absolute"
         style={{
           top: 32,
-          right: 0,
+          left: 0,
           zIndex: 50,
           width: 310,
           padding: 8,

@@ -63,7 +63,9 @@ describe('App per-tab error boundary', () => {
     expect(screen.getByRole('button', { name: /Telemetry Frame Mapper/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Overview' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '+ Import' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Tools/ })).toBeTruthy()
+    for (const name of ['Projects', 'Plan', 'Activity', 'Settings']) {
+      expect(screen.getByRole('button', { name })).toBeTruthy()
+    }
   })
 
   it('clears the caught error when the operator switches tabs', async () => {
