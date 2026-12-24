@@ -62,7 +62,6 @@ for (const width of [375, 1280]) {
     await page.keyboard.press('Enter')
     await expect(page.getByRole('status', { name: 'Scene messages' })).toContainText('Point placed')
     await page.keyboard.press('Shift+ArrowLeft')
-    await page.keyboard.press('Shift+ArrowLeft')
     await page.keyboard.press('Enter')
     await expect(page.getByRole('status', { name: 'Scene messages' })).toContainText('Distance:')
     await picture('measured')
