@@ -298,3 +298,31 @@ def test_cuda_background_is_blended_here_and_never_given_to_gsplat(background) -
     gsplat.rasterization.assert_called_once_with(width=3, packed=True)
     expected = [[0.6, 0.0, 0.4], [0.4, 0.2, 0.5], [0.5, 0.5, 0.5]] if background else colors[0, 0]
     np.testing.assert_allclose(image, [expected])
+
+
+def test_cloud_renderer_puts_the_background_behind_the_cloud() -> None:
+    from backend.services.splat_backends import cuda_gsplat
+
+    class Image(np.ndarray):
+        clamp = np.ndarray.clip
+
+    render = np.full((1, 1, 2, 3), 0.2).view(Image)
+    gsplat = MagicMock()
+    gsplat.rasterization.return_value = (render, np.zeros((1, 1, 2, 1)), None)
+    torch = MagicMock()
+    torch.tensor.side_effect = lambda values, **_kwargs: np.array(values)
+    cloud = SimpleNamespace(
+        means=np.zeros((1, 3)),
+        quats=np.zeros((1, 4)),
+        scales=np.zeros((1, 3)),
+        opacities=np.zeros(1),
+        sh0=np.zeros((1, 3)),
+        shN=np.zeros((1, 0, 3)),
+    )
+
+    image = cuda_gsplat._rasterize_cloud(
+        torch, gsplat, cloud, np.eye(4), 2, 1, "cuda", background_color=(0.6, 0.0, 0.9)
+    )
+
+    np.testing.assert_allclose(image, [[[0.8, 0.2, 1.0]] * 2])  # 0.2 + 0.9 is clamped to 1
+    assert "backgrounds" not in gsplat.rasterization.call_args.kwargs
