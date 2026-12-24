@@ -2,6 +2,7 @@ import type {
   Camera, InstancedBufferGeometry, Material, Mesh, Object3D, Scene, ShaderMaterial, Texture, Vector3,
   Vector3Tuple, WebGLRenderer,
 } from 'three'
+import { prefersReducedMotion } from '../../shared/motion/reducedMotion'
 
 export interface PlyCamera {
   initialCameraPosition: Vector3Tuple
@@ -30,7 +31,14 @@ export interface SplatViewerHandle {
   forceRenderNextFrame(): void
   addSplatScene(url: string, options: { streamView: boolean; format: number }): Promise<void>
   start(): void
+  stop(): void
   dispose(): Promise<void>
+  /** The library's own shortcuts, which it listens for on the whole window. */
+  keyDownListener: ((event: KeyboardEvent) => void) | null
+  perspectiveControls?: { stopListenToKeyEvents(): void } | null
+  orthographicControls?: { stopListenToKeyEvents(): void } | null
+  nextCameraTarget: Vector3
+  updateCameraTransition(time: number): void
 }
 
 interface PlyOptions {
@@ -49,6 +57,100 @@ export function setClickToFocus(viewer: SplatViewerHandle, enabled: boolean) {
     viewer.onMouseClick = () => {}
     viewer.transitioningCameraTarget = false
   }
+}
+
+/** Keys belong to the focused canvas, not to whatever is being typed elsewhere on the page. */
+export function releaseWindowKeys(viewer: SplatViewerHandle) {
+  if (viewer.keyDownListener) window.removeEventListener('keydown', viewer.keyDownListener)
+  viewer.keyDownListener = null
+  viewer.perspectiveControls?.stopListenToKeyEvents()
+  viewer.orthographicControls?.stopListenToKeyEvents()
+}
+
+/** The library eases the camera towards a clicked splat; jump there when motion is reduced. */
+export function respectReducedMotion(viewer: SplatViewerHandle) {
+  const ease = viewer.updateCameraTransition
+  viewer.updateCameraTransition = (time) => {
+    if (viewer.transitioningCameraTarget && prefersReducedMotion()) {
+      viewer.camera.lookAt(viewer.nextCameraTarget)
+      viewer.controls.target.copy(viewer.nextCameraTarget)
+      viewer.transitioningCameraTarget = false
+      return
+    }
+    ease.call(viewer, time)
+  }
+}
+
+const stopped = new WeakSet<SplatViewerHandle>()
+
+/** A hidden scene draws nothing. The library's start would begin a second loop if repeated. */
+export function setRendering(viewer: SplatViewerHandle, rendering: boolean) {
+  if (rendering !== stopped.has(viewer)) return
+  if (rendering) {
+    stopped.delete(viewer)
+    viewer.start()
+  } else {
+    stopped.add(viewer)
+    viewer.stop()
+  }
+}
+
+const firstViews = new WeakMap<SplatViewerHandle, { position: Vector3; target: Vector3; up: Vector3 }>()
+
+export function rememberFirstView(viewer: SplatViewerHandle) {
+  const { camera, controls } = viewer
+  firstViews.set(viewer, {
+    position: camera.position.clone(), target: controls.target.clone(), up: camera.up.clone(),
+  })
+}
+
+const ORBIT_STEP = Math.PI / 36
+const PAN_STEP = 0.05
+const ZOOM_STEP = 0.85
+
+/** Move the camera for one key press. False when the key is not a camera key. */
+export function moveCamera(viewer: SplatViewerHandle, key: string, shift: boolean): boolean {
+  const { camera, controls } = viewer
+  const offset = camera.position.clone().sub(controls.target)
+  const up = camera.up.clone().normalize()
+  const right = up.clone().cross(offset).normalize()
+  const x = key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : 0
+  const y = key === 'ArrowUp' ? 1 : key === 'ArrowDown' ? -1 : 0
+
+  if ((x || y) && shift) {
+    const screenUp = offset.clone().cross(right).normalize()
+    const move = right.multiplyScalar(x).add(screenUp.multiplyScalar(y))
+      .multiplyScalar(offset.length() * PAN_STEP)
+    camera.position.add(move)
+    controls.target.add(move)
+  } else if (x || y) {
+    offset.applyAxisAngle(up, x * ORBIT_STEP).applyAxisAngle(right, -y * ORBIT_STEP)
+    camera.position.copy(controls.target).add(offset)
+  } else if (key === '+' || key === '=' || key === '-') {
+    offset.multiplyScalar(key === '-' ? 1 / ZOOM_STEP : ZOOM_STEP)
+    camera.position.copy(controls.target).add(offset)
+  } else if (key === '0') {
+    const first = firstViews.get(viewer)
+    if (!first) return true
+    camera.position.copy(first.position)
+    controls.target.copy(first.target)
+    camera.up.copy(first.up)
+  } else {
+    return false
+  }
+  camera.lookAt(controls.target)
+  controls.update()
+  return true
+}
+
+/** Turn the view to *point*, keeping the distance and direction it is seen from. */
+export function lookAtPoint(viewer: SplatViewerHandle, point: { x: number; y: number; z: number }) {
+  const { camera, controls } = viewer
+  const offset = camera.position.clone().sub(controls.target)
+  controls.target.set(point.x, point.y, point.z)
+  camera.position.copy(controls.target).add(offset)
+  camera.lookAt(controls.target)
+  controls.update()
 }
 
 /** Show *overlay* over the splat; returns a function that removes and disposes it. */
@@ -119,10 +221,13 @@ export function mountPlyViewer(rootElement: HTMLElement, url: string, options: P
       sharedMemoryForWorkers: false,
     })
     viewer = instance
+    releaseWindowKeys(instance)
+    respectReducedMotion(instance)
     if (!options.threeScene) drawOverlaysOnTop(instance)
     await instance.addSplatScene(url, { streamView: true, format: SceneFormat.Ply })
     if (cancelled) return
     instance.start()
+    rememberFirstView(instance)
     options.onReady(instance)
   }
 
