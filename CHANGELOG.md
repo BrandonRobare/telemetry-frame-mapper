@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Distances and areas measured in a scene can be saved with a name, shown again, deleted and
+  exported as CSV or GeoJSON ([#1136](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1136)).
+- The 3D canvas works from the keyboard: orbit, pan, zoom, first view, and placing, finishing and
+  leaving a tool. The map has a list of footprints by file name ([#1136](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1136)).
+- While a run on this computer is training, a scene shows its still image with **Open the scene
+  anyway** instead of loading onto the busy GPU ([#1136](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1136)).
+
 - Click a thumbnail in **Frames** to see the photo large, with its flag, scores and controls, and
   step through the photos with the arrow keys. A line above the grid says how many photos a run
   will use, and the large view says whether this one is among them ([#1134](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1134)).
@@ -18,6 +25,11 @@ All notable changes to this project are documented here. The format follows [Kee
   can't. Logs now survive a restart ([#1137](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1137), [#1157](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1157)).
 
 ### Changed
+
+- **View** is one section with **Scene**, **Map** and **Side by side**; switching keeps the scene
+  loaded. Side by side replaces the Split View button ([#1136](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1136)).
+- Distance and Area are off, like the other measuring tools, in a scene with no proven scale or
+  location; they no longer report scene units ([#1136](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1136)).
 
 - **Overview** opens with the best result so far (3D scene, map or frames) and a button to it, then
   the session's state and next step. The 3D logo banner shows only when no session is selected ([#1134](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1134)).
@@ -45,6 +57,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- COLMAP uses only as many threads as fit in free memory while it reads photos, up to **COLMAP
+  threads** in Settings. If the system still stops it, the error says that memory probably ran
+  out ([#1165](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1165)).
+- On Linux and WSL, a COLMAP built without CUDA uses the CPU when the display does not respond.
+  It used to crash ([#1166](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1166)).
+- The run log no longer suggests a lens model that 3D scene training rejects, and a run set to
+  such a model stops before COLMAP starts instead of after it ([#1167](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1167)).
+- A flythrough that fails no longer leaves a partial video behind, and it shows FFmpeg's own
+  error ([#1168](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1168)).
 - Long COLMAP errors keep their last lines, where the reason is. Stopped runs no longer show a time
   remaining, and runs without a 3D scene no longer offer **View result** ([#1137](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1137), [#1157](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1157)).
 - Labels no longer overlap in the **Review** toolbars and the map's download buttons, and the
@@ -63,6 +84,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Internal
 
+- Metal training met the preregistered quality thresholds against CUDA on one public scene, with an
+  M5 Mac and an RTX 3050 Ti laptop ([result](docs/benchmarks/cuda-metal-heldout-parity.md#result-2026-12-24-pass)). It stays experimental ([#784](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/784)).
+- The CUDA benchmark no longer crashes on its fixed background, and its CI job looks for gsplat's
+  compiled extension in the right place ([#1161](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1161), [#1162](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1162)).
 - The reconstruction service and routes are packages with one module per stage or subresource.
   API paths and responses are unchanged. Import from the submodule, such as
   `backend.services.reconstruction.pipeline` ([#977](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/977), [#1149](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1149), [#1151](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1151)).

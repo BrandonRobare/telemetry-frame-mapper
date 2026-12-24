@@ -127,6 +127,19 @@ def _colmap_matcher_command(matcher_key: str) -> tuple[str, bool]:
     return COLMAP_MATCHERS.get(matcher_key, COLMAP_MATCHERS["exhaustive"])
 
 
+def _step_failure(step_name: str, returncode: int, stderr: str) -> str:
+    if returncode == -9:
+        # SIGKILL: Linux sends it when memory runs out, and COLMAP cannot say so itself.
+        return (
+            f"The system stopped COLMAP {step_name}, most likely because the computer ran "
+            "out of memory. Close other programs or lower COLMAP threads in Settings, "
+            "then try again."
+        )
+    # COLMAP prints its settings first and the reason it stopped last.
+    message = f"COLMAP {step_name} failed: "
+    return message + stderr[len(message) - _ERROR_MSG_MAX_CHARS:]
+
+
 def _run_colmap(
     colmap_dir: Path,
     progress_cb,
@@ -146,7 +159,7 @@ def _run_colmap(
     ``mapper`` config key selects the mapper backend: ``incremental`` (default)
     or ``global`` (GLOMAP, gated on capability).
     """
-    from backend.services.colmap_capabilities import cpu_options
+    from backend.services.colmap_capabilities import cpu_options, extraction_thread_options
     from backend.services.colmap_capabilities import get_capabilities as _colmap_cap
 
     db_path = str(colmap_dir / "database.db")
@@ -241,7 +254,8 @@ def _run_colmap(
              f"--SiftExtraction.max_num_features={cfg['sift_max_features']}",
              "--ImageReader.camera_model", camera_model,
              "--ImageReader.single_camera", single_camera,
-             *cpu_options("feature_extractor")],
+             *cpu_options("feature_extractor"),
+             *extraction_thread_options(Path(image_path), int(cfg["colmap_threads"]))],
             "feature extraction",
             8.0,
         ),
@@ -279,9 +293,7 @@ def _run_colmap(
         if cancel.is_set():
             return None
         if proc.returncode != 0:
-            # COLMAP prints its settings first and the reason it stopped last.
-            message = f"COLMAP {step_name} failed: "
-            raise RuntimeError(message + stderr[len(message) - _ERROR_MSG_MAX_CHARS:])
+            raise RuntimeError(_step_failure(step_name, proc.returncode, stderr))
 
     best_submodel = _pick_best_submodel(output_dir)
     images_txt = best_submodel / "images.txt"

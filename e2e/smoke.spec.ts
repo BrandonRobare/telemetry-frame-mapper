@@ -56,7 +56,7 @@ test('import a capture, review a frame, reconstruct, share and revoke', async ({
   await reconstruct(page)
   const [preview] = await Promise.all([
     page.waitForResponse(/\/splat\?lod=preview$/),
-    selectTab(page, 'View', '3D'),
+    selectTab(page, 'View', 'Scene'),
   ])
   expect(preview.status()).toBe(200)
   await expect(page.getByRole('button', { name: 'Add Keyframe' })).toBeVisible()

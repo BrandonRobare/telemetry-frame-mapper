@@ -40,12 +40,15 @@ class FixtureTrainer:
         # Enough rows to retain a visible cloud after the real 10% preview pruning.
         count = 128
         rng = np.random.default_rng(961)
+        # A flat patch of small solid splats, so clicks have a surface to land on. In the
+        # fixture's COLMAP frame the cameras lie in z = 0 and z is up.
+        ground = np.stack(np.meshgrid(np.linspace(-0.25, 0.25, 16), np.linspace(-0.1, 0.1, 8)), -1)
         cloud = GaussianCloud(
-            means=rng.uniform(-0.6, 0.6, (count, 3)),
+            means=np.column_stack([ground.reshape(-1, 2), np.zeros(count)]),
             sh0=rng.uniform(-1, 1, (count, 3)),
             shN=np.empty((count, 0, 3)),
             opacities=np.linspace(2, 4, count),
-            scales=np.full((count, 3), -2.5),
+            scales=np.full((count, 3), -4.5),
             quats=np.tile([1.0, 0.0, 0.0, 0.0], (count, 1)),
         )
         write_3dgs_ply(output_path, cloud)

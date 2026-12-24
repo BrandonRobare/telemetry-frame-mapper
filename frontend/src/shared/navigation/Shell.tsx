@@ -3,21 +3,21 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { ErrorBoundary } from '../../ErrorBoundary'
 import ImportModal from '../../features/import/ImportModal'
 import { useSettingsStore } from '../../features/settings/settingsStore'
-import { SkeletonCard } from '../components/Skeleton'
 import { ToastStack } from '../components/ToastStack'
 import { fade, tabTransition } from '../motion'
 import { usePipelineStatus } from '../pipeline/usePipelineStatus'
 import { useMapStore } from '../stores/mapStore'
 import { PanelSwitch } from './PanelSwitch'
+import { ScreenLoading } from './ScreenLoading'
 import { PLACES, SCREENS, availableScreen, isScreenId, screenFromUrl, writeScreenToUrl, type ScreenId } from './screens'
 import { SessionHeader } from './SessionHeader'
 import { TopBar } from './TopBar'
 import { restoreSelection, useSelection } from './useSelection'
+import ViewSection from './ViewSection'
 
 // Screen modules load on demand (#594): a static import pulled the 230 kB `maps`
 // chunk onto /mobile and the share viewer, neither of which renders a map.
 const OverviewTab = lazy(() => import('../../features/overview/OverviewTab'))
-const MapTab = lazy(() => import('../../features/map/MapTab'))
 const GpsSyncTab = lazy(() => import('../../features/gps-sync/GpsSyncTab'))
 const ReviewTab = lazy(() => import('../../features/review/ReviewTab'))
 const ExportTab = lazy(() => import('../../features/export/ExportTab'))
@@ -27,26 +27,16 @@ const ChecklistTab = lazy(() => import('../../features/checklist/ChecklistTab'))
 const ReconstructSection = lazy(() => import('../../features/reconstruct/ReconstructSection'))
 const JobsTab = lazy(() => import('../../features/jobs/JobsTab'))
 const StorageTab = lazy(() => import('../../features/storage/StorageTab'))
-const SplatViewerTab = lazy(() => import('../../features/splat/SplatViewerTab'))
 const CompareTab = lazy(() => import('../../features/compare/CompareTab'))
 const SettingsTab = lazy(() => import('../../features/settings/SettingsTab'))
 const ProjectsPage = lazy(() => import('../../features/sessions/ProjectsPage'))
 
-/* Announced, not silent: a screen reader hears the screen is loading rather than
-   landing in an empty region while the chunk arrives. */
-function ScreenLoading() {
-  return (
-    <div role="status" aria-live="polite" aria-busy="true" className="flex flex-1 p-4">
-      <span className="sr-only">Loading tab…</span>
-      <SkeletonCard style={{ flex: 1 }} />
-    </div>
-  )
-}
-
 function renderScreen(screen: ScreenId, onImport: () => void) {
   switch (screen) {
     case 'overview': return <OverviewTab onImport={onImport} />
-    case 'map': return <MapTab onImport={onImport} />
+    case 'splat':
+    case 'map':
+    case 'side-by-side': return <ViewSection screen={screen} onImport={onImport} />
     case 'gps-sync': return <GpsSyncTab />
     case 'review': return <ReviewTab />
     case 'plan': return <PlanTab />
@@ -56,7 +46,6 @@ function renderScreen(screen: ScreenId, onImport: () => void) {
     case 'reconstruct': return <ReconstructSection />
     case 'jobs': return <JobsTab />
     case 'storage': return <StorageTab />
-    case 'splat': return <SplatViewerTab />
     case 'compare': return <CompareTab />
     case 'settings': return <SettingsTab />
     case 'projects': return <ProjectsPage onImport={onImport} />
@@ -126,6 +115,8 @@ export default function Shell() {
   }, [shown, screen])
 
   const openImport = () => setShowImport(true)
+  // The View panels share one frame, so switching between them does not remount it.
+  const frame = SCREENS[shown].place === 'view' ? 'view' : shown
 
   return (
     <div className="fm-app flex flex-col" style={{ height: '100vh', background: 'var(--bg)' }}>
@@ -138,7 +129,7 @@ export default function Shell() {
         <PanelSwitch screen={shown} source={status.source} onSelect={select} />
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
-            key={shown}
+            key={frame}
             className="flex flex-1 min-h-0 overflow-hidden"
             variants={fade}
             initial="initial"
@@ -152,7 +143,7 @@ export default function Shell() {
               discards a caught error. Not by session: that would remount every
               screen on every session change, dropping scroll, form and panel state.
             */}
-            <ErrorBoundary key={shown} inline>
+            <ErrorBoundary key={frame} inline>
               {/* Inside the keyed boundary (#594), so a chunk-load failure stays in it. */}
               <Suspense fallback={<ScreenLoading />}>{renderScreen(shown, openImport)}</Suspense>
             </ErrorBoundary>

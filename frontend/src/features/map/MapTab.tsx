@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { useQueryClient } from '@tanstack/react-query'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { useSession } from './hooks/useSession'
@@ -17,10 +18,19 @@ const GlassHero3D = lazy(() => import('../hero/GlassHero3D'))
 
 interface Props {
   onImport?: () => void
+  /** Shown beside the scene, which names the page. */
+  secondary?: boolean
+  follow?: boolean
 }
 
-export default function MapTab({ onImport }: Props) {
-  const { selectedSessionId, sidebarOpen, toggleSidebar, activeLayers } = useMapStore()
+export default function MapTab({ onImport, secondary = false, follow = false }: Props) {
+  const { selectedSessionId, sidebarOpen, toggleSidebar, activeLayers } = useMapStore(useShallow((s) => ({
+    selectedSessionId: s.selectedSessionId, sidebarOpen: s.sidebarOpen,
+    toggleSidebar: s.toggleSidebar, activeLayers: s.activeLayers,
+  })))
+  const [picked, setPicked] = useState<{ sessionId: number | null; id: number } | null>(null)
+  const selected = picked?.sessionId === selectedSessionId ? picked.id : null
+  const select = (id: number) => setPicked({ sessionId: selectedSessionId, id })
   const queryClient = useQueryClient()
 
   const { data: session } = useSession(selectedSessionId)
@@ -51,10 +61,11 @@ export default function MapTab({ onImport }: Props) {
   const sidebarWidth = sidebarOpen ? 200 : 20
 
   // No session yet → the 3D landing hero instead of an empty map.
+  const heading = !secondary && <h1 className="sr-only">Map</h1>
   if (!selectedSessionId) {
     return (
       <>
-        <h1 className="sr-only">Map</h1>
+        {heading}
         <Suspense fallback={<div className="tg-topo-backdrop flex-1" />}>
           <GlassHero3D onImport={onImport} />
         </Suspense>
@@ -64,7 +75,7 @@ export default function MapTab({ onImport }: Props) {
 
   return (
     <div className="fm-map-layout flex flex-1 overflow-hidden relative">
-      <h1 className="sr-only">Map</h1>
+      {heading}
       {/* Map + floating controls */}
       <div className="fm-map-canvas relative flex-1 flex flex-col">
         {isImporting && (
@@ -105,6 +116,9 @@ export default function MapTab({ onImport }: Props) {
               slopeOverlay={slopeOverlay.data ?? null}
               isLoading={isLoading || location.loading}
               error={error ?? location.error}
+              selected={selected}
+              onSelect={select}
+              follow={follow}
             />
             <LayerControls
               noCoverage={coverage === null}
@@ -149,6 +163,9 @@ export default function MapTab({ onImport }: Props) {
         coverage={coverage}
         frameCount={footprints.length}
         isLoading={isLoading}
+        footprints={footprints}
+        selected={selected}
+        onSelect={select}
       />
     </div>
   )

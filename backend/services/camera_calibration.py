@@ -4,8 +4,8 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
-_DISTORTION_CAMERA_MODELS = {"SIMPLE_RADIAL", "RADIAL", "OPENCV", "FULL_OPENCV"}
-_DISTORTION_LENS_HINTS = ("wide", "fisheye", "equiv", "efl", "zoom")
+from backend.services.colmap_io import SUPPORTED_CAMERA_MODEL_NAMES
+
 _FOCAL_DRIFT_THRESHOLD_PCT = 1.0
 _PRINCIPAL_POINT_DRIFT_THRESHOLD_PCT = 0.1
 
@@ -138,18 +138,10 @@ def match_camera_profile(image: Any, profiles: list[dict[str, Any]]) -> dict[str
 
 
 def suggest_colmap_camera_model(image: Any, profile: dict[str, Any] | None = None) -> str:
-    configured = _clean((profile or {}).get("colmap_camera_model"))
-    if configured:
-        return configured.upper()
-    lens = " ".join(
-        str(v or "")
-        for v in (
-            getattr(image, "lens_model", None),
-            getattr(image, "camera_model", None),
-        )
-    ).lower()
-    if any(hint in lens for hint in _DISTORTION_LENS_HINTS):
-        return "SIMPLE_RADIAL"
+    """Suggest a model that splat training accepts, so never one with lens distortion."""
+    configured = (_clean((profile or {}).get("colmap_camera_model")) or "").upper()
+    if configured in SUPPORTED_CAMERA_MODEL_NAMES:
+        return configured
     if getattr(image, "focal_length_mm", None):
         return "PINHOLE"
     return "SIMPLE_PINHOLE"

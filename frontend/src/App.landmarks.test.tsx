@@ -50,6 +50,25 @@ describe('landmarks and headings', () => {
     await expectOneMainAndHeading()
   }, 15_000)
 
+  it.each(['side-by-side'])('%s has one main and one h1', async (tab) => {
+    renderAt(`/?tab=${tab}`)
+    await expectOneMainAndHeading()
+  }, 15_000)
+
+  it('switches between the three panels of View', async () => {
+    // The landing hero behind a map with no session asks about reduced motion.
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+    renderAt('/?tab=map')
+    const group = () => screen.getByRole('group', { name: 'View views' })
+    expect(within(group()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Scene', 'Map', 'Side by side'])
+    for (const [name, search] of [['Scene', 'panel=splat'], ['Side by side', 'panel=side-by-side'], ['Map', 'view=view']]) {
+      await userEvent.click(within(group()).getByRole('button', { name }))
+      expect(within(group()).getByRole('button', { name }).getAttribute('aria-current')).toBe('true')
+      expect(window.location.search).toContain(search)
+      await expectOneMainAndHeading()
+    }
+  }, 15_000)
+
   it('moves focus into main from the skip link', async () => {
     renderAt('/?tab=checklist')
     await expectSkipLinkReachesMain()
@@ -103,7 +122,6 @@ describe('landmarks and headings', () => {
   it.each([
     ['overview', 'Overview views', ['Summary', 'Log']],
     ['review', 'Frames views', ['Review', 'GPS Sync']],
-    ['map', 'View views', ['Map', '3D']],
     ['plan', 'Plan views', ['Mission', 'Checklist']],
     ['settings', 'Settings views', ['Preferences', 'Storage']],
     ['projects', 'Projects views', ['Sessions', 'Compare']],

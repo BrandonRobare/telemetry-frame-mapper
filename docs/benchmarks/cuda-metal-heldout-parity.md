@@ -2,7 +2,7 @@
 
 Issue: [#784](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/784)
 
-Status: preregistered before #784 measurements. Do not edit thresholds after inspecting backend results; protocol corrections require a dated rationale and fresh runs of both backends.
+Status: PASS on 2026-12-24 for one scene and two devices. See [the result](#result-2026-12-24-pass). The protocol was preregistered before #784 measurements. Do not edit thresholds after inspecting backend results; protocol corrections require a dated rationale and fresh runs of both backends.
 
 Protocol corrections (2026-09-11): run `34606882358` proved the initial black-background harness executed at `c5ab4357d2b503faeee9f780328454fa671b9ea6`, but its PLY contained 10,194 non-finite rows out of 25,225. That run is invalid, not quality evidence. Because msplat 1.1.4 intentionally trains against magenta by default, both trainers and the common evaluator were switched to that same documented native background without changing the quality thresholds. The exact revised-policy run `34608642410` at `66044124b282372be9acc2f5cc3c046c55e1143c` still exported 4,869 invalid rows out of 27,362. The second failure is also invalid, so the hardware lane is stopped: Metal quality/throughput parity remains unproven, output finiteness is now a mandatory gate, and no CUDA run should be interpreted as completing #784 until the Metal defect is repaired or explicitly accepted as an experimental limitation.
 
@@ -87,6 +87,54 @@ Let `delta = Metal - CUDA` on the arithmetic mean of the ten held-out views.
 - Count alert: investigate a Metal/CUDA Gaussian-count ratio below `0.50x` or above `2.00x`; count alone cannot pass or fail quality.
 
 If PASS, release notes may describe Metal as meeting this fixed-scene quality gate while naming both devices and the measured throughput ratio. If FAIL, do not claim parity: repair and rerun both sides, or ship Metal explicitly labelled preview/experimental with the measured deficit. If INVALID/INCONCLUSIVE, #784 remains open.
+
+## Result (2026-12-24): PASS
+
+Both backends ran at [`a070372`](https://github.com/BrandonRobare/telemetry-frame-mapper/commit/a07037269b611e93db02c1801c156c0726a936a4) with the policy above, and the comparison ran at the same commit on the CUDA host. The thresholds are the preregistered ones.
+
+| | CUDA | Metal | Metal vs CUDA | Threshold |
+|---|---:|---:|---:|---:|
+| Device | RTX 3050 Ti Laptop, 4 GB | Apple M5, 32 GB | | |
+| Mean PSNR | 20.40 dB | 20.54 dB | +0.14 dB | at least −1.0 dB |
+| Mean SSIM | 0.435 | 0.430 | −0.005 | at least −0.030 |
+| Wall time | 102.8 s | 16.9 s | 6.07x the throughput | none |
+| Gaussians | 23,188 | 24,595 | 1.06x | alert outside 0.50x–2.00x |
+| Non-finite rows | 0 | 0 | | must be 0 |
+
+Per view:
+
+| Held-out view | CUDA PSNR | Metal PSNR | CUDA SSIM | Metal SSIM |
+|---|---:|---:|---:|---:|
+| DSC00229.JPG | 17.28 | 18.49 | 0.309 | 0.311 |
+| DSC00238.JPG | 18.57 | 18.52 | 0.461 | 0.450 |
+| DSC00247.JPG | 20.67 | 20.21 | 0.586 | 0.578 |
+| DSC00257.JPG | 21.02 | 21.19 | 0.343 | 0.340 |
+| DSC00267.JPG | 19.31 | 20.03 | 0.472 | 0.471 |
+| DSC00277.JPG | 19.60 | 20.19 | 0.474 | 0.477 |
+| DSC00285.JPG | 18.53 | 18.16 | 0.318 | 0.316 |
+| DSC00293.JPG | 22.95 | 22.78 | 0.462 | 0.449 |
+| DSC00301.JPG | 20.00 | 19.81 | 0.338 | 0.337 |
+| DSC00309.JPG | 26.09 | 26.03 | 0.591 | 0.573 |
+
+What this does and does not show:
+
+- Metal met the quality thresholds on this scene, these two devices and this short, quarter-resolution policy. It is one run per backend, so it does not measure run-to-run variation, and it says nothing about other scenes, presets or Apple chips.
+- The throughput ratio compares these two computers. It is not a general Metal-to-CUDA figure. The CUDA leg ran under WSL 2 on a laptop GPU, and wall time includes loading and export.
+- Absolute quality is modest on both sides because training stops at 1,250 iterations. Only the difference is under test.
+
+How it was run:
+
+- CUDA host: Ubuntu 24.04 under WSL 2, driver 621.47, CUDA Toolkit 12.4, Python 3.12.13, torch 2.6.0+cu124, gsplat 1.5.3. Metal host: macOS 27.3, Python 3.12.14, msplat 1.1.4.
+- Both runs were started by the owner's own session on each machine, not through the `heldout-parity-*` jobs. No CUDA runner is registered ([#853](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/853)).
+- Two CUDA attempts came first and are not used as evidence. The first crashed at the first training step because gsplat 1.5.3 rejects a background colour for packed renders. [#1162](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1162) fixed that by blending the same background after the render. The second was a trial of that fix before it was merged. The policy did not change, and both backends then ran fresh on the merged commit.
+
+Evidence: [`heldout-parity-aukerman.json`](evidence/heldout-parity-aukerman.json) holds the scores, render hashes, versions and device details. The maintainer keeps the full bundles, which are too large to commit:
+
+| Bundle | SHA-256 |
+|---|---|
+| CUDA run | `f02991598fc3aa07ca83a6c9b04cb7f1afe785d374c36b4363d41e6a941857ee` |
+| Metal run | `f324782f54f9d583e7a5584f17f2d2d652674368dc1fbb6fa8a1b83aa46d9260` |
+| Comparison | `7807f4020fbe37780e8e8fea98fc1d1f3283bc9e8511e692d40f31db73743705` |
 
 ## Verification commands
 

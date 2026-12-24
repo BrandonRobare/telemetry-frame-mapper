@@ -37,4 +37,4 @@ The preregistered 500,000-cap probe at 1,250 iterations produced 26,912 Gaussian
 
 ## Scope and limitations
 
-This benchmark establishes that Metal `quick` measurably densifies a survey-sized public scene and chooses the smallest passing iteration count. It does not establish CUDA-vs-Metal quality parity; held-out PSNR/SSIM and throughput comparison remain the separate #784 gate. Raw imagery is not committed. The JSON evidence is stored in `docs/benchmarks/evidence/metal-quick-preset-aukerman.json`; the generated sparse model is the fixed input for #784.
+This benchmark establishes that Metal `quick` measurably densifies a survey-sized public scene and chooses the smallest passing iteration count. It does not establish CUDA-vs-Metal quality parity; the [held-out comparison](cuda-metal-heldout-parity.md) covers that separately. Raw imagery is not committed. The JSON evidence is stored in `docs/benchmarks/evidence/metal-quick-preset-aukerman.json`; the generated sparse model is the fixed input for #784.
