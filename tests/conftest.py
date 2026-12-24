@@ -162,16 +162,18 @@ def client():
 
 
 @pytest.fixture(autouse=True)
-def clean_reconstruction_logs(monkeypatch):
-    # Run logs are also saved to disk; keep them out of the real data folder.
+def clean_reconstruction_logs():
+    # Run logs are also saved to disk; keep them out of the real data folder. Not the
+    # monkeypatch fixture: requesting it here would undo tests' patches after table cleanup.
     logs = TEST_DB_DIR / "data" / uuid.uuid4().hex
-    monkeypatch.setattr(
-        "backend.services.reconstruction.state.get_config",
-        lambda: replace(get_config(), data_dir=str(logs)),
-    )
-    clear_rec_logs()
-    yield
-    clear_rec_logs()
+    with pytest.MonkeyPatch.context() as patch_:
+        patch_.setattr(
+            "backend.services.reconstruction.state.get_config",
+            lambda: replace(get_config(), data_dir=str(logs)),
+        )
+        clear_rec_logs()
+        yield
+        clear_rec_logs()
 
 
 def pytest_addoption(parser):
