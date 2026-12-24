@@ -12170,7 +12170,7 @@
     },
     "/images/{image_id}/file": {
       "get": {
-        "description": "The original photo, when it is a JPEG or PNG that is still on disk.\n\nThe path comes from the database row alone. Originals live wherever they were\nimported from, so there is no one directory to confine them to.",
+        "description": "The original photo, when it is a JPEG or PNG that is still on disk.\n\nThe path comes from the database row alone. Originals live wherever they were\nimported from, so there is no one directory to confine them to; a relative path\nor a symlink put in a file's place is refused, and the content decides the type.",
         "operationId": "get_original_images__image_id__file_get",
         "parameters": [
           {

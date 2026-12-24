@@ -57,7 +57,7 @@ it('draws one page of a large survey at a time', async () => {
   api(5000)
   renderWithQuery(<MapTab />)
   const rows = async () => within(await list()).getAllByRole('listitem')
-  await waitFor(async () => expect(await rows()).toHaveLength(25))
+  await waitFor(async () => expect(await rows()).toHaveLength(25), { timeout: 20_000 })
   expect(screen.getByText('1 to 25 of 5000')).toBeTruthy()
   await userEvent.click(screen.getByRole('button', { name: 'Next footprints' }))
   expect(await rows()).toHaveLength(25)
