@@ -3,6 +3,8 @@ import type { QuickReport } from '../../types/api'
 interface Props {
   report: QuickReport
   compact?: boolean
+  /** Replaces the report's own recommendation. */
+  nextStep?: string
 }
 
 function statusBadge(safe: QuickReport['safe_to_reconstruct']): {
@@ -37,7 +39,7 @@ function statusBadge(safe: QuickReport['safe_to_reconstruct']): {
   }
 }
 
-export default function RapidQACard({ report, compact = false }: Props) {
+export default function RapidQACard({ report, compact = false, nextStep }: Props) {
   const badge = statusBadge(report.safe_to_reconstruct)
   const covStr =
     report.estimated_overlap_pct != null
@@ -137,7 +139,7 @@ export default function RapidQACard({ report, compact = false }: Props) {
         </div>
       )}
 
-      {report.recommended_action && !compact && (
+      {(nextStep ?? report.recommended_action) && !compact && (
         <div
           className="text-xs"
           style={{
@@ -153,7 +155,7 @@ export default function RapidQACard({ report, compact = false }: Props) {
           <span style={{ fontWeight: 600, color: 'var(--accent-strong)' }}>
             Recommended:{' '}
           </span>
-          {report.recommended_action}
+          {nextStep ?? report.recommended_action}
         </div>
       )}
     </div>

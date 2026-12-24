@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useMapStore } from '../../shared/stores/mapStore'
-import { PIPELINE_STAGES, stageColor } from '../../shared/pipeline/stages'
-import type { PipelineStage, StageKey, StageState } from '../../shared/pipeline/stages'
+import { STAGES_BY_SOURCE, stageColor } from '../../shared/pipeline/stages'
+import type { PipelineStage, StageKey, StageList, StageState } from '../../shared/pipeline/stages'
 
 interface Props {
   stageStates: Record<StageKey, StageState>
+  stageList?: StageList
   variant?: 'full' | 'compact'
   onImport?: () => void
 }
@@ -22,13 +23,13 @@ function stepColor(key: StageKey, state: StageState): string {
   return stageColor(state)
 }
 
-export default function PipelineOverview({ stageStates, variant = 'full', onImport }: Props) {
+export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SOURCE.drone, variant = 'full', onImport }: Props) {
   const setRequestedTab = useMapStore((s) => s.setRequestedTab)
-  const activeIdx = PIPELINE_STAGES.findIndex(
-    (s) => stageStates[s.key] === 'active' || stageStates[s.key] === 'failed',
+  const activeIdx = stageList.findIndex(
+    (s) => stageStates[s.key] !== 'done' && stageStates[s.key] !== 'pending',
   )
   const [focus, setFocus] = useState(activeIdx >= 0 ? activeIdx : 0)
-  const focusStage = PIPELINE_STAGES[focus] ?? PIPELINE_STAGES[0]
+  const focusStage = stageList[focus] ?? stageList[0]
   const compact = variant === 'compact'
   const openStage = (stage: PipelineStage) => {
     if (stage.key === 'import' && onImport) onImport()
@@ -39,14 +40,14 @@ export default function PipelineOverview({ stageStates, variant = 'full', onImpo
   return (
     <div style={{ width: '100%' }}>
       <div className="flex items-start" style={{ gap: 0 }}>
-        {PIPELINE_STAGES.map((stage, i) => {
+        {stageList.map((stage, i) => {
           const state = stageStates[stage.key]
           const color = stepColor(stage.key, state)
           const done = state === 'done'
-          const active = state === 'active'
           const failed = state === 'failed'
-          const filled = done || active || failed
-          const next = PIPELINE_STAGES[i + 1]
+          const current = !done && state !== 'pending'
+          const filled = done || (current && state !== 'unknown')
+          const next = stageList[i + 1]
           const nextDone = next !== undefined && stageStates[next.key] === 'done'
           const connOn = done || nextDone
           return (
@@ -101,7 +102,7 @@ export default function PipelineOverview({ stageStates, variant = 'full', onImpo
                     fontFamily: 'var(--font-display)',
                     fontSize: compact ? 11 : 12,
                     color: i === focus ? 'var(--text)' : 'var(--text-muted)',
-                    fontWeight: active || i === focus ? 500 : 400,
+                    fontWeight: current || i === focus ? 500 : 400,
                   }}
                 >
                   {stage.name}

@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { get } from '../../shared/api/client'
+import { useMapStore } from '../../shared/stores/mapStore'
+import { usePipelineStatus } from '../../shared/pipeline/usePipelineStatus'
+import { SessionStateLine } from '../../shared/pipeline/SessionStateLine'
 import {
   isLiveReconstructionStatus,
   useReconstructionStatusEvents,
@@ -279,6 +282,8 @@ export default function JobsTab() {
   )
   useReconstructionStatusEvents(activeJobs, setSseConnectedIds)
   const isLoading = isLoadingActive && isLoadingHistory
+  const selectedSessionId = useMapStore((s) => s.selectedSessionId)
+  const sessionStatus = usePipelineStatus(selectedSessionId)
 
   if (isLoading) {
     return (
@@ -341,12 +346,18 @@ export default function JobsTab() {
       <div className="flex-1 overflow-y-auto p-6" style={{ color: 'var(--text)' }}>
         <div className="mx-auto" style={{ maxWidth: 800 }}>
 
+        {selectedSessionId !== null && (
+          <p className="text-xs" style={{ color: 'var(--text-muted)', marginTop: 0 }}>
+            Selected session: <SessionStateLine status={sessionStatus} />
+          </p>
+        )}
+
         {noJobsAtAll && (
           <div
             className="flex items-center justify-center"
             style={{ color: 'var(--text-muted)', padding: '48px 0' }}
           >
-            No jobs yet. Start a reconstruction from the Reconstruct tab.
+            No jobs yet.{selectedSessionId === null && ' Start a reconstruction from the Reconstruct tab.'}
           </div>
         )}
 

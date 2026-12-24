@@ -94,6 +94,7 @@ export function useImportSession() {
     if (!status) return
     if (status === 'done') {
       void queryClient.invalidateQueries({ queryKey: ['sessions'] })
+      void queryClient.invalidateQueries({ queryKey: ['session', importingSessionId] })
       addToast('Session imported successfully', 'success')
       // #860: retain the tracked session id so the modal's post-import
       // Quick QA card can still observe the terminal progress. isImporting
@@ -104,7 +105,7 @@ export function useImportSession() {
     }
     // 'unknown' (#507) has no effect branch: the id stays tracked so the
     // modal can surface the progress-unavailable panel until reset().
-  }, [progressQuery.data?.status, progressQuery.data?.error, queryClient, addToast])
+  }, [progressQuery.data?.status, progressQuery.data?.error, importingSessionId, queryClient, addToast])
 
   const mutation = useMutation({
     mutationFn: (body: { folder_path: string; name: string; project_id: number | null }) =>
