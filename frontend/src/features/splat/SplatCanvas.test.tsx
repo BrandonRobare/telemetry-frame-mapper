@@ -7,6 +7,8 @@ import { BufferGeometry, Material, PerspectiveCamera, Scene, Vector3 } from 'thr
 import SplatCanvas from './SplatCanvas'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import type { Annotation } from '../../types/api'
+import { downloadBlob } from '../../shared/utils/downloadBlob'
+import { useToast } from '../../shared/hooks/useToast'
 
 vi.mock('../../shared/utils/downloadBlob', () => ({ downloadBlob: vi.fn() }))
 
@@ -256,6 +258,8 @@ class FakeRecorder {
 
 async function mountFlight(changes: Partial<ComponentProps<typeof SplatCanvas>> = {}) {
   vi.stubGlobal('MediaRecorder', FakeRecorder)
+  vi.mocked(downloadBlob).mockClear()
+  useToast.setState({ toasts: [] })
   const view = await mountReady(changes)
   const canvas = document.createElement('canvas')
   Object.assign(canvas, { captureStream: () => ({ getTracks: () => [] }) })
@@ -268,6 +272,7 @@ async function mountFlight(changes: Partial<ComponentProps<typeof SplatCanvas>> 
 }
 
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+const toasts = () => useToast.getState().toasts.map((toast) => toast.message)
 
 it.each(['Preview', 'Record', '\u25b6 Present'])('lets %s take over from a running preview', async (next) => {
   const clock = flightClock()
@@ -280,4 +285,28 @@ it.each(['Preview', 'Record', '\u25b6 Present'])('lets %s take over from a runni
   await settle()
   expect(screen.queryByText('Preview complete.')).toBeNull()
   view.unmount()
+})
+
+it('downloads a finished recording, once', async () => {
+  const clock = flightClock()
+  await mountFlight()
+  press('Record')
+  await clock.run(0)
+  await clock.run(3000)
+  expect(downloadBlob).toHaveBeenCalledExactlyOnceWith(expect.any(Blob), 'flythrough_8.mp4')
+  expect(toasts()).toEqual([])
+})
+
+it.each(['another scene', 'leaving the page', 'a hidden panel'])('drops a recording cut off by %s and says so', async (cut) => {
+  const clock = flightClock()
+  const view = await mountFlight()
+  press('Record')
+  await clock.run(0)
+  await clock.run(1500)
+  if (cut === 'another scene') view.rerender(props({ reconstructionId: 9 }))
+  else if (cut === 'a hidden panel') view.rerender(props({ visible: false }))
+  else view.unmount()
+  await settle()
+  expect(downloadBlob).not.toHaveBeenCalled()
+  expect(toasts()).toEqual(['Recording stopped. The unfinished video was not saved.'])
 })

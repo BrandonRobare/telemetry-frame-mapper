@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { post } from '../../shared/api/client'
+import { useToast } from '../../shared/hooks/useToast'
 import { downloadBlob } from '../../shared/utils/downloadBlob'
 import type { FlythroughStatus } from '../../types/api'
 import { cleanupFlythroughRecording } from './flythroughRecording'
@@ -24,6 +25,7 @@ export function useFlythrough(
   const [recording, setRecording] = useState(false)
   const [flythroughMessage, setFlythroughMessage] = useState<string | null>(null)
   const queryClient = useQueryClient()
+  const { addToast } = useToast()
   const { data: flythroughStatus } = useFlythroughStatus(reconstructionId)
 
   const renderVideo = useMutation({
@@ -128,21 +130,29 @@ export function useFlythrough(
     const stream = canvas.captureStream(30)
     const chunks: BlobPart[] = []
     const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
+    let finished = false
     recorderRef.current = recorder
     recorder.ondataavailable = (event) => {
       if (event.data.size > 0) chunks.push(event.data)
     }
     recorder.onstop = () => {
-      downloadBlob(new Blob(chunks, { type: mimeType || 'video/webm' }), `flythrough_${reconstructionId}.${extension}`)
       stream.getTracks().forEach((track) => track.stop())
       if (recorderRef.current === recorder) recorderRef.current = null
       setRecording(false)
+      if (!finished) {
+        // A toast as well: the scene, and this message with it, may already be gone.
+        const stopped = 'Recording stopped. The unfinished video was not saved.'
+        setFlythroughMessage(stopped)
+        addToast(stopped, 'info')
+        return
+      }
+      downloadBlob(new Blob(chunks, { type: mimeType || 'video/webm' }), `flythrough_${reconstructionId}.${extension}`)
       setFlythroughMessage(`Downloaded ${extension.toUpperCase()} flythrough.`)
     }
     setRecording(true)
     setFlythroughMessage('Recording browser flythrough…')
     recorder.start()
-    await previewFlythrough()
+    finished = await previewFlythrough()
     if (recorderRef.current === recorder && recorder.state !== 'inactive') {
       recorder.stop()
     }
