@@ -58,7 +58,7 @@ export default function SceneSurface({
         aria-label={`3D scene of run #${runId}`}
         aria-describedby={helpId}
         onKeyDown={handleKeyDown}
-        onPointerDown={(e) => e.currentTarget.focus()}
+        onPointerDown={(e) => e.currentTarget.focus({ preventScroll: true })}
         style={{ width: '100%', height: '100%' }}
       />
       <p id={helpId} className="sr-only">
@@ -93,7 +93,7 @@ export default function SceneSurface({
           type="button"
           disabled={corners < needed}
           onClick={() => {
-            containerRef.current?.focus()
+            containerRef.current?.focus({ preventScroll: true })
             onFinish()
           }}
           style={{

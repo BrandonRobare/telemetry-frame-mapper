@@ -231,7 +231,7 @@ export default function SplatCanvas({
   }
 
   return (
-    <div style={{ position: 'relative', flex: 1 }}>
+    <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
       <AnimatePresence>
         {loading && (
           <motion.div
@@ -302,11 +302,11 @@ export default function SplatCanvas({
               createAnnotation.mutate({ label, lat: gps.lat, lon: gps.lon, alt_m: gps.alt, color })
             }
             setPendingAnnotation(null)
-            containerRef.current?.focus()
+            containerRef.current?.focus({ preventScroll: true })
           }}
           onCancel={() => {
             setPendingAnnotation(null)
-            containerRef.current?.focus()
+            containerRef.current?.focus({ preventScroll: true })
           }}
         />
       )}

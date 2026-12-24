@@ -38,6 +38,15 @@ for (const width of [375, 1280]) {
     await expect(canvas).toBeHidden()
     await expect(page.locator('.leaflet-overlay-pane path.leaflet-interactive')).toHaveCount(4)
     await picture('map')
+    // Choosing from the list keeps the map, with the footprint marked.
+    for (const name of ['frame_1.jpg', 'frame_2.jpg']) {
+      const footprint = page.getByRole('list', { name: 'Footprints' }).getByRole('button', { name })
+      await press(page, footprint)
+      await expect(footprint).toHaveAttribute('aria-pressed', 'true')
+      await expect(map).toBeVisible()
+      await expect(canvas).toBeHidden()
+      await expect(page.locator('.leaflet-overlay-pane path[stroke-width="4"]')).toHaveCount(1)
+    }
     await panel('Side by side')
     await expect(canvas).toBeVisible()
     await expect(map).toBeVisible()
@@ -47,6 +56,20 @@ for (const width of [375, 1280]) {
       expect(box.height).toBeGreaterThan(50)
     }
     await picture('side-by-side')
+    // The canvas takes the panel's size, not the taller one it had as the only panel.
+    const panelBox = (await page.locator('.fm-view-panel').first().boundingBox())!
+    await expect.poll(async () => (await canvas.boundingBox())!.height).toBeLessThanOrEqual(panelBox.height)
+    if (width < 768) {
+      // Stacked, the section scrolls; pressing the canvas must leave it where it is.
+      const view = page.locator('.fm-view-both')
+      await view.evaluate(el => { el.scrollTop = 200 })
+      const box = (await canvas.boundingBox())!
+      await page.mouse.move(box.x + 20, box.y + box.height - 30)
+      await page.mouse.down()
+      await expect(canvas).toBeFocused()
+      expect(await view.evaluate(el => el.scrollTop)).toBe(200)
+      await page.mouse.up()
+    }
     await panel('Scene')
     await expect(canvas).toBeVisible()
     await expect(map).toBeHidden()
