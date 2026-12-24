@@ -490,6 +490,24 @@ def _write_fake_images_txt(colmap_dir: Path, num_images: int) -> None:
     (sparse_dir / "images.txt").write_text("\n".join(lines) + "\n")
 
 
+def test_run_colmap_keeps_the_end_of_a_long_error(tmp_path):
+    """COLMAP prints its settings first and the reason it stopped last."""
+    import threading
+    from unittest.mock import patch
+
+    from backend.services.reconstruction.colmap import _run_colmap
+    from backend.services.reconstruction.state import _ERROR_MSG_MAX_CHARS
+
+    stderr = "settings line\n" * 1000 + "Check failed: no good initial pair\n"
+    with patch("backend.services.reconstruction.colmap.subprocess.Popen",
+               return_value=_fake_colmap_popen(returncode=1, stderr=stderr)):
+        with pytest.raises(RuntimeError, match="^COLMAP .* failed: ") as caught:
+            _run_colmap(tmp_path / "colmap", lambda *_args: None, threading.Event())
+
+    # The pipeline cuts the message at this length before saving it.
+    assert "no good initial pair" in str(caught.value)[:_ERROR_MSG_MAX_CHARS]
+
+
 def test_run_colmap_returns_registered_image_count(tmp_path):
     """_run_colmap should return the count instead of discarding it."""
     import threading

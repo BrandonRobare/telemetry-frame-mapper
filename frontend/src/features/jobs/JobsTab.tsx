@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useCallback, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { get } from '../../shared/api/client'
 import { useMapStore } from '../../shared/stores/mapStore'
@@ -8,8 +8,7 @@ import {
   isLiveReconstructionStatus,
   useReconstructionStatusEvents,
 } from '../../shared/api/reconstructionStatusEvents'
-import { RECONSTRUCTION_STATUS_BADGES, formatDuration, reconstructionStatusBadge } from '../../shared/jobs/status'
-import { formatEta } from '../../shared/time'
+import { RECONSTRUCTION_STATUS_BADGES, formatDuration, jobEta, reconstructionStatusBadge } from '../../shared/jobs/status'
 import type { Job, SystemResources, SystemTool, WorkflowStatus } from '../../types/api'
 import { SkeletonRow } from '../../shared/components/Skeleton'
 import TabHeader from '../../shared/components/TabHeader'
@@ -17,9 +16,9 @@ import { Button } from '../../shared/components/Button'
 import { StatusBadge } from '../../shared/components/Badge'
 import { Progress } from '../../shared/components/Progress'
 import { Table } from '../../shared/components/Table'
-import { LogPanel } from '../../shared/components/LogPanel'
 import { useToast } from '../../shared/hooks/useToast'
-import { filterReconstructionLogLines } from './logPanel'
+import { ReconstructionLog } from './ReconstructionLog'
+import { RunDetails } from './RunDetails'
 import { formatEffectiveSplatSettings, formatInstallCommands } from './systemHealth'
 
 const HISTORY_PAGE_SIZE = 10
@@ -212,58 +211,6 @@ function SystemHealthDashboard({ resources }: { resources: SystemResources }) {
   )
 }
 
-function useReconstructionLog(id: number, enabled: boolean, limit = 100) {
-  return useQuery<{ lines: string[] }>({
-    queryKey: ['rec-log', id, limit],
-    queryFn: () => get(`/reconstruction/${id}/log?limit=${limit}`),
-    enabled,
-    refetchInterval: enabled ? 2000 : false,
-  })
-}
-
-function ReconstructionLog({ recId }: { recId: number }) {
-  const [open, setOpen] = useState(false)
-  const [filter, setFilter] = useState('')
-  const { addToast } = useToast()
-  const { data } = useReconstructionLog(recId, open)
-  const lines = data?.lines ?? []
-  const filteredLines = filterReconstructionLogLines(lines, filter)
-  const hasFilter = filter.trim().length > 0
-
-  async function copyLog() {
-    try {
-      await navigator.clipboard.writeText(filteredLines.join('\n'))
-      addToast(hasFilter ? 'Filtered log copied' : 'Log copied', 'success')
-    } catch {
-      addToast('Failed to copy log', 'error')
-    }
-  }
-
-  return (
-    <LogPanel
-      label={`Job #${recId} log`}
-      lines={filteredLines}
-      total={lines.length}
-      emptyText={lines.length === 0 ? 'No log entries yet.' : `No log entries match “${filter}”.`}
-      onOpenChange={setOpen}
-    >
-      <div style={{ display: 'flex', gap: 8, marginTop: 4, alignItems: 'center' }}>
-        <input
-          aria-label="Filter reconstruction log"
-          placeholder="Filter log..."
-          value={filter}
-          onChange={(event) => setFilter(event.target.value)}
-          className="fm-control"
-          style={{ flex: 1, minWidth: 0, fontSize: 11 }}
-        />
-        <Button size="sm" variant="ghost" onClick={() => { void copyLog() }} disabled={filteredLines.length === 0}>
-          Copy {hasFilter ? 'filtered' : 'log'}
-        </Button>
-      </div>
-    </LogPanel>
-  )
-}
-
 export default function JobsTab() {
   const [historyPage, setHistoryPage] = useState(0)
   const [statusFilter, setStatusFilter] = useState<JobStatusFilter>('all')
@@ -284,6 +231,10 @@ export default function JobsTab() {
   const isLoading = isLoadingActive && isLoadingHistory
   const selectedSessionId = useMapStore((s) => s.selectedSessionId)
   const sessionStatus = usePipelineStatus(selectedSessionId)
+  const [openId, setOpenId] = useState<number | null>(null)
+  const [startedId, setStartedId] = useState<number | null>(null)
+  // A restart is clicked down in History; bring the new run's card into view.
+  const showStarted = useCallback((card: HTMLElement | null) => card?.scrollIntoView?.({ block: 'nearest' }), [])
 
   if (isLoading) {
     return (
@@ -342,7 +293,6 @@ export default function JobsTab() {
         title="Jobs"
         description="Every reconstruction job across all sessions, with live system resources."
       />
-      <ResourceBar />
       <div className="flex-1 overflow-y-auto p-6" style={{ color: 'var(--text)' }}>
         <div className="mx-auto" style={{ maxWidth: 800 }}>
 
@@ -369,10 +319,11 @@ export default function JobsTab() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {running.map((job) => {
                 const s = reconstructionStatusBadge(job.status)
-                const eta = formatEta(job.started_at, job.progress_pct)
+                const eta = jobEta(job)
                 return (
                   <div
                     key={job.id}
+                    ref={job.id === startedId ? showStarted : undefined}
                     style={{
                       background: 'var(--surface)',
                       border: '1px solid var(--accent)',
@@ -460,9 +411,27 @@ export default function JobsTab() {
             </div>
           ) : (
             <Table label="Job history" columns={['#', 'Status', 'Session', 'Preset', 'Frames', 'Duration', 'Step / Error']}>
-              {done.map((job) => (
-                <tr key={job.id}>
-                  <td>{job.id}</td>
+              {done.map((job) => {
+                const expandable = job.status === 'failed' || job.status === 'cancelled'
+                const open = openId === job.id
+                return (
+                <Fragment key={job.id}>
+                <tr>
+                  <td>
+                    {expandable ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-expanded={open}
+                        aria-controls={open ? `job-${job.id}-details` : undefined}
+                        aria-label={`Details for job #${job.id}`}
+                        style={{ whiteSpace: 'nowrap' }}
+                        onClick={() => setOpenId(open ? null : job.id)}
+                      >
+                        {open ? '▾' : '▸'} {job.id}
+                      </Button>
+                    ) : job.id}
+                  </td>
                   <td><StatusBadge {...reconstructionStatusBadge(job.status)} /></td>
                   <td>{job.session_id}</td>
                   <td>
@@ -486,7 +455,14 @@ export default function JobsTab() {
                     {job.error_msg ?? job.step ?? '—'}
                   </td>
                 </tr>
-              ))}
+                {open && expandable && (
+                  <tr id={`job-${job.id}-details`}>
+                    <td colSpan={7}><RunDetails job={job} onStarted={setStartedId} /></td>
+                  </tr>
+                )}
+                </Fragment>
+                )
+              })}
             </Table>
           )}
           {searchIsScoped && (
@@ -518,6 +494,10 @@ export default function JobsTab() {
             </Button>
           </div>
         </section>
+
+        <div style={{ marginTop: 24 }}>
+          <ResourceBar />
+        </div>
       </div>
     </div>
     </div>

@@ -147,3 +147,35 @@ describe('ReconstructTab start settings', () => {
     await chooseAndCheck()
   })
 })
+
+describe('ReconstructTab result links', () => {
+  async function renderWith(job: Partial<Job>) {
+    useMapStore.setState({ selectedProjectId: null, selectedSessionId: 42 })
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/jobs/') return jsonResponse([{ ...remoteJob, progress_pct: 100, ...job }])
+      if (url === '/sessions') return jsonResponse([{ id: 42, name: 'Site A' }])
+      if (url === '/target-areas/') return jsonResponse([])
+      if (url.startsWith('/reconstruction/frame-selection/')) return jsonResponse({ image_ids: [] })
+      return new Response('nope', { status: 404 })
+    }))
+    renderReconstructTab()
+    await screen.findByText('#900')
+  }
+
+  it.each([
+    ['failed', 'mapping'],
+    ['cancelled', 'cancelled'],
+    ['complete', 'colmap_only'],
+    ['archived', 'done'],
+  ] as const)('offers no result for a %s run at %s', async (status, step) => {
+    await renderWith({ status, step })
+    expect(screen.queryByRole('button', { name: /View result/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: /Download/ })).toBeNull()
+  })
+
+  it('offers the result of a run that left a scene', async () => {
+    await renderWith({ status: 'complete', step: 'done' })
+    expect(screen.getByRole('button', { name: /View result/ })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Download/ })).toBeTruthy()
+  })
+})

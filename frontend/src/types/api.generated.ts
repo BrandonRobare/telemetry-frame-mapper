@@ -1716,6 +1716,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reconstruction/{reconstruction_id}/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restart
+         * @description Queue a new run with the failed one's preset and photos, leaving that one as it is.
+         */
+        post: operations["restart_reconstruction__reconstruction_id__restart_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reconstruction/{reconstruction_id}/restart-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Restart Plan
+         * @description Say whether a failed or cancelled run can start again; this never starts work.
+         */
+        get: operations["get_restart_plan_reconstruction__reconstruction_id__restart_plan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reconstruction/{reconstruction_id}/semantic-labels": {
         parameters: {
             query?: never;
@@ -4901,6 +4941,28 @@ export interface components {
             keyframes: components["schemas"]["FlythroughKeyframe"][];
             /** Width */
             width?: number;
+        };
+        /**
+         * RestartIn
+         * @description Explicit acknowledgement before a run is started again.
+         */
+        RestartIn: {
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm?: boolean;
+        };
+        /** RestartPlanOut */
+        RestartPlanOut: {
+            /** Allowed */
+            allowed: boolean;
+            /** Photo Count */
+            photo_count: number;
+            /** Preset */
+            preset: string;
+            /** Reason */
+            reason: string | null;
         };
         /** RestoreRequest */
         RestoreRequest: {
@@ -8933,6 +8995,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FlythroughStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restart_reconstruction__reconstruction_id__restart_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reconstruction_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestartIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconstructionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_restart_plan_reconstruction__reconstruction_id__restart_plan_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reconstruction_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestartPlanOut"];
                 };
             };
             /** @description Validation Error */

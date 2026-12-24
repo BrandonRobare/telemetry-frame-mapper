@@ -1,6 +1,8 @@
 import type { ComponentProps } from 'react'
 import type { Job, LiveJobStatus } from '../../types/api'
 import type { Badge } from '../components/Badge'
+import { isLiveReconstructionStatus } from '../api/reconstructionStatusEvents'
+import { formatEta } from '../time'
 
 // Keyed by the generated types, so a status added or removed in the backend fails the
 // type check here until it is handled.
@@ -52,6 +54,12 @@ export function formatDuration(start: string, end: string | null): string {
   const sec = Math.round((endMs - startMs) / 1000)
   if (sec < 60) return `${sec}s`
   return `${Math.floor(sec / 60)}m ${sec % 60}s`
+}
+
+/** Time remaining, only for a run that is still being worked on: not one that has stopped or is stopping. */
+export function jobEta(job: Pick<Job, 'status' | 'started_at' | 'progress_pct'>): string | null {
+  if (!isLiveReconstructionStatus(job.status) || job.status === 'cancelling') return null
+  return formatEta(job.started_at, job.progress_pct)
 }
 
 /** Old rows can hold a status that is no longer in use; those show as they are. */

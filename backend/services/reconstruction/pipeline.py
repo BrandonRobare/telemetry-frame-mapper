@@ -47,7 +47,12 @@ from backend.services.reconstruction.georef import _compute_geo_transform
 from backend.services.reconstruction.paths import _splat_output_path, _splat_thumbnail_path
 from backend.services.reconstruction.remote import _run_remote_pipeline
 from backend.services.reconstruction.splat_artifacts import _generate_lod, _generate_thumbnail
-from backend.services.reconstruction.state import _ERROR_MSG_MAX_CHARS, _log_rec, _update_rec
+from backend.services.reconstruction.state import (
+    _ERROR_MSG_MAX_CHARS,
+    _log_rec,
+    _update_rec,
+    discard_rec_log,
+)
 from backend.services.splat_backends import (
     ReconstructionCancelled,
     TrainerConfig,
@@ -117,7 +122,20 @@ def start_reconstruction(
             f"Reconstruction {running.id} already in progress for session {session_id}"
         )
 
-    if source_session_ids is not None:
+    if selected_image_ids is not None:
+        # A rerun or restart supplies an immutable selection, possibly across the
+        # sessions of a merge.  Do not read or alter any session-level selection.
+        selected_ids = set(selected_image_ids)
+        images = db.query(Image).filter(
+            Image.session_id.in_({session_id, *(source_session_ids or [])}),
+            Image.usable == True,  # noqa: E712
+            Image.id.in_(selected_ids),
+        ).all()
+        if len(images) != len(selected_ids):
+            raise ValueError("Selection includes unavailable or unusable images")
+        if target_area_geojson:
+            images = _filter_images_to_target_area(images, target_area_geojson)
+    elif source_session_ids is not None:
         # Multi-session merge: collect images from all sessions
         images = []
         for sid in source_session_ids:
@@ -146,21 +164,13 @@ def start_reconstruction(
             Image.usable == True,  # noqa: E712
         ).all()
 
-        if selected_image_ids is None:
-            # Manual frame selection overrides the usable pool for ordinary runs.
-            selected_rows = db.query(SessionFrameSelection).filter(
-                SessionFrameSelection.session_id == session_id
-            ).all()
-            if selected_rows:
-                selected_ids = {row.image_id for row in selected_rows}
-                images = [img for img in images if img.id in selected_ids]
-        else:
-            # A lineage-aware rerun supplies an immutable selection.  Do not
-            # read or alter the user's session-level selection preference.
-            selected_ids = set(selected_image_ids)
+        # Manual frame selection overrides the usable pool for ordinary runs.
+        selected_rows = db.query(SessionFrameSelection).filter(
+            SessionFrameSelection.session_id == session_id
+        ).all()
+        if selected_rows:
+            selected_ids = {row.image_id for row in selected_rows}
             images = [img for img in images if img.id in selected_ids]
-            if len(images) != len(selected_ids):
-                raise ValueError("Dense rerun selection includes unavailable or unusable images")
 
         # Target area crop filters the pool
         if target_area_geojson:
@@ -189,6 +199,7 @@ def start_reconstruction(
             f"Reconstruction already in progress for session {session_id}"
         ) from exc
     db.refresh(rec)
+    discard_rec_log(rec.id)
 
     colmap_dir = Path(cfg.data_dir) / "colmap" / str(rec.id)
     rec.colmap_dir = str(colmap_dir)
@@ -439,7 +450,6 @@ def _run_pipeline(entry, db, cancel: threading.Event) -> None:
                 raise JobNonRetryableError(message) from exc
             else:
                 # Unsupported camera model, empty sparse model, missing frame, ...
-                _log_rec(reconstruction_id, f"Gaussian Splatting failed: {exc}")
                 message = str(exc)[:_ERROR_MSG_MAX_CHARS]
                 _update_rec(
                     db, reconstruction_id,

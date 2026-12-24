@@ -12,6 +12,7 @@ from backend.core.config import AppConfig
 from backend.core.paths import confine_path
 from backend.db.models import Image, Reconstruction
 from backend.db.models import Session as SessionModel
+from backend.services.reconstruction.paths import rec_log_path
 
 logger = logging.getLogger(__name__)
 
@@ -61,6 +62,7 @@ def reconstruction_artifact_paths(rec: Reconstruction, cfg: AppConfig) -> list[P
     ]
     paths = [Path(value) for value in candidate_values if value]
     paths.append(Path(cfg.exports_dir) / str(rec.id))
+    paths.append(rec_log_path(rec.id, cfg))
     return paths
 
 

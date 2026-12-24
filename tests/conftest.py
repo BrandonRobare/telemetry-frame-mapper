@@ -6,6 +6,8 @@ import contextlib
 import os
 import shutil
 import tempfile
+import uuid
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -33,6 +35,7 @@ else:
     _owns_test_db_dir = False
 os.environ["DATABASE_URL"] = TEST_DB_URL
 
+from backend.core.config import get_config
 from backend.db.database import Base, get_db
 from backend.main import app
 from backend.services.reconstruction.state import clear_rec_logs
@@ -160,9 +163,17 @@ def client():
 
 @pytest.fixture(autouse=True)
 def clean_reconstruction_logs():
-    clear_rec_logs()
-    yield
-    clear_rec_logs()
+    # Run logs are also saved to disk; keep them out of the real data folder. Not the
+    # monkeypatch fixture: requesting it here would undo tests' patches after table cleanup.
+    logs = TEST_DB_DIR / "data" / uuid.uuid4().hex
+    with pytest.MonkeyPatch.context() as patch_:
+        patch_.setattr(
+            "backend.services.reconstruction.state.get_config",
+            lambda: replace(get_config(), data_dir=str(logs)),
+        )
+        clear_rec_logs()
+        yield
+        clear_rec_logs()
 
 
 def pytest_addoption(parser):

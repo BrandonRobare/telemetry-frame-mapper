@@ -9,6 +9,10 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Projects** lists a project's sessions, with search, tags and bulk edits. The app remembers the
   selected project and session after a reload and puts them in the address ([#1133](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1133), [#1156](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1156)).
 
+- A failed or cancelled run in **Activity** opens to its full error, session and saved log. **Start
+  again** repeats it with the same photos and preset and your current Settings, or says why it
+  can't. Logs now survive a restart ([#1137](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1137), [#1157](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1157)).
+
 ### Changed
 
 - The 14 tabs are now four places, **Projects**, **Plan**, **Activity** and **Settings**, and five
@@ -30,6 +34,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- Long COLMAP errors keep their last lines, where the reason is. Stopped runs no longer show a time
+  remaining, and runs without a 3D scene no longer offer **View result** ([#1137](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1137), [#1157](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1157)).
 - Labels no longer overlap in the **Review** toolbars and the map's download buttons, and the
   **Compare** form fits a 375 px wide screen ([#1156](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1156)).
 - The Splat Viewer says so when the library that draws annotations, measurements and coverage gaps
