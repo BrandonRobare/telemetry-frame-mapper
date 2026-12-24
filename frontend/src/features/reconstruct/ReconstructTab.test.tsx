@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import ReconstructTab from './ReconstructTab'
@@ -112,5 +112,38 @@ describe('ReconstructTab cancel confirmation', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull()
     await waitFor(() => expect(cancelCalls()).toHaveLength(1))
     expect(cancelCalls()[0]![1]).toMatchObject({ method: 'POST' })
+  })
+})
+
+describe('ReconstructTab start settings', () => {
+  it('groups the preset radios and labels the target area, in single and merge mode', async () => {
+    useMapStore.setState({ selectedProjectId: null, selectedSessionId: 42 })
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/jobs/') return jsonResponse([])
+      if (url === '/sessions') return jsonResponse([{ id: 42, name: 'Site A' }])
+      if (url === '/target-areas/') return jsonResponse([{ id: 3, name: 'Roof' }])
+      if (url.startsWith('/reconstruction/frame-selection/')) return jsonResponse({ image_ids: [1, 2] })
+      return new Response('nope', { status: 404 })
+    }))
+    renderReconstructTab()
+
+    async function chooseAndCheck() {
+      const preset = screen.getByRole('group', { name: 'Preset' })
+      const full = within(preset).getByRole<HTMLInputElement>('radio', { name: 'Full: best quality, slower' })
+      await userEvent.click(full)
+      expect(full.checked).toBe(true)
+      const area = screen.getByRole<HTMLSelectElement>('combobox', {
+        name: 'Target area (optional, crops images to polygon before COLMAP)',
+      })
+      await screen.findByRole('option', { name: 'Roof' })
+      await userEvent.selectOptions(area, '3')
+      expect(area.value).toBe('3')
+    }
+
+    await screen.findByRole('button', { name: 'Start Reconstruction' })
+    await chooseAndCheck()
+
+    await userEvent.click(screen.getByRole('checkbox', { name: /merge/i }))
+    await chooseAndCheck()
   })
 })

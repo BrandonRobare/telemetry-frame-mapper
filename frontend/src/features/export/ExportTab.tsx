@@ -1,10 +1,12 @@
-import { useRef, useState, type CSSProperties } from 'react'
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { isLiveJobStatus } from '../../shared/jobs/status'
 import { apiUrl, get, post, shareUrl } from '../../shared/api/client'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { useToast } from '../../shared/hooks/useToast'
 import { Button } from '../../shared/components/Button'
+import { Field } from '../../shared/components/Field'
+import { Progress } from '../../shared/components/Progress'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import TabHeader from '../../shared/components/TabHeader'
 import { downloadBlob } from '../../shared/utils/downloadBlob'
@@ -107,6 +109,71 @@ function startDownload(url: string, filename: string) {
   a.click()
 }
 
+function JobSummary({ job }: { job: Job }) {
+  return (
+    <div style={{ flex: 1, minWidth: 0 }}>
+      <div className="text-sm" style={{ color: 'var(--text)', fontWeight: 600 }}>
+        Reconstruction #{job.id}
+      </div>
+      <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
+        {job.preset} · {job.frames_used} frames
+      </div>
+    </div>
+  )
+}
+
+/** One reconstruction's output that is generated on demand, then downloaded. */
+function ArtifactJobCard({
+  job,
+  artifact,
+  generateLabel,
+  status,
+  starting,
+  error,
+  onGenerate,
+  children,
+}: {
+  job: Job
+  artifact: string
+  generateLabel: string
+  status: string | null
+  starting: boolean
+  error: string | null | undefined
+  onGenerate: () => void
+  /** The download links, shown once the output is complete. */
+  children: ReactNode
+}) {
+  const running = isLiveJobStatus(status)
+  const complete = status === 'complete'
+
+  return (
+    <div
+      className="py-3 flex flex-col gap-3"
+      style={{ borderBottom: '1px solid var(--border)' }}
+    >
+      <div className="flex items-center gap-3">
+        <JobSummary job={job} />
+        {!complete && (
+          <Button variant="ghost" disabled={running || starting} onClick={onGenerate}>
+            {running || starting ? 'Generating…' : generateLabel}
+          </Button>
+        )}
+      </div>
+
+      {/* Neither export reports a percentage. */}
+      {running && <Progress label={`${artifact} export for reconstruction #${job.id}`} />}
+
+      {status === 'failed' && error && (
+        <p role="alert" className="text-xs" style={{ color: 'var(--danger)', margin: 0 }}>
+          {error}
+        </p>
+      )}
+
+      {complete && <div className="flex gap-2 flex-wrap">{children}</div>}
+    </div>
+  )
+}
+
 function MeshExportCard({ job }: { job: Job }) {
   const { addToast } = useToast()
   const qc = useQueryClient()
@@ -121,58 +188,16 @@ function MeshExportCard({ job }: { job: Job }) {
     onError: (err: Error) => addToast(`Mesh export failed: ${err.message}`, 'error'),
   })
 
-  const status = mesh?.mesh_status ?? null
-  const running = isLiveJobStatus(status)
-  const complete = status === 'complete'
-
   return (
-    <div
-      className="py-3 flex flex-col gap-3"
-      style={{ borderBottom: '1px solid var(--border)' }}
+    <ArtifactJobCard
+      job={job}
+      artifact="Mesh"
+      generateLabel="Generate Mesh"
+      status={mesh?.mesh_status ?? null}
+      starting={meshMutation.isPending}
+      error={mesh?.mesh_error}
+      onGenerate={() => meshMutation.mutate()}
     >
-      <div className="flex items-center gap-3">
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="text-sm" style={{ color: 'var(--text)', fontWeight: 600 }}>
-            Reconstruction #{job.id}
-          </div>
-          <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-            {job.preset} · {job.frames_used} frames
-          </div>
-        </div>
-        {!complete && (
-          <Button
-            variant="ghost"
-            disabled={running || meshMutation.isPending}
-            onClick={() => meshMutation.mutate()}
-          >
-            {running || meshMutation.isPending ? 'Generating…' : 'Generate Mesh'}
-          </Button>
-        )}
-      </div>
-
-      {running && (
-        <div style={{ height: 5, background: 'var(--surface-2)', borderRadius: 3, overflow: 'hidden' }}>
-          {/* Mesh export reports no percentage — show an indeterminate bar. */}
-          <div
-            className="tg-indeterminate"
-            style={{
-              height: '100%',
-              width: '40%',
-              background: 'var(--accent)',
-              borderRadius: 3,
-            }}
-          />
-        </div>
-      )}
-
-      {status === 'failed' && mesh?.mesh_error && (
-        <p className="text-xs" style={{ color: 'var(--danger)', margin: 0 }}>
-          {mesh.mesh_error}
-        </p>
-      )}
-
-      {complete && (
-        <div className="flex gap-2 flex-wrap">
           {mesh?.mesh_glb_path && (
             <a
               href={apiUrl(`/reconstruction/${job.id}/mesh?format=glb`)}
@@ -210,9 +235,7 @@ function MeshExportCard({ job }: { job: Job }) {
               Download MTL
             </a>
           )}
-        </div>
-      )}
-    </div>
+    </ArtifactJobCard>
   )
 }
 
@@ -269,57 +292,16 @@ function OrthoExportCard({ job }: { job: Job }) {
     onError: (err: Error) => addToast(`Orthomosaic export failed: ${err.message}`, 'error'),
   })
 
-  const status = ortho?.ortho_status ?? null
-  const running = isLiveJobStatus(status)
-  const complete = status === 'complete'
-
   return (
-    <div
-      className="py-3 flex flex-col gap-3"
-      style={{ borderBottom: '1px solid var(--border)' }}
+    <ArtifactJobCard
+      job={job}
+      artifact="Orthomosaic"
+      generateLabel="Generate Orthomosaic"
+      status={ortho?.ortho_status ?? null}
+      starting={orthoMutation.isPending}
+      error={ortho?.ortho_error}
+      onGenerate={() => orthoMutation.mutate()}
     >
-      <div className="flex items-center gap-3">
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="text-sm" style={{ color: 'var(--text)', fontWeight: 600 }}>
-            Reconstruction #{job.id}
-          </div>
-          <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-            {job.preset} · {job.frames_used} frames
-          </div>
-        </div>
-        {!complete && (
-          <Button
-            variant="ghost"
-            disabled={running || orthoMutation.isPending}
-            onClick={() => orthoMutation.mutate()}
-          >
-            {running || orthoMutation.isPending ? 'Generating…' : 'Generate Orthomosaic'}
-          </Button>
-        )}
-      </div>
-
-      {running && (
-        <div style={{ height: 5, background: 'var(--surface-2)', borderRadius: 3, overflow: 'hidden' }}>
-          <div
-            className="tg-indeterminate"
-            style={{
-              height: '100%',
-              width: '40%',
-              background: 'var(--accent)',
-              borderRadius: 3,
-            }}
-          />
-        </div>
-      )}
-
-      {status === 'failed' && ortho?.ortho_error && (
-        <p className="text-xs" style={{ color: 'var(--danger)', margin: 0 }}>
-          {ortho.ortho_error}
-        </p>
-      )}
-
-      {complete && (
-        <div className="flex gap-2 flex-wrap">
           {ortho?.ortho_path && (
             <a
               href={apiUrl(`/reconstruction/${job.id}/ortho`)}
@@ -329,9 +311,7 @@ function OrthoExportCard({ job }: { job: Job }) {
               Download GeoTIFF
             </a>
           )}
-        </div>
-      )}
-    </div>
+    </ArtifactJobCard>
   )
 }
 
@@ -403,14 +383,7 @@ function ShareLinkRow({
       style={{ borderBottom: divider ? '1px solid var(--border)' : 'none' }}
     >
       <div className="flex items-center gap-3">
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="text-sm" style={{ color: 'var(--text)', fontWeight: 600 }}>
-            Reconstruction #{job.id}
-          </div>
-          <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-            {job.preset} · {job.frames_used} frames
-          </div>
-        </div>
+        <JobSummary job={job} />
         <Button
           variant="ghost"
           loading={createMutation.isPending}
@@ -688,16 +661,20 @@ export default function ExportTab() {
             </p>
           )}
 
-          <label className="text-sm flex flex-col gap-1" style={{ color: 'var(--text-muted)', maxWidth: 320 }}>
-            Optional password
-            <input
-              type="password"
-              value={sharePassword}
-              onChange={(event) => setSharePassword(event.target.value)}
-              autoComplete="new-password"
-              placeholder="Protect new links"
-            />
-          </label>
+          <Field label="Optional password">
+            {(control) => (
+              <input
+                {...control}
+                type="password"
+                value={sharePassword}
+                onChange={(event) => setSharePassword(event.target.value)}
+                autoComplete="new-password"
+                placeholder="Protect new links"
+                className="fm-control"
+                style={{ maxWidth: 320 }}
+              />
+            )}
+          </Field>
 
           {(completedReconstructions ?? []).length > 0 && (
             <div style={{ borderTop: '1px solid var(--border)' }}>
@@ -950,14 +927,7 @@ export default function ExportTab() {
               className="py-2.5 flex items-center gap-3"
               style={{ borderBottom: idx < arr.length - 1 ? '1px solid var(--border)' : 'none' }}
             >
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="text-sm" style={{ color: 'var(--text)', fontWeight: 600 }}>
-                  Reconstruction #{job.id}
-                </div>
-                <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                  {job.preset} · {job.frames_used} frames
-                </div>
-              </div>
+              <JobSummary job={job} />
               <PotreeExportCard job={job} />
             </div>
           ))}

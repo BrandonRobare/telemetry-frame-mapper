@@ -9,7 +9,8 @@ import { useMapStore } from '../../shared/stores/mapStore'
 import { useToast } from '../../shared/hooks/useToast'
 import { useSessions } from '../sessions/useSessions'
 import { Button } from '../../shared/components/Button'
-import { Badge } from '../../shared/components/Badge'
+import { StatusBadge } from '../../shared/components/Badge'
+import { Field } from '../../shared/components/Field'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import TabHeader from '../../shared/components/TabHeader'
 import EmptyState from '../../shared/components/EmptyState'
@@ -214,12 +215,57 @@ function GcpAccuracyInline({ sessionId }: { sessionId: number }) {
 
 // ---- helpers ----
 
-function StatusBadge({ status }: { status: Job['status'] }) {
-  const { label, color } = reconstructionStatusBadge(status)
+type Preset = 'quick' | 'full'
+
+function PresetPicker({ name, value, onChange }: { name: string; value: Preset; onChange: (value: Preset) => void }) {
   return (
-    <Badge color={color} className="rounded" style={{ padding: '2px 8px', whiteSpace: 'nowrap' }}>
-      {label}
-    </Badge>
+    <fieldset className="flex gap-6" style={{ border: 0, margin: 0, padding: 0 }}>
+      <legend className="sr-only">Preset</legend>
+      {(['quick', 'full'] as const).map((p) => (
+        <label key={p} style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13 }}>
+          <input
+            type="radio"
+            name={name}
+            value={p}
+            checked={value === p}
+            onChange={() => onChange(p)}
+            style={{ accentColor: 'var(--accent)' }}
+          />
+          <span style={{ color: value === p ? 'var(--text)' : 'var(--text-muted)' }}>
+            {p === 'quick' ? 'Quick: fewer iterations, faster' : 'Full: best quality, slower'}
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  )
+}
+
+function TargetAreaSelect({
+  areas,
+  value,
+  onChange,
+}: {
+  areas: { id: number; name: string }[]
+  value: number | null
+  onChange: (value: number | null) => void
+}) {
+  return (
+    <Field label="Target area (optional, crops images to polygon before COLMAP)">
+      {(control) => (
+        <select
+          {...control}
+          value={value ?? ''}
+          onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
+          className="fm-control"
+          style={{ maxWidth: 280 }}
+        >
+          <option value="">No crop: use all usable frames</option>
+          {areas.map((ta) => (
+            <option key={ta.id} value={ta.id}>{ta.name}</option>
+          ))}
+        </select>
+      )}
+    </Field>
   )
 }
 
@@ -503,45 +549,8 @@ export default function ReconstructTab() {
             </div>
           )}
 
-          {/* Preset */}
-          <div className="flex gap-6">
-            {(['quick', 'full'] as const).map((p) => (
-              <label key={p} style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13 }}>
-                <input
-                  type="radio"
-                  name="preset"
-                  value={p}
-                  checked={preset === p}
-                  onChange={() => setPreset(p)}
-                  style={{ accentColor: 'var(--accent)' }}
-                />
-                <span style={{ color: preset === p ? 'var(--text)' : 'var(--text-muted)' }}>
-                  {p === 'quick' ? 'Quick: fewer iterations, faster' : 'Full: best quality, slower'}
-                </span>
-              </label>
-            ))}
-          </div>
-
-          {/* Target area */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <label className="text-xs" style={{ color: 'var(--text-muted)' }}>
-              Target area (optional, crops images to polygon before COLMAP)
-            </label>
-            <select
-              value={targetAreaId ?? ''}
-              onChange={(e) => setTargetAreaId(e.target.value ? Number(e.target.value) : null)}
-              style={{
-                background: 'var(--surface-2)', border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-sm)', padding: '5px 8px', color: 'var(--text)',
-                fontSize: 13, fontFamily: 'inherit', maxWidth: 280,
-              }}
-            >
-              <option value="">No crop: use all usable frames</option>
-              {(targetAreas ?? []).map((ta) => (
-                <option key={ta.id} value={ta.id}>{ta.name}</option>
-              ))}
-            </select>
-          </div>
+          <PresetPicker name="preset" value={preset} onChange={setPreset} />
+          <TargetAreaSelect areas={targetAreas ?? []} value={targetAreaId} onChange={setTargetAreaId} />
 
           <Button
             variant="primary"
@@ -574,45 +583,8 @@ export default function ReconstructTab() {
               : 'Select at least two sessions above to begin.'}
           </p>
 
-          {/* Preset (shared) */}
-          <div className="flex gap-6">
-            {(['quick', 'full'] as const).map((p) => (
-              <label key={p} style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13 }}>
-                <input
-                  type="radio"
-                  name="preset-merge"
-                  value={p}
-                  checked={preset === p}
-                  onChange={() => setPreset(p)}
-                  style={{ accentColor: 'var(--accent)' }}
-                />
-                <span style={{ color: preset === p ? 'var(--text)' : 'var(--text-muted)' }}>
-                  {p === 'quick' ? 'Quick: fewer iterations, faster' : 'Full: best quality, slower'}
-                </span>
-              </label>
-            ))}
-          </div>
-
-          {/* Target area */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <label className="text-xs" style={{ color: 'var(--text-muted)' }}>
-              Target area (optional, crops images to polygon before COLMAP)
-            </label>
-            <select
-              value={targetAreaId ?? ''}
-              onChange={(e) => setTargetAreaId(e.target.value ? Number(e.target.value) : null)}
-              style={{
-                background: 'var(--surface-2)', border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-sm)', padding: '5px 8px', color: 'var(--text)',
-                fontSize: 13, fontFamily: 'inherit', maxWidth: 280,
-              }}
-            >
-              <option value="">No crop: use all usable frames</option>
-              {(targetAreas ?? []).map((ta) => (
-                <option key={ta.id} value={ta.id}>{ta.name}</option>
-              ))}
-            </select>
-          </div>
+          <PresetPicker name="preset-merge" value={preset} onChange={setPreset} />
+          <TargetAreaSelect areas={targetAreas ?? []} value={targetAreaId} onChange={setTargetAreaId} />
 
           <Button
             variant="primary"
@@ -653,7 +625,7 @@ export default function ReconstructTab() {
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <StatusBadge status={activeJob.status} />
+              <StatusBadge {...reconstructionStatusBadge(activeJob.status)} />
               <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
                 {activeJob.step || 'Initializing…'}
               </span>
@@ -701,7 +673,7 @@ export default function ReconstructTab() {
                     <span className="text-xs" style={{ color: 'var(--text-muted)', minWidth: 28 }}>
                       #{job.id}
                     </span>
-                    <StatusBadge status={job.status} />
+                    <StatusBadge {...reconstructionStatusBadge(job.status)} />
                     <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
                       {job.preset} · {job.frames_used} frames
                       {job.source_session_ids && job.source_session_ids.length > 1 && (
