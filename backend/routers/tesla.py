@@ -11,7 +11,7 @@ import ipaddress
 from typing import Literal
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session as DBSession
@@ -20,7 +20,7 @@ from ..core.config import get_deployment_config
 from ..db.database import get_db
 from ..db.models import Project, TeslaCapture, TeslaDrive
 from ..db.models import Session as SessionModel
-from ..services.tesla import inventory, measure, store, sync
+from ..services.tesla import inventory, measure, route, store, sync
 from .sessions import SessionOut
 
 router = APIRouter(tags=["tesla"])
@@ -350,6 +350,33 @@ class TeslaWindowRequest(BaseModel):
     measurement: str = Field(min_length=1, max_length=100)
 
 
+class TeslaRouteSampleOut(BaseModel):
+    """A value the car did not record is null. Zero is not sent either, so it is null too."""
+
+    t_us: int
+    speed_mps: float | None
+    heading_deg: float | None  # clockwise from north
+    gear: Literal["park", "drive", "reverse", "neutral"] | None
+    east_m: float | None  # from the first position in the window
+    north_m: float | None
+
+
+class TeslaRouteSegmentOut(BaseModel):
+    start_us: int
+    end_us: int
+    samples: list[TeslaRouteSampleOut]
+
+
+class TeslaRouteOut(BaseModel):
+    state: Literal["ok", "no_window", "not_connected", "measure_again", "unreadable"]
+    message: str | None
+    start_us: int | None
+    end_us: int | None
+    has_position: bool
+    segments: list[TeslaRouteSegmentOut]
+    gaps: list[tuple[int, int]]  # times without any observation
+
+
 class TeslaBlockerOut(BaseModel):
     code: str
     message: str
@@ -477,6 +504,21 @@ def save_tesla_window(
     except (measure.Stale, measure.Unreadable) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
     return measure.read_window(row)
+
+
+@router.get("/sessions/{session_id}/tesla/drives/{digest}/route", response_model=TeslaRouteOut)
+def get_tesla_route(
+    session_id: int, digest: str, response: Response, db: DBSession = Depends(get_db)
+):
+    """The saved window's route, read from the recordings now. Nothing of it is stored."""
+    drive = _drive(db, session_id, digest)
+    selection = store.Selection.from_json(db.get(TeslaCapture, session_id).selection_json)
+    row = db.get(TeslaDrive, (session_id, digest))
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return route.read(selection, drive, row)
+    except (store.MediaError, inventory.CaptureError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
 
 
 @router.get(

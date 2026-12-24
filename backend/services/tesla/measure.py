@@ -6,10 +6,13 @@ A location is never part of a message.
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
+import sys
 import threading
 import zlib
+from array import array
 from dataclasses import asdict
 from datetime import UTC, datetime
 from functools import lru_cache
@@ -354,3 +357,26 @@ def save_window(
     db.commit()
     db.refresh(row)
     return row
+
+
+def read_window_frames(row: TeslaDrive) -> tuple[int, int, list[tuple[str, int, int]]]:
+    """(start, end, (clip ID, native ID, time) of the front frames) of the saved window.
+
+    The times are the ones the window was saved with, so there is no second clock.
+    """
+    if not _current(row):
+        raise Unreadable(MEASURE_AGAIN)
+    try:
+        report = json.loads(_unpack(row.window_report, _MAX_REPORT))
+        start = report["start_us"]
+        front = next((c for c in report["cameras"] if c["role"] == "front"), None)
+        frames = []
+        if front is not None:
+            ids = [(c, n) for c, first, end, _ in front["segments"] for n in range(first, end)]
+            times = array("I", base64.b64decode(front["times"]))
+            if sys.byteorder == "big":
+                times.byteswap()
+            frames = [(c, n, start + t) for (c, n), t in zip(ids, times, strict=True)]
+        return start, report["end_us"], frames
+    except _DAMAGED:
+        raise Unreadable(MEASURE_AGAIN) from None
