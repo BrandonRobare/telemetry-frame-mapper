@@ -284,7 +284,7 @@ export default function CompareTab() {
 
           {completedJobs.length >= 2 && (
             <>
-            <div className="grid gap-4" style={{ gridTemplateColumns: '1fr 1fr auto' }}>
+            <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 14rem), 1fr))' }}>
               <label className="flex flex-col gap-1 text-xs" style={{ color: 'var(--text-muted)' }}>
                 Baseline
                 <select
@@ -315,7 +315,7 @@ export default function CompareTab() {
                 variant="primary"
                 disabled={!canCompare || compareMutation.isPending}
                 onClick={() => compareMutation.mutate()}
-                style={{ alignSelf: 'end' }}
+                style={{ alignSelf: 'end', justifySelf: 'start' }}
               >
                 {compareMutation.isPending ? 'Starting…' : 'Compare'}
               </Button>
@@ -329,7 +329,7 @@ export default function CompareTab() {
               <p className="text-xs" style={{ color: 'var(--text-muted)', margin: '0 0 8px' }}>
                 Add up to two completed reconstructions for a 3–4-up synchronized map-context review. The first two remain the backend diff pair.
               </p>
-              <div className="grid gap-4" style={{ gridTemplateColumns: '1fr 1fr' }}>
+              <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 14rem), 1fr))' }}>
                 <label className="flex flex-col gap-1 text-xs" style={{ color: 'var(--text-muted)' }}>
                   Third view (optional)
                   <select value={reconstructionCId ?? ''} onChange={(event) => setReconstructionCId(event.target.value ? Number(event.target.value) : null)} style={selectStyle}>
@@ -347,7 +347,7 @@ export default function CompareTab() {
               </div>
             </div>
             {gridJobs.length >= 2 && (
-              <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${gridJobs.length}, minmax(0, 1fr))` }}>
+              <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 12rem), 1fr))' }}>
                 {gridJobs.map((job) => (
                   <article key={job.id} className="p-3 flex flex-col gap-2" style={{ border: '1px solid var(--border)', background: 'var(--surface-2)' }}>
                     <div>

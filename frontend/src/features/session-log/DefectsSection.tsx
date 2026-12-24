@@ -50,7 +50,7 @@ export default function DefectsSection({ sessionId }: { sessionId: number }) {
 
       {defects.length === 0 && (
         <div className="text-xs" style={{ color: 'var(--text-faint)', marginBottom: 10 }}>
-          No defects flagged yet. Flag one from a photo in the Review tab.
+          No defects flagged yet. Flag one from a photo under Frames, Review.
         </div>
       )}
 

@@ -479,7 +479,7 @@ export default function ReconstructTab() {
 
           {selectedCount > 0 && (
             <p className="text-xs" style={{ color: 'var(--accent-strong)', margin: 0 }}>
-              {selectedCount} frames manually selected (Review tab). Only these frames will be used.
+              {selectedCount} frames manually selected (under Frames). Only these frames will be used.
             </p>
           )}
 

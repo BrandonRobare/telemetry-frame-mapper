@@ -19,6 +19,7 @@ export type SettingsTab =
   | 'splat'
   | 'compare'
   | 'settings'
+  | 'projects'
 
 export type Units = 'feet' | 'meters'
 export type CoordFormat = 'decimal' | 'dms'

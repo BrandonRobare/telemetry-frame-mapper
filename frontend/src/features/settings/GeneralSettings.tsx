@@ -6,24 +6,13 @@ import { useSettingsStore } from './settingsStore'
 import { useSettings, useUpdateSettings } from './api'
 import type { GeneralSettings as GeneralSettingsType } from './api'
 import type { SettingsTab, Units, CoordFormat } from './settingsStore'
+import { SCREENS, screenLabel } from '../../shared/navigation/screens'
 import { hasValidationErrors, validateGeneralSettings } from './settingsValidation'
 
-const TABS: { id: SettingsTab; label: string }[] = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'map', label: 'Map' },
-  { id: 'gps-sync', label: 'GPS Sync' },
-  { id: 'review', label: 'Review' },
-  { id: 'plan', label: 'Plan' },
-  { id: 'export', label: 'Export' },
-  { id: 'session-log', label: 'Session Log' },
-  { id: 'checklist', label: 'Field Checklist' },
-  { id: 'reconstruct', label: 'Reconstruct' },
-  { id: 'jobs', label: 'Jobs' },
-  { id: 'storage', label: 'Storage' },
-  { id: 'splat', label: 'Splat Viewer' },
-  { id: 'compare', label: 'Compare' },
-  { id: 'settings', label: 'Settings' },
-]
+// The stored values are the screen ids; the labels follow the navigation.
+const TABS = (Object.keys(SCREENS) as (keyof typeof SCREENS)[])
+  .filter((id) => id !== 'projects')
+  .map((id) => ({ id, label: screenLabel(id) }))
 
 const BASEMAPS = [
   { id: 'esri_satellite', label: 'ESRI Satellite' },

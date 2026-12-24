@@ -40,9 +40,9 @@ ingest, analysis, planning, reconstruction, and export.
 - **Import & quality:** session import; per-image sharpness and brightness
   scoring (OpenCV); DJI XMP parsing for relative altitude, yaw, and gimbal pitch.
 - **Session organization:** tags (short labels, max 40 chars) and free-text
-  operator notes per session via `PATCH /sessions/{id}`; edit them in the Map
-  tab's session sidebar and filter the session picker by tag. The top-bar
-  **Bulk** picker can select visible sessions to assign a project, add or
+  operator notes per session via `PATCH /sessions/{id}`; edit them in the session
+  sidebar under **View > Map** and filter the session list by tag on **Projects**.
+  The **Bulk** menu there can select visible sessions to assign a project, add or
   replace tags, or archive each with the normal portable bundle. It reports an
   outcome for every selected session; deletion requires typing the exact value
   `DELETE` and uses the same cleanup path as a single-session delete.
@@ -178,31 +178,47 @@ ingest, analysis, planning, reconstruction, and export.
   Unavailable tools show only guidance compatible with the detected accelerator;
   unsupported backends explain the constraint instead of offering a broken command.
 
-### Frontend — React web app (14 tabs)
+### Frontend — React web app
 
-| Tab | What it does |
-|-----|--------------|
-| **Overview** | Pipeline status, session summary, import call-to-action, and reconstruction readiness |
-| **Map** | Leaflet + ESRI satellite basemap, footprint polygons, coverage overlay, session stats sidebar with tags and operator notes. While a session is still importing, footprints stream in live (an "Importing…" badge shows frame progress) so coverage gaps are visible before the import finishes — the coverage-gap analysis itself still requires the explicit "Run coverage analysis" button |
-| **GPS Sync** | DJI FlightRecord CSV matching with timing deltas |
-| **Review** | Thumbnail grid, quality flags, COLMAP reprojection-error badges, per-session frame selection for reconstruction, flag a defect (category + optional severity/note) directly from a photo |
-| **Plan** | Target-area drawing, lawnmower plan generation, KML/GPX export, shutter-interval calculator (photo spacing and timed-shot interval from speed, altitude, overlap, and camera FOV); plan validation includes RTH/terrain sanity checks (return-path terrain clearance, cruise-below-terrain, battery-reserve distance) when a DEM is configured |
-| **Export** | WebODM georeferencing CSV-only zip, GeoJSON, LAS point cloud, mesh (GLB/OBJ/MTL) |
-| **Session Log** | Event history per session, plus battery/flight records (battery ID, start/end %, duration, note) and flagged defects (category, severity, note, linked photos) |
-| **Field Checklist** | Pre-flight and post-flight operator reminders — checkboxes for defaults (batteries charged, SD card formatted, propellers inspected, firmware/RTH height set, GPS lock, takeoff altitude recorded; video+SRT copied, frames extracted, battery state noted), plus custom items you add/remove and a reset-checks action. Saved to this browser's local storage — no session or backend involved |
-| **Reconstruct** | Start quick/full reconstruction jobs |
-| **Jobs** | Resource monitor (CPU/RAM/GPU) with live job logs; job completion/failure fires an in-app toast (and a desktop notification when the tab is hidden and permission is granted) |
-| **Storage** | Disk usage by category, a file browser, and configured artifact backups |
-| **Splat Viewer** | In-browser gaussian-splat rendering, PSNR/SSIM sparklines, coverage-gap heatmap, GPS-pinned annotations, distance/area/profile/volume measurement, ortho/3D split view, flythrough recording, presentation/narration mode |
-| **Compare** | Voxel change detection between two reconstructions of the same site (both must be georeferenced; otherwise the request is refused with `422`), plus a selected-project trend table of existing session quality, coverage, and completed-reconstruction metrics. `—` means a metric has not yet been recorded. **Saved comparisons** lists earlier comparisons and lets you delete ones that block deleting a session, project or reconstruction. |
-| **Settings** | App preferences, import/storage paths, mission parameters, reconstruction presets, rendering/export defaults |
+The top bar has four places, **Projects**, **Plan**, **Activity** and **Settings**, plus
+**+ Import**. The logo opens the selected session's Overview.
+
+A selected session has a header with its name (choose another there), its source, one
+sentence about its state, one button for the next step, and five sections: **Overview**,
+**Frames**, **Reconstruct**, **View** and **Export**. On the other places, the button with
+the session's name returns to the section you left. Where a place or section holds two
+screens, a switch under the header chooses between them.
+
+**Projects** lists the current project's sessions. Creating and deleting projects, session
+search, the tag filter and bulk operations are there.
+
+The address carries the project, session and screen (`?project=1&session=4&view=frames`),
+and the app remembers the last selection in this browser. Old `?tab=` links still work.
+
+| New place | Former tab | What it does |
+|-----------|------------|--------------|
+| **Projects**, Sessions | (top bar) | Project and session list, search, tags, bulk operations |
+| **Session > Overview, Summary** | Overview | Pipeline status, session summary, import call-to-action, and reconstruction readiness |
+| **Session > Overview, Log** | Session Log | Event history per session, plus battery/flight records (battery ID, start/end %, duration, note) and flagged defects (category, severity, note, linked photos) |
+| **Session > Frames, Review** | Review | Thumbnail grid, quality flags, COLMAP reprojection-error badges, per-session frame selection for reconstruction, flag a defect (category + optional severity/note) directly from a photo |
+| **Session > Frames, GPS Sync** | GPS Sync | DJI FlightRecord CSV matching with timing deltas |
+| **Session > Reconstruct** | Reconstruct | Start quick/full reconstruction jobs |
+| **Session > View, Map** | Map | Leaflet + ESRI satellite basemap, footprint polygons, coverage overlay, session stats sidebar with tags and operator notes. While a session is still importing, footprints stream in live (an "Importing…" badge shows frame progress) so coverage gaps are visible before the import finishes — the coverage-gap analysis itself still requires the explicit "Run coverage analysis" button |
+| **Session > View, 3D** | Splat Viewer | In-browser gaussian-splat rendering, PSNR/SSIM sparklines, coverage-gap heatmap, GPS-pinned annotations, distance/area/profile/volume measurement, ortho/3D split view, flythrough recording, presentation/narration mode |
+| **Session > Export** | Export | WebODM georeferencing CSV-only zip, GeoJSON, LAS point cloud, mesh (GLB/OBJ/MTL) |
+| **Projects, Compare** | Compare | Voxel change detection between two reconstructions of the same site (both must be georeferenced; otherwise the request is refused with `422`), plus a selected-project trend table of existing session quality, coverage, and completed-reconstruction metrics. `—` means a metric has not yet been recorded. **Saved comparisons** lists earlier comparisons and lets you delete ones that block deleting a session, project or reconstruction. |
+| **Plan, Mission** | Plan | Target-area drawing, lawnmower plan generation, KML/GPX export, shutter-interval calculator (photo spacing and timed-shot interval from speed, altitude, overlap, and camera FOV); plan validation includes RTH/terrain sanity checks (return-path terrain clearance, cruise-below-terrain, battery-reserve distance) when a DEM is configured |
+| **Plan, Checklist** | Field Checklist | Pre-flight and post-flight operator reminders — checkboxes for defaults (batteries charged, SD card formatted, propellers inspected, firmware/RTH height set, GPS lock, takeoff altitude recorded; video+SRT copied, frames extracted, battery state noted), plus custom items you add/remove and a reset-checks action. Saved to this browser's local storage — no session or backend involved |
+| **Activity** | Jobs | Resource monitor (CPU/RAM/GPU) with live job logs; job completion/failure fires an in-app toast (and a desktop notification when the tab is hidden and permission is granted) |
+| **Settings, Preferences** | Settings | App preferences, import/storage paths, mission parameters, reconstruction presets, rendering/export defaults |
+| **Settings, Storage** | Storage | Disk usage by category, a file browser, and configured artifact backups |
 
 Light/dark theme with persistence.
 
 ### Mobile quick-check (PWA)
 
 `/mobile` (or the `/m` shorthand) is a phone-sized, read-only view for an
-operator glancing at their phone in the field — it bypasses the desktop tab
+operator glancing at their phone in the field — it bypasses the desktop
 shell entirely. It shows:
 
 - A compact session picker (auto-selects the most recent session).

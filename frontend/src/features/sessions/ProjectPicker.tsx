@@ -32,24 +32,12 @@ const INPUT_STYLE: React.CSSProperties = {
 export default function ProjectPicker() {
   const { data: projects, isLoading } = useProjects()
   const { selectedProjectId, setProject, setSession, setRequestedTab } = useMapStore()
-  const prevProjectsLen = useRef(0)
   const [creating, setCreating] = useState(false)
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [projectToDelete, setProjectToDelete] = useState<Project | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const queryClient = useQueryClient()
-
-  // When projects load for the first time and nothing is selected, pick the most recent.
-  useEffect(() => {
-    const newest = projects?.[0]
-    if (!projects || !newest) return
-    const isFirstLoad = prevProjectsLen.current === 0
-    prevProjectsLen.current = projects.length
-    if (isFirstLoad && selectedProjectId === null) {
-      setProject(newest.id)
-    }
-  }, [projects, selectedProjectId, setProject])
 
   useEffect(() => {
     if (creating) inputRef.current?.focus()
