@@ -78,7 +78,7 @@ function api({ roots = ['/media/one', '/media/two'], fail = {}, capture: found =
     if (url === '/settings') return jsonResponse({ tesla: { media_roots: roots } })
     if (url === '/health') return jsonResponse({})
     if (url === '/sessions/4') return jsonResponse(SESSION)
-    if (url.startsWith('/sessions/4/tesla/capture')) return jsonResponse(found(url))
+    if (url.startsWith('/sessions/4/tesla/capture')) return jsonResponse(await found(url))
     if (url.endsWith('/sessions')) return jsonResponse(created ? [SESSION] : [])
     if (url === '/projects') return jsonResponse([{ id: 1, name: 'P' }])
     if (url === '/jobs/') return jsonResponse([])
@@ -114,19 +114,31 @@ it('chooses, creates and inspects in that order, then opens Clips', async () => 
   expect(JSON.stringify(localStorage)).not.toContain('media')
 })
 
-it('does not ask about the new session until its inspection has started', async () => {
-  let release = () => {}
-  const { gets, urls } = api({ beforeInspect: () => new Promise<void>((resolve) => { release = resolve }) })
-  renderWithQuery(<Shell />)
+it.each(['answered before', 'still open when'])('follows the inspection although an earlier question was %s it started', async (when) => {
+  const early = capture({ inspection_state: 'not_inspected', manifest_state: 'none', total_groups: 0, groups: [] })
+  let asked = () => {}
+  const question = new Promise<void>((resolve) => { asked = resolve })
+  let answerLate = () => {}
+  let first = true
+  api({
+    beforeInspect: () => question,
+    capture: async () => {
+      if (!first) return capture()
+      first = false
+      asked()
+      if (when === 'still open when') await new Promise<void>((resolve) => { answerLate = resolve })
+      return early
+    },
+  })
+  useMapStore.setState({ requestedTab: 'review' })
+  const { client } = renderWithQuery(<Shell />)
+  client.setDefaultOptions({ queries: { retry: false, staleTime: 30_000 } })
   await userEvent.click((await screen.findAllByRole('button', { name: /import/i }))[0]!)
   const view = await fill(await openTeslaForm())
   await userEvent.click(view.getByRole('button', { name: 'Create and inspect' }))
-  await waitFor(() => expect(urls()).toContain('/sessions/4/tesla/inspect'))
-  await new Promise((resolve) => setTimeout(resolve, 100))
-  // Such an answer says "not inspected", and nothing would ask again.
-  expect(gets.filter((url) => url.includes('/tesla/capture'))).toEqual([])
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  answerLate()
 
-  release()
   expect(await screen.findByText('The inspection is done.')).toBeTruthy()
 })
 
@@ -212,10 +224,9 @@ it('retries only the inspection once the session exists', async () => {
   const view = await fill(await openTeslaForm())
   await userEvent.click(view.getByRole('button', { name: 'Create and inspect' }))
   expect((await view.findByRole('alert')).textContent).toBe('The session was created, but the inspection did not start: Busy.')
-  expect(useMapStore.getState().selectedSessionId).toBeNull()
+  expect(useMapStore.getState().selectedSessionId).toBe(4)
   await userEvent.click(view.getByRole('button', { name: 'Try the inspection again' }))
   await waitFor(() => expect(useMapStore.getState().requestedTab).toBe('review'))
-  expect(useMapStore.getState().selectedSessionId).toBe(4)
   expect(urls()).toEqual(['/tesla/selections', '/sessions/tesla', '/sessions/4/tesla/inspect', '/sessions/4/tesla/inspect'])
 })
 
