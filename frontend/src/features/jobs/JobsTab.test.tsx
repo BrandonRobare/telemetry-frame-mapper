@@ -325,3 +325,51 @@ describe('JobsTab history search', () => {
     await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(4))
   })
 })
+
+describe('JobsTab shared controls', () => {
+  it('names the progress bar, history table and log', async () => {
+    const running: Job = { ...cancellingJob, id: 7, status: 'running_colmap', progress_pct: 42 }
+    const finished: Job = { ...cancellingJob, id: 6, status: 'complete' }
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.startsWith('/jobs/?')) return jsonResponse([running, finished])
+      if (url === '/system/resources') return jsonResponse(resources)
+      if (url.startsWith('/reconstruction/7/log')) return jsonResponse({ lines: ['matching', 'mapping'] })
+      throw new Error(`Unexpected request: ${url}`)
+    }))
+
+    renderJobsTab()
+
+    const bar = await screen.findByRole('progressbar', { name: 'Job #7 progress' })
+    expect(bar.getAttribute('aria-valuenow')).toBe('42')
+    expect(screen.getByRole('table', { name: 'Job history' })).toBeTruthy()
+
+    await userEvent.click(screen.getByText('Show log (0 lines)'))
+    expect(await screen.findByText('Hide log (2 lines)')).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Job #7 log' }).textContent).toBe('matching\nmapping')
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Filter reconstruction log' }), 'mapp')
+    expect(screen.getByRole('region', { name: 'Job #7 log' }).textContent).toBe('mapping')
+    expect(screen.getByRole('button', { name: 'Copy filtered' })).toBeTruthy()
+  })
+
+  it('says in words whether a workflow can run', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.startsWith('/jobs/?')) return jsonResponse([])
+      if (url === '/system/resources') {
+        return jsonResponse({
+          ...resources,
+          workflows: [
+            { key: 'a', label: 'Geotagging', available: true, missing: [] },
+            { key: 'b', label: 'Training', available: false, missing: ['torch', 'gsplat'] },
+          ],
+        })
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    }))
+
+    renderJobsTab()
+
+    expect(await screen.findByText('Geotagging: ready')).toBeTruthy()
+    expect(screen.getByText('Training: 2 missing').getAttribute('title')).toBe('Missing: torch, gsplat')
+  })
+})

@@ -171,9 +171,9 @@ export default function MobileQuickCheck() {
         }}
       >
         <LogoMark size={22} stageStates={selectedSessionId !== null ? status.states : undefined} />
-        <span style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 14 }}>
+        <h1 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 14, margin: 0 }}>
           Quick Check
-        </span>
+        </h1>
         <a
           href="/"
           className="text-xs no-underline"
@@ -183,7 +183,7 @@ export default function MobileQuickCheck() {
         </a>
       </header>
 
-      <main className="flex-1" style={{ padding: '14px 14px 32px', maxWidth: 480, margin: '0 auto', width: '100%' }}>
+      <main id="main" tabIndex={-1} className="flex-1" style={{ padding: '14px 14px 32px', maxWidth: 480, margin: '0 auto', width: '100%' }}>
         {/* Session picker — compact, single select */}
         <Section title="Session">
           {sessionsLoading ? (

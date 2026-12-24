@@ -51,6 +51,7 @@ export default function SessionLogTab() {
   if (selectedSessionId === null) {
     body = (
       <EmptyState
+        heading="h2"
         title="No session selected"
         description="Choose a session to see its timeline of imports, coverage runs, and jobs."
         actionLabel="Open Overview"

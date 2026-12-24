@@ -14,7 +14,10 @@ import type { Job, SystemResources, SystemTool, WorkflowStatus } from '../../typ
 import { SkeletonRow } from '../../shared/components/Skeleton'
 import TabHeader from '../../shared/components/TabHeader'
 import { Button } from '../../shared/components/Button'
-import { Badge } from '../../shared/components/Badge'
+import { StatusBadge } from '../../shared/components/Badge'
+import { Progress } from '../../shared/components/Progress'
+import { Table } from '../../shared/components/Table'
+import { LogPanel } from '../../shared/components/LogPanel'
 import { useToast } from '../../shared/hooks/useToast'
 import { filterReconstructionLogLines } from './logPanel'
 import { formatEffectiveSplatSettings, formatInstallCommands } from './systemHealth'
@@ -119,9 +122,9 @@ function ToolStatusCard({ tool }: { tool: SystemTool }) {
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
         <span className="text-xs font-semibold" style={{ color: 'var(--text)' }}>{tool.label}</span>
-        <Badge color={tool.available ? 'sage' : 'red'} className="rounded" style={{ padding: '1px 6px', marginLeft: 'auto' }}>
-          {tool.available ? 'Available' : 'Unavailable'}
-        </Badge>
+        <span style={{ marginLeft: 'auto' }}>
+          <StatusBadge color={tool.available ? 'sage' : 'red'} label={tool.available ? 'Available' : 'Unavailable'} />
+        </span>
       </div>
       <div style={{ color: 'var(--text-muted)', fontSize: 11, lineHeight: 1.5 }}>
         <div title={tool.path ?? undefined} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -152,20 +155,14 @@ function ToolStatusCard({ tool }: { tool: SystemTool }) {
 }
 
 function WorkflowStatusPill({ workflow }: { workflow: WorkflowStatus }) {
+  const missing = workflow.missing.length
+  const state = workflow.available ? 'ready' : missing > 0 ? `${missing} missing` : 'unavailable'
   return (
-    <div
-      title={workflow.missing.length > 0 ? `Missing: ${workflow.missing.join(', ')}` : undefined}
-      style={{
-        display: 'flex', alignItems: 'center', gap: 6, padding: '6px 8px',
-        borderRadius: 'var(--radius-sm)', background: workflow.available ? 'var(--success-soft)' : 'var(--surface)',
-        border: '1px solid var(--border)', color: workflow.available ? 'var(--success)' : 'var(--text-muted)',
-        fontSize: 11,
-      }}
-    >
-      <span>{workflow.available ? '●' : '○'}</span>
-      <span>{workflow.label}</span>
-      {!workflow.available && workflow.missing.length > 0 && <span>({workflow.missing.length} missing)</span>}
-    </div>
+    <StatusBadge
+      color={workflow.available ? 'sage' : 'muted'}
+      label={`${workflow.label}: ${state}`}
+      title={missing > 0 ? `Missing: ${workflow.missing.join(', ')}` : undefined}
+    />
   )
 }
 
@@ -224,11 +221,11 @@ function useReconstructionLog(id: number, enabled: boolean, limit = 100) {
   })
 }
 
-function LogPanel({ recId, isActive }: { recId: number; isActive: boolean }) {
+function ReconstructionLog({ recId }: { recId: number }) {
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState('')
   const { addToast } = useToast()
-  const { data } = useReconstructionLog(recId, open && isActive)
+  const { data } = useReconstructionLog(recId, open)
   const lines = data?.lines ?? []
   const filteredLines = filterReconstructionLogLines(lines, filter)
   const hasFilter = filter.trim().length > 0
@@ -243,63 +240,27 @@ function LogPanel({ recId, isActive }: { recId: number; isActive: boolean }) {
   }
 
   return (
-    <div style={{ marginTop: 6 }}>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        onClick={() => setOpen((o) => !o)}
-        style={{
-          background: 'none', border: 'none', cursor: 'pointer',
-          fontSize: 11, color: 'var(--text-muted)', fontFamily: 'inherit',
-          padding: 0,
-        }}
-      >
-        {open ? '▾' : '▸'} {open ? 'Hide' : 'Show'} log ({lines.length} lines)
-      </Button>
-      {open && (
-        <div style={{ marginTop: 4 }}>
-          <div style={{ display: 'flex', gap: 8, marginBottom: 4, alignItems: 'center' }}>
-            <input
-              aria-label="Filter reconstruction log"
-              placeholder="Filter log..."
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-              style={{
-                flex: 1,
-                minWidth: 0,
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-sm)',
-                background: 'var(--surface)',
-                color: 'var(--text)',
-                fontFamily: 'inherit',
-                fontSize: 11,
-                padding: '4px 6px',
-              }}
-            />
-            <Button size="sm" variant="ghost" onClick={() => { void copyLog() }} disabled={filteredLines.length === 0}>
-              Copy {hasFilter ? 'filtered' : 'log'}
-            </Button>
-          </div>
-          <div
-            style={{
-              padding: '6px 8px', borderRadius: 'var(--radius-sm)',
-              background: 'var(--surface-2)', maxHeight: 180, overflowY: 'auto',
-              fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--text)',
-              border: '1px solid var(--border)',
-            }}
-          >
-            {lines.length === 0 ? (
-              <span style={{ color: 'var(--text-muted)' }}>No log entries yet.</span>
-            ) : filteredLines.length === 0 ? (
-              <span style={{ color: 'var(--text-muted)' }}>No log entries match “{filter}”.</span>
-            ) : (
-              filteredLines.map((line, i) => <div key={`${i}-${line.slice(0, 8)}`}>{line}</div>)
-            )}
-          </div>
-        </div>
-      )}
-    </div>
+    <LogPanel
+      label={`Job #${recId} log`}
+      lines={filteredLines}
+      total={lines.length}
+      emptyText={lines.length === 0 ? 'No log entries yet.' : `No log entries match “${filter}”.`}
+      onOpenChange={setOpen}
+    >
+      <div style={{ display: 'flex', gap: 8, marginTop: 4, alignItems: 'center' }}>
+        <input
+          aria-label="Filter reconstruction log"
+          placeholder="Filter log..."
+          value={filter}
+          onChange={(event) => setFilter(event.target.value)}
+          className="fm-control"
+          style={{ flex: 1, minWidth: 0, fontSize: 11 }}
+        />
+        <Button size="sm" variant="ghost" onClick={() => { void copyLog() }} disabled={filteredLines.length === 0}>
+          Copy {hasFilter ? 'filtered' : 'log'}
+        </Button>
+      </div>
+    </LogPanel>
   )
 }
 
@@ -327,6 +288,7 @@ export default function JobsTab() {
   if (isLoading) {
     return (
       <div className="flex flex-col flex-1 overflow-hidden">
+        <h1 className="sr-only">Jobs</h1>
         <div className="flex-1 overflow-y-auto p-6">
           <div className="mx-auto" style={{ maxWidth: 800, display: 'flex', flexDirection: 'column', gap: 8 }}>
             {Array.from({ length: 4 }).map((_, i) => (
@@ -419,9 +381,7 @@ export default function JobsTab() {
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                       <span className="text-xs" style={{ color: 'var(--text-muted)' }}>#{job.id}</span>
-                      <Badge color={s.color} className="rounded" style={{ padding: '2px 8px' }}>
-                        {s.label}
-                      </Badge>
+                      <StatusBadge {...s} />
                       <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
                         Session {job.session_id} · {job.preset} · {job.frames_used} frames
                       </span>
@@ -436,21 +396,12 @@ export default function JobsTab() {
                         {formatEffectiveSplatSettings(job.effective_splat_settings)}
                       </p>
                     )}
-                    <div style={{ height: 4, borderRadius: 2, background: 'var(--surface-2)', overflow: 'hidden' }}>
-                      <div
-                        style={{
-                          height: '100%', borderRadius: 2,
-                          background: 'var(--accent)',
-                          width: `${job.progress_pct}%`,
-                          transition: 'width 0.5s ease',
-                        }}
-                      />
-                    </div>
+                    <Progress label={`Job #${job.id} progress`} value={job.progress_pct} />
                     <p className="text-xs" style={{ color: 'var(--text-muted)', marginTop: 6, marginBottom: 0 }}>
                       {job.progress_pct.toFixed(1)}% · {job.step || 'Initializing…'}
                       {eta && ` · ${eta}`}
                     </p>
-                    <LogPanel recId={job.id} isActive={true} />
+                    <ReconstructionLog recId={job.id} />
                   </div>
                 )
               })}
@@ -508,58 +459,35 @@ export default function JobsTab() {
                 : 'No history jobs match the current search and status filter.'}
             </div>
           ) : (
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-              <thead>
-                <tr style={{ borderBottom: '1px solid var(--border)' }}>
-                  {['#', 'Status', 'Session', 'Preset', 'Frames', 'Duration', 'Step / Error'].map((h) => (
-                    <th
-                      key={h}
-                      className="text-left text-xs font-medium"
-                      style={{ padding: '6px 10px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}
-                    >
-                      {h}
-                    </th>
-                  ))}
+            <Table label="Job history" columns={['#', 'Status', 'Session', 'Preset', 'Frames', 'Duration', 'Step / Error']}>
+              {done.map((job) => (
+                <tr key={job.id}>
+                  <td>{job.id}</td>
+                  <td><StatusBadge {...reconstructionStatusBadge(job.status)} /></td>
+                  <td>{job.session_id}</td>
+                  <td>
+                    <div>{job.preset}</div>
+                    {job.effective_splat_settings && (
+                      <div className="text-xs" style={{ marginTop: 2 }}>
+                        {formatEffectiveSplatSettings(job.effective_splat_settings)}
+                      </div>
+                    )}
+                  </td>
+                  <td>{job.frames_used}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
+                    {job.started_at ? formatDuration(job.started_at, job.completed_at) : '—'}
+                  </td>
+                  <td
+                    style={{
+                      color: job.status === 'failed' ? 'var(--danger)' : undefined,
+                      maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {job.error_msg ?? job.step ?? '—'}
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {done.map((job) => {
-                  const s = reconstructionStatusBadge(job.status)
-                  return (
-                    <tr key={job.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                      <td style={{ padding: '8px 10px', color: 'var(--text-muted)' }}>{job.id}</td>
-                      <td style={{ padding: '8px 10px' }}>
-                        <Badge color={s.color} className="rounded" style={{ padding: '2px 7px' }}>
-                          {s.label}
-                        </Badge>
-                      </td>
-                      <td style={{ padding: '8px 10px', color: 'var(--text-muted)' }}>{job.session_id}</td>
-                      <td style={{ padding: '8px 10px', color: 'var(--text-muted)' }}>
-                        <div>{job.preset}</div>
-                        {job.effective_splat_settings && (
-                          <div className="text-xs" style={{ marginTop: 2 }}>
-                            {formatEffectiveSplatSettings(job.effective_splat_settings)}
-                          </div>
-                        )}
-                      </td>
-                      <td style={{ padding: '8px 10px', color: 'var(--text-muted)' }}>{job.frames_used}</td>
-                      <td style={{ padding: '8px 10px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                        {job.started_at ? formatDuration(job.started_at, job.completed_at) : '—'}
-                      </td>
-                      <td
-                        style={{
-                          padding: '8px 10px',
-                          color: job.status === 'failed' ? 'var(--danger)' : 'var(--text-muted)',
-                          maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {job.error_msg ?? job.step ?? '—'}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+              ))}
+            </Table>
           )}
           {searchIsScoped && (
             <p className="text-xs" style={{ color: 'var(--text-muted)', margin: '8px 10px 0' }}>

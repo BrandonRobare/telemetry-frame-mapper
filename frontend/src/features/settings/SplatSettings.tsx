@@ -1,50 +1,10 @@
 import { useState } from 'react'
 import { Button } from '../../shared/components/Button'
-import InfoHint from '../../shared/components/InfoHint'
+import { Field } from '../../shared/components/Field'
 import { AdvancedDisclosure } from './AdvancedDisclosure'
 import { useSettings, useUpdateSettings } from './api'
 import type { PresetConfig } from './api'
 import { hasValidationErrors, validatePresetConfig } from './settingsValidation'
-
-interface FieldProps {
-  label: string
-  hint?: string
-  info?: string
-  error?: string
-  children: React.ReactNode
-}
-function Field({ label, hint, info, error, children }: FieldProps) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <label className="text-xs font-medium" style={{ color: 'var(--text)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-        {label}
-        {info && <InfoHint text={info} />}
-      </label>
-      {children}
-      {hint && (
-        <span className="text-xs" style={{ color: 'var(--text-faint)' }}>
-          {hint}
-        </span>
-      )}
-      {error && (
-        <span className="text-xs" style={{ color: 'var(--danger)' }}>
-          {error}
-        </span>
-      )}
-    </div>
-  )
-}
-
-const inputStyle: React.CSSProperties = {
-  background: 'var(--surface-2)',
-  border: '1px solid var(--border)',
-  borderRadius: 'var(--radius-sm)',
-  padding: '5px 8px',
-  color: 'var(--text)',
-  fontSize: 13,
-  fontFamily: 'inherit',
-  maxWidth: 140,
-}
 
 const DEFAULT_PRESETS: Record<string, PresetConfig> = {
   quick: { iterations: 1000, max_gaussians: 350000, sh_degree: 1, downscale_factor: 4 },
@@ -106,22 +66,26 @@ export default function SplatSettings() {
       {Object.entries(displayPresets).map(([name, p]) => {
         return (
           <section key={name}>
-            <h4
+            <h3
               className="text-xs font-semibold uppercase"
               style={{ color: 'var(--text-muted)', letterSpacing: '0.06em', margin: '0 0 12px' }}
             >
               {name} preset
-            </h4>
+            </h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <Field label="Iterations" error={validationErrors[name]?.iterations}>
-                <input
-                  type="number"
-                  min={100}
-                  step={100}
-                  value={p.iterations}
-                  onChange={(e) => updatePreset(name, 'iterations', Number(e.target.value))}
-                  style={inputStyle}
-                />
+                {(control) => (
+                  <input
+                    {...control}
+                    type="number"
+                    min={100}
+                    step={100}
+                    value={p.iterations}
+                    onChange={(e) => updatePreset(name, 'iterations', Number(e.target.value))}
+                    className="fm-control"
+                    style={{ maxWidth: 140 }}
+                  />
+                )}
               </Field>
 
               <AdvancedDisclosure>
@@ -130,14 +94,18 @@ export default function SplatSettings() {
                   info="Caps the splat count; higher is sharper but uses more VRAM."
                   error={validationErrors[name]?.max_gaussians}
                 >
-                  <input
-                    type="number"
-                    min={1000}
-                    step={10000}
-                    value={p.max_gaussians}
-                    onChange={(e) => updatePreset(name, 'max_gaussians', Number(e.target.value))}
-                    style={inputStyle}
-                  />
+                  {(control) => (
+                    <input
+                      {...control}
+                      type="number"
+                      min={1000}
+                      step={10000}
+                      value={p.max_gaussians}
+                      onChange={(e) => updatePreset(name, 'max_gaussians', Number(e.target.value))}
+                      className="fm-control"
+                      style={{ maxWidth: 140 }}
+                    />
+                  )}
                 </Field>
 
                 <Field
@@ -146,14 +114,18 @@ export default function SplatSettings() {
                   info="Higher captures more view-dependent colour at higher memory cost."
                   error={validationErrors[name]?.sh_degree}
                 >
-                  <input
-                    type="number"
-                    min={1}
-                    max={3}
-                    value={p.sh_degree}
-                    onChange={(e) => updatePreset(name, 'sh_degree', Number(e.target.value))}
-                    style={inputStyle}
-                  />
+                  {(control) => (
+                    <input
+                      {...control}
+                      type="number"
+                      min={1}
+                      max={3}
+                      value={p.sh_degree}
+                      onChange={(e) => updatePreset(name, 'sh_degree', Number(e.target.value))}
+                      className="fm-control"
+                      style={{ maxWidth: 140 }}
+                    />
+                  )}
                 </Field>
 
                 <Field
@@ -162,14 +134,18 @@ export default function SplatSettings() {
                   info="Trains on downscaled images for speed; 1 = full resolution."
                   error={validationErrors[name]?.downscale_factor}
                 >
-                  <input
-                    type="number"
-                    min={1}
-                    max={8}
-                    value={p.downscale_factor}
-                    onChange={(e) => updatePreset(name, 'downscale_factor', Number(e.target.value))}
-                    style={inputStyle}
-                  />
+                  {(control) => (
+                    <input
+                      {...control}
+                      type="number"
+                      min={1}
+                      max={8}
+                      value={p.downscale_factor}
+                      onChange={(e) => updatePreset(name, 'downscale_factor', Number(e.target.value))}
+                      className="fm-control"
+                      style={{ maxWidth: 140 }}
+                    />
+                  )}
                 </Field>
               </AdvancedDisclosure>
             </div>

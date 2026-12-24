@@ -268,6 +268,7 @@ export default function SplatViewerTab() {
   if (isLoading) {
     return (
       <div className="flex-1 flex items-center justify-center" style={{ color: 'var(--text-muted)' }}>
+        <h1 className="sr-only">Splat Viewer</h1>
         Loading…
       </div>
     )
@@ -276,6 +277,7 @@ export default function SplatViewerTab() {
   if (running.length === 0 && completed.length === 0) {
     return (
       <div className="flex-1 flex items-center justify-center" style={{ color: 'var(--text-muted)' }}>
+        <h1 className="sr-only">Splat Viewer</h1>
         No reconstructions for this session. Start one in the Reconstruct tab.
       </div>
     )
@@ -283,6 +285,7 @@ export default function SplatViewerTab() {
 
   return (
     <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+      <h1 className="sr-only">Splat Viewer</h1>
       {/* Sidebar — hidden in presentation mode for a clean, chrome-free view */}
       {!presenting && (
         <SplatSidebar

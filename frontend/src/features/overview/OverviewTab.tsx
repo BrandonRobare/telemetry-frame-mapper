@@ -41,6 +41,7 @@ export default function OverviewTab({ onImport }: Props) {
   return (
     <div className="flex-1 overflow-y-auto" style={{ background: 'var(--bg)' }}>
       <div className="fm-overview-shell" style={{ maxWidth: 920, margin: '0 auto', padding: '24px 24px 48px' }}>
+        <h1 className="sr-only">Overview</h1>
         {/* Hero band: 3D logo over the earthy backdrop */}
         <div
           className="fm-overview-hero tg-topo-backdrop relative overflow-hidden"

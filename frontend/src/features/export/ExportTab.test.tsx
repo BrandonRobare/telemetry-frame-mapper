@@ -363,6 +363,9 @@ describe('ExportTab mesh and orthomosaic status', () => {
       const busy = screen.getAllByRole<HTMLButtonElement>('button', { name: 'Generating…' })
       expect(busy.map((button) => button.disabled)).toEqual([true, true])
     })
+    for (const name of ['Mesh export for reconstruction #5', 'Orthomosaic export for reconstruction #5']) {
+      expect(screen.getByRole('progressbar', { name }).getAttribute('aria-valuenow')).toBeNull()
+    }
   })
 
   it('shows why an export failed and lets it be started again', async () => {
@@ -374,6 +377,7 @@ describe('ExportTab mesh and orthomosaic status', () => {
 
     expect(await screen.findByText('No surface found')).toBeTruthy()
     expect(await screen.findByText('Cancelled by user')).toBeTruthy()
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual(['No surface found', 'Cancelled by user'])
     for (const name of ['Generate Mesh', 'Generate Orthomosaic']) {
       expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(false)
     }

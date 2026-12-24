@@ -1,55 +1,12 @@
 import { useState } from 'react'
 import { Button } from '../../shared/components/Button'
+import { Field } from '../../shared/components/Field'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { useSettingsStore } from './settingsStore'
 import { useSettings, useUpdateSettings } from './api'
 import type { GeneralSettings as GeneralSettingsType } from './api'
 import type { SettingsTab, Units, CoordFormat } from './settingsStore'
 import { hasValidationErrors, validateGeneralSettings } from './settingsValidation'
-
-// Shared inline field component
-interface FieldProps {
-  label: string
-  hint?: string
-  error?: string
-  children: React.ReactNode
-}
-function Field({ label, hint, error, children }: FieldProps) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <label className="text-xs font-medium" style={{ color: 'var(--text)' }}>
-        {label}
-      </label>
-      {children}
-      {hint && (
-        <span className="text-xs" style={{ color: 'var(--text-faint)' }}>
-          {hint}
-        </span>
-      )}
-      {error && (
-        <span className="text-xs" style={{ color: 'var(--danger)' }}>
-          {error}
-        </span>
-      )}
-    </div>
-  )
-}
-
-const inputStyle: React.CSSProperties = {
-  background: 'var(--surface-2)',
-  border: '1px solid var(--border)',
-  borderRadius: 'var(--radius-sm)',
-  padding: '5px 8px',
-  color: 'var(--text)',
-  fontSize: 13,
-  fontFamily: 'inherit',
-  width: '100%',
-}
-
-const selectStyle: React.CSSProperties = {
-  ...inputStyle,
-  cursor: 'pointer',
-}
 
 const TABS: { id: SettingsTab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
@@ -150,70 +107,87 @@ export default function GeneralSettings() {
           </Field>
 
           <Field label="Reduced Motion" hint="Disables animation transitions throughout the app">
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={reducedMotion}
-                onChange={(e) => setReducedMotion(e.target.checked)}
-                style={{ accentColor: 'var(--accent)', width: 14, height: 14 }}
-              />
-              <span className="text-sm" style={{ color: 'var(--text)' }}>
-                Enable reduced motion
-              </span>
-            </label>
+            {(control) => (
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                <input
+                  {...control}
+                  type="checkbox"
+                  checked={reducedMotion}
+                  onChange={(e) => setReducedMotion(e.target.checked)}
+                  style={{ accentColor: 'var(--accent)', width: 14, height: 14 }}
+                />
+                <span className="text-sm" style={{ color: 'var(--text)' }}>
+                  Enable reduced motion
+                </span>
+              </label>
+            )}
           </Field>
 
           <Field label="Default Landing Tab" hint="Which tab opens when you first load the app">
-            <select
-              value={defaultTab}
-              onChange={(e) => setDefaultTab(e.target.value as SettingsTab)}
-              style={{ ...selectStyle, maxWidth: 260 }}
-            >
-              {TABS.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
+            {(control) => (
+              <select
+                {...control}
+                value={defaultTab}
+                onChange={(e) => setDefaultTab(e.target.value as SettingsTab)}
+                className="fm-control"
+                style={{ width: '100%', maxWidth: 260 }}
+              >
+                {TABS.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            )}
           </Field>
 
           <Field label="Units" hint="Display-only. Does not affect stored data">
-            <select
-              value={units}
-              onChange={(e) => setUnits(e.target.value as Units)}
-              style={{ ...selectStyle, maxWidth: 180 }}
-            >
-              <option value="feet">Feet</option>
-              <option value="meters">Meters</option>
-            </select>
+            {(control) => (
+              <select
+                {...control}
+                value={units}
+                onChange={(e) => setUnits(e.target.value as Units)}
+                className="fm-control"
+                style={{ width: '100%', maxWidth: 180 }}
+              >
+                <option value="feet">Feet</option>
+                <option value="meters">Meters</option>
+              </select>
+            )}
           </Field>
 
           <Field label="Coordinate Format">
-            <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-              <select
-                value={coordFormat}
-                onChange={(e) => setCoordFormat(e.target.value as CoordFormat)}
-                style={{ ...selectStyle, maxWidth: 180 }}
-              >
-                <option value="decimal">Decimal Degrees</option>
-                <option value="dms">DMS (°  ′  ″)</option>
-              </select>
-              {coordFormat === 'decimal' && (
-                <Field label="Decimal places">
-                  <input
-                    type="number"
-                    min={2}
-                    max={10}
-                    value={coordPrecision}
-                    onChange={(e) => setCoordPrecision(Number(e.target.value))}
-                    style={{ ...inputStyle, maxWidth: 80 }}
-                  />
-                </Field>
-              )}
-            </div>
+            {(control) => (
+              <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                <select
+                  {...control}
+                  value={coordFormat}
+                  onChange={(e) => setCoordFormat(e.target.value as CoordFormat)}
+                  className="fm-control"
+                  style={{ width: '100%', maxWidth: 180 }}
+                >
+                  <option value="decimal">Decimal Degrees</option>
+                  <option value="dms">DMS (°  ′  ″)</option>
+                </select>
+                {coordFormat === 'decimal' && (
+                  <Field label="Decimal places">
+                    {(control) => (
+                      <input
+                        {...control}
+                        type="number"
+                        min={2}
+                        max={10}
+                        value={coordPrecision}
+                        onChange={(e) => setCoordPrecision(Number(e.target.value))}
+                        className="fm-control"
+                        style={{ width: '100%', maxWidth: 80 }}
+                      />
+                    )}
+                  </Field>
+                )}
+              </div>
+            )}
           </Field>
-
-
         </div>
       </section>
 
@@ -224,17 +198,21 @@ export default function GeneralSettings() {
         </h3>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <Field label="Default Basemap">
-            <select
-              value={form.default_basemap}
-              onChange={(e) => updateForm('default_basemap', e.target.value)}
-              style={{ ...selectStyle, maxWidth: 260 }}
-            >
-              {BASEMAPS.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.label}
-                </option>
-              ))}
-            </select>
+            {(control) => (
+              <select
+                {...control}
+                value={form.default_basemap}
+                onChange={(e) => updateForm('default_basemap', e.target.value)}
+                className="fm-control"
+                style={{ width: '100%', maxWidth: 260 }}
+              >
+                {BASEMAPS.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.label}
+                  </option>
+                ))}
+              </select>
+            )}
           </Field>
 
           <Field
@@ -242,22 +220,30 @@ export default function GeneralSettings() {
             hint="Coordinate reference system used for exports and area calculations"
             error={validationErrors.target_crs}
           >
-            <input
-              type="text"
-              value={form.target_crs}
-              onChange={(e) => updateForm('target_crs', e.target.value)}
-              style={{ ...inputStyle, maxWidth: 240 }}
-              placeholder="EPSG:32617"
-            />
+            {(control) => (
+              <input
+                {...control}
+                type="text"
+                value={form.target_crs}
+                onChange={(e) => updateForm('target_crs', e.target.value)}
+                className="fm-control"
+                style={{ width: '100%', maxWidth: 240 }}
+                placeholder="EPSG:32617"
+              />
+            )}
           </Field>
 
           <Field label="Imports Directory" error={validationErrors.imports_dir}>
-            <input
-              type="text"
-              value={form.imports_dir}
-              onChange={(e) => updateForm('imports_dir', e.target.value)}
-              style={{ ...inputStyle, maxWidth: 480 }}
-            />
+            {(control) => (
+              <input
+                {...control}
+                type="text"
+                value={form.imports_dir}
+                onChange={(e) => updateForm('imports_dir', e.target.value)}
+                className="fm-control"
+                style={{ width: '100%', maxWidth: 480 }}
+              />
+            )}
           </Field>
 
           <Field
@@ -265,21 +251,29 @@ export default function GeneralSettings() {
             hint="Restart the app after changing this; until then the current folder stays in use. Existing files are not moved."
             error={validationErrors.processed_dir}
           >
-            <input
-              type="text"
-              value={form.processed_dir}
-              onChange={(e) => updateForm('processed_dir', e.target.value)}
-              style={{ ...inputStyle, maxWidth: 480 }}
-            />
+            {(control) => (
+              <input
+                {...control}
+                type="text"
+                value={form.processed_dir}
+                onChange={(e) => updateForm('processed_dir', e.target.value)}
+                className="fm-control"
+                style={{ width: '100%', maxWidth: 480 }}
+              />
+            )}
           </Field>
 
           <Field label="Exports Directory" error={validationErrors.exports_dir}>
-            <input
-              type="text"
-              value={form.exports_dir}
-              onChange={(e) => updateForm('exports_dir', e.target.value)}
-              style={{ ...inputStyle, maxWidth: 480 }}
-            />
+            {(control) => (
+              <input
+                {...control}
+                type="text"
+                value={form.exports_dir}
+                onChange={(e) => updateForm('exports_dir', e.target.value)}
+                className="fm-control"
+                style={{ width: '100%', maxWidth: 480 }}
+              />
+            )}
           </Field>
 
           <Field
@@ -287,12 +281,16 @@ export default function GeneralSettings() {
             hint="Also holds the database, which is not moved for you. Before changing this, stop the app and move drone_mapping.db to the new folder. A database in the app's own data folder stays in use."
             error={validationErrors.data_dir}
           >
-            <input
-              type="text"
-              value={form.data_dir}
-              onChange={(e) => updateForm('data_dir', e.target.value)}
-              style={{ ...inputStyle, maxWidth: 480 }}
-            />
+            {(control) => (
+              <input
+                {...control}
+                type="text"
+                value={form.data_dir}
+                onChange={(e) => updateForm('data_dir', e.target.value)}
+                className="fm-control"
+                style={{ width: '100%', maxWidth: 480 }}
+              />
+            )}
           </Field>
         </div>
       </section>

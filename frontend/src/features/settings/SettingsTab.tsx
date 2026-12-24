@@ -88,16 +88,17 @@ export default function SettingsTab() {
             padding: '20px 0',
           }}
         >
-          <p
+          <h1
             className="text-xs font-semibold uppercase"
             style={{
               color: 'var(--text-faint)',
               letterSpacing: '0.07em',
               padding: '0 16px 10px',
+              margin: 0,
             }}
           >
             Settings
-          </p>
+          </h1>
 
           <nav className="fm-settings-nav" style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '0 8px' }}>
             {SECTIONS.map((sec) => {
@@ -107,6 +108,7 @@ export default function SettingsTab() {
                   key={sec.id}
                   onClick={() => setActive(sec.id)}
                   data-testid={`settings-nav-${sec.id}`}
+                  aria-current={isActive ? 'true' : undefined}
                   className="text-left cursor-pointer border-none"
                   style={{
                     padding: '8px 10px',
@@ -161,7 +163,7 @@ export default function SettingsTab() {
         </aside>
 
         {/* ---- Right content panel ---- */}
-        <main className="fm-settings-content flex flex-1 overflow-y-auto" style={{ padding: 32, background: 'var(--bg)' }}>
+        <div className="fm-settings-content flex flex-1 overflow-y-auto" style={{ padding: 32, background: 'var(--bg)' }}>
           <div style={{ maxWidth: 700, width: '100%' }}>
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
@@ -192,7 +194,7 @@ export default function SettingsTab() {
               </motion.div>
             </AnimatePresence>
           </div>
-        </main>
+        </div>
       </div>
       <ConfirmDialog
         open={confirmResetOpen}

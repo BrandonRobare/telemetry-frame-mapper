@@ -457,6 +457,7 @@ export default function StorageTab() {
   if (isLoading) {
     return (
       <div className="flex-1 flex items-center justify-center" style={{ color: 'var(--text-muted)' }}>
+        <h1 className="sr-only">Storage</h1>
         Loading storage info...
       </div>
     )
@@ -465,6 +466,7 @@ export default function StorageTab() {
   if (error || !data) {
     return (
       <div className="flex-1 flex items-center justify-center" style={{ color: 'var(--danger)' }}>
+        <h1 className="sr-only">Storage</h1>
         Couldn't load storage usage. Reload to try again.
       </div>
     )

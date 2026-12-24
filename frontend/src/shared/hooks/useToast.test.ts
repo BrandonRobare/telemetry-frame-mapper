@@ -40,4 +40,16 @@ describe('useToast', () => {
     expect(second?.id).toMatch(/^toast-/)
     expect(first?.id).not.toBe(second?.id)
   })
+
+  it('shows a repeated error once, as a new message so it is announced again', () => {
+    const { addToast } = useToast.getState()
+    addToast('Export failed', 'error')
+    const [first] = useToast.getState().toasts
+    addToast('Upload failed', 'error')
+    addToast('Export failed', 'error')
+
+    const { toasts } = useToast.getState()
+    expect(toasts.map((t) => t.message)).toEqual(['Upload failed', 'Export failed'])
+    expect(toasts[1]?.id).not.toBe(first?.id)
+  })
 })
