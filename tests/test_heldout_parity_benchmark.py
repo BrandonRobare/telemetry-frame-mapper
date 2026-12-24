@@ -389,6 +389,9 @@ def test_hardware_workflow_is_manual_branch_gated_and_version_pinned() -> None:
     assert "gsplat==1.5.3" in workflow
     assert 'version("msplat") == "1.1.4"' in workflow
     assert "gsplat.rasterization(**kwargs)" in workflow
+    # gsplat has no top-level _C: its compiled extension lives in gsplat.cuda._backend.
+    assert "from gsplat.cuda import _backend" in workflow
+    assert "assert _backend._C is not None" in workflow
 
 
 def test_all_three_scripts_share_one_copy_of_the_evidence_helpers() -> None:

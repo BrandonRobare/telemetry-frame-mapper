@@ -748,10 +748,11 @@ jobs:
           uv run --no-sync python - <<'PY'
           import gsplat
           import torch
+          from gsplat.cuda import _backend  # compiles the CUDA extension on first import
           assert torch.__version__.startswith("2.6.0")
           assert torch.version.cuda == "12.4"
           assert torch.cuda.is_available()
-          assert getattr(gsplat, "_C", None) is not None
+          assert _backend._C is not None
           print(torch.cuda.get_device_name())
           print(torch.cuda.get_device_capability())
           device = torch.device("cuda")
