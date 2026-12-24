@@ -4,6 +4,8 @@ import { useToast } from '../../shared/hooks/useToast'
 import { SEMANTIC_CLASS_COLORS } from '../../types/api'
 import type { Annotation, CoverageGapCell, GeoTransform } from '../../types/api'
 import { addOverlay } from './plyViewer'
+import { measureDrawing } from './measureDrawing'
+import type { MeasureMode } from './measureDrawing'
 import type { SplatViewerHandle } from './plyViewer'
 import { SEMANTIC_CLASS_NAMES } from './types'
 import type { MeasurePoint, SemanticOverlay } from './types'
@@ -41,7 +43,7 @@ export function useMeasurementLayer({ viewerRef, viewerReady, onLoadError, point
   viewerReady: boolean
   onLoadError: () => void
   points: MeasurePoint[]
-  mode: 'measure-dist' | 'measure-area' | 'measure-profile' | 'measure-volume' | null
+  mode: MeasureMode | null
 }) {
   useEffect(() => {
     const viewer = viewerRef.current
@@ -91,44 +93,14 @@ export function useMeasurementLayer({ viewerRef, viewerReady, onLoadError, point
 
       // Label sprite
       let labelText = ''
-      const first = points[0]
-      const last = points.at(-1)
-      if (mode === 'measure-dist' && points.length >= 2 && first && last) {
-        if (first.gps && last.gps) {
-          const distance = await import('@turf/distance').then(({ default: turfDist }) =>
-            turfDist(
-              [first.gps!.lon, first.gps!.lat],
-              [last.gps!.lon, last.gps!.lat],
-              { units: 'meters' },
-            )
-          )
-          const slope = Math.hypot(distance, last.gps.alt - first.gps.alt)
-          const format = (m: number) => m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${m.toFixed(1)} m`
-          labelText = `${format(distance)} horizontal, ${format(slope)} slope`
-        } else {
-          const dx = last.worldPos.x - first.worldPos.x
-          const dy = last.worldPos.y - first.worldPos.y
-          const dz = last.worldPos.z - first.worldPos.z
-          const distance = Math.sqrt(dx * dx + dy * dy + dz * dz)
-          labelText = `${distance.toFixed(1)} scene units ⚠`
-        }
-      } else if (mode === 'measure-area' && points.length >= 3) {
-        if (points.every((point) => point.gps)) {
-          const area = await import('@turf/area').then(({ default: turfArea }) => {
-            const coords = [...points.map((p): [number, number] => [p.gps!.lon, p.gps!.lat])]
-            coords.push(coords[0]!)
-            return turfArea({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [coords] }, properties: {} })
-          })
-          labelText = `${area >= 10000 ? `${(area / 10000).toFixed(2)} ha` : `${area.toFixed(0)} m²`} horizontal`
-        } else {
-          let doubleArea = 0
-          for (let i = 0; i < points.length; i += 1) {
-            const current = points[i]!.worldPos
-            const next = points[(i + 1) % points.length]!.worldPos
-            doubleArea += current.x * next.z - next.x * current.z
-          }
-          labelText = `${(Math.abs(doubleArea) / 2).toFixed(0)} scene units² ⚠`
-        }
+      const measured = await measureDrawing(points, mode)
+      if (measured?.kind === 'distance') {
+        const slope = Math.hypot(measured.value, points.at(-1)!.gps!.alt - points[0]!.gps!.alt)
+        const format = (m: number) => m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${m.toFixed(1)} m`
+        labelText = `${format(measured.value)} horizontal, ${format(slope)} slope`
+      } else if (measured) {
+        const { value } = measured
+        labelText = `${value >= 10000 ? `${(value / 10000).toFixed(2)} ha` : `${value.toFixed(0)} m²`} horizontal`
       }
 
       const mid = positions[Math.floor((positions.length - 1) / 2)]

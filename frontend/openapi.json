@@ -15414,6 +15414,42 @@
         ]
       }
     },
+    "/reconstruction/{reconstruction_id}/thumbnail": {
+      "get": {
+        "description": "The still rendered when the run finished; the path comes from the row alone.",
+        "operationId": "get_thumbnail_reconstruction__reconstruction_id__thumbnail_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reconstruction_id",
+            "required": true,
+            "schema": {
+              "title": "Reconstruction Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Thumbnail",
+        "tags": [
+          "reconstruction"
+        ]
+      }
+    },
     "/reconstruction/{reconstruction_id}/validate-checkpoints": {
       "post": {
         "operationId": "validate_checkpoints_reconstruction__reconstruction_id__validate_checkpoints_post",

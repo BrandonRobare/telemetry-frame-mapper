@@ -25,8 +25,8 @@ def lanes_for(path: str) -> frozenset[str] | None:
         or path in {
             "pyproject.toml", "config.yaml", ".gitignore", "report.html",
             "docs/audit/create-milestones.sh",
-            "docs/benchmarks/evidence/metal-quick-preset-aukerman.json",
         }
+        or path.startswith("docs/benchmarks/evidence/")
     ):
         return ALL
     if path.startswith("packaging/") or path in {

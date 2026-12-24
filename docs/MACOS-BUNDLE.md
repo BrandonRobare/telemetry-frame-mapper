@@ -31,6 +31,6 @@ The build emits `dist/Telemetry Frame Mapper.app`. The smoke script launches the
 
 On a supported Mac the app selects msplat automatically; there is no backend setting. Metal progress is synchronized before it reaches the UI, and cancellation writes a partial PLY plus a native `.checkpoint.msplat` file so the job can terminate as cancelled without masquerading as `colmap_only` success.
 
-Metal splat training is experimental in v3.5. Finite output is gated on a physical Apple M5 only, and the CUDA–Metal held-out comparison has not run, so CUDA-quality parity is unproven. Omit `splat-metal` when a production workflow requires the supported `colmap_only` fallback; track the corrective evidence in [#784](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/784).
+Metal splat training is experimental. Finite output is gated on a physical Apple M5 only. Metal met the quality thresholds against an RTX 3050 Ti in the [held-out comparison](benchmarks/cuda-metal-heldout-parity.md#result-2026-12-24-pass), on one public scene with a short training run. Other scenes, presets and Apple chips have not been compared. Omit `splat-metal` when a production workflow requires the supported `colmap_only` fallback.
 
 `build/` and `dist/` are local artifacts and are not committed. The required arm64 macOS CI job installs msplat, runs a native training/cancellation smoke, bundles it into the application, and executes the packaged startup smoke.

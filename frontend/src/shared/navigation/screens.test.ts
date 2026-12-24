@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 // level: unit; area: frontend-shared
 import { afterEach, describe, expect, it } from 'vitest'
-import { PLACES, SCREENS, screenFromUrl, screenLabel, screensIn, writeScreenToUrl, type ScreenId } from './screens'
+import {
+  openingScreen, PLACES, SCREENS, screenFromUrl, screenLabel, screensIn, writeScreenToUrl, type ScreenId,
+} from './screens'
 
 afterEach(() => window.history.replaceState(null, '', '/'))
 
@@ -12,7 +14,7 @@ const OLD_TABS: [ScreenId, string, string, string | null][] = [
   ['gps-sync', 'frames', 'Frames: GPS Sync', 'gps-sync'],
   ['reconstruct', 'reconstruct', 'Reconstruct', null],
   ['map', 'view', 'View: Map', null],
-  ['splat', 'view', 'View: 3D', 'splat'],
+  ['splat', 'view', 'View: Scene', 'splat'],
   ['export', 'export', 'Export', null],
   ['compare', 'projects', 'Projects: Compare', 'compare'],
   ['plan', 'plan', 'Plan: Mission', null],
@@ -24,8 +26,9 @@ const OLD_TABS: [ScreenId, string, string, string | null][] = [
 
 describe('screen table', () => {
   it('covers the fourteen old tabs plus the session list', () => {
-    expect(Object.keys(SCREENS).sort()).toEqual([...OLD_TABS.map(([id]) => id), 'projects'].sort())
-    expect(Object.keys(PLACES).flatMap((place) => screensIn(place as keyof typeof PLACES))).toHaveLength(15)
+    expect(Object.keys(SCREENS).sort())
+      .toEqual([...OLD_TABS.map(([id]) => id), 'projects', 'side-by-side'].sort())
+    expect(Object.keys(PLACES).flatMap((place) => screensIn(place as keyof typeof PLACES))).toHaveLength(16)
   })
 
   it.each(OLD_TABS)('resolves ?tab=%s and rewrites it', (tab, place, label, panel) => {
@@ -48,4 +51,25 @@ describe('screen table', () => {
     window.history.replaceState(null, '', '/?view=view&panel=checklist')
     expect(screenFromUrl()).toBe('map')
   })
+})
+
+it('opens View on the scene when there is one, otherwise on the map', () => {
+  expect(screensIn('view')).toEqual(['splat', 'map', 'side-by-side'])
+  expect(openingScreen('view', { result: 'scene', source: 'drone' })).toBe('splat')
+  for (const result of ['map', 'frames', 'none'] as const) {
+    expect(openingScreen('view', { result, source: 'drone' })).toBe('map')
+    expect(openingScreen('view', { result, source: 'tesla' })).toBe('splat')
+  }
+  expect(openingScreen('frames', { result: 'scene', source: 'drone' })).toBe('review')
+})
+
+it.each([
+  ['?view=view&panel=splat', 'splat'],
+  ['?view=view&panel=map', 'map'],
+  ['?view=view&panel=side-by-side', 'side-by-side'],
+  // Written before this section had a third panel, when the map was the one left unnamed.
+  ['?view=view', 'map'],
+])('opens the panel %s names', (query, screen) => {
+  window.history.replaceState(null, '', `/${query}`)
+  expect(screenFromUrl()).toBe(screen)
 })

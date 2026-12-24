@@ -2,7 +2,7 @@
    The ids of the old tabs stay as screen ids, so `requestedTab`, `nextAction.tab` and
    the values saved in people's browsers keep working. */
 import { getUrlParam, setUrlParam } from '../hooks/useUrlState'
-import type { CaptureSource } from '../pipeline/stages'
+import type { BestResult, CaptureSource } from '../pipeline/stages'
 
 /** `session: true` places are sections of the selected session; the rest are main places. */
 export const PLACES = {
@@ -27,8 +27,9 @@ export const SCREENS = {
   review: { place: 'frames', label: 'Review' },
   'gps-sync': { place: 'frames', label: 'GPS Sync' },
   reconstruct: { place: 'reconstruct', label: 'Reconstruct' },
+  splat: { place: 'view', label: 'Scene' },
   map: { place: 'view', label: 'Map' },
-  splat: { place: 'view', label: '3D' },
+  'side-by-side': { place: 'view', label: 'Side by side' },
   export: { place: 'export', label: 'Export' },
   projects: { place: 'projects', label: 'Sessions' },
   compare: { place: 'projects', label: 'Compare' },
@@ -45,7 +46,7 @@ export type ScreenId = keyof typeof SCREENS
    it names differently. */
 export const SOURCES: Record<CaptureSource, { badge: string; without: ScreenId[]; labels: Partial<Record<Place, string>> }> = {
   drone: { badge: 'Drone', without: [], labels: {} },
-  tesla: { badge: 'Tesla Dashcam', without: ['gps-sync', 'map'], labels: { frames: 'Clips' } },
+  tesla: { badge: 'Tesla Dashcam', without: ['gps-sync', 'map', 'side-by-side'], labels: { frames: 'Clips' } },
 }
 
 export function isScreenId(value: unknown): value is ScreenId {
@@ -68,6 +69,20 @@ export function availableScreen(screen: ScreenId, source: CaptureSource): Screen
   return screensIn(SCREENS[screen].place, source)[0] ?? 'overview'
 }
 
+/** The screen a session section opens on. View opens on the scene only where there is one. */
+export function openingScreen(
+  place: Place, { result, source }: { result: BestResult; source: CaptureSource },
+): ScreenId {
+  const screens = screensIn(place, source)
+  return place === 'view' && result !== 'scene' && screens.includes('map') ? 'map' : screens[0]!
+}
+
+/* The screen a place's address means when it names no panel. View's is the map, which
+   is what such an address meant before the scene came first. */
+function unnamedScreen(place: Place): ScreenId {
+  return place === 'view' ? 'map' : screensIn(place)[0]!
+}
+
 export function screenLabel(id: ScreenId): string {
   const { place, label } = SCREENS[id]
   return screensIn(place).length > 1 ? `${PLACES[place].label}: ${label}` : PLACES[place].label
@@ -77,8 +92,7 @@ export function screenLabel(id: ScreenId): string {
 export function screenFromUrl(): ScreenId | null {
   const view = getUrlParam('view')
   if (view !== null && Object.hasOwn(PLACES, view)) {
-    const screens = screensIn(view as Place)
-    return screens.find((id) => id === getUrlParam('panel')) ?? screens[0]!
+    return screensIn(view as Place).find((id) => id === getUrlParam('panel')) ?? unnamedScreen(view as Place)
   }
   const tab = getUrlParam('tab')
   return isScreenId(tab) ? tab : null
@@ -88,5 +102,5 @@ export function writeScreenToUrl(id: ScreenId): void {
   const { place } = SCREENS[id]
   setUrlParam('tab', null)
   setUrlParam('view', place)
-  setUrlParam('panel', screensIn(place)[0] === id ? null : id)
+  setUrlParam('panel', unnamedScreen(place) === id ? null : id)
 }
