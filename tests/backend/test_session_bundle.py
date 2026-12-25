@@ -323,6 +323,7 @@ def test_archive_creates_zip_with_manifest_and_bundled_artifact(client, tmp_path
     resp = _archive(client, cfg, session.id)
     assert resp.status_code == 200
     body = resp.json()
+    assert body["format_version"] == 1
     assert body["session"]["name"] == "Field Session"
     assert len(body["images"]) == 1
 
@@ -589,6 +590,7 @@ def _crafted_bundle(tmp_path, **tables):
     import json
 
     manifest = {t: [] for t in _EMPTY_MANIFEST_TABLES}
+    manifest["export_type"] = "session_archive_bundle"
     manifest["session"] = {"name": "crafted", "folder_path": "/srv/somewhere-else"}
     manifest.update(tables)
 
@@ -922,6 +924,7 @@ _MANIFEST_TABLES = (
 
 def _write_bundle(tmp_path, members: dict | None = None, **tables) -> Path:
     manifest = {"session": {"id": 1, "name": "crafted"}, **{t: [] for t in _MANIFEST_TABLES}}
+    manifest["export_type"] = "session_archive_bundle"
     manifest.update(tables)
     path = tmp_path / "crafted.zip"
     with zipfile.ZipFile(path, "w") as zf:
@@ -1021,19 +1024,71 @@ def test_failed_restore_leaves_no_rows_or_files(client, tmp_path, tables, member
     _assert_nothing_restored(tmp_path, db)
 
 
-@pytest.mark.parametrize("missing", ["manifest.json", "defects"])
-def test_restore_rejects_an_incomplete_bundle(client, tmp_path, missing):
+def test_restore_rejects_an_incomplete_bundle(client, tmp_path):
     db = _db(client)
     bundle = tmp_path / "partial.zip"
-    manifest = {"session": {"name": "p"}, **{t: [] for t in _MANIFEST_TABLES if t != "defects"}}
+    manifest = {"export_type": "session_archive_bundle", "session": {"name": "p"}}
+    manifest.update({t: [] for t in _MANIFEST_TABLES if t != "defects"})
     with zipfile.ZipFile(bundle, "w") as zf:
-        if missing != "manifest.json":
-            zf.writestr("manifest.json", json.dumps(manifest))
+        zf.writestr("manifest.json", json.dumps(manifest))
 
-    with pytest.raises(KeyError, match=missing):
+    with pytest.raises(KeyError, match="defects"):
         _restore_direct(tmp_path, db, bundle)
 
     _assert_nothing_restored(tmp_path, db)
+
+
+def _whole_manifest(**changes) -> str:
+    manifest = {"export_type": "session_archive_bundle", "session": {"name": "p"}}
+    manifest.update({t: [] for t in _MANIFEST_TABLES})
+    manifest.update(changes)
+    return json.dumps(manifest)
+
+
+@pytest.mark.parametrize(
+    ("members", "message"),
+    [
+        ([("notes.txt", "x")], "Not a session archive"),
+        ([("manifest.json", "{x")], "Not a session archive"),
+        ([("manifest.json", "[]")], "Not a session archive"),
+        (
+            [("manifest.json", _whole_manifest(export_type="webodm_package"))],
+            "Not a session archive",
+        ),
+        ([("manifest.json", _whole_manifest(format_version=2))], "newer version"),
+        ([("manifest.json", _whole_manifest(format_version="1"))], "Not a session archive"),
+        (
+            [("manifest.json", _whole_manifest()), ("manifest.json", _whole_manifest())],
+            "same name",
+        ),
+    ],
+    ids=["no-manifest", "not-json", "a-list", "other-export", "newer", "odd-version", "duplicate"],
+)
+@pytest.mark.filterwarnings("ignore:Duplicate name")
+def test_restore_refuses_what_it_does_not_understand(client, tmp_path, members, message):
+    db = _db(client)
+    bundle = tmp_path / "refused.zip"
+    with zipfile.ZipFile(bundle, "w") as zf:
+        for name, data in members:
+            zf.writestr(name, data)
+
+    with (
+        patch("backend.services.session_bundle._create_session") as create,
+        pytest.raises(ValueError, match=message),
+    ):
+        _restore_direct(tmp_path, db, bundle)
+
+    create.assert_not_called()
+    _assert_nothing_restored(tmp_path, db)
+
+
+@pytest.mark.parametrize("version", [{}, {"format_version": 1}], ids=["released", "current"])
+def test_restore_opens_the_shapes_releases_wrote(client, tmp_path, version):
+    """v2.0.0 to v3.5.0 wrote export_type and these tables, with no format_version."""
+    db = _db(client)
+    bundle = _write_bundle(tmp_path, **version)
+
+    assert _restore_direct(tmp_path, db, bundle)["session_id"]
 
 
 def test_restore_refuses_an_existing_destination_and_removes_the_session(client, tmp_path):
