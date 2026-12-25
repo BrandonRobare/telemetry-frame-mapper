@@ -359,8 +359,10 @@ def save_window(
     return row
 
 
-def read_window_frames(row: TeslaDrive) -> tuple[int, int, list[tuple[str, int, int]]]:
-    """(start, end, (clip ID, native ID, time) of the front frames) of the saved window.
+def read_window_frames(
+    row: TeslaDrive, role: str = "front"
+) -> tuple[int, int, list[tuple[str, int, int]]]:
+    """(start, end, (clip ID, native ID, time) of one camera's frames) of the saved window.
 
     The times are the ones the window was saved with, so there is no second clock.
     """
@@ -369,11 +371,11 @@ def read_window_frames(row: TeslaDrive) -> tuple[int, int, list[tuple[str, int, 
     try:
         report = json.loads(_unpack(row.window_report, _MAX_REPORT))
         start = report["start_us"]
-        front = next((c for c in report["cameras"] if c["role"] == "front"), None)
+        camera = next((c for c in report["cameras"] if c["role"] == role), None)
         frames = []
-        if front is not None:
-            ids = [(c, n) for c, first, end, _ in front["segments"] for n in range(first, end)]
-            times = array("I", base64.b64decode(front["times"]))
+        if camera is not None:
+            ids = [(c, n) for c, first, end, _ in camera["segments"] for n in range(first, end)]
+            times = array("I", base64.b64decode(camera["times"]))
             if sys.byteorder == "big":
                 times.byteswap()
             frames = [(c, n, start + t) for (c, n), t in zip(ids, times, strict=True)]

@@ -10337,6 +10337,13 @@
       },
       "TeslaRouteOut": {
         "properties": {
+          "cameras": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cameras",
+            "type": "array"
+          },
           "end_us": {
             "anyOf": [
               {
@@ -10416,6 +10423,7 @@
           "start_us",
           "end_us",
           "has_position",
+          "cameras",
           "segments",
           "gaps"
         ],
@@ -17825,6 +17833,80 @@
           }
         },
         "summary": "Get Tesla Drives",
+        "tags": [
+          "tesla"
+        ]
+      }
+    },
+    "/sessions/{session_id}/tesla/drives/{digest}/picture": {
+      "get": {
+        "description": "One camera's frame at one time of the saved window, decoded now and kept nowhere.",
+        "operationId": "get_tesla_picture_sessions__session_id__tesla_drives__digest__picture_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "digest",
+            "required": true,
+            "schema": {
+              "title": "Digest",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "role",
+            "required": true,
+            "schema": {
+              "enum": [
+                "front",
+                "back",
+                "left_repeater",
+                "right_repeater",
+                "left_pillar",
+                "right_pillar"
+              ],
+              "title": "Role",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "t_us",
+            "required": true,
+            "schema": {
+              "title": "T Us",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Tesla Picture",
         "tags": [
           "tesla"
         ]

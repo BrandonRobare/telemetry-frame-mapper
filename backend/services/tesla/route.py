@@ -35,6 +35,7 @@ def _empty(state: str, message: str, start_us=None, end_us=None) -> dict:
         "start_us": start_us,
         "end_us": end_us,
         "has_position": False,
+        "cameras": [],
         "segments": [],
         "gaps": [],
     }
@@ -183,4 +184,6 @@ def read(selection: store.Selection, drive, row: TeslaDrive | None) -> dict:
         ),
         key=lambda pair: pair[0],
     )
-    return _answer(start_us, end_us, [t for _, _, t in frames], observed)
+    window = measure.read_window(row)
+    answer = _answer(start_us, end_us, [t for _, _, t in frames], observed)
+    return answer | {"cameras": [camera["role"] for camera in window["holes"]] if window else []}

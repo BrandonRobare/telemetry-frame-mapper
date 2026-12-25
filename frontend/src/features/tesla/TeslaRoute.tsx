@@ -5,6 +5,7 @@ import Button from '../../shared/components/Button'
 import TabHeader from '../../shared/components/TabHeader'
 import { useMapStore } from '../../shared/stores/mapStore'
 import type { components } from '../../types/api.generated'
+import TeslaPicture from './TeslaPicture'
 import { formatTime } from './time'
 import { driveName, useTeslaCapture, useTeslaDrives } from './useTeslaCapture'
 
@@ -143,7 +144,7 @@ function Values({ time, at }: { time: number; at: Sample | null }) {
 }
 
 /** The drawing and the one playhead that everything here follows. */
-function Playback({ route, visible }: { route: Route; visible: boolean }) {
+function Playback({ route, path, visible }: { route: Route; path: string; visible: boolean }) {
   const start = route.start_us!
   const end = route.end_us!
   const [head, setHead] = useState(start)
@@ -171,41 +172,49 @@ function Playback({ route, visible }: { route: Route; visible: boolean }) {
   }
   const at = sampleAt(route.segments, time)
   return (
-    <>
-      {route.has_position ? (
-        <Drawing segments={route.segments} at={at} />
-      ) : (
-        <p>No position was recorded in this window, so there is no route to draw.</p>
-      )}
-      <div className="flex items-center gap-2 flex-wrap" style={{ marginTop: 8, maxWidth: 560 }}>
-        <Button size="sm" onClick={toggle}>{running ? 'Pause' : 'Play'}</Button>
-        <input
-          type="range"
-          aria-label="Time in the window"
-          aria-valuetext={formatTime(time)}
-          min={start}
-          max={end}
-          step={100_000}
-          value={time}
-          onChange={(e) => setHead(Number(e.target.value))}
-          style={{ flex: 1, minWidth: 140, minHeight: 24, accentColor: 'var(--accent)' }}
-        />
+    <div className="flex flex-wrap items-start gap-4">
+      <div style={{ flex: '1 1 300px', minWidth: 0, maxWidth: 560 }}>
+        {route.has_position ? (
+          <Drawing segments={route.segments} at={at} />
+        ) : (
+          <p>No position was recorded in this window, so there is no route to draw.</p>
+        )}
+        <div className="flex items-center gap-2 flex-wrap" style={{ marginTop: 8, maxWidth: 560 }}>
+          <Button size="sm" onClick={toggle}>{running ? 'Pause' : 'Play'}</Button>
+          <input
+            type="range"
+            aria-label="Time in the window"
+            aria-valuetext={formatTime(time)}
+            min={start}
+            max={end}
+            step={100_000}
+            value={time}
+            onChange={(e) => setHead(Number(e.target.value))}
+            style={{ flex: 1, minWidth: 140, minHeight: 24, accentColor: 'var(--accent)' }}
+          />
+        </div>
+        <Values time={time} at={at} />
+        {route.gaps.length > 0 && (
+          <p className="text-xs" style={muted}>
+            {`Nothing was recorded from ${route.gaps.map(([a, b]) => `${formatTime(a)} to ${formatTime(b)}`).join(', ')}.`}
+          </p>
+        )}
       </div>
-      <Values time={time} at={at} />
-      {route.gaps.length > 0 && (
-        <p className="text-xs" style={muted}>
-          {`Nothing was recorded from ${route.gaps.map(([a, b]) => `${formatTime(a)} to ${formatTime(b)}`).join(', ')}.`}
-        </p>
+      {route.cameras.length > 0 && (
+        <div style={{ flex: '1 1 300px', minWidth: 0, maxWidth: 640 }}>
+          <TeslaPicture path={path} cameras={route.cameras} time={time} end={end} running={running} visible={visible} />
+        </div>
       )}
-    </>
+    </div>
   )
 }
 
 /** One drive's route, read from the recordings each time it is opened and kept nowhere. */
 function DriveRoute({ sessionId, digest, visible }: { sessionId: number; digest: string; visible: boolean }) {
+  const path = `/sessions/${sessionId}/tesla/drives/${digest}`
   const { data, error, isFetching, refetch } = useQuery({
     queryKey: ['tesla-route', sessionId, digest],
-    queryFn: () => get<Route>(`/sessions/${sessionId}/tesla/drives/${digest}/route`),
+    queryFn: () => get<Route>(`${path}/route`),
     staleTime: Infinity,
     gcTime: 0,
     retry: false,
@@ -232,7 +241,7 @@ function DriveRoute({ sessionId, digest, visible }: { sessionId: number; digest:
       </>
     )
   }
-  return <Playback route={data} visible={visible} />
+  return <Playback route={data} path={path} visible={visible} />
 }
 
 function SessionRoute({ sessionId, visible }: { sessionId: number; visible: boolean }) {
@@ -280,7 +289,7 @@ export default function TeslaRoute({ visible }: { visible: boolean }) {
   const sessionId = useMapStore((s) => s.selectedSessionId)
   return (
     <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
-      <TabHeader title="Route" description="Where the car went in the saved window." />
+      <TabHeader title="Route" description="Where the car went in the saved window, and what a camera saw." />
       <div className="flex-1 overflow-y-auto p-4 text-sm" style={{ color: 'var(--text)' }}>
         {sessionId !== null && <SessionRoute key={sessionId} sessionId={sessionId} visible={visible} />}
       </div>

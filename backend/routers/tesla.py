@@ -20,7 +20,7 @@ from ..core.config import get_deployment_config
 from ..db.database import get_db
 from ..db.models import Project, TeslaCapture, TeslaDrive
 from ..db.models import Session as SessionModel
-from ..services.tesla import inventory, measure, route, store, sync
+from ..services.tesla import inventory, measure, picture, route, store, sync
 from .sessions import SessionOut
 
 router = APIRouter(tags=["tesla"])
@@ -373,6 +373,7 @@ class TeslaRouteOut(BaseModel):
     start_us: int | None
     end_us: int | None
     has_position: bool
+    cameras: list[str]  # those of the saved window, front first
     segments: list[TeslaRouteSegmentOut]
     gaps: list[tuple[int, int]]  # times without any observation
 
@@ -519,6 +520,36 @@ def get_tesla_route(
         return route.read(selection, drive, row)
     except (store.MediaError, inventory.CaptureError) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
+
+
+@router.get(
+    "/sessions/{session_id}/tesla/drives/{digest}/picture",
+    response_class=Response,
+    responses={200: {"content": {"image/jpeg": {}}}},
+)
+def get_tesla_picture(
+    session_id: int,
+    digest: str,
+    role: Literal[inventory.ROLES],
+    t_us: int,
+    db: DBSession = Depends(get_db),
+):
+    """One camera's frame at one time of the saved window, decoded now and kept nowhere."""
+    drive = _drive(db, session_id, digest)
+    selection = store.Selection.from_json(db.get(TeslaCapture, session_id).selection_json)
+    row = db.get(TeslaDrive, (session_id, digest))
+    try:
+        found = picture.read(selection, drive, row, role, t_us)
+    except picture.Outside as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except picture.NoPicture as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+    except picture.Busy as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
+    except (picture.Refused, measure.Unreadable, store.MediaError, inventory.CaptureError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    headers = {"Cache-Control": "private, no-store"}
+    return Response(found, media_type="image/jpeg", headers=headers)
 
 
 @router.get(

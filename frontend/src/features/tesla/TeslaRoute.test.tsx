@@ -23,7 +23,7 @@ const sample = (t: number, over: Record<string, unknown> = {}) => ({
 
 /** 0 to 2 s going north, nothing from 2 to 6 s, then 6 to 8 s. */
 const answer = (over: Record<string, unknown> = {}) => ({
-  state: 'ok', message: null, start_us: 0, end_us: 8 * SECOND, has_position: true,
+  state: 'ok', message: null, start_us: 0, end_us: 8 * SECOND, has_position: true, cameras: [],
   segments: [
     { start_us: 0, end_us: 2 * SECOND, samples: [sample(0, { heading_deg: 359 }), sample(2, { heading_deg: 1 })] },
     { start_us: 6 * SECOND, end_us: 8 * SECOND, samples: [sample(6, { gear: 'reverse', speed_mps: -2 }), sample(8, { gear: null, speed_mps: null, heading_deg: null })] },
@@ -192,4 +192,164 @@ it('shows a refusal in the server words', async () => {
   renderWithQuery(<TeslaRoute visible />)
   expect((await screen.findByRole('alert')).textContent).toContain('a clip changed')
   expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+})
+
+/** The route of a window with two cameras, and every picture request left waiting. */
+function pictures(over: Record<string, unknown> = {}) {
+  const asked: { url: string; signal: AbortSignal; answer: (r: Response) => Promise<void> }[] = []
+  const made: string[] = []
+  const freed: string[] = []
+  vi.stubGlobal('URL', Object.assign(class extends URL {}, {
+    createObjectURL: () => { made.push(`blob:${made.length + 1}`); return made.at(-1)! },
+    revokeObjectURL: (url: string) => { freed.push(url) },
+  }))
+  const route = answer({ cameras: ['front', 'back'], ...over })
+  mockApi((url, init) => {
+    if (url.includes('/picture?')) {
+      return new Promise<Response>((resolve, reject) => {
+        init.signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+        asked.push({ url, signal: init.signal!, answer: async (r) => { await act(async () => resolve(r)) } })
+      })
+    }
+    if (url.includes('/tesla/capture')) return jsonResponse({ manifest_state: 'ready', digest: 'm', total_groups: 1, offset: 0, groups: [{}] })
+    if (url.endsWith('/route')) return jsonResponse(route)
+    return jsonResponse({ drives: [drive('a'), drive('b', '05')] })
+  })
+  useMapStore.setState({ selectedSessionId: 4 })
+  return { asked, made, freed }
+}
+
+const jpeg = () => new Response('jpeg', { headers: { 'content-type': 'image/jpeg' } })
+const query = (url: string) => Object.fromEntries(new URL(url, 'http://x').searchParams)
+const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+const move = async (seconds: number) =>
+  fireEvent.change(screen.getByRole('slider'), { target: { value: String(seconds * SECOND) } })
+const picture = () => screen.queryByRole('img', { name: /camera at/ }) as HTMLImageElement | null
+
+/** Renders, then takes over the clock and lets the first picture be asked for. */
+async function opened(over?: Record<string, unknown>) {
+  const seen = pictures(over)
+  const view = renderWithQuery(<TeslaRoute visible />)
+  await screen.findByRole('combobox', { name: 'Camera' })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+  await move(1)
+  await wait(150)
+  return { ...seen, view }
+}
+
+it('asks for the front picture once the playhead rests, and says whose it is', async () => {
+  const { asked } = await opened()
+  const cameras = screen.getByRole('combobox', { name: 'Camera' }) as HTMLSelectElement
+  expect([...cameras.options].map((o) => o.text)).toEqual(['Front', 'Back'])
+  const before = asked.length
+  for (const t of [2, 3, 4]) {
+    await move(t)
+    await wait(100)
+  }
+  expect(asked).toHaveLength(before)
+  await wait(50)
+  expect(asked).toHaveLength(before + 1)
+  expect(query(asked.at(-1)!.url)).toEqual({ role: 'front', t_us: String(4 * SECOND) })
+  await asked.at(-1)!.answer(jpeg())
+  expect(picture()?.alt).toBe('Front camera at 00:04.0')
+})
+
+it('asks for the last picture just inside the window, which does not hold its end', async () => {
+  const { asked } = await opened()
+  await move(8)
+  await wait(150)
+  expect(query(asked.at(-1)!.url).t_us).toBe(String(8 * SECOND - 1))
+})
+
+it('keeps the old picture under its own time and ignores an answer that is no longer wanted', async () => {
+  const { asked, made, freed } = await opened()
+  await asked.at(-1)!.answer(jpeg())
+  await move(2)
+  await wait(150)
+  const stale = asked.at(-1)!
+  expect(picture()?.alt).toBe('Front camera at 00:01.0')
+  await move(3)
+  expect(stale.signal.aborted).toBe(true)
+  await stale.answer(jpeg())
+  await wait(150)
+  expect(made).toHaveLength(1)
+  await asked.at(-1)!.answer(jpeg())
+  expect([picture()?.alt, picture()?.getAttribute('src')]).toEqual(['Front camera at 00:03.0', 'blob:2'])
+  expect(freed).toEqual(['blob:1'])
+})
+
+it('asks while playing at most twice a second, and never before the last has answered', async () => {
+  const { asked } = await opened()
+  await asked.at(-1)!.answer(jpeg())
+  const before = asked.length
+  fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+  await wait(0)
+  expect(asked).toHaveLength(before + 1)
+  await wait(2000)
+  expect(asked).toHaveLength(before + 1)
+  await asked.at(-1)!.answer(jpeg())
+  await wait(500)
+  expect(asked).toHaveLength(before + 2)
+  await asked.at(-1)!.answer(jpeg())
+  await wait(400)
+  expect(asked).toHaveLength(before + 2)
+})
+
+it('shows words and no picture in a gap or after a failure, and the rest keeps working', async () => {
+  const { asked, freed } = await opened()
+  await asked.at(-1)!.answer(jpeg())
+  await move(4)
+  await wait(150)
+  await asked.at(-1)!.answer(jsonResponse({ detail: 'This camera has no picture at this time.' }, 404))
+  expect(picture()).toBeNull()
+  expect(screen.getByText(/This camera has no picture at this time/).textContent).toContain('00:04.0')
+  expect(freed).toEqual(['blob:1'])
+  await move(6)
+  await wait(150)
+  await asked.at(-1)!.answer(new Response('<html>', { status: 500 }))
+  expect(screen.getByText(/The picture could not be loaded/)).toBeTruthy()
+  expect(value('Gear')).toBe('Reverse')
+})
+
+it('never shows the other camera, and frees the pictures', async () => {
+  const { asked, made, freed, view } = await opened()
+  await asked.at(-1)!.answer(jpeg())
+  await move(2)
+  await wait(150)
+  const front = asked.at(-1)!
+  fireEvent.change(screen.getByRole('combobox', { name: 'Camera' }), { target: { value: 'back' } })
+  expect(picture()).toBeNull()
+  expect(front.signal.aborted).toBe(true)
+  await wait(150)
+  expect(query(asked.at(-1)!.url).role).toBe('back')
+  await asked.at(-1)!.answer(jpeg())
+  expect(picture()?.alt).toBe('Back camera at 00:02.0')
+  view.unmount()
+  expect(freed).toEqual(made)
+})
+
+it('stops asking when the panel is left or another drive is chosen', async () => {
+  const { asked, view } = await opened()
+  const show = (visible: boolean) =>
+    view.rerender(<QueryClientProvider client={view.client}><TeslaRoute visible={visible} /></QueryClientProvider>)
+  const first = asked.at(-1)!
+  show(false)
+  expect(first.signal.aborted).toBe(true)
+  const before = asked.length
+  await wait(2000)
+  expect(asked).toHaveLength(before)
+  show(true)
+  await wait(150)
+  const second = asked.at(-1)!
+  fireEvent.click(screen.getByRole('radio', { name: /05:00:00/ }))
+  await wait(0)
+  expect(second.signal.aborted).toBe(true)
+  expect(picture()).toBeNull()
+})
+
+it('shows pictures for a drive without a position, and none without a camera', async () => {
+  const { asked } = await opened({ has_position: false, segments: [], gaps: [] })
+  expect(screen.getByText(/No position was recorded/)).toBeTruthy()
+  await asked.at(-1)!.answer(jpeg())
+  expect(picture()).toBeTruthy()
 })

@@ -2328,6 +2328,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sessions/{session_id}/tesla/drives/{digest}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tesla Picture
+         * @description One camera's frame at one time of the saved window, decoded now and kept nowhere.
+         */
+        get: operations["get_tesla_picture_sessions__session_id__tesla_drives__digest__picture_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sessions/{session_id}/tesla/drives/{digest}/route": {
         parameters: {
             query?: never;
@@ -6213,6 +6233,8 @@ export interface components {
         };
         /** TeslaRouteOut */
         TeslaRouteOut: {
+            /** Cameras */
+            cameras: string[];
             /** End Us */
             end_us: number | null;
             /** Gaps */
@@ -10855,6 +10877,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TeslaDrivesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tesla_picture_sessions__session_id__tesla_drives__digest__picture_get: {
+        parameters: {
+            query: {
+                role: "front" | "back" | "left_repeater" | "right_repeater" | "left_pillar" | "right_pillar";
+                t_us: number;
+            };
+            header?: never;
+            path: {
+                digest: string;
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
                 };
             };
             /** @description Validation Error */
