@@ -74,6 +74,11 @@ MAX_ZIP_ENTRY_SIZE = 2 * 1024**3
 MAX_ZIP_TOTAL_SIZE = 8 * 1024**3
 MAX_ZIP_COMPRESSION_RATIO = 100
 
+_EXPORT_TYPE = "session_archive_bundle"
+# Raise when older releases can no longer restore the result. Releases up to 3.5.0
+# wrote no number at all, which means 1.
+_FORMAT_VERSION = 1
+
 
 def _sanitize_restored_row(model_cls, data: dict) -> dict:
     """Strip untrusted filesystem paths from a manifest row before it becomes a model."""
@@ -184,7 +189,8 @@ def build_session_archive(zip_path: Path, session: Session, db: DBSession) -> di
     )
 
     manifest = {
-        "export_type": "session_archive_bundle",
+        "export_type": _EXPORT_TYPE,
+        "format_version": _FORMAT_VERSION,
         "session": _dump(session),
         "images": [_dump(i) for i in images],
         "footprints": [_dump(f) for f in footprints],
@@ -243,6 +249,25 @@ def _validate_archive_budget(zf: zipfile.ZipFile) -> None:
             or info.file_size / info.compress_size > MAX_ZIP_COMPRESSION_RATIO
         ):
             raise ValueError("Archive entry has suspicious compression ratio")
+
+
+def _read_manifest(zf: zipfile.ZipFile) -> dict:
+    """The manifest of an archive this version can restore, or ValueError."""
+    names = zf.namelist()
+    if len(set(names)) != len(names):
+        raise ValueError("Archive holds two files with the same name")
+    try:
+        manifest = json.loads(zf.read("manifest.json"))
+    except (KeyError, ValueError) as exc:
+        raise ValueError("Not a session archive: it has no readable manifest.json") from exc
+    if not isinstance(manifest, dict) or manifest.get("export_type") != _EXPORT_TYPE:
+        raise ValueError("Not a session archive")
+    version = manifest.get("format_version", _FORMAT_VERSION)
+    if type(version) is not int or version < 1:
+        raise ValueError("Not a session archive: unreadable format version")
+    if version > _FORMAT_VERSION:
+        raise ValueError("This archive was made by a newer version; update the app to restore it")
+    return manifest
 
 
 def _copy_zip_entry(zf: zipfile.ZipFile, info: zipfile.ZipInfo, dest: Path) -> None:
@@ -495,7 +520,7 @@ def _restore_session_archive(zip_path: Path, db: DBSession, staging_root: Path) 
     touches or clobbers any existing session."""
     with zipfile.ZipFile(zip_path) as zf:
         _validate_archive_budget(zf)
-        manifest = json.loads(zf.read("manifest.json"))
+        manifest = _read_manifest(zf)
 
         session = _create_session(db, manifest["session"])
         restore_root = _restore_root(session.id)

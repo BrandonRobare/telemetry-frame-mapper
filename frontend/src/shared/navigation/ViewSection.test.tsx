@@ -134,14 +134,14 @@ it('keeps the scene when the map fails', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   fetchMock = sceneApi((url) => (url === '/sessions/4' ? new Response('{"id":4,"name":{}}', { headers: { 'content-type': 'application/json' } }) : undefined))
   await open('side-by-side')
-  expect(await screen.findByText(/This tab failed to render/)).toBeTruthy()
+  expect(await screen.findByText(/This screen failed to render/)).toBeTruthy()
   expect(await canvas()).toBeTruthy()
 })
 
 it('says a session without a scene has none, and links to Reconstruct', async () => {
   fetchMock = sceneApi((url) => (url === '/jobs/' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : undefined))
   await open('splat')
-  expect(await screen.findByText('No reconstructions for this session. Start one in the Reconstruct tab.')).toBeTruthy()
+  expect(await screen.findByText('No reconstructions for this session. Start one in Reconstruct.')).toBeTruthy()
   await userEvent.click(screen.getByRole('button', { name: 'Open Reconstruct' }))
   expect(useMapStore.getState().requestedTab).toBe('reconstruct')
 })

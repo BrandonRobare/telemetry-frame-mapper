@@ -65,7 +65,7 @@ def refuse_if_compared(
     ids = ", ".join(str(comparison.id) for comparison in comparisons)
     raise DeleteBlocked(
         f"{subject} is used by {noun} {ids}. Delete the {noun} first "
-        "(in the Compare tab); nothing was deleted.",
+        "(in Projects, Compare); nothing was deleted.",
         [
             {
                 "type": "comparison",
