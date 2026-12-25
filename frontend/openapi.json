@@ -18587,6 +18587,58 @@
         ]
       }
     },
+    "/sessions/{session_id}/tesla/scenes/{scene_id}": {
+      "delete": {
+        "description": "Delete one finished scene and its files. The recordings are not touched.",
+        "operationId": "delete_tesla_scene_sessions__session_id__tesla_scenes__scene_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scene_id",
+            "required": true,
+            "schema": {
+              "title": "Scene Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Tesla Scene",
+        "tags": [
+          "tesla"
+        ]
+      }
+    },
     "/sessions/{session_id}/tesla/scenes/{scene_id}/splat": {
       "get": {
         "operationId": "get_tesla_scene_splat_sessions__session_id__tesla_scenes__scene_id__splat_get",

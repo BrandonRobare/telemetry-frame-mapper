@@ -2,6 +2,7 @@
 
 import os
 import signal
+import sys
 from pathlib import Path
 from unittest.mock import patch
 
@@ -58,6 +59,11 @@ class FixtureTrainer:
 if __name__ == "__main__":
     # Stop even if the browser worker is killed before fixture teardown.
     signal.alarm(240)
+    if os.environ.get("TFM_E2E_TESLA"):
+        import tesla  # the real FFmpeg, unlike the other journeys
+
+        tesla.serve()
+        sys.exit()
     os.environ["PATH"] = f"{Path(__file__).parent / 'bin'}:{os.environ['PATH']}"
     capture(Path("capture"))
     capture(Path("capture-nogps"), located=False)

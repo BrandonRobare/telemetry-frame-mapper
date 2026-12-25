@@ -71,12 +71,14 @@ NOT_THIS_COMPUTER = "Scenes can only be built on a Mac with Apple silicon and ms
 NO_MEMORY = "This computer has too little memory to build a scene. It needs 16 GB."
 NO_SPACE = "There is too little free space to build a scene. Free up at least 10 GB."
 LOW_SPACE = "The build was stopped: less than 2 GB of free space was left."
+STILL_BUILDING = "This scene is not finished. Cancel its build in Activity first."
+NOT_REMOVED = "The scene's files could not be removed. Close what is using them and try again."
 
 Progress = Callable[[str, float], None]
 
 
 class Refused(ValueError):
-    """Why no scene can be built. The message says what to do."""
+    """Why a scene cannot be built or deleted. The message says what to do."""
 
 
 def _root() -> Path:
@@ -183,6 +185,32 @@ def view(folder: Path) -> dict:
             }
         )
     return {"background": about["background"], "cameras": cameras}
+
+
+def delete(db: DBSession, session_id: int, scene_id: int) -> bool:
+    """Delete a finished scene of this session. False if it has no such scene.
+
+    The files go first, so a scene whose files are still there stays listed and can be
+    deleted again. Removing the row first would leave them with nothing to delete them by.
+    """
+    scene = db.get(TeslaScene, scene_id)
+    if scene is None or scene.session_id != session_id:
+        return False
+    status = state(db, scene)[0]
+    if status in LIVE_JOB_STATUSES:
+        raise Refused(STILL_BUILDING)
+    if status != "complete":
+        return False
+    scenes = _root() / str(session_id)
+    try:
+        folder = confine_path(scenes / scene.folder, scenes, reject_aliases=True)
+        if folder.exists():
+            shutil.rmtree(folder)
+    except (OSError, ValueError):  # their text names the folder
+        raise Refused(NOT_REMOVED) from None
+    db.delete(scene)
+    db.commit()
+    return True
 
 
 # ---- building ----

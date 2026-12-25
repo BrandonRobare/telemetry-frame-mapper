@@ -42,6 +42,12 @@ function api(start: { scenes?: Scene[]; blocker?: string; refuse?: string; queue
   const state = { scenes: start.scenes ?? [] }
   const posts: string[] = []
   mockApi((url, init) => {
+    if (init.method === 'DELETE') {
+      posts.push(`DELETE ${url}`)
+      if (start.refuse) return jsonResponse({ detail: start.refuse }, 409)
+      state.scenes = state.scenes.filter((s) => !url.endsWith(`/${s.id}`))
+      return jsonResponse({ ok: true })
+    }
     if (init.method === 'POST') {
       posts.push(url)
       if (url.endsWith('/scene')) {
@@ -181,6 +187,50 @@ it('says when a finished scene’s files are gone', async () => {
   api({ scenes: [scene(1)], view: { detail: 'This session has no such finished scene.' } })
   openView()
   expect((await screen.findByRole('alert')).textContent).toMatch(/no such finished scene/)
+})
+
+it('deletes the scene on show after asking, and goes back to the newest one left', async () => {
+  const { posts } = api({ scenes: [scene(2), scene(1)] })
+  useMapStore.setState({ teslaSceneId: 1 })
+  openView()
+  await waitFor(() => expect(viewers[0]?.url).toBe('/sessions/4/tesla/scenes/1/splat'))
+  const trigger = await button('Delete scene')
+  await userEvent.click(trigger)
+  const dialog = screen.getByRole('alertdialog', { name: 'Delete scene?' })
+  expect(dialog.textContent).toContain('00:10.0 to 00:32.0')
+  expect(dialog.textContent).toContain('cannot be undone')
+  expect(dialog.textContent).toContain('clips are not touched')
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+  expect(posts).toEqual([])
+  expect(document.activeElement).toBe(trigger)
+
+  await userEvent.click(trigger)
+  await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete scene' }))
+  await waitFor(() => expect(viewers[1]?.url).toBe('/sessions/4/tesla/scenes/2/splat'))
+  expect(posts).toEqual(['DELETE /sessions/4/tesla/scenes/1'])
+  expect(viewers[0]!.dispose).toHaveBeenCalledOnce()
+  expect(useMapStore.getState().teslaSceneId).toBeNull()
+  expect(screen.queryByRole('alertdialog')).toBeNull()
+  expect(screen.queryByRole('combobox', { name: 'Scene' })).toBeNull()
+})
+
+it('forgets a deleted last scene, so a new one with its number is read afresh', async () => {
+  api({ scenes: [scene(1)] })
+  const { client } = openView()
+  await userEvent.click(await button('Delete scene'))
+  await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete scene' }))
+  expect(await screen.findByText('No 3D scene yet')).toBeTruthy()
+  expect(client.getQueryData(['tesla-scene-view', 4, 1])).toBeUndefined()
+})
+
+it('keeps the scene and says why when it cannot be deleted', async () => {
+  api({ scenes: [scene(1)], refuse: 'The scene’s files could not be removed.' })
+  openView()
+  await userEvent.click(await button('Delete scene'))
+  await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete scene' }))
+  expect((await screen.findByRole('alert')).textContent).toMatch(/could not be removed/)
+  expect(screen.queryByRole('alertdialog')).toBeNull()
+  expect(screen.getByRole('application', { name: '3D scene' })).toBeTruthy()
 })
 
 // ---- Activity ----
