@@ -7,11 +7,11 @@ const PLACES: [string, string[], string[]][] = [
   ['Overview', ['Summary', 'Log'], ['Overview', 'Session Log']],
   ['Frames', ['Review', 'GPS Sync'], ['Review', 'GPS Sync']],
   ['Reconstruct', [], ['Reconstruct']],
-  ['View', ['Scene', 'Map', 'Side by side'], ['Splat Viewer', 'Map', 'Splat Viewer']],
+  ['View', ['Scene', 'Map', 'Side by side'], ['Scene', 'Map', 'Scene']],
   ['Export', [], ['Export']],
   ['Projects', ['Sessions', 'Compare'], ['Projects', 'Compare']],
   ['Plan', ['Mission', 'Checklist'], ['Plan', 'Field Checklist']],
-  ['Activity', [], ['Jobs']],
+  ['Activity', [], ['Activity']],
   ['Settings', ['Preferences', 'Storage'], ['Settings', 'Storage']],
 ]
 

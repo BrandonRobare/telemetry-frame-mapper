@@ -26,7 +26,11 @@ vi.mock('@mkkellogg/gaussian-splats-3d', () => ({
     addSplatScene = load
     start = start
     dispose = dispose
+    threeScene?: Scene
+    renderer = { autoClear: true, render: vi.fn() }
+    render = vi.fn()
     constructor(options: { threeScene?: Scene }) {
+      this.threeScene = options.threeScene
       created(options, this)
     }
   },
@@ -59,6 +63,9 @@ it('uses the normal PLY loader, tears down the static overlay and reopens DJI in
   expect(fetchMock).not.toHaveBeenCalled()
   const [{ threeScene }, viewer] = created.mock.calls[0]!
   expect(threeScene.children).toHaveLength(1)
+  // The library blends the splat over threeScene, so the path is drawn again after it.
+  viewer.render()
+  expect(viewer.renderer.render).toHaveBeenLastCalledWith(threeScene, viewer.camera)
   expect(created.mock.calls[0]![0].sceneRevealMode).toBe(2)
   expect(viewer.splatMesh.material.vertexShader).toContain('vec2(eigenValue1 - d, b)')
   const quad = viewer.splatMesh.geometry

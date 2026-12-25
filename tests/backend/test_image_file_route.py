@@ -92,4 +92,5 @@ def test_it_is_behind_the_pin_lock_and_outside_share_links(client, tmp_path, mon
     monkeypatch.setitem(main.pin_lock_config, "enabled", True)
 
     assert client.get(f"/images/{image_id}/file").status_code == 401
-    assert client.get(f"/share/images/{image_id}/file").status_code != 200
+    # With a built frontend, an unknown address answers 200 with the app's page.
+    assert client.get(f"/share/images/{image_id}/file").content != JPEG

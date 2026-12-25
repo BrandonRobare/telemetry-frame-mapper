@@ -94,7 +94,8 @@ export default function SplatCanvas({
 
   const {
     flythroughKeyframes, recording, flythroughMessage, setFlythroughMessage, flythroughStatus,
-    renderVideo, captureCurrentKeyframe, previewFlythrough, recordFlythrough, stopFlythrough,
+    renderVideo, captureCurrentKeyframe, previewFlythrough, recordFlythrough, stopPreview,
+    stopFlythrough,
   } = useFlythrough(reconstructionId, viewerRef, containerRef)
 
   const onLoadError = useLayerLoadFailure()
@@ -271,11 +272,16 @@ export default function SplatCanvas({
           status={flythroughStatus}
           onAddKeyframe={captureCurrentKeyframe}
           onPreview={() => {
-            void previewFlythrough().then(() => setFlythroughMessage('Preview complete.'))
+            void previewFlythrough().then((finished) => {
+              if (finished) setFlythroughMessage('Preview complete.')
+            })
           }}
           onRecord={() => { void recordFlythrough() }}
           onServerRender={() => renderVideo.mutate(flythroughKeyframes)}
-          onPresent={enterPresentation}
+          onPresent={() => {
+            stopPreview()
+            enterPresentation()
+          }}
         />
       )}
       {viewerReady && presenting && (

@@ -45,7 +45,7 @@ async function expectLine(testCase: SessionCase) {
 describe.each([
   { screenName: 'Overview', ui: () => <OverviewTab />, cases: SESSION_CASES },
   { screenName: 'phone page', ui: () => <MobileQuickCheck />, cases: LOADED },
-  { screenName: 'Jobs', ui: () => <JobsTab />, cases: WITH_JOBS },
+  { screenName: 'Activity', ui: () => <JobsTab />, cases: WITH_JOBS },
 ])('$screenName', ({ ui, cases }) => {
   it.each(cases)('$name', async (testCase) => {
     show(testCase, ui())
