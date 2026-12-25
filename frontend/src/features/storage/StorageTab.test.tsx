@@ -142,4 +142,28 @@ describe('StorageTab deleting a file', () => {
     await waitFor(() => expect(reads('/storage/summary')).toBe(2))
     expect(reads('/storage/files?directory=imports')).toBe(2)
   })
+
+  it('says when deleted files could not be recorded', async () => {
+    const executed = { removed: ['a'], archived: [], failed: [], unrecorded: ['a'] }
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/storage/summary') return jsonResponse(storageSummary)
+      if (url === '/storage/backup-schedule') return jsonResponse({ enabled: false })
+      if (url === '/storage/files?directory=imports') return jsonResponse({ directory: 'imports', files: [] })
+      if (url === '/storage/apply-policy') {
+        const { execute } = JSON.parse(String(init?.body)) as { execute: boolean }
+        return jsonResponse(execute ? { ...dryRunResult, mode: 'execute', executed } : dryRunResult)
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    }))
+
+    renderStorageTab()
+    await screen.findByText('Lifecycle Policy')
+    await userEvent.click(screen.getByRole('button', { name: 'Dry Run' }))
+    const execute = screen.getByRole<HTMLButtonElement>('button', { name: 'Execute' })
+    await waitFor(() => expect(execute.disabled).toBe(false))
+    await userEvent.click(execute)
+    await userEvent.click(screen.getByRole('button', { name: 'Execute policy' }))
+
+    expect(await screen.findByText(/the record could not be/)).toBeTruthy()
+  })
 })

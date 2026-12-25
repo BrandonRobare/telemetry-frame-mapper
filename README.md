@@ -115,9 +115,10 @@ Each run writes `<job name>-<timestamp>.log` to the log directory (default `<out
 
 The backend is a FastAPI service — 28 routers, self-documenting at `/docs` while running — covering
 import, quality scoring, footprint geometry, coverage analysis, mission planning, the reconstruction
-job pipeline, and the export formats. The frontend is a React app whose tabs follow the flight
-itself: import and review frames, check coverage on a map, plan the next flight, run a
-reconstruction, then explore the resulting splat and export it.
+job pipeline, and the export formats. The frontend is a React app. Each session has **Overview**,
+**Frames**, **Reconstruct**, **View** and **Export**, which follow the flight itself: import and
+review frames, run a reconstruction, explore the splat and its coverage map, then export.
+**Projects**, **Plan** (the next flight), **Activity** and **Settings** sit beside them.
 
 [docs/USER-MANUAL.md](docs/USER-MANUAL.md) is the full reference for both.
 
