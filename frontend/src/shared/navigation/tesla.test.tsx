@@ -14,7 +14,7 @@ import { useSettingsStore } from '../../features/settings/settingsStore'
 vi.mock('../pipeline/source', () => ({ sessionSource: () => 'tesla' }))
 vi.mock('../../features/hero/ReconstructionLogo3D', () => ({ default: () => null }))
 vi.mock('../../features/review/ReviewTab', () => ({ default: () => <h1>Review</h1> }))
-vi.mock('../../features/splat/SplatViewerTab', () => ({ default: () => <h1>Splat Viewer</h1> }))
+vi.mock('../../features/splat/SplatViewerTab', () => ({ default: () => <h1>Scene</h1> }))
 vi.mock('../../features/gps-sync/GpsSyncTab', () => ({ default: () => <h1>GPS Sync</h1> }))
 vi.mock('../../features/map/MapTab', () => ({ default: () => <h1>Map</h1> }))
 
@@ -46,7 +46,7 @@ function api() {
 
 it.each([
   ['?tab=gps-sync', 'Review', 'view=frames'],
-  ['?view=view', 'Splat Viewer', 'view=view'],
+  ['?view=view', 'Scene', 'view=view'],
 ])('opens a screen the source has for %s', async (address, heading, rewritten) => {
   window.history.replaceState(null, '', `/${address}&session=4&project=1`)
   api()

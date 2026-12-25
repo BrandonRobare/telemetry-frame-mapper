@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { post } from '../../shared/api/client'
+import { useToast } from '../../shared/hooks/useToast'
 import { downloadBlob } from '../../shared/utils/downloadBlob'
 import type { FlythroughStatus } from '../../types/api'
 import { cleanupFlythroughRecording } from './flythroughRecording'
@@ -18,10 +19,13 @@ export function useFlythrough(
 ) {
   const recorderRef = useRef<MediaRecorder | null>(null)
   const rafRef = useRef<number | null>(null)
+  // Settles the preview in flight: true when it reached the last keyframe.
+  const endPreviewRef = useRef<((finished: boolean) => void) | null>(null)
   const [flythroughKeyframes, setFlythroughKeyframes] = useState<FlythroughKeyframe[]>([])
   const [recording, setRecording] = useState(false)
   const [flythroughMessage, setFlythroughMessage] = useState<string | null>(null)
   const queryClient = useQueryClient()
+  const { addToast } = useToast()
   const { data: flythroughStatus } = useFlythroughStatus(reconstructionId)
 
   const renderVideo = useMutation({
@@ -54,24 +58,33 @@ export function useFlythrough(
     setFlythroughMessage('Keyframe saved.')
   }
 
-  function previewFlythrough(): Promise<void> {
+  /** Only one loop may move the camera, so whatever starts next calls this. */
+  const stopPreview = useCallback(() => {
+    if (rafRef.current !== null) window.cancelAnimationFrame(rafRef.current)
+    rafRef.current = null
+    endPreviewRef.current?.(false)
+    endPreviewRef.current = null
+  }, [])
+
+  function previewFlythrough(): Promise<boolean> {
     const viewer = viewerRef.current
     if (!viewer || flythroughKeyframes.length < 2) {
       setFlythroughMessage('Add at least two keyframes.')
-      return Promise.resolve()
+      return Promise.resolve(false)
     }
     const { camera, controls } = viewer
 
+    stopPreview()
     return new Promise((resolve) => {
+      endPreviewRef.current = resolve
       let segment = 0
       let startTime: number | null = null
-      rafRef.current = null
 
       function step(now: number) {
         const current = flythroughKeyframes[segment]
         const next = flythroughKeyframes[segment + 1]
         if (!current || !next) {
-          resolve()
+          resolve(true)
           return
         }
         if (startTime === null) startTime = now
@@ -90,7 +103,7 @@ export function useFlythrough(
         startTime = now
         if (segment >= flythroughKeyframes.length - 1) {
           rafRef.current = null
-          resolve()
+          resolve(true)
         } else {
           rafRef.current = window.requestAnimationFrame(step)
         }
@@ -117,21 +130,29 @@ export function useFlythrough(
     const stream = canvas.captureStream(30)
     const chunks: BlobPart[] = []
     const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
+    let finished = false
     recorderRef.current = recorder
     recorder.ondataavailable = (event) => {
       if (event.data.size > 0) chunks.push(event.data)
     }
     recorder.onstop = () => {
-      downloadBlob(new Blob(chunks, { type: mimeType || 'video/webm' }), `flythrough_${reconstructionId}.${extension}`)
       stream.getTracks().forEach((track) => track.stop())
       if (recorderRef.current === recorder) recorderRef.current = null
       setRecording(false)
+      if (!finished) {
+        // A toast as well: the scene, and this message with it, may already be gone.
+        const stopped = 'Recording stopped. The unfinished video was not saved.'
+        setFlythroughMessage(stopped)
+        addToast(stopped, 'info')
+        return
+      }
+      downloadBlob(new Blob(chunks, { type: mimeType || 'video/webm' }), `flythrough_${reconstructionId}.${extension}`)
       setFlythroughMessage(`Downloaded ${extension.toUpperCase()} flythrough.`)
     }
     setRecording(true)
     setFlythroughMessage('Recording browser flythrough…')
     recorder.start()
-    await previewFlythrough()
+    finished = await previewFlythrough()
     if (recorderRef.current === recorder && recorder.state !== 'inactive') {
       recorder.stop()
     }
@@ -139,12 +160,14 @@ export function useFlythrough(
 
   /** For viewer teardown: ends a preview or recording in progress. */
   const stopFlythrough = useCallback(() => {
+    stopPreview()
     cleanupFlythroughRecording({ rafRef, recorderRef })
     setRecording(false)
-  }, [])
+  }, [stopPreview])
 
   return {
     flythroughKeyframes, recording, flythroughMessage, setFlythroughMessage, flythroughStatus,
-    renderVideo, captureCurrentKeyframe, previewFlythrough, recordFlythrough, stopFlythrough,
+    renderVideo, captureCurrentKeyframe, previewFlythrough, recordFlythrough, stopPreview,
+    stopFlythrough,
   }
 }

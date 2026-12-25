@@ -64,6 +64,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- A new flythrough replaces the one in flight, an interrupted recording is no longer downloaded
+  as if it were finished, and choosing another tool closes an open annotation label ([#1175](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1175)).
+- Maps zoom to multi-part footprints and footprints with heights, the **Compare** diff follows the
+  theme and marks removed cells with a cross, and the Tesla viewer draws the camera path over the
+  scene ([#1175](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1175)).
+- Headings and messages use the current screen names, and long addresses stay inside their
+  **System Health** card ([#1175](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1175)).
 - Longitude exactly +180 no longer fails; a damaged stored geo-transform is refused with a plain
   message instead of failing later ([#1173](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1173)).
 - Storage cleanup reports a deleted file once when the database cannot be updated, carries on, and

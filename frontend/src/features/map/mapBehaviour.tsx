@@ -1,9 +1,9 @@
 import { useEffect } from 'react'
-import { latLngBounds } from 'leaflet'
 import { useMap } from 'react-leaflet'
 import { prefersReducedMotion } from '../../shared/motion/reducedMotion'
 import { useMapStore } from '../../shared/stores/mapStore'
 import type { Footprint } from '../../types/api'
+import { footprintBounds } from './footprintBounds'
 
 /* A hidden panel has no size. Measuring only when there is one keeps the position
    while the map is hidden, and catches it up when it is shown or resized. */
@@ -36,13 +36,9 @@ export function FollowCamera() {
 export function ShowSelected({ footprint }: { footprint: Footprint }) {
   const map = useMap()
   useEffect(() => {
-    try {
-      const ring = (JSON.parse(footprint.geom_geojson ?? '') as { coordinates: number[][][] }).coordinates[0]!
-      const centre = latLngBounds(ring.map(([lon, lat]): [number, number] => [lat!, lon!])).getCenter()
-      map.panInside(centre, { padding: [40, 40], animate: !prefersReducedMotion() })
-    } catch {
-      // A footprint that is not drawn has nowhere to go.
-    }
+    // A footprint that is not drawn has nowhere to go.
+    const bounds = footprintBounds([footprint])
+    if (bounds.isValid()) map.panInside(bounds.getCenter(), { padding: [40, 40], animate: !prefersReducedMotion() })
   }, [map, footprint])
   return null
 }

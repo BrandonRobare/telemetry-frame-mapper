@@ -240,6 +240,8 @@ def test_deleting_a_compared_session_returns_409_and_keeps_everything(client, tm
     assert response.status_code == 409
     body = response.json()
     assert f"comparison {comparison.id}" in body["detail"]
+    # BulkSessionOperations.tsx looks for this name in an outcome, which carries only text.
+    assert "(in Projects, Compare)" in body["detail"]
     assert body["blocking_references"] == [{
         "type": "comparison", "id": comparison.id,
         "session_a_id": s.id, "session_b_id": other.id,
