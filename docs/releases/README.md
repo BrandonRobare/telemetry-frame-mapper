@@ -1,10 +1,17 @@
 # Release roadmap
 
+> **Note, 2026-12-24.** The owner decided that the app builds Tesla scenes with its own camera
+> layout and Mac trainer, not with Dashsplat
+> ([#1184](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1184),
+> [#1187](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1187),
+> [#1188](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1188)). Dashsplat steps in the guides are
+> history.
+
 **Status on 2026-12-23** · [GitHub milestones](https://github.com/BrandonRobare/telemetry-frame-mapper/milestones) · [Release checklist](PLAYBOOK.md) · [Tesla design](../tesla/README.md) · [Research](../tesla/RESEARCH.md)
 
 [**v3.5.0**](https://github.com/BrandonRobare/telemetry-frame-mapper/releases/tag/v3.5.0) is the latest published release. It covers v3.5 and the v3.4 work that was not in v3.2.0. See the [upgrade guide](../../release-notes/v3.5.0.md) and the [release evidence](v3.5.md). Before the next release, update Pillow once a fix is published, because the accepted advisory covers only the `v3.5.0` tag, and confirm the physical M5 runner is available.
 
-The [TeslaCam developer preview](../tesla/INSPECT.md) takes an existing scene. Footage import and generation remain scheduled for v4.2 and v4.3.
+Not yet in a published release: TeslaCam import, timing, windows, route, and a backend job that builds a scene on an Apple silicon Mac ([what works](../PLATFORM-MATRIX.md#tesla-dashcam)). The [developer preview](../tesla/INSPECT.md) takes an existing Dashsplat scene.
 
 ## Milestones
 

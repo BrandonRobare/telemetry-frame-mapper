@@ -1,5 +1,12 @@
 # Review a static TeslaCam scene locally
 
+> **Note, 2026-12-24.** The owner decided that the app builds Tesla scenes with its own camera
+> layout and Mac trainer, not with Dashsplat
+> ([#1184](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1184),
+> [#1187](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1187),
+> [#1188](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1188)). This developer tool is not how the
+> app's own scenes are built or opened.
+
 This developer tool opens one front-camera instant from a completed [Dashsplat release](SCENE_FORMAT.md) using the same PLY loader as the DJI viewer. It targets the layout at `56c652f`. It cannot import MP4s, train a model or play moving traffic. No database or running app is needed.
 
 ## Build and try the fixture
