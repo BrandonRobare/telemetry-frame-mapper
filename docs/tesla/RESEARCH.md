@@ -1,5 +1,12 @@
 # TeslaCam to Gaussian splats — engineering research
 
+> **Note, 2026-12-24.** The owner decided that the app builds Tesla scenes with its own camera
+> layout and Mac trainer, not with Dashsplat
+> ([#1184](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1184),
+> [#1187](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1187),
+> [#1188](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1188)). The recommendation below to use
+> Dashsplat is kept as history.
+
 Sources checked **2026-12-13**. [Product design](README.md) · [Release guides](../releases/README.md)
 
 **Recommendation.** Keep the existing viewer. First prove one static snapshot from an existing Dashsplat scene. Use a separately installed, pinned Dashsplat process for compatible six-camera footage. Prototype COLMAP's rigid multi-camera workflow against the same short window as an independent baseline and a way to handle missing GPS. Do not make the second solver wait on expensive model downloads or a long drive.

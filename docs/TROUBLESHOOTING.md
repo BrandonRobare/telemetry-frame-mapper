@@ -82,6 +82,76 @@ Cancellation is polled between steps and between training iterations; allow a fe
 **Annotations/measurements disabled, GPS readout missing.**
 The reconstruction is not georeferenced: the COLMAP→UTM solve failed, so `geo_transform` is NULL. Three causes, in rough order of likelihood: (1) the flight line is near-collinear — a single straight pass gives the fit no lateral spread to work with, so fly a cross-pass or an offset leg; (2) fewer than three frames carry usable GPS EXIF; (3) the frames span too small an area for a stable fit. Re-import properly geotagged frames from a two-axis flight and reconstruct again. LAS/LAZ exports from a non-georeferenced reconstruction are still valid, but sit in a local frame with no CRS.
 
+## Tesla Dashcam
+
+What works on which system is in [PLATFORM-MATRIX.md](PLATFORM-MATRIX.md#tesla-dashcam).
+
+### Choosing and inspecting
+
+**`No folder is allowed for dashcam recordings yet. …`** and **`Choose a folder or files that exist inside a folder listed in tesla.media_roots …`**
+Add the folder that holds your recordings to `tesla.media_roots` in `config.yaml`. It must be outside the app's own storage folders.
+
+**`Recordings can only be chosen on the computer that runs the app, opened as localhost.`**
+Open the app as `http://localhost:…` on that computer, without a proxy. Docker with published ports is refused too.
+
+**`ffprobe is not available, so the video was not examined.`**
+Install `ffmpeg`, restart the backend and inspect again.
+
+**`The file stops before the video is complete. Copy it again.`**
+The copy is incomplete. Copy the file from the car's drive again.
+
+**`This is not a readable MP4. It may be damaged, or still encrypted by the car. …`** or **`This recording is encrypted. …`**
+View or decrypt it in the car or at dashcam.tesla.com, then select the result.
+
+**`The video format is not supported. H.264 or HEVC is needed.`**
+Use the original recording, not a re-encoded one.
+
+**`The drive or folder with these recordings is not connected.`**
+Connect it and try again. The last results stay readable without it.
+
+### A window is blocked
+
+**`Too little agrees to line up every camera.`**, **`The measurements of a camera's clock contradict each other.`** or **`A camera's clock moves against the front camera's within one file.`**
+Try another window, preferably while driving. Parked minutes often cannot be lined up. Check that `ffmpeg` is installed and measure again.
+
+**`The window crosses two files whose distance is only known from their names, to about a second.`**
+Move the window so that it stays inside one minute file.
+
+**`A camera is missing for longer than a solver can bridge.`** or **`A minute in this window has no usable front camera.`**
+Choose a window without that gap.
+
+**Messages that start with `Dashsplat needs …` or name Dashsplat's picture sizes**
+These are about the separate Dashsplat runner. They do not stop the app's own scenes.
+
+### Building a scene
+
+**`Scenes can only be built on a Mac with Apple silicon and msplat installed.`**
+Install the `splat-metal` group ([INSTALL.md](INSTALL.md#metal-splat-training-macos)) and restart. Other systems cannot build scenes.
+
+**`This computer has too little memory to build a scene. It needs 16 GB.`** or **`There is too little free space to build a scene. Free up at least 10 GB.`**
+Use a Mac with more memory, or free space on the disk that holds `data_dir`.
+
+**`Save a time window of this drive first.`** or **`The window was saved from an older measurement. Save it again.`**
+Save the window, then build.
+
+**`Choose a window of at most 30 seconds for a scene.`** or **`A scene needs all six cameras. …`**
+Shorten the window, or pick one where all six cameras recorded.
+
+**`A scene is already being built for this session.`**
+Wait for it, or cancel it.
+
+**`COLMAP is not installed.`**, **`This COLMAP's … lacks: …`** or **`ffmpeg is not installed.`**
+Install or update the program and restart the backend.
+
+**`Too few moments of this window have every camera.`** or **`The car hardly moves in this window.`** / **`The car did not travel far enough to be solved.`**
+Choose a longer window in which the car drives.
+
+**`The car fills too much of a camera's picture.`**, **`Things were not seen from far enough apart to judge their distance.`**, **`Too little was matched; the pictures may be dark.`**, **`… camera looks the wrong way …`**, **`… camera does not stay put on the car.`**, **`The solved path does not match the car's speed.`** and other reasons about the solve
+The app could not work out a result it can believe, so it built nothing. Try another window: daylight, a moving car, a turn, and things to see on both sides. The camera layout it starts from comes from one car, so another model may be refused. Night and rain are untested.
+
+**`The scene could not be built. It failed while …`**
+An unexpected error. The message names the step. Try again, and report it with the step if it repeats.
+
 ## General
 
 **Anything else:** the failed run's log in **Activity** and the uvicorn console carry stage-specific errors; the API is self-documenting at `http://localhost:8000/docs`. File issues at the GitHub repo with the log excerpt and your OS/GPU details.

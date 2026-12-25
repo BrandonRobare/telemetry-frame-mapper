@@ -1,5 +1,12 @@
 # Inspecting a Dashsplat release
 
+> **Note, 2026-12-24.** The owner decided that the app builds Tesla scenes with its own camera
+> layout and Mac trainer, not with Dashsplat
+> ([#1184](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1184),
+> [#1187](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1187),
+> [#1188](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1188)). The app's own scenes do not use
+> this format. It applies only to the developer preview.
+
 The [inspector](../../backend/services/tesla/scene.py) reads an existing physical release directory. Pass the directory created by [publish](https://github.com/R44VC0RP/dashsplat/blob/56c652ff96df4667009f3e7e2bb30985e1963c2f/pipeline/run/stages.py), before the viewer's mutable symlink. A symlink as the selected directory is rejected. Keep the inventory local because filenames, poses and bounds can identify a drive.
 
 The supported layout comes from [Dashsplat 56c652f](https://github.com/R44VC0RP/dashsplat/tree/56c652ff96df4667009f3e7e2bb30985e1963c2f). This pin identifies the code reviewed for the format. The files do not prove the producer revision. Verification so far uses synthetic data. Comparison against a private completed scene remains open.
