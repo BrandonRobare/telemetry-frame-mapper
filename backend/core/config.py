@@ -541,16 +541,25 @@ def get_browser_upload_config(path: str = "config.yaml") -> dict:
     return {**defaults, **_checked(defaults, _section(data, "browser_uploads"), "browser_uploads.")}
 
 
-def get_tesla_media_roots(path: str = "config.yaml") -> list[str]:
-    """Return the folders dashcam recordings may be chosen from; none by default.
+def get_tesla_config(path: str = "config.yaml") -> dict:
+    """The ``tesla`` section; absent by default. Unknown keys are refused.
 
     Kept out of AppConfig, so that neither a settings change nor a reset can touch it.
     """
-    data = read_config_yaml(path)
-    roots = _checked({"tesla_media_roots": []}, data).get("tesla_media_roots", [])
-    if not all(isinstance(root, str) for root in roots):
-        raise ConfigError("tesla_media_roots must be a list of folders")
-    return [root for root in roots if root.strip()]
+    section = _section(read_config_yaml(path), "tesla")
+    unknown = set(section) - {"media_roots", "dashsplat_dir", "accepted_models"}
+    if unknown:
+        raise ConfigError(f"tesla.{sorted(map(str, unknown))[0]} is not a setting")
+    folder = section.get("dashsplat_dir") or ""
+    if not isinstance(folder, str):
+        raise ConfigError("tesla.dashsplat_dir must be a single folder")
+    lists = {}
+    for name, what in (("media_roots", "folders"), ("accepted_models", "model names")):
+        items = section.get(name) or []
+        if not isinstance(items, list) or not all(isinstance(item, str) for item in items):
+            raise ConfigError(f"tesla.{name} must be a list of {what}")
+        lists[name] = [item for item in items if item.strip()]
+    return {"dashsplat_dir": folder, **lists}
 
 
 def get_backup_config(path: str = "config.yaml") -> dict:
@@ -782,7 +791,7 @@ def validate_config(path: str = "config.yaml") -> None:
         get_webodm_config,
         get_ingest_config,
         get_auto_import_config,
-        get_tesla_media_roots,
+        get_tesla_config,
         get_render_config,
         get_upload_limits_config,
         get_browser_upload_config,

@@ -13,6 +13,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- The backend can measure how the cameras of one Tesla drive line up, as a queued job, and save a
+  time window of it, with a list of what stops an installed runner. There is no screen for this yet
+  ([#1055](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1055)).
 - Choose **Tesla Dashcam** in the Import dialog, pick a folder or files, and read under **Clips**
   which cameras recorded each minute and whether the clips can be used. It cannot make a scene
   yet ([#1055](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1055)).
@@ -116,6 +119,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Internal
 
+- A check of a separately installed, pinned Dashsplat reports what is missing for a TeslaCam
+  reconstruction and builds its command line. Nothing calls it or runs Dashsplat yet ([#1057](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1057)).
 - Metal training met the preregistered quality thresholds against CUDA on one public scene, with an
   M5 Mac and an RTX 3050 Ti laptop ([result](docs/benchmarks/cuda-metal-heldout-parity.md#result-2026-12-24-pass)). It stays experimental ([#784](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/784)).
 - The CUDA benchmark no longer crashes on its fixed background, and its CI job looks for gsplat's
@@ -130,6 +135,11 @@ All notable changes to this project are documented here. The format follows [Kee
 - A library call inventories TeslaCam folders or clips without changing them: camera groups,
   quarantined files, and each clip's codec, frame timestamps, hash and state. Nothing in the app
   calls it yet ([#1053](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1053)).
+- A library call lines up the cameras of one TeslaCam drive or event and reports a chosen time
+  window: each camera's original frames, offsets and the evidence for them, missing intervals and
+  which solvers the window qualifies for. It reads the telemetry in H.264 clips where there is
+  any. The inventory no longer counts a discarded packet as a frame. Nothing in the app calls it
+  yet ([#1054](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1054)).
 
 ## [3.5.0] — 2026-12-23
 

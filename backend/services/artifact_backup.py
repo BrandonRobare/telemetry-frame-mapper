@@ -89,12 +89,18 @@ def copy_sqlite_database(source: Path, destination: Path) -> None:
 
 
 def _strip_tesla_captures(database: Path) -> None:
-    """Remove the private dashcam selections and manifests from a copy that leaves this machine."""
+    """Remove dashcam selections, manifests and evidence from a copy leaving this machine."""
     connection = sqlite3.connect(database)
     try:
-        query = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'tesla_captures'"
-        if connection.execute(query).fetchone():
-            connection.execute("DELETE FROM tesla_captures")
+        query = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?"
+        private = [
+            table
+            for table in ("tesla_captures", "tesla_drives")
+            if connection.execute(query, (table,)).fetchone()
+        ]
+        for table in private:
+            connection.execute(f"DELETE FROM {table}")  # noqa: S608 - names from the list above
+        if private:
             connection.commit()
             connection.execute("VACUUM")  # deleted rows would otherwise stay in the file
     finally:

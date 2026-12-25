@@ -9673,6 +9673,164 @@
         "title": "TaskOption",
         "type": "object"
       },
+      "TeslaBlockerOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "remedy": {
+            "title": "Remedy",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "remedy"
+        ],
+        "title": "TeslaBlockerOut",
+        "type": "object"
+      },
+      "TeslaCameraTimingOut": {
+        "properties": {
+          "clip_id": {
+            "title": "Clip Id",
+            "type": "string"
+          },
+          "counter_difference": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counter Difference"
+          },
+          "drift_us": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drift Us"
+          },
+          "dropped_frames": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dropped Frames"
+          },
+          "estimates": {
+            "items": {
+              "$ref": "#/components/schemas/TeslaEstimateOut"
+            },
+            "title": "Estimates",
+            "type": "array"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method"
+          },
+          "offset_us": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offset Us"
+          },
+          "position_present": {
+            "title": "Position Present",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reason_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Message"
+          },
+          "residual_us": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Residual Us"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "telemetry": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Telemetry",
+            "type": "object"
+          }
+        },
+        "required": [
+          "role",
+          "clip_id",
+          "offset_us",
+          "method",
+          "residual_us",
+          "drift_us",
+          "counter_difference",
+          "dropped_frames",
+          "telemetry",
+          "position_present",
+          "reason",
+          "reason_message",
+          "estimates"
+        ],
+        "title": "TeslaCameraTimingOut",
+        "type": "object"
+      },
       "TeslaCaptureOut": {
         "properties": {
           "complete_groups": {
@@ -9854,6 +10012,160 @@
         "title": "TeslaClipOut",
         "type": "object"
       },
+      "TeslaDriveOut": {
+        "properties": {
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "event": {
+            "title": "Event",
+            "type": "string"
+          },
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "measurement_state": {
+            "enum": [
+              "not_measured",
+              "pending",
+              "running",
+              "complete",
+              "failed",
+              "cancelled",
+              "interrupted",
+              "measure_again"
+            ],
+            "title": "Measurement State",
+            "type": "string"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "start_time": {
+            "title": "Start Time",
+            "type": "string"
+          },
+          "window_saved": {
+            "title": "Window Saved",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "digest",
+          "folder",
+          "event",
+          "start_time",
+          "minutes",
+          "measurement_state",
+          "window_saved"
+        ],
+        "title": "TeslaDriveOut",
+        "type": "object"
+      },
+      "TeslaDrivesOut": {
+        "properties": {
+          "drives": {
+            "items": {
+              "$ref": "#/components/schemas/TeslaDriveOut"
+            },
+            "title": "Drives",
+            "type": "array"
+          }
+        },
+        "required": [
+          "drives"
+        ],
+        "title": "TeslaDrivesOut",
+        "type": "object"
+      },
+      "TeslaEligibilityOut": {
+        "properties": {
+          "eligible": {
+            "title": "Eligible",
+            "type": "boolean"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/TeslaReasonOut"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "solver": {
+            "title": "Solver",
+            "type": "string"
+          }
+        },
+        "required": [
+          "solver",
+          "eligible",
+          "reasons"
+        ],
+        "title": "TeslaEligibilityOut",
+        "type": "object"
+      },
+      "TeslaEstimateOut": {
+        "properties": {
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "offset_us": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offset Us"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "residual_us": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Residual Us"
+          },
+          "spread_us": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spread Us"
+          },
+          "used": {
+            "title": "Used",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "method",
+          "offset_us",
+          "spread_us",
+          "residual_us",
+          "used",
+          "reason"
+        ],
+        "title": "TeslaEstimateOut",
+        "type": "object"
+      },
       "TeslaGroupOut": {
         "properties": {
           "clips": {
@@ -9903,6 +10215,75 @@
         "title": "TeslaGroupOut",
         "type": "object"
       },
+      "TeslaHolesOut": {
+        "properties": {
+          "holes": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holes"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "holes"
+        ],
+        "title": "TeslaHolesOut",
+        "type": "object"
+      },
+      "TeslaMinuteOut": {
+        "properties": {
+          "cameras": {
+            "items": {
+              "$ref": "#/components/schemas/TeslaCameraTimingOut"
+            },
+            "title": "Cameras",
+            "type": "array"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "placement": {
+            "title": "Placement",
+            "type": "string"
+          },
+          "start_us": {
+            "title": "Start Us",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "index",
+          "start_us",
+          "placement",
+          "cameras"
+        ],
+        "title": "TeslaMinuteOut",
+        "type": "object"
+      },
       "TeslaQuarantinedOut": {
         "properties": {
           "clip_id": {
@@ -9929,6 +10310,45 @@
           "message"
         ],
         "title": "TeslaQuarantinedOut",
+        "type": "object"
+      },
+      "TeslaReasonOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "TeslaReasonOut",
+        "type": "object"
+      },
+      "TeslaRunnerOut": {
+        "properties": {
+          "blockers": {
+            "items": {
+              "$ref": "#/components/schemas/TeslaBlockerOut"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
+          "usable": {
+            "title": "Usable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "usable",
+          "blockers"
+        ],
+        "title": "TeslaRunnerOut",
         "type": "object"
       },
       "TeslaSessionRequest": {
@@ -9979,6 +10399,208 @@
           "media_roots"
         ],
         "title": "TeslaSettingsRead",
+        "type": "object"
+      },
+      "TeslaTimingOut": {
+        "properties": {
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "duration_us": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Us"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "max_window_us": {
+            "title": "Max Window Us",
+            "type": "integer"
+          },
+          "measurement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measurement"
+          },
+          "minutes": {
+            "items": {
+              "$ref": "#/components/schemas/TeslaMinuteOut"
+            },
+            "title": "Minutes",
+            "type": "array"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "not_measured",
+              "pending",
+              "running",
+              "complete",
+              "failed",
+              "cancelled",
+              "interrupted",
+              "measure_again"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "total_minutes": {
+            "title": "Total Minutes",
+            "type": "integer"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TeslaWindowOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "session_id",
+          "digest",
+          "state",
+          "error",
+          "job_id",
+          "measurement",
+          "duration_us",
+          "max_window_us",
+          "total_minutes",
+          "offset",
+          "minutes",
+          "window"
+        ],
+        "title": "TeslaTimingOut",
+        "type": "object"
+      },
+      "TeslaWindowOut": {
+        "properties": {
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "eligibility": {
+            "items": {
+              "$ref": "#/components/schemas/TeslaEligibilityOut"
+            },
+            "title": "Eligibility",
+            "type": "array"
+          },
+          "end_us": {
+            "title": "End Us",
+            "type": "integer"
+          },
+          "frames_stored": {
+            "title": "Frames Stored",
+            "type": "boolean"
+          },
+          "holes": {
+            "items": {
+              "$ref": "#/components/schemas/TeslaHolesOut"
+            },
+            "title": "Holes",
+            "type": "array"
+          },
+          "measurement_current": {
+            "title": "Measurement Current",
+            "type": "boolean"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/TeslaReasonOut"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "start_us": {
+            "title": "Start Us",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_us",
+          "end_us",
+          "status",
+          "reasons",
+          "holes",
+          "eligibility",
+          "digest",
+          "measurement_current",
+          "frames_stored"
+        ],
+        "title": "TeslaWindowOut",
+        "type": "object"
+      },
+      "TeslaWindowRequest": {
+        "properties": {
+          "end_us": {
+            "title": "End Us",
+            "type": "integer"
+          },
+          "measurement": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Measurement",
+            "type": "string"
+          },
+          "start_us": {
+            "title": "Start Us",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start_us",
+          "end_us",
+          "measurement"
+        ],
+        "title": "TeslaWindowRequest",
         "type": "object"
       },
       "TrainingMetricPoint": {
@@ -16968,6 +17590,232 @@
         ]
       }
     },
+    "/sessions/{session_id}/tesla/drives": {
+      "get": {
+        "operationId": "get_tesla_drives_sessions__session_id__tesla_drives_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeslaDrivesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Tesla Drives",
+        "tags": [
+          "tesla"
+        ]
+      }
+    },
+    "/sessions/{session_id}/tesla/drives/{digest}/timing": {
+      "get": {
+        "operationId": "get_tesla_timing_sessions__session_id__tesla_drives__digest__timing_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "digest",
+            "required": true,
+            "schema": {
+              "title": "Digest",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeslaTimingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Tesla Timing",
+        "tags": [
+          "tesla"
+        ]
+      },
+      "post": {
+        "operationId": "measure_tesla_drive_sessions__session_id__tesla_drives__digest__timing_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "digest",
+            "required": true,
+            "schema": {
+              "title": "Digest",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectionStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Measure Tesla Drive",
+        "tags": [
+          "tesla"
+        ]
+      }
+    },
+    "/sessions/{session_id}/tesla/drives/{digest}/window": {
+      "patch": {
+        "operationId": "save_tesla_window_sessions__session_id__tesla_drives__digest__window_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "digest",
+            "required": true,
+            "schema": {
+              "title": "Digest",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeslaWindowRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeslaWindowOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Tesla Window",
+        "tags": [
+          "tesla"
+        ]
+      }
+    },
     "/sessions/{session_id}/tesla/inspect": {
       "post": {
         "operationId": "inspect_tesla_session_sessions__session_id__tesla_inspect_post",
@@ -17005,6 +17853,49 @@
           }
         },
         "summary": "Inspect Tesla Session",
+        "tags": [
+          "tesla"
+        ]
+      }
+    },
+    "/sessions/{session_id}/tesla/runner": {
+      "get": {
+        "description": "What stops the installed runner on this computer. It says nothing about a window.",
+        "operationId": "get_tesla_runner_sessions__session_id__tesla_runner_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeslaRunnerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Tesla Runner",
         "tags": [
           "tesla"
         ]

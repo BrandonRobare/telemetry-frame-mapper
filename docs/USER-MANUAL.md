@@ -833,8 +833,9 @@ It cannot make a scene from them yet.
    allowed until you do.
 
    ```yaml
-   tesla_media_roots:
-     - /path/to/your/recordings
+   tesla:
+     media_roots:
+       - /path/to/your/recordings
    ```
 
 2. **Choose.** Open the app as `localhost` on the computer that runs it. In the Import dialog pick

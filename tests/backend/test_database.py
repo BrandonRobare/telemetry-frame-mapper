@@ -754,6 +754,7 @@ def test_fk_rule_migration_upgrades_a_v3_0_0_database_without_data_loss(isolated
     before["images"] = [(*row, None) for row in before["images"]]
     before["sessions"] = [(*row, "drone") for row in before["sessions"]]
     before["tesla_captures"] = []
+    before["tesla_drives"] = []
     assert _all_rows(db_path) == before
     inspector = sa.inspect(isolated_engine)
     for table in database_module.Base.metadata.tables:
@@ -1032,7 +1033,8 @@ def test_upgrade_fails_older_duplicate_live_runs_and_replays_cleanly(isolated_en
     assert jobs == {1: "failed", 2: "failed", 3: "running", 4: "completed", 5: "pending"}
     assert errors[1] and errors[3] and errors[2] is None and errors[4] is None
     after = _all_rows(db_path)
-    counts = {t: len(r) for t, r in before.items()} | {"tesla_captures": 0}  # new in 0021
+    new = {"tesla_captures": 0, "tesla_drives": 0}  # since 0021
+    counts = {t: len(r) for t, r in before.items()} | new
     assert {t: len(r) for t, r in after.items()} == counts
     assert LIVE_INDEX in _index_names(sa.inspect(isolated_engine), "reconstructions")
 
@@ -1133,7 +1135,7 @@ def test_tesla_source_migration_keeps_every_column_and_downgrades(isolated_engin
 
     upgraded = _all_rows(db_path)
     assert upgraded["sessions"] == [(*row, "drone") for row in before["sessions"]]
-    assert upgraded["tesla_captures"] == []
+    assert upgraded["tesla_captures"] == upgraded["tesla_drives"] == []
     for table in ("projects", "images", "reconstructions"):
         assert upgraded[table] == before[table], table
     with isolated_engine.connect() as conn:
@@ -1141,7 +1143,7 @@ def test_tesla_source_migration_keeps_every_column_and_downgrades(isolated_engin
 
     command.downgrade(cfg, "0020")
     after = _all_rows(db_path)
-    assert "tesla_captures" not in after
+    assert "tesla_captures" not in after and "tesla_drives" not in after
     for table in ("projects", "sessions", "images", "reconstructions"):
         assert after[table] == before[table], table
     database_module.init_db()

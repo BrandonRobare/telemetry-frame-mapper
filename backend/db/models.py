@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     Column,
     DateTime,
@@ -15,7 +16,7 @@ from sqlalchemy import (
     Text,
     text,
 )
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import deferred, relationship
 from sqlalchemy.types import TypeDecorator
 
 from backend.db.database import Base
@@ -98,6 +99,7 @@ class Session(Base):
     tesla_capture = relationship(
         "TeslaCapture", uselist=False, cascade="all, delete-orphan", passive_deletes=True
     )
+    tesla_drives = relationship("TeslaDrive", cascade="all, delete-orphan", passive_deletes=True)
 
 
 class Image(Base):
@@ -541,3 +543,25 @@ class TeslaCapture(Base):
     manifest = Column(LargeBinary)  # zlib-compressed canonical JSON, frame tables included
     schema_version = Column(Integer)
     digest = Column(String)
+
+
+class TeslaDrive(Base):
+    """One drive of a Tesla session: its measured timing and saved window.
+
+    Private: the evidence holds positions. Read and written by services/tesla/measure.py.
+    """
+
+    __tablename__ = "tesla_drives"
+    session_id = Column(Integer, ForeignKey("sessions.id", ondelete="CASCADE"), primary_key=True)
+    digest = Column(String, primary_key=True)  # of the drive's own manifest
+    job_id = Column(Integer)  # the queue entry of the last measurement
+    evidence = deferred(Column(LargeBinary))  # zlib JSON per clip, end to end
+    alignments = deferred(Column(LargeBinary))  # zlib JSON, with where each clip's evidence is
+    measurement = Column(String)  # SHA-256 of that JSON
+    manifest_version = Column(Integer)
+    sync_version = Column(Integer)
+    window_start_us = Column(BigInteger)
+    window_end_us = Column(BigInteger)
+    window_report = deferred(Column(LargeBinary))  # zlib JSON of the sync report
+    window_digest = Column(String)
+    window_measurement = Column(String)  # the measurement the window was computed from

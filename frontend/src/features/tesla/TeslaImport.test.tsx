@@ -190,7 +190,7 @@ it('says what to add to config.yaml when no folder is allowed', async () => {
   api({ roots: [] })
   renderWithQuery(<ImportModal open onClose={() => {}} />)
   const view = within(await openTeslaForm())
-  expect(await view.findByText(/Add tesla_media_roots to config\.yaml/)).toBeTruthy()
+  expect(await view.findByText(/Add tesla\.media_roots to config\.yaml/)).toBeTruthy()
   expect((view.getByRole('button', { name: 'Create and inspect' }) as HTMLButtonElement).disabled).toBe(true)
 })
 

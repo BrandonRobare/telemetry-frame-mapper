@@ -2311,6 +2311,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sessions/{session_id}/tesla/drives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Tesla Drives */
+        get: operations["get_tesla_drives_sessions__session_id__tesla_drives_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{session_id}/tesla/drives/{digest}/timing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Tesla Timing */
+        get: operations["get_tesla_timing_sessions__session_id__tesla_drives__digest__timing_get"];
+        put?: never;
+        /** Measure Tesla Drive */
+        post: operations["measure_tesla_drive_sessions__session_id__tesla_drives__digest__timing_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{session_id}/tesla/drives/{digest}/window": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Save Tesla Window */
+        patch: operations["save_tesla_window_sessions__session_id__tesla_drives__digest__window_patch"];
+        trace?: never;
+    };
     "/sessions/{session_id}/tesla/inspect": {
         parameters: {
             query?: never;
@@ -2322,6 +2374,26 @@ export interface paths {
         put?: never;
         /** Inspect Tesla Session */
         post: operations["inspect_tesla_session_sessions__session_id__tesla_inspect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{session_id}/tesla/runner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tesla Runner
+         * @description What stops the installed runner on this computer. It says nothing about a window.
+         */
+        get: operations["get_tesla_runner_sessions__session_id__tesla_runner_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5916,6 +5988,46 @@ export interface components {
             /** Value */
             value: string | number | boolean;
         };
+        /** TeslaBlockerOut */
+        TeslaBlockerOut: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            /** Remedy */
+            remedy: string;
+        };
+        /** TeslaCameraTimingOut */
+        TeslaCameraTimingOut: {
+            /** Clip Id */
+            clip_id: string;
+            /** Counter Difference */
+            counter_difference: number | null;
+            /** Drift Us */
+            drift_us: number | null;
+            /** Dropped Frames */
+            dropped_frames: number | null;
+            /** Estimates */
+            estimates: components["schemas"]["TeslaEstimateOut"][];
+            /** Method */
+            method: string | null;
+            /** Offset Us */
+            offset_us: number | null;
+            /** Position Present */
+            position_present: boolean;
+            /** Reason */
+            reason: string | null;
+            /** Reason Message */
+            reason_message: string | null;
+            /** Residual Us */
+            residual_us: number | null;
+            /** Role */
+            role: string;
+            /** Telemetry */
+            telemetry: {
+                [key: string]: number;
+            };
+        };
         /** TeslaCaptureOut */
         TeslaCaptureOut: {
             /** Complete Groups */
@@ -5972,6 +6084,55 @@ export interface components {
             /** State */
             state: string;
         };
+        /** TeslaDriveOut */
+        TeslaDriveOut: {
+            /** Digest */
+            digest: string;
+            /** Event */
+            event: string;
+            /** Folder */
+            folder: string;
+            /**
+             * Measurement State
+             * @enum {string}
+             */
+            measurement_state: "not_measured" | "pending" | "running" | "complete" | "failed" | "cancelled" | "interrupted" | "measure_again";
+            /** Minutes */
+            minutes: number;
+            /** Start Time */
+            start_time: string;
+            /** Window Saved */
+            window_saved: boolean;
+        };
+        /** TeslaDrivesOut */
+        TeslaDrivesOut: {
+            /** Drives */
+            drives: components["schemas"]["TeslaDriveOut"][];
+        };
+        /** TeslaEligibilityOut */
+        TeslaEligibilityOut: {
+            /** Eligible */
+            eligible: boolean;
+            /** Reasons */
+            reasons: components["schemas"]["TeslaReasonOut"][];
+            /** Solver */
+            solver: string;
+        };
+        /** TeslaEstimateOut */
+        TeslaEstimateOut: {
+            /** Method */
+            method: string;
+            /** Offset Us */
+            offset_us: number | null;
+            /** Reason */
+            reason: string;
+            /** Residual Us */
+            residual_us: number | null;
+            /** Spread Us */
+            spread_us: number | null;
+            /** Used */
+            used: boolean;
+        };
         /** TeslaGroupOut */
         TeslaGroupOut: {
             /** Clips */
@@ -5989,6 +6150,27 @@ export interface components {
             /** Timestamp Text */
             timestamp_text: string;
         };
+        /** TeslaHolesOut */
+        TeslaHolesOut: {
+            /** Holes */
+            holes: [
+                number,
+                number
+            ][] | null;
+            /** Role */
+            role: string;
+        };
+        /** TeslaMinuteOut */
+        TeslaMinuteOut: {
+            /** Cameras */
+            cameras: components["schemas"]["TeslaCameraTimingOut"][];
+            /** Index */
+            index: number;
+            /** Placement */
+            placement: string;
+            /** Start Us */
+            start_us: number;
+        };
         /** TeslaQuarantinedOut */
         TeslaQuarantinedOut: {
             /** Clip Id */
@@ -5999,6 +6181,20 @@ export interface components {
             name: string;
             /** Reason */
             reason: string;
+        };
+        /** TeslaReasonOut */
+        TeslaReasonOut: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+        };
+        /** TeslaRunnerOut */
+        TeslaRunnerOut: {
+            /** Blockers */
+            blockers: components["schemas"]["TeslaBlockerOut"][];
+            /** Usable */
+            usable: boolean;
         };
         /** TeslaSessionRequest */
         TeslaSessionRequest: {
@@ -6013,6 +6209,65 @@ export interface components {
         TeslaSettingsRead: {
             /** Media Roots */
             media_roots: string[];
+        };
+        /** TeslaTimingOut */
+        TeslaTimingOut: {
+            /** Digest */
+            digest: string;
+            /** Duration Us */
+            duration_us: number | null;
+            /** Error */
+            error: string | null;
+            /** Job Id */
+            job_id: number | null;
+            /** Max Window Us */
+            max_window_us: number;
+            /** Measurement */
+            measurement: string | null;
+            /** Minutes */
+            minutes: components["schemas"]["TeslaMinuteOut"][];
+            /** Offset */
+            offset: number;
+            /** Session Id */
+            session_id: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "not_measured" | "pending" | "running" | "complete" | "failed" | "cancelled" | "interrupted" | "measure_again";
+            /** Total Minutes */
+            total_minutes: number;
+            window: components["schemas"]["TeslaWindowOut"] | null;
+        };
+        /** TeslaWindowOut */
+        TeslaWindowOut: {
+            /** Digest */
+            digest: string;
+            /** Eligibility */
+            eligibility: components["schemas"]["TeslaEligibilityOut"][];
+            /** End Us */
+            end_us: number;
+            /** Frames Stored */
+            frames_stored: boolean;
+            /** Holes */
+            holes: components["schemas"]["TeslaHolesOut"][];
+            /** Measurement Current */
+            measurement_current: boolean;
+            /** Reasons */
+            reasons: components["schemas"]["TeslaReasonOut"][];
+            /** Start Us */
+            start_us: number;
+            /** Status */
+            status: string;
+        };
+        /** TeslaWindowRequest */
+        TeslaWindowRequest: {
+            /** End Us */
+            end_us: number;
+            /** Measurement */
+            measurement: string;
+            /** Start Us */
+            start_us: number;
         };
         /** TrainingMetricPoint */
         TrainingMetricPoint: {
@@ -10510,6 +10765,140 @@ export interface operations {
             };
         };
     };
+    get_tesla_drives_sessions__session_id__tesla_drives_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeslaDrivesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tesla_timing_sessions__session_id__tesla_drives__digest__timing_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                digest: string;
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeslaTimingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    measure_tesla_drive_sessions__session_id__tesla_drives__digest__timing_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                digest: string;
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InspectionStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_tesla_window_sessions__session_id__tesla_drives__digest__window_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                digest: string;
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeslaWindowRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeslaWindowOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     inspect_tesla_session_sessions__session_id__tesla_inspect_post: {
         parameters: {
             query?: never;
@@ -10528,6 +10917,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InspectionStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tesla_runner_sessions__session_id__tesla_runner_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeslaRunnerOut"];
                 };
             };
             /** @description Validation Error */

@@ -31,7 +31,7 @@ from typing import BinaryIO
 
 from backend.core.paths import confine_path
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 ROLES = ("front", "back", "left_repeater", "right_repeater", "left_pillar", "right_pillar")
 _ALIASES = {"rear": "back"}
 _PILLARS = {"left_pillar", "right_pillar"}
@@ -130,9 +130,15 @@ class VideoStream:
     time_base_num: int
     time_base_den: int
     duration_ts: int | None
-    # Presentation timestamps in time-base units, sorted, packed as signed 64-bit integers:
-    # 8 bytes a frame, immutable, and no float or frame-rate assumption.
+    # A native frame ID is the index of a shown frame in presentation order, starting at 0.
+    # Packets the demuxer marks as discarded are never shown, so they are not frames.
+    # Presentation timestamps of the shown frames in time-base units, sorted, packed as signed
+    # 64-bit integers: 8 bytes a frame, immutable, and no float or frame-rate assumption.
     pts: bytes = field(repr=False)
+    keyframes: tuple[int, ...] = field(default=(), repr=False)  # native frame IDs
+    discarded: tuple[
+        int, ...
+    ] = ()  # positions of discarded packets among this stream's, in file order
 
     @property
     def time_base(self) -> Fraction:
@@ -230,6 +236,54 @@ class CaptureManifest:
     def to_dict(self, *, frames: bool = False) -> dict:
         """Frame tables are large and left out unless asked for."""
         return {**self._body(frames), "digest": self.digest}
+
+    @classmethod
+    def from_dict(cls, data: dict) -> CaptureManifest:
+        """The inverse of ``to_dict(frames=True)``; ValueError unless the digest comes back."""
+        groups = tuple(
+            ClipGroup(
+                g["folder"],
+                g["event"],
+                g["timestamp_text"],
+                g["local_time"],
+                tuple(_clip_from_dict(c) for c in g["clips"]),
+                tuple(g["missing_roles"]),
+            )
+            for g in data["groups"]
+        )
+        quarantine = tuple(
+            Quarantined(q["clip_id"], q["name"], q["reason"]) for q in data["quarantine"]
+        )
+        found = cls(data["schema_version"], groups, quarantine, data["encrypted_folder"])
+        if found.digest != data["digest"]:
+            raise ValueError("the manifest does not match its digest")
+        return found
+
+
+def _clip_from_dict(data: dict) -> Clip:
+    v = data["video"]
+    video = v and VideoStream(
+        v["index"],
+        v["track_id"],
+        v["codec"],
+        v["width"],
+        v["height"],
+        v["rotation"],
+        *v["time_base"],
+        v["duration_ts"],
+        array("q", v["pts"]).tobytes(),
+        tuple(v["keyframes"]),
+        tuple(v["discarded"]),
+    )
+    return Clip(
+        data["clip_id"],
+        data["name"],
+        data["role"],
+        ClipState(data["state"]),
+        data["size_bytes"],
+        data["sha256"],
+        video,
+    )
 
 
 @dataclass(frozen=True)
@@ -494,37 +548,52 @@ def _container(stream: BinaryIO, size: int) -> None:
         raise _Rejected(ClipState.PARTIAL_COPY)
 
 
-def _probe_argv(ffprobe: str, path: Path) -> list[str]:
-    """One demuxer, local files only, no external track references. Nothing is decoded to disk."""
+_ENTRIES = (
+    "stream=index,id,codec_type,codec_name,width,height,time_base,duration_ts"
+    ":stream_disposition=attached_pic:stream_side_data=rotation:stream_tags=rotate"
+    ":packet=stream_index,pts,flags"
+)
+
+
+def _input_argv(path: Path) -> list[str]:
+    """One demuxer, local files only, no external track references."""
     return [
-        ffprobe,
-        *("-v", "error"),
         *("-max_alloc", str(_MAX_ALLOC)),
         *("-protocol_whitelist", "file"),
         *("-format_whitelist", "mov"),
         *("-f", "mov"),
         *("-enable_drefs", "0"),
         *("-use_absolute_path", "0"),
-        *("-max_streams", str(MAX_STREAMS * 2)),
-        "-show_entries",
-        "stream=index,id,codec_type,codec_name,width,height,time_base,duration_ts"
-        ":stream_disposition=attached_pic:stream_side_data=rotation:stream_tags=rotate"
-        ":packet=stream_index,pts",
-        *("-of", "json=compact=1"),
         *("-i", f"file:{path}"),
     ]
 
 
-def _run(argv: list[str], cancel: Cancel) -> bytes:
+def _probe_argv(ffprobe: str, path: Path, entries: str = _ENTRIES) -> list[str]:
+    """Nothing is decoded to disk."""
+    *options, flag, source = _input_argv(path)
+    return [
+        ffprobe,
+        *("-v", "error"),
+        *options,
+        *("-max_streams", str(MAX_STREAMS * 2)),
+        *("-show_entries", entries),
+        *("-of", "json=compact=1"),
+        *(flag, source),
+    ]
+
+
+def _run(
+    argv: list[str], cancel: Cancel, timeout_s: float | None = None, env: dict | None = None
+) -> bytes:
     """Output goes to a temporary file, so a flood can neither fill memory nor block the child."""
     with tempfile.TemporaryFile() as out:
         try:
             process = subprocess.Popen(
-                argv, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL
+                argv, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL, env=env
             )
         except OSError:
             raise _Rejected(ClipState.NOT_PROBED) from None
-        deadline = time.monotonic() + PROBE_TIMEOUT_S
+        deadline = time.monotonic() + (PROBE_TIMEOUT_S if timeout_s is None else timeout_s)
         try:
             while True:
                 _check(cancel)
@@ -577,10 +646,15 @@ def _video(data: dict) -> VideoStream:
     num, den = (int(part) for part in stream["time_base"].split("/"))
     # A tick of a second or more is no video clock. ffprobe substitutes 1/1 for a zero timescale.
     _require(0 < num < den)
-    values = [p.get("pts") for p in data["packets"] if p.get("stream_index") == index]
-    _require(len(values) <= MAX_PACKETS, ClipState.TOO_LARGE)
+    packets = [p for p in data["packets"] if p.get("stream_index") == index]
+    _require(len(packets) <= MAX_PACKETS, ClipState.TOO_LARGE)
+    discarded = tuple(i for i, p in enumerate(packets) if "D" in p.get("flags", ""))
+    shown = [p for p in packets if "D" not in p.get("flags", "")]
+    values = [p.get("pts") for p in shown]
     # Negative times are normal with edit lists. Missing or repeated ones are ambiguous.
     _require(bool(values) and all(map(_integer, values)) and len(set(values)) == len(values))
+    ordered = sorted(values)
+    keys = {p["pts"] for p in shown if "K" in p.get("flags", "")}
     duration = stream.get("duration_ts")
     track = stream.get("id")
     return VideoStream(
@@ -593,7 +667,9 @@ def _video(data: dict) -> VideoStream:
         num,
         den,
         duration if _integer(duration) else None,
-        array("q", sorted(values)).tobytes(),
+        array("q", ordered).tobytes(),
+        tuple(i for i, value in enumerate(ordered) if value in keys),
+        discarded,
     )
 
 
