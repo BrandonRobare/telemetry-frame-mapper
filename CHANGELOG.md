@@ -33,6 +33,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- The guides and two empty states name the current screens instead of the old tabs
+  ([#1177](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1177)).
 - **View** is one section with **Scene**, **Map** and **Side by side**; switching keeps the scene
   loaded. Side by side replaces the Split View button ([#1136](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1136)).
 - Distance and Area are off, like the other measuring tools, in a scene with no proven scale or
