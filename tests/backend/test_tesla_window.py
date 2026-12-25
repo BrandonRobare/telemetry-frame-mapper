@@ -591,6 +591,27 @@ def test_a_drone_session_has_none_of_this(local):
         assert response.status_code == 409, response.text
 
 
+def test_another_sessions_drive_cannot_be_read_or_changed(local, drive, probe, tmp_path):
+    session_id, digest = made(local, drive)
+    measured(local, session_id, digest)
+    window = save(local, session_id, digest).json()
+    other = tmp_path / "media" / "Other"
+    film(other, probe, LATER)
+    second, _ = made(local, other)
+
+    url = f"{base(second)}/drives/{digest}"
+    seen = timing(local, session_id, digest)["measurement"]
+    body = {"start_us": 0, "end_us": 1_000_000, "measurement": seen}
+    for response in (
+        local.get(f"{url}/timing"),
+        local.post(f"{url}/timing"),
+        local.patch(f"{url}/window", json=body),
+        local.post(f"{url}/scene"),
+    ):
+        assert response.status_code == 404, response.text
+    assert timing(local, session_id, digest)["window"] == window
+
+
 def test_a_page_from_elsewhere_cannot_measure_or_save(local, drive, probe):
     session_id, digest = made(local, drive)
     url = f"{base(session_id)}/drives/{digest}"
