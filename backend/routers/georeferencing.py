@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -23,6 +22,7 @@ from ..services.quality_report import (
     compute_gcp_accuracy,
     parse_surveyed_points_3d,
 )
+from ..services.reconstruction.georef import DamagedGeoTransformError, _parse_geo_transform
 
 router = APIRouter(prefix="/georeferencing", tags=["georeferencing"])
 logger = logging.getLogger(__name__)
@@ -181,12 +181,9 @@ def gcp_accuracy_report(
         )
 
     try:
-        geo_transform = json.loads(rec.geo_transform)
-    except json.JSONDecodeError as exc:
-        raise HTTPException(
-            status_code=500,
-            detail="Stored geo-transform is malformed",
-        ) from exc
+        geo_transform = _parse_geo_transform(rec.geo_transform)
+    except DamagedGeoTransformError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
     survey_points = parse_surveyed_points_3d([p.model_dump() for p in body.points])
 

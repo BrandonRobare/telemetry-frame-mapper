@@ -35,12 +35,18 @@ export function shareUrl(path: string): string {
 export class ApiError extends Error {
   readonly status: number
   readonly code: string | null
+  /** What a refused delete says is still using the thing. */
+  readonly blockingReferences: { type?: string }[]
 
-  constructor(message: string, status: number, code: string | null = null) {
+  constructor(
+    message: string, status: number, code: string | null = null,
+    blockingReferences: { type?: string }[] = [],
+  ) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
+    this.blockingReferences = blockingReferences
   }
 }
 
@@ -57,10 +63,12 @@ async function apiError(res: Response): Promise<ApiError> {
         message?: unknown
         error?: unknown
         code?: unknown
+        blocking_references?: unknown
       }
       const code = typeof parsed.code === 'string' ? parsed.code : null
       const detail = parsed.detail ?? parsed.message ?? parsed.error
-      if (typeof detail === 'string') return new ApiError(detail, res.status, code)
+      const references = Array.isArray(parsed.blocking_references) ? parsed.blocking_references : []
+      if (typeof detail === 'string') return new ApiError(detail, res.status, code, references)
       if (Array.isArray(detail)) {
         const message = detail
           .map((entry) => {

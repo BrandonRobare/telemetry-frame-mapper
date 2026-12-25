@@ -6,7 +6,7 @@ import logging
 import pytest
 from pyproj import Geod
 
-from backend.services.geometry import compute_footprint
+from backend.services.geometry import compute_footprint, utm_crs_for
 
 TARGET_CRS = "EPSG:32617"
 LAT, LON = 41.153, -81.341
@@ -153,3 +153,7 @@ class TestFootprintWithGroundElevation:
         # Both should still be flagged as oblique
         assert result_high["pitch_oblique"] is True
         assert result_flat["pitch_oblique"] is True
+
+@pytest.mark.parametrize(("lon", "zone"), [(180.0, "60N"), (-180.0, "1N"), (179.999, "60N")])
+def test_utm_zone_at_the_180_degree_line(lon, zone):
+    assert utm_crs_for(lon, 10.0).utm_zone == zone

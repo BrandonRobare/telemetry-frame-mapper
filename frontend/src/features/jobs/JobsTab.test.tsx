@@ -171,13 +171,22 @@ describe('JobsTab system accelerator', () => {
 
     renderJobsTab()
 
-    expect(await screen.findByText(/gsplat is CUDA-only/)).toBeTruthy()
+    const hint = await screen.findByText(/gsplat is CUDA-only/)
+    // A hint can hold a web address longer than the card; it has to break.
+    expect(hint.parentElement!.style.overflowWrap).toBe('anywhere')
     expect(screen.queryByRole('button', { name: 'Copy install' })).toBeNull()
   })
 })
 
 
 describe('JobsTab reconstruction statuses', () => {
+  it('says where to start when there are no jobs', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+      jsonResponse(url.includes('/system/') ? resources : [])))
+    renderJobsTab()
+    expect(await screen.findByText('No jobs yet. Start a reconstruction from Reconstruct.')).toBeTruthy()
+  })
+
   it('renders CPU fallback as COLMAP-only rather than CUDA', () => {
     expect(formatEffectiveSplatSettings({
       splat_backend: null,

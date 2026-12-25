@@ -133,6 +133,7 @@ def test_metal_training_maps_config_steps_syncs_and_exports(tmp_path: Path) -> N
         "keep_crs": True,
         "output": str(output.parent),
         "save_every": -1,
+        "bg_color": [0.0, 0.0, 0.0],
     }
     assert trainer.step.call_count == 3
     assert runtime.sync.call_count >= 4

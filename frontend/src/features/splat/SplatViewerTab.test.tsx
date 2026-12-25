@@ -71,7 +71,7 @@ it('loads jobs for the session and explains when no reconstruction exists', asyn
     throw new Error(`Unexpected request: ${url}`)
   })
   renderWithQuery(<SplatViewerTab />)
-  expect(await screen.findByText('No reconstructions for this session. Start one in the Reconstruct tab.')).toBeTruthy()
+  expect(await screen.findByText('No reconstructions for this session. Start one in Reconstruct.')).toBeTruthy()
   expect(fetchMock.mock.calls.some(([url]) => url === '/jobs/')).toBe(true)
 })
 
