@@ -137,8 +137,12 @@ export default function SessionLogTab() {
         title="Session Log"
         description={tesla ? 'A timeline of imports and jobs for this session.' : 'A timeline of imports, coverage runs, and jobs for this session.'}
       />
-      {selectedSessionId !== null && !tesla && <FlightEntriesSection sessionId={selectedSessionId} />}
-      {selectedSessionId !== null && <DefectsSection sessionId={selectedSessionId} />}
+      {selectedSessionId !== null && !tesla && (
+        <>
+          <FlightEntriesSection sessionId={selectedSessionId} />
+          <DefectsSection sessionId={selectedSessionId} />
+        </>
+      )}
       {body}
     </div>
   )

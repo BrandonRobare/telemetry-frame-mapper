@@ -75,7 +75,7 @@ export default function ProjectsPage({ onImport }: { onImport: () => void }) {
                       <span>
                         {[
                           s.imported_at && day(s.imported_at),
-                          `${s.photo_count} frames`,
+                          s.source === 'tesla' ? 'Tesla Dashcam' : `${s.photo_count} frames`,
                           ...(s.tags ?? []).map((tag) => `#${tag}`),
                         ].filter(Boolean).join(' · ')}
                       </span>

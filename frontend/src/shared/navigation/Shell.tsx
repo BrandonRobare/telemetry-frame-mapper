@@ -5,7 +5,9 @@ import ImportModal from '../../features/import/ImportModal'
 import { useSettingsStore } from '../../features/settings/settingsStore'
 import { ToastStack } from '../components/ToastStack'
 import { fade, tabTransition } from '../motion'
+import type { CaptureSource } from '../pipeline/stages'
 import { usePipelineStatus } from '../pipeline/usePipelineStatus'
+import { useSessionSource } from '../pipeline/useSessionSource'
 import { useMapStore } from '../stores/mapStore'
 import { PanelSwitch } from './PanelSwitch'
 import { ScreenLoading } from './ScreenLoading'
@@ -19,6 +21,7 @@ import ViewSection from './ViewSection'
 // chunk onto /mobile and the share viewer, neither of which renders a map.
 const OverviewTab = lazy(() => import('../../features/overview/OverviewTab'))
 const GpsSyncTab = lazy(() => import('../../features/gps-sync/GpsSyncTab'))
+const ClipsTab = lazy(() => import('../../features/tesla/ClipsTab'))
 const ReviewTab = lazy(() => import('../../features/review/ReviewTab'))
 const ExportTab = lazy(() => import('../../features/export/ExportTab'))
 const PlanTab = lazy(() => import('../../features/plan/PlanTab'))
@@ -31,14 +34,14 @@ const CompareTab = lazy(() => import('../../features/compare/CompareTab'))
 const SettingsTab = lazy(() => import('../../features/settings/SettingsTab'))
 const ProjectsPage = lazy(() => import('../../features/sessions/ProjectsPage'))
 
-function renderScreen(screen: ScreenId, onImport: () => void) {
+function renderScreen(screen: ScreenId, source: CaptureSource | undefined, onImport: () => void) {
   switch (screen) {
     case 'overview': return <OverviewTab onImport={onImport} />
     case 'splat':
     case 'map':
     case 'side-by-side': return <ViewSection screen={screen} onImport={onImport} />
     case 'gps-sync': return <GpsSyncTab />
-    case 'review': return <ReviewTab />
+    case 'review': return source === 'tesla' ? <ClipsTab /> : <ReviewTab />
     case 'plan': return <PlanTab />
     case 'export': return <ExportTab />
     case 'session-log': return <SessionLogTab />
@@ -74,6 +77,7 @@ export default function Shell() {
   const setLastActiveTab = useSettingsStore((s) => s.setLastActiveTab)
   const status = usePipelineStatus(sessionId)
   useSelection()
+  const source = useSessionSource()
   // A link or a saved screen can name one the session's source does not have.
   const shown = availableScreen(screen, status.source)
 
@@ -145,7 +149,12 @@ export default function Shell() {
             */}
             <ErrorBoundary key={frame} inline>
               {/* Inside the keyed boundary (#594), so a chunk-load failure stays in it. */}
-              <Suspense fallback={<ScreenLoading />}>{renderScreen(shown, openImport)}</Suspense>
+              <Suspense fallback={<ScreenLoading />}>
+                {/* A session screen waits for the source, so it asks only for what that has. */}
+                {source === undefined && isSessionScreen(shown)
+                  ? <ScreenLoading />
+                  : renderScreen(shown, source, openImport)}
+              </Suspense>
             </ErrorBoundary>
           </motion.div>
         </AnimatePresence>

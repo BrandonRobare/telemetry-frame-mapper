@@ -22,3 +22,22 @@ describe('deriveSessionState', () => {
     expect(Object.keys(STAGES_BY_SOURCE)).toEqual(['drone', 'tesla'])
   })
 })
+
+it.each([
+  [undefined, 'unknown', 'Waiting for session data'],
+  ['not_inspected', 'active', 'Inspect the clips'],
+  ['pending', 'active', 'Watch the inspection'],
+  ['running', 'active', 'Watch the inspection'],
+  ['failed', 'failed', 'Inspect the clips again'],
+  ['interrupted', 'failed', 'Inspect the clips again'],
+  ['cancelled', 'active', 'Inspect the clips'],
+  ['inspect_again', 'stale', 'Inspect the clips again'],
+  ['unavailable', 'blocked', 'Open the clips'],
+  ['complete', 'active', 'Look at the clips'],
+] as const)('follows a Tesla session’s inspection, not its frames: %s', (inspection, state, label) => {
+  const status = deriveSessionState({
+    source: 'tesla', session: { photo_count: 0, usable_count: 0 }, jobs: [], inspection,
+  })
+  expect([status.state, status.nextAction.label, status.nextAction.tab]).toEqual([state, label, 'review'])
+  expect(status.result).toBe(inspection === 'complete' ? 'frames' : 'none')
+})

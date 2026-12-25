@@ -7,6 +7,7 @@ import { useMapStore } from '../../shared/stores/mapStore'
 function describe({ result, state, session, source }: PipelineStatus) {
   if (result === 'scene') return { title: '3D scene', open: 'Open 3D scene', tab: 'splat' }
   if (result === 'map') return { title: 'Map', open: 'Open map', tab: 'map' }
+  if (result === 'frames' && source === 'tesla') return { title: 'Inspected clips', open: 'Open clips', tab: 'review' }
   if (result === 'frames') {
     const noun = placeLabel('frames', source).toLowerCase()
     const count = session?.photo_count ?? 0

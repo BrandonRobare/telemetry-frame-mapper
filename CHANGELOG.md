@@ -13,8 +13,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Choose **Tesla Dashcam** in the Import dialog, pick a folder or files, and read under **Clips**
+  which cameras recorded each minute and whether the clips can be used. It cannot make a scene
+  yet ([#1055](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1055)).
 - The backend can make a **Tesla Dashcam** session from local recordings and inspect them without
-  changing them; everything else refuses such a session. No screen for it yet
+  changing them; everything else refuses such a session
   ([#1052](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1052)).
 - Distances and areas measured in a scene can be saved with a name, shown again, deleted and
   exported as CSV or GeoJSON ([#1136](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1136)).

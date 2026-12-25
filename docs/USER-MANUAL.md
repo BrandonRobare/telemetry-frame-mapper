@@ -824,6 +824,31 @@ tokens — a direct provider integration would need a registered OAuth client an
 least-privilege scopes, an encrypted token lifecycle, and a redirect/DNS policy before it could be
 added safely.
 
+### Tesla Dashcam clips
+
+The app can check the recordings of a Tesla and show which cameras can be used. It only reads them.
+It cannot make a scene from them yet.
+
+1. **Allow a folder.** Add the folder that holds your recordings to `config.yaml`. Nothing is
+   allowed until you do.
+
+   ```yaml
+   tesla_media_roots:
+     - /path/to/your/recordings
+   ```
+
+2. **Choose.** Open the app as `localhost` on the computer that runs it. In the Import dialog pick
+   **Tesla Dashcam**, type a session name and the folder (your `TeslaCam` folder, or one below it).
+   To take single files, open **Choose single files instead** and paste their locations, one per
+   line.
+3. **Inspect.** The first inspection starts by itself and the session opens on **Clips**. You can
+   cancel it there, or inspect again later. It needs `ffprobe`.
+4. **Read the table.** There is one row per minute and one column per camera. A cell says
+   **Usable**, **Missing**, **Not recorded** (a camera this car does not have), or what is wrong;
+   open it to read why. Files that could not be placed are listed below as set aside.
+
+If the drive is not connected, the last result stays readable. Connect it and return to the window.
+
 ### SD-card and watch-folder auto-import
 
 Set `auto_import.enabled` and list each mounted card or staging folder explicitly, then restart the
