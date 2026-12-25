@@ -518,7 +518,7 @@ def test_pairs_are_neighbours_in_time_and_overlapping_cameras_only():
 
 OPTIONS = sorted({o for options in visual_rig.NEEDED.values() for o in options})
 STAND_IN = """#!{python}
-import json, pathlib, sys, time
+import json, os, pathlib, sys, time
 args = sys.argv[1:]
 here = pathlib.Path(__file__).parent
 config = json.loads((here / "stand-in.json").read_text())
@@ -533,7 +533,8 @@ if args[0] == config.get("fail"):
     print("it broke here", file=sys.stderr)
     sys.exit(1)
 if args[0] == config.get("sleep"):
-    (here / "started").write_text("")
+    (here / "pid").write_text(str(os.getpid()))
+    (here / "pid").rename(here / "started")
     time.sleep(60)
 if args[0] in ("mapper", "global_mapper"):
     out = pathlib.Path(args[args.index("--output_path") + 1]) / "0"
@@ -708,6 +709,8 @@ def test_cancel_stops_the_running_step(tmp_path, colmap, staged):
         visual_rig.calibrate(staged, tmp_path / "run", cancel=(colmap.home / "started").exists)
 
     assert [c[0] for c in colmap.calls()][-1] == "mapper"
+    with pytest.raises(ProcessLookupError):  # ended and reaped, not left running
+        os.kill(int((colmap.home / "started").read_text()), 0)
 
 
 def test_a_missing_option_is_named_before_anything_runs(tmp_path, colmap, staged):

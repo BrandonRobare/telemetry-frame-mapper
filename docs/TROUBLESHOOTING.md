@@ -128,6 +128,12 @@ Install the `splat-metal` group ([INSTALL.md](INSTALL.md#metal-splat-training-ma
 **`This computer has too little memory to build a scene. It needs 16 GB.`** or **`There is too little free space to build a scene. Free up at least 10 GB.`**
 Use a Mac with more memory, or free space on the disk that holds `data_dir`.
 
+**`The build was stopped: less than 2 GB of free space was left.`**
+Free space on the disk that holds `data_dir`, then build again. Earlier scenes are kept.
+
+**`The app stopped during the build. Start it again.`**
+Nothing of that build was kept, and it does not restart by itself.
+
 **`Save a time window of this drive first.`** or **`The window was saved from an older measurement. Save it again.`**
 Save the window, then build.
 

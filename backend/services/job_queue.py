@@ -16,6 +16,7 @@ import json
 import logging
 import sys
 import threading
+import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -42,11 +43,15 @@ GPU_JOB_TYPES = frozenset(
     {RECONSTRUCTION, MESH_EXPORT, FLYTHROUGH_RENDER, SEMANTIC_LABELING, TESLA_SCENE}
 )
 
+# Stopped and waited for when the app stops: they run child processes, which would outlive it.
+STOPS_WITH_APP = frozenset({TESLA_SCENE})
+
 _RUNNING_JOBS: set[int] = set()
 _RUNNING_LOCK = threading.Lock()
 
 # Callback registry: job_type → handler(job_entry, db_session)
 _handlers: dict[str, Callable] = {}
+_recoveries: dict[str, Callable] = {}  # job_type → cleanup(db_session) at startup
 
 # Worker control
 _worker: threading.Thread | None = None
@@ -120,16 +125,21 @@ class JobNonRetryableError(RuntimeError):
     """A handler failure that should be recorded without re-queuing the job."""
 
 
-def register_handler(job_type: str, handler: Callable) -> None:
+def register_handler(
+    job_type: str, handler: Callable, *, recover: Callable | None = None
+) -> None:
     """Register a callable to execute when a job of ``job_type`` is drained.
 
     Signature: handler(job_entry: JobQueueEntry, db: Session, cancel: Event) -> None
     The handler must set the target entity's status and leave the job terminal
     before returning: mark_complete, raise (failed or retried), or a cancel. An
     entry still 'running' after the handler returns is marked failed with
-    ``HANDLER_RETURNED_WITHOUT_TERMINAL_STATE``.
+    ``HANDLER_RETURNED_WITHOUT_TERMINAL_STATE``. ``recover(db)`` runs at startup, after
+    the jobs of the previous process were marked failed.
     """
     _handlers[job_type] = handler
+    if recover:
+        _recoveries[job_type] = recover
 
 
 def enqueue(
@@ -361,7 +371,29 @@ def shutdown_worker(timeout: float = 5.0) -> None:
     _shutdown.set()
     if _worker is not None and _worker.is_alive():
         _worker.join(timeout=timeout)
+    _stop_jobs_with_app(timeout)
     _release_worker_lock()
+
+
+def _stop_jobs_with_app(timeout: float) -> None:
+    """Set the cancel event of each running ``STOPS_WITH_APP`` job and wait for its handler.
+
+    The row stays 'running', which is how the handler tells this from a user's cancel.
+    """
+    running = executing_job_ids()
+    if not running:
+        return
+    db = _make_session()
+    try:
+        ids = {i for i in running if _job_type_for_id(i, db) in STOPS_WITH_APP}
+    finally:
+        db.close()
+    for job_id in ids:
+        if event := _cancel_events.get(job_id):
+            event.set()
+    deadline = time.monotonic() + timeout
+    while ids & executing_job_ids() and time.monotonic() < deadline:
+        time.sleep(0.05)
 
 
 def claim_stale_jobs() -> int:
@@ -403,6 +435,8 @@ def claim_stale_jobs() -> int:
         db.flush()
         _fail_unqueued_targets(now, db)
         db.commit()
+        for recover in _recoveries.values():
+            recover(db)
         return acted
     finally:
         db.close()
