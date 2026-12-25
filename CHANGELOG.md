@@ -21,7 +21,8 @@ All notable changes to this project are documented here. The format follows [Kee
   ([#1061](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1061)).
 - On a Mac with Apple silicon, build a 3D scene from up to 30 seconds of a Tesla drive: **Build scene**
   under **Reconstruct** runs it with its progress and can be cancelled, **Activity** lists the builds,
-  and **View**, **Scene** opens the result from the car's front camera and follows the drive
+  and **View**, **Scene** opens the result from the car's front camera and follows the drive. A build
+  stops when less than 2 GB of disk is free, and stopping the app ends it and removes its pictures
   ([#1059](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1059),
   [#1060](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1060),
   [#1061](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1061)).

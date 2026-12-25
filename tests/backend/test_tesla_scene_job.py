@@ -4,11 +4,15 @@ stand-ins that leave the files the real ones do."""
 # ruff: noqa: F811 - the fixtures are imported, then named as arguments
 
 import json
+import subprocess
+import sys
+import time
 from dataclasses import replace
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from sqlalchemy.exc import OperationalError
 
 from backend import main
 from backend.core.config import get_config
@@ -24,6 +28,8 @@ from tests.backend.test_tesla_window import base, change, film, made, measured, 
 from tests.conftest import TestSessionLocal
 
 pytestmark = pytest.mark.integration
+
+REAL_POPEN = subprocess.Popen  # the ``probe`` fixture replaces it with a made-up ffprobe
 
 SCALE = 2.0  # metres per unit
 TURN = np.array([[0.0, 0, -1], [0, 1, 0], [1, 0, 0]])  # the car looks along +x
@@ -61,9 +67,11 @@ def solver(monkeypatch, tmp_path):
         (out / "private.jpg").write_bytes(b"x")
         rows = [{"sync_id": name, "drive_us": 7 * n} for n, name in enumerate(CENTRES)]
         (out / "source.json").write_text(json.dumps({"moments": rows}))
+        inventory._check(cancel)
 
     def solve(stage_dir, layout, run_dir, *, cancel):
         reach("solve")
+        inventory._check(cancel)
         assert layout == "layout"
         small = SimpleNamespace(images={1: 1}, folder=run_dir / "small")
         large = SimpleNamespace(images={1: 1, 2: 2}, folder=run_dir / "large")
@@ -72,10 +80,12 @@ def solver(monkeypatch, tmp_path):
 
     def undistort(stage_dir, model_dir, out, *, cancel):
         reach("undistort")
+        inventory._check(cancel)
         assert model_dir.name == "large"
 
     def prepare(solved, model, flat, dense, out, *, cancel):
         reach("prepare")
+        inventory._check(cancel)
         sparse = out / "sparse" / "0"
         sparse.mkdir(parents=True)
         side = np.eye(3), np.zeros(3)  # another camera's pose must not clear anything
@@ -88,6 +98,7 @@ def solver(monkeypatch, tmp_path):
     def train(colmap_dir, output, config, progress, cancel):
         progress("training 1/2", 50.0)
         reach("train")
+        progress("training 2/2", 60.0)
         seen.config = config
         if cancel.is_set():
             output.write_bytes(b"half")
@@ -136,6 +147,15 @@ def built(client, window) -> int:
     assert started.status_code == 202, started.text
     run_job(started.json()["job_id"])
     return started.json()["scene_id"]
+
+
+def begin_again(client, window) -> int:
+    """Start a scene and end it unbuilt, as a dead app would leave it: the ID of its row."""
+    started = begin(client, window).json()
+    with TestSessionLocal() as db:
+        db.get(JobQueueEntry, started["job_id"]).status = "failed"
+        db.commit()
+    return started["scene_id"]
 
 
 def scenes(client, window) -> list[dict]:
@@ -334,6 +354,135 @@ def test_cancelling_keeps_the_earlier_scene_and_nothing_of_this_one(
     assert {p: p.read_bytes() for p in solver.root.rglob("*") if p.is_file()} == files
 
 
+SLOW = ["stage 4", "solve", "undistort", "stage 8", "prepare", "train"]
+
+
+def files_under(folder) -> dict:
+    return {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+
+
+def fill_disk(solver):
+    solver.space.free = 10**9
+
+
+@pytest.mark.parametrize("step", SLOW)
+@pytest.mark.parametrize("how", ["cancel", "full disk", "error"])
+def test_a_build_ends_at_any_step_and_the_earlier_scene_still_opens(
+    local, window, solver, tmp_path, step, how
+):
+    earlier = built(local, window)
+    files, recordings = files_under(solver.root), files_under(tmp_path / "media")
+    started = begin(local, window).json()
+    solver.calls.clear()
+
+    def end():
+        if how == "cancel":
+            assert local.post(f"/jobs/queue/{started['job_id']}/cancel").status_code == 200
+        elif how == "full disk":
+            fill_disk(solver)
+        else:
+            raise RuntimeError("private")
+
+    solver.at[step] = end
+    run_job(started["job_id"])
+
+    newest = scenes(local, window)[0]
+    assert newest["state"] == ("cancelled" if how == "cancel" else "failed")
+    if how == "full disk":
+        assert newest["error"] == scene_job.LOW_SPACE
+    assert solver.calls == SLOW[: SLOW.index(step) + 1]
+    assert files_under(solver.root) == files
+    assert files_under(tmp_path / "media") == recordings
+    assert opened(local, window, earlier, "splat").status_code == 200
+
+
+def test_a_build_needs_less_free_space_to_go_on_than_to_start(local, window, solver):
+    solver.at["solve"] = lambda: setattr(solver.space, "free", scene_job.MIN_FREE_BYTES - 1)
+    built(local, window)
+    assert scenes(local, window)[0]["state"] == "complete"
+
+
+@pytest.mark.parametrize("what", ["database", "disk probe", "empty"])
+def test_a_scene_that_cannot_be_saved_leaves_the_earlier_one(
+    local, window, solver, monkeypatch, what
+):
+    earlier = built(local, window)
+    files = files_under(solver.root)
+    real = scene_job._save
+
+    def no_commit(db, *args):
+        def fail():
+            raise OperationalError("commit", {}, Exception("disk I/O error"))
+
+        with monkeypatch.context() as m:
+            m.setattr(db, "commit", fail)
+            return real(db, *args)
+
+    def no_probe(_):
+        raise OSError("private")
+
+    if what == "database":
+        monkeypatch.setattr(scene_job, "_save", no_commit)
+    elif what == "disk probe":
+        solver.at["solve"] = lambda: monkeypatch.setattr(scene_job.shutil, "disk_usage", no_probe)
+    else:
+        monkeypatch.setattr(scene_job, "CAR", np.array([(-1e3, 1e3)] * 3))
+    built(local, window)
+
+    newest = scenes(local, window)[0]
+    assert (newest["state"], newest["gaussian_count"]) == ("failed", None)
+    assert "private" not in newest["error"]
+    assert files_under(solver.root) == files
+    assert opened(local, window, earlier, "splat").status_code == 200
+
+
+def wait_for(done):
+    deadline = time.monotonic() + 20
+    while not done():
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+
+
+@pytest.mark.parametrize("why", ["app stops", "disk fills"])
+def test_a_running_solver_is_ended_when_the_app_stops_or_the_disk_fills(
+    local, window, solver, monkeypatch, tmp_path, why
+):
+    children = []
+
+    def remember(*args, **kwargs):
+        children.append(REAL_POPEN(*args, **kwargs))
+        return children[-1]
+
+    def solve(stage_dir, layout, run_dir, *, cancel):
+        run_dir.mkdir()
+        argv = [sys.executable, "-c", "import time; time.sleep(60)"]
+        with monkeypatch.context() as m:
+            m.setattr(visual_rig.subprocess, "Popen", remember)
+            visual_rig._step("bundle adjustment", argv, run_dir, cancel)
+
+    monkeypatch.setattr(visual_rig, "solve", solve)
+    started = begin(local, window).json()
+    job_id = started["job_id"]
+    assert job_queue.start_worker()
+    try:
+        wait_for(lambda: children)
+        if why == "disk fills":
+            fill_disk(solver)
+            wait_for(lambda: job_id not in job_queue.executing_job_ids())
+    finally:
+        job_queue.shutdown_worker()
+
+    assert job_id not in job_queue.executing_job_ids()
+    assert children[0].poll() is not None
+    assert kept(solver) == []
+    (scene,) = scenes(local, window)
+    if why == "app stops":
+        assert scene["state"] == "interrupted"
+        assert scene["error"] == "The app stopped during the build. Start it again."
+    else:
+        assert (scene["state"], scene["error"]) == ("failed", scene_job.LOW_SPACE)
+
+
 def test_a_measurement_changed_since_is_refused_by_the_job(local, window, solver):
     started = begin(local, window).json()
     with TestSessionLocal() as db:
@@ -352,21 +501,25 @@ def test_the_window_it_was_started_with_is_the_one_built(local, window, solver):
     assert scenes(local, window)[0]["state"] == "complete"
 
 
-def test_a_restart_ends_the_build_and_the_next_one_clears_its_pictures(local, window, solver):
+def test_a_restart_ends_the_build_and_removes_what_it_left(local, window, solver):
+    earlier = built(local, window)
+    files = files_under(solver.root)
     started = begin(local, window).json()
     with TestSessionLocal() as db:
         db.get(JobQueueEntry, started["job_id"]).status = "running"
         db.commit()
-        folder = db.query(TeslaScene).one().folder
-    left = solver.root / str(window[0]) / folder / "work" / "stage"
-    left.mkdir(parents=True)
-    (left / "private.jpg").write_bytes(b"x")
+        folder = db.get(TeslaScene, started["scene_id"]).folder
+    left = solver.root / str(window[0]) / folder
+    (left / "work" / "stage").mkdir(parents=True)
+    (left / "work" / "stage" / "private.jpg").write_bytes(b"x")
+    (left / "scene.ply").write_bytes(b"moved, but the app died before saving it")
     job_queue.claim_stale_jobs()
-    (scene,) = scenes(local, window)
-    assert scene["state"] == "interrupted" and "scene" not in kept(solver)
 
-    built(local, window)
-    assert kept(solver) == ["scene.json", "scene.ply"]
+    assert files_under(solver.root) == files
+    newest, oldest = scenes(local, window)
+    assert (newest["state"], oldest["id"]) == ("interrupted", earlier)
+    with TestSessionLocal() as db:
+        assert db.get(JobQueueEntry, started["job_id"]).status == "failed"  # not queued again
 
 
 def test_a_missing_drive_is_the_explanation(local, window, solver, tmp_path):
@@ -488,6 +641,30 @@ def test_deleting_the_session_waits_for_the_build_and_takes_the_scene(
     assert kept(solver) == ["scene.ply"] and other.exists()
     with TestSessionLocal() as db:
         assert db.query(TeslaScene).count() == db.query(TeslaDrive).count() == 0
+
+
+@pytest.mark.parametrize("name", ["", ".", "..", "../..", "../../outside", "absolute", "\0"])
+def test_a_restart_removes_nothing_for_a_folder_name_that_is_not_its_own(
+    local, window, solver, tmp_path, name
+):
+    built(local, window)
+    files = files_under(solver.root)
+    outside = tmp_path / "data" / "outside"
+    outside.mkdir()
+    (outside / "mine").write_bytes(b"x")
+    bad, good = (begin_again(local, window) for _ in range(2))
+    with TestSessionLocal() as db:
+        db.get(TeslaScene, bad).folder = str(outside) if name == "absolute" else name
+        folder = db.get(TeslaScene, good).folder
+        db.commit()
+    left = solver.root / str(window[0]) / folder / "work"
+    left.mkdir(parents=True)
+    (left / "private.jpg").write_bytes(b"x")
+
+    job_queue.claim_stale_jobs()
+
+    assert files_under(solver.root) == files
+    assert (outside / "mine").is_file()
 
 
 def remove(client, window, scene_id, **headers):

@@ -9,6 +9,7 @@ through their own session, and no message holds a location.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import shutil
 import threading
@@ -28,6 +29,7 @@ from backend.db.models import JobQueueEntry, TeslaCapture, TeslaDrive, TeslaScen
 from backend.services.colmap_io import qvec_to_rotmat, read_images_bin
 from backend.services.job_queue import (
     LIVE_JOB_STATUSES,
+    ORPHANED_BY_RESTART,
     TESLA_SCENE,
     JobNonRetryableError,
     register_handler,
@@ -40,8 +42,11 @@ from backend.services.splat_backends import (
 )
 from backend.services.tesla import inventory, measure, scene_input, store, sync, visual_rig
 
+logger = logging.getLogger(__name__)
+
 MAX_WINDOW_US = int(visual_rig.MAX_MOMENTS * 1e6 / scene_input.PICTURE_RATE_HZ)
 MIN_FREE_BYTES = 10 * 1024**3
+MIN_FREE_WHILE_BUILDING = 2 * 1024**3  # lower: the build itself takes some of what it started with
 MIN_MEMORY_BYTES = 16 * 10**9
 TRAINING = TrainerConfig(
     iterations=20_000,
@@ -65,6 +70,7 @@ MISSING_CAMERA = "A scene needs all six cameras. This window has no file of: {}.
 NOT_THIS_COMPUTER = "Scenes can only be built on a Mac with Apple silicon and msplat installed."
 NO_MEMORY = "This computer has too little memory to build a scene. It needs 16 GB."
 NO_SPACE = "There is too little free space to build a scene. Free up at least 10 GB."
+LOW_SPACE = "The build was stopped: less than 2 GB of free space was left."
 STILL_BUILDING = "This scene is not finished. Cancel its build in Activity first."
 NOT_REMOVED = "The scene's files could not be removed. Close what is using them and try again."
 
@@ -249,17 +255,29 @@ def build(
     progress: Progress,
 ) -> Built:
     """Solve, prepare and train one window. Leaves ``scene.ply`` and ``scene.json`` in ``work``."""
-    stop = cancel.is_set
+
+    def check_space() -> None:
+        if shutil.disk_usage(work).free < MIN_FREE_WHILE_BUILDING:
+            raise Refused(LOW_SPACE)
+
+    def stop() -> bool:  # asked all through every step, also while a child process runs
+        check_space()
+        return cancel.is_set()
+
+    def report_step(step: str, percent: float) -> None:  # the trainer only calls this
+        check_space()
+        progress(step, percent)
+
     stage, dense, flat = work / "stage", work / "dense", work / "flat"
-    progress("reading the clips", 1)
+    report_step("reading the clips", 1)
     visual_rig.stage(drive, report, evidence, files, stage, cancel=stop)
-    progress("following the car", 5)
+    report_step("following the car", 5)
     layout = visual_rig.typical_layout(stage)
     models, verdict = visual_rig.solve(stage, layout, work / "solve", cancel=stop)
     if not verdict.accepted:
         raise visual_rig.RigRefused(verdict.reasons)
     model = max(models, key=lambda m: len(m.images)).folder
-    progress("preparing the pictures", 25)
+    report_step("preparing the pictures", 25)
     visual_rig.undistort(stage, model, flat, cancel=stop)
     rate = scene_input.PICTURE_RATE_HZ
     visual_rig.stage(drive, report, evidence, files, dense, rate_hz=rate, cancel=stop)
@@ -267,9 +285,9 @@ def build(
 
     trained = work / "trained.ply"
     config = replace(TRAINING, background_color=ready.background or (0.0, 0.0, 0.0))
-    METAL_MSPLAT_BACKEND.train(ready.folder, trained, config, progress, cancel)
+    METAL_MSPLAT_BACKEND.train(ready.folder, trained, config, report_step, cancel)
 
-    progress("saving the scene", 99)
+    report_step("saving the scene", 99)
     poses = _front_poses(ready.folder)
     scene = work / "scene.ply"
     if verdict.scale is None:  # without a scale nobody knows how large the car is
@@ -330,6 +348,17 @@ def _clear_leftovers() -> None:
         shutil.rmtree(work, ignore_errors=True)
 
 
+def _clear_unfinished(db: DBSession) -> None:
+    """At startup nothing is being built, so an attempt without a scene has only leftovers."""
+    for scene in db.query(TeslaScene).filter(TeslaScene.gaussian_count.is_(None)):
+        session = _root() / str(scene.session_id)
+        try:  # the name comes from the database: only a folder below its session is removed
+            folder = confine_path(session / scene.folder, session, reject_aliases=True)
+            shutil.rmtree(folder, ignore_errors=True)
+        except (OSError, RuntimeError, ValueError):  # their text names the folder
+            logger.warning("Left the files of unfinished scene %d: bad folder name", scene.id)
+
+
 def _save(db: DBSession, job_id: int, scene_id: int, folder: Path, built: Built) -> bool:
     """Keep the two files and finish the job together, unless the job was cancelled."""
     for name in ("scene.ply", "scene.json"):
@@ -384,6 +413,10 @@ def _run_scene(entry: JobQueueEntry, db: DBSession, cancel: threading.Event) -> 
             raise
         kept = _save(db, job_id, scene_id, folder, built)
     except (inventory.InspectionCancelled, ReconstructionCancelled):
+        db.rollback()
+        status = db.query(JobQueueEntry.status).filter(JobQueueEntry.id == job_id).scalar()
+        if status == "running":  # nobody cancelled it: the app is stopping
+            raise JobNonRetryableError(ORPHANED_BY_RESTART) from None
         return
     except (
         Refused,
@@ -402,4 +435,4 @@ def _run_scene(entry: JobQueueEntry, db: DBSession, cancel: threading.Event) -> 
             shutil.rmtree(folder, ignore_errors=True)
 
 
-register_handler(TESLA_SCENE, _run_scene)
+register_handler(TESLA_SCENE, _run_scene, recover=_clear_unfinished)
