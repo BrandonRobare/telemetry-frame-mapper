@@ -59,7 +59,8 @@ SLOW = np.arange(-2.0, 3.0)
 MIN_LEAD = 3  # moments that a speed explains and standing still does not
 MAX_SPEED_CHANGE = 8.0
 # In the drive this was tried on, passing cars were followed over 22 m or more, and the longest
-# chain of mistakes was 6 m. Other choices of the limits above gave much the same.
+# chain of mistakes was 6 m. Other choices of the limits above gave much the same. These metres
+# are about an eighth short: the usual spacing of the cameras is less than this car's.
 MIN_TRAVEL_M = 14.0
 MIN_MOMENTS = 8
 

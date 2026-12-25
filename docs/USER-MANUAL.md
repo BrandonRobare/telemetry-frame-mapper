@@ -896,7 +896,7 @@ model zoo. The app never downloads it.
 3. Build a scene. **taking out moving cars** appears among its steps and adds a few minutes.
 
 The detector runs on this computer. Each vehicle's place on the road is worked out from the car's
-path; one that travels at least 14 m along the road counts as moving and is replaced by what the
+path; one seen to travel about 15 m or more along the road counts as moving and is replaced by what the
 street looks like without it. Parked cars stay. So do people, cars that cross your road or move off
 slowly, and all traffic when moving cars are in more than half of the pictures.
 
