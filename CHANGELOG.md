@@ -16,6 +16,9 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Follow car** under **View**, **Route** draws the route closer and keeps the car in the middle as
   the playhead moves; press it again for the whole route
   ([#1063](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1063)).
+- **Delete scene** under **View**, **Scene** removes one finished Tesla scene and its files. The
+  recordings and the other scenes stay
+  ([#1061](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1061)).
 - On a Mac with Apple silicon, build a 3D scene from up to 30 seconds of a Tesla drive: **Build scene**
   under **Reconstruct** runs it with its progress and can be cancelled, **Activity** lists the builds,
   and **View**, **Scene** opens the result from the car's front camera and follows the drive

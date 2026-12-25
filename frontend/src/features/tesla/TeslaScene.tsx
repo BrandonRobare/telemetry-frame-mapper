@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { apiUrl, get } from '../../shared/api/client'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { apiUrl, del, get } from '../../shared/api/client'
 import Button from '../../shared/components/Button'
+import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import EmptyState from '../../shared/components/EmptyState'
 import { isLiveJobStatus } from '../../shared/jobs/status'
 import { useMapStore } from '../../shared/stores/mapStore'
@@ -9,7 +10,7 @@ import type { components } from '../../types/api.generated'
 import { mountPlyViewer, moveCamera, setRendering, type SplatViewerHandle } from '../splat/plyViewer'
 import { createTeslaScene, prepareSnapshotMesh, type TeslaView } from '../splat/teslaScene'
 import { formatTime } from './time'
-import { buildStep, useTeslaScenes, type TeslaScene as Scene } from './useTeslaScenes'
+import { buildStep, teslaScenesKey, useTeslaScenes, type TeslaScene as Scene } from './useTeslaScenes'
 
 type SceneView = components['schemas']['TeslaSceneViewOut']
 
@@ -121,9 +122,12 @@ function Viewer({ sessionId, scene, about, visible }: {
   )
 }
 
+const viewKey = (sessionId: number, sceneId: number) => ['tesla-scene-view', sessionId, sceneId]
+const windowOf = (s: Scene) => `${formatTime(s.start_us)} to ${formatTime(s.end_us)}, built ${new Date(s.created_at).toLocaleString()}`
+
 function OpenScene({ sessionId, scene, visible }: { sessionId: number; scene: Scene; visible: boolean }) {
   const { data, error } = useQuery({
-    queryKey: ['tesla-scene-view', sessionId, scene.id],
+    queryKey: viewKey(sessionId, scene.id),
     queryFn: () => get<SceneView>(`/sessions/${sessionId}/tesla/scenes/${scene.id}/view`),
     staleTime: Infinity, // a finished scene never changes
     retry: false,
@@ -140,6 +144,21 @@ export default function TeslaScene({ visible }: { visible: boolean }) {
   const setTeslaSceneId = useMapStore((s) => s.setTeslaSceneId)
   const setRequestedTab = useMapStore((s) => s.setRequestedTab)
   const { data: scenes, error } = useTeslaScenes(sessionId)
+  const qc = useQueryClient()
+  const [doomed, setDoomed] = useState<Scene | null>(null)
+  const remove = useMutation({
+    mutationFn: (s: Scene) => del(`/sessions/${sessionId}/tesla/scenes/${s.id}`),
+    onSuccess: (_, gone) => {
+      qc.setQueryData<Scene[]>(teslaScenesKey(sessionId), (all) => all?.filter((s) => s.id !== gone.id))
+      setTeslaSceneId(null)
+      // A later build can get the same number, so nothing of this one may stay cached.
+      qc.removeQueries({ queryKey: viewKey(sessionId!, gone.id) })
+    },
+    onSettled: () => {
+      setDoomed(null)
+      return qc.invalidateQueries({ queryKey: teslaScenesKey(sessionId) })
+    },
+  })
   if (sessionId === null) return null
 
   const finished = scenes?.filter((s) => s.state === 'complete') ?? []
@@ -162,21 +181,31 @@ export default function TeslaScene({ visible }: { visible: boolean }) {
         />
       ) : (
         <>
-          {finished.length > 1 && (
-            <label className="flex items-center gap-2 text-sm" style={{ padding: '8px 12px', color: 'var(--text)' }}>
-              Scene
-              <select value={scene.id} onChange={(event) => setTeslaSceneId(Number(event.target.value))}>
-                {finished.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {`${formatTime(s.start_us)} to ${formatTime(s.end_us)}, built ${new Date(s.created_at).toLocaleString()}`}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+          <div className="flex items-center gap-2 flex-wrap text-sm" style={{ padding: '8px 12px', color: 'var(--text)' }}>
+            {finished.length > 1 && (
+              <label className="flex items-center gap-2">
+                Scene
+                <select value={scene.id} onChange={(event) => { remove.reset(); setTeslaSceneId(Number(event.target.value)) }}>
+                  {finished.map((s) => <option key={s.id} value={s.id}>{windowOf(s)}</option>)}
+                </select>
+              </label>
+            )}
+            <Button variant="ghost" size="sm" onClick={() => { remove.reset(); setDoomed(scene) }}>Delete scene</Button>
+            {remove.error && <p role="alert" style={{ color: 'var(--danger)', margin: 0 }}>{remove.error.message}</p>}
+          </div>
           <OpenScene key={scene.id} sessionId={sessionId} scene={scene} visible={visible} />
         </>
       )}
+      <ConfirmDialog
+        open={doomed !== null}
+        title="Delete scene?"
+        description={doomed && `Delete the scene of ${windowOf(doomed)}? This cannot be undone. The clips are not touched.`}
+        confirmLabel="Delete scene"
+        danger
+        loading={remove.isPending}
+        onCancel={() => setDoomed(null)}
+        onConfirm={() => { if (doomed) remove.mutate(doomed) }}
+      />
     </div>
   )
 }

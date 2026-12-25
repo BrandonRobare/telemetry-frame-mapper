@@ -879,7 +879,10 @@ silicon and a window of at most 30 seconds.
   scroll or use the arrow keys to look around. The scene looks best from the road the car drove on,
   gets blurry away from it, and shows moving traffic as smears.
 - **Build again** makes another scene and keeps the earlier ones; choose between them above the scene.
-  A 22-second scene takes about 170 MB. They are deleted with the session.
+  A 22-second scene takes about 170 MB.
+- **Delete scene**, above the scene, removes the one on show and its files after asking. It cannot be
+  undone, and your recordings are not touched. A scene still being built is cancelled in
+  **Activity** instead. Deleting the session deletes all its scenes.
 - A Tesla scene has no proven scale or location, so it cannot be measured, placed on the map or
   exported.
 
