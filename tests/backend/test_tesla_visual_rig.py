@@ -14,6 +14,7 @@ from contextlib import nullcontext
 from dataclasses import replace
 from itertools import pairwise
 
+import cv2
 import numpy as np
 import pytest
 from PIL import Image
@@ -541,6 +542,16 @@ if args[0] in ("mapper", "global_mapper"):
     bad = int(seed) in config.get("bad_seeds", [])
     for name in ("cameras.txt", "images.txt", "points3D.txt"):
         (out / name).write_text((here / ("bad" if bad else "model") / name).read_text())
+if args[0] == "image_undistorter":
+    given = dict(zip(args[1::2], args[2::2]))
+    out = pathlib.Path(given["--output_path"]) / "sparse"
+    out.mkdir()
+    for name in ("cameras.txt", "images.txt", "points3D.txt"):
+        text = (pathlib.Path(given["--input_path"]) / name).read_text()
+        if name == "cameras.txt":
+            rows = [line.split()[0] for line in text.splitlines() if line[0] != "#"]
+            text = "".join(n + " PINHOLE 1600 1000 900 900 800 500" + chr(10) for n in rows)
+        (out / name).write_text(text)
 """
 
 
@@ -718,17 +729,33 @@ def test_without_colmap_the_reason_says_so(tmp_path, monkeypatch, staged):
         visual_rig.calibrate(staged, tmp_path / "run")
 
 
-def test_undistorting_is_per_camera_with_reversible_names(tmp_path):
-    found = visual_rig.undistort_commands(
-        tmp_path / "stage", tmp_path / "model", tmp_path / "out", ["front", "back"], MOMENTS[:2]
-    )
+def test_undistorting_moves_the_masks_with_the_pictures(tmp_path, colmap, staged):
+    # The model's lens has k1 -0.1 and k2 0.02, a focal length of 1020 and its centre at 724, 469.
+    x, y = -0.5, 0.3  # where the masked spot is, in front of the lens
+    bent = 1 - 0.1 * (x * x + y * y) + 0.02 * (x * x + y * y) ** 2
+    seen = int(1020 * x * bent + 724), int(1020 * y * bent + 469)
+    mask = np.full((HEIGHT, WIDTH), 255, np.uint8)
+    cv2.circle(mask, seen, 12, 0, -1)
+    for role in ROLES:
+        (staged / "masks" / role).mkdir(parents=True)
+        for moment in MOMENTS:
+            blank = mask if role == "left_pillar" else np.full_like(mask, 255)
+            cv2.imwrite(str(staged / "masks" / role / f"{moment}.jpg.png"), blank)
 
-    argv, names = found["back"]
-    assert argv[:2] == ["colmap", "image_undistorter"]
-    given = dict(zip(argv[2::2], argv[3::2], strict=True))
-    assert given["--image_path"] == str(tmp_path / "stage" / "rig")
-    assert given["--output_path"] == str(tmp_path / "out" / "back")
-    assert given["--image_list_path"] == str(tmp_path / "out" / "back.txt")
-    assert names == {"back__000000.jpg": "back/000000.jpg", "back__000001.jpg": "back/000001.jpg"}
-    assert not set(names) & set(found["front"][1])
-    assert not (tmp_path / "out").exists()
+    visual_rig.undistort(staged, colmap.home / "model", tmp_path / "out", threads=2)
+
+    assert [c[0] for c in colmap.calls()] == ["image_undistorter", "model_converter"]
+    given = dict(zip(colmap.calls()[0][1::2], colmap.calls()[0][2::2], strict=True))
+    assert given["--image_path"] == str(staged / "rig")
+    assert given["--input_path"] == str(colmap.home / "model")
+    masks = tmp_path / "out" / "masks"
+    assert len(list(masks.rglob("*.png"))) == len(MOMENTS) * len(ROLES)
+    moved = cv2.imread(str(masks / "left_pillar" / f"{MOMENTS[3]}.jpg.png"), 0)
+    assert moved.shape == (1000, 1600) and set(np.unique(moved)) == {0, 255}
+    whole = cv2.imread(str(masks / "right_pillar" / f"{MOMENTS[3]}.jpg.png"), 0)
+    # What the lens never saw is masked too, so compare with the same lens without a spot.
+    spot = np.argwhere((moved == 0) & (whole == 255))
+    assert spot.mean(0) == pytest.approx([900 * y + 500, 900 * x + 800], abs=1.5)
+
+    with pytest.raises(visual_rig.RigRefused, match="another attempt"):
+        visual_rig.undistort(staged, colmap.home / "model", tmp_path / "out")
