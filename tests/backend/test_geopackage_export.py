@@ -370,3 +370,25 @@ def test_geopackage_flight_paths_use_a_constant_statement_count(
         (row.flight_log_id, row.filename, row.point_count, list(row.geometry.coords))
         for row in paths.itertuples()
     ] == expected
+
+
+def test_failed_gis_project_write_keeps_the_previous_set(tmp_path, monkeypatch):
+    from backend.services import gis_project_files
+
+    sqlite3.connect(tmp_path / "mapped_products.gpkg").executescript(
+        "CREATE TABLE gpkg_contents (table_name TEXT, data_type TEXT);"
+        "INSERT INTO gpkg_contents VALUES ('flight_paths', 'features');"
+    )
+    gis_project_files.write_gis_project_files(tmp_path)
+    before = {path.name: path.read_bytes() for path in tmp_path.iterdir()}
+    (tmp_path / "dsm.tif").write_bytes(b"tif")  # so a rewrite would change every file
+
+    def disk_full(*_args):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(gis_project_files, "_write_arcgis_layer", disk_full)
+    with pytest.raises(OSError, match="disk full"):
+        gis_project_files.write_gis_project_files(tmp_path)
+
+    after = {path.name: path.read_bytes() for path in tmp_path.iterdir() if path.suffix != ".tif"}
+    assert after == before
