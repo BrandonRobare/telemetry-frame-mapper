@@ -1,18 +1,10 @@
 // level: e2e; area: reconstruction-splat
 import { expect, type Locator, type Page } from '@playwright/test'
-import { importCapture, reconstruct, selectTab, test } from './fixtures'
+import { importCapture, reconstruct, selectTab, tabTo, test } from './fixtures'
 
-/** Tabs until *control* has focus, so it has to be in the keyboard order, then presses Enter. */
 async function press(page: Page, control: Locator) {
-  await expect(control).toBeEnabled()
-  for (let i = 0; i < 200; i++) {
-    if (await control.evaluate(el => el === document.activeElement)) {
-      await page.keyboard.press('Enter')
-      return
-    }
-    await page.keyboard.press('Tab')
-  }
-  throw new Error(`Not reachable by keyboard: ${control}`)
+  await tabTo(page, control)
+  await page.keyboard.press('Enter')
 }
 
 for (const width of [375, 1280]) {
