@@ -8,14 +8,12 @@ import { jsonResponse, renderWithQuery } from '../../test/api'
 import { GEO, sceneApi, viewers } from '../../test/splatLibrary'
 
 vi.mock('@mkkellogg/gaussian-splats-3d', async () => (await import('../../test/splatLibrary')).library)
-let source = 'drone'
-vi.mock('../../shared/pipeline/useSessionSource', () => ({ useSessionSource: () => source }))
 
 const NO_LOCATION = 'This scene has no proven scale or location, so measuring is off.'
 const TOOLS = [/Distance/, /Area/, /Profile/, /Volume/]
 const tool = (name: RegExp) => screen.queryByRole('button', { name }) as HTMLButtonElement | null
 
-beforeEach(() => { viewers.length = 0; source = 'drone'; useMapStore.setState({ selectedSessionId: 4 }) })
+beforeEach(() => { viewers.length = 0; useMapStore.setState({ selectedSessionId: 4 }) })
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); useMapStore.setState({ selectedSessionId: null }) })
 
 function open(geo: () => Response | Promise<Response>, measurements: unknown[] = []) {
@@ -57,13 +55,4 @@ it('tells a failed request apart from no location, and tries again', async () =>
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
   await waitFor(() => expect(tool(/Distance/)!.disabled).toBe(false))
   expect(screen.queryByText(/Could not check/)).toBeNull()
-})
-
-it('never offers measuring for Tesla', async () => {
-  source = 'tesla'
-  open(() => jsonResponse(GEO))
-  await screen.findByRole('application')
-  expect(await screen.findByRole('button', { name: /Annotate/ })).toBeTruthy()
-  for (const name of TOOLS) expect(tool(name)).toBeNull()
-  expect(screen.queryByText('Profile and volume results cannot be saved.')).toBeNull()
 })

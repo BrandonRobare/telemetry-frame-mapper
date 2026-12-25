@@ -13,23 +13,25 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
-- On a Mac with Apple silicon, the backend can build a 3D scene from a Tesla drive's saved window of
-  up to 30 seconds, as one job that can be cancelled. The app has no button for it and cannot open
-  the result yet ([#1059](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1059)).
+- On a Mac with Apple silicon, build a 3D scene from up to 30 seconds of a Tesla drive: **Build scene**
+  under **Reconstruct** runs it with its progress and can be cancelled, **Activity** lists the builds,
+  and **View**, **Scene** opens the result from the car's front camera and follows the drive
+  ([#1059](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1059),
+  [#1060](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1060),
+  [#1061](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1061)).
 - The backend can solve where a Tesla's cameras were from the pictures alone, without GPS, and
-  refuses a result it cannot believe. It is not reachable in the app yet
+  refuses a result it cannot believe. Building a scene uses it
   ([#1064](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1064)).
 - Under **View**, a Tesla session has **Route**: the saved window's route drawn on this computer
   without any map, with a playhead that shows speed, heading and gear, and one camera's picture at
   that time, read from the recording and not kept. Nothing about the position
   is stored ([#1063](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1063)).
 - Under **Clips**, measure how the cameras of a Tesla drive line up and save a time window of it.
-  **Reconstruct** shows whether the window can be used and whether this computer is ready. It
-  cannot run a Tesla reconstruction yet
+  **Reconstruct** shows whether the window can be used
   ([#1055](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1055)).
 - Choose **Tesla Dashcam** in the Import dialog, pick a folder or files, and read under **Clips**
-  which cameras recorded each minute and whether the clips can be used. It cannot make a scene
-  yet ([#1055](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1055)).
+  which cameras recorded each minute and whether the clips can be used
+  ([#1055](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1055)).
 - The backend can make a **Tesla Dashcam** session from local recordings and inspect them without
   changing them; everything else refuses such a session
   ([#1052](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1052)).
@@ -86,6 +88,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- A 3D scene no longer turns almost empty from some places. Splats far away, such as sky, were painted
+  over everything near ([#1060](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1060)).
 - Scenes trained on a Mac no longer pick up magenta in thin areas such as the sky. The trainer
   now draws over black, as it already does on an NVIDIA GPU ([#1186](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1186)).
 - A new flythrough replaces the one in flight, an interrupted recording is no longer downloaded

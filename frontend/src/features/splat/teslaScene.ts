@@ -11,12 +11,16 @@ interface CameraPose {
   up: Vector3Tuple
 }
 
-export interface TeslaManifest {
+/** What is drawn beside the splats: a path of front cameras and where on it to stand. */
+export interface TeslaView {
   time_s: number
-  count: number
-  input_count: number
   bounds: [number, number, number, number, number, number]
   cameras: CameraPose[]
+}
+
+export interface TeslaManifest extends TeslaView {
+  count: number
+  input_count: number
   excluded_layers: string[]
   missing_ground_atlas: boolean
 }
@@ -28,7 +32,7 @@ function orientation(pose: CameraPose) {
 }
 
 // Camera poses and PLY means are already in the same right-handed viewer frame.
-function frontCamera({ cameras, time_s }: TeslaManifest) {
+function frontCamera({ cameras }: TeslaView, time_s: number) {
   const next = cameras.findIndex((pose) => pose.time_s >= time_s)
   const b = cameras[next < 0 ? cameras.length - 1 : next]
   const a = next > 0 ? cameras[next - 1] : b
@@ -65,8 +69,17 @@ export function prepareSnapshotMesh(mesh: SplatViewerHandle['splatMesh']) {
   }
 }
 
-export function createTeslaScene(manifest: TeslaManifest, aspect: number) {
-  const { position, forward, up } = frontCamera(manifest)
+function frontView({ position, forward, up }: ReturnType<typeof frontCamera>): PlyCamera {
+  return {
+    initialCameraPosition: position.toArray(),
+    initialCameraLookAt: position.clone().add(forward).toArray(),
+    cameraUp: up.toArray(),
+  }
+}
+
+export function createTeslaScene(manifest: TeslaView, aspect: number) {
+  const start = frontCamera(manifest, manifest.time_s)
+  const { position, forward } = start
   const { bounds } = manifest
   const box = new Box3(new Vector3().fromArray(bounds), new Vector3().fromArray(bounds, 3))
   const points = manifest.cameras.map((pose) => new Vector3(...pose.position))
@@ -82,11 +95,7 @@ export function createTeslaScene(manifest: TeslaManifest, aspect: number) {
     initialCameraLookAt: center.toArray(),
     cameraUp: [0, -1, 0],
   }
-  const front: PlyCamera = {
-    initialCameraPosition: position.toArray(),
-    initialCameraLookAt: position.clone().add(forward).toArray(),
-    cameraUp: up.toArray(),
-  }
+  const front = frontView(start)
 
   const threeScene = new Scene()
   const overlay = new Group()
@@ -113,11 +122,19 @@ export function createTeslaScene(manifest: TeslaManifest, aspect: number) {
     controls.update()
   }
 
+  /** Put the arrow where the car was at this time; the view from there. */
+  function moveTo(time_s: number): PlyCamera {
+    const at = frontCamera(manifest, time_s)
+    arrow.position.copy(at.position)
+    arrow.setDirection(at.forward)
+    return frontView(at)
+  }
+
   function dispose() {
     overlay.removeFromParent()
     path.geometry.dispose()
     path.material.dispose()
     arrow.dispose()
   }
-  return { threeScene, overlay, overview, front, setView, dispose }
+  return { threeScene, overlay, overview, front, setView, moveTo, dispose }
 }

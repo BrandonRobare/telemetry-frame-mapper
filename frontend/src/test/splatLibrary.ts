@@ -52,6 +52,8 @@ export function sceneApi(answer: Answer = () => undefined) {
   return mockApi((url, init) => {
     const own = answer(url, init)
     if (own) return own
+    if (url === '/sessions/4') return jsonResponse({ id: 4, name: 'Roof', source: 'drone', photo_count: 3, usable_count: 3 })
+    if (url.startsWith('/images?')) return jsonResponse([{ id: 1, latitude: 40, longitude: -75, flags: [] }])
     if (url === '/jobs/') return jsonResponse([run(8)])
     if (url.startsWith('/jobs/?status=running_gsplat')) return jsonResponse([])
     if (url === '/system/resources') return jsonResponse({ workflows: [] })

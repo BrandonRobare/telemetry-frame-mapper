@@ -826,8 +826,8 @@ added safely.
 
 ### Tesla Dashcam clips
 
-The app can check the recordings of a Tesla and show which cameras can be used. It only reads them.
-It cannot make a scene from them yet.
+The app can check the recordings of a Tesla, show which cameras can be used, and build a 3D scene
+from up to 30 seconds of a drive. It only reads the recordings and never changes them.
 
 1. **Allow a folder.** Add the folder that holds your recordings to `config.yaml`. Nothing is
    allowed until you do.
@@ -862,12 +862,26 @@ measuring, measured, failed, or window saved. Pick one if there are several.
    carry no telemetry and often cannot be lined up; that is normal.
 3. **Window.** Set the start and end with the sliders or type them as minutes:seconds, then press
    **Save window**. The strip shows minutes, those not lined up, and gaps, and says the same in
-   words. The answer is **Ready** or **Blocked** with the reasons, and says separately for each
-   solver whether the window qualifies. A window can be saved while the recordings are not
-   connected.
+   words. The answer is **Ready** or **Blocked** with the reasons, and says separately whether the
+   window qualifies for a 3D scene. A window can be saved while the recordings are not connected.
 
-**Reconstruct** shows the saved window's answer and, separately, whether this computer has what the
-runner needs (**Check again** asks anew). The app cannot run a Tesla reconstruction yet.
+**Build a scene.** **Reconstruct** shows each saved window with a **Build scene** button. When a scene
+cannot be built, the button is off and the reason is written below it: scenes need a Mac with Apple
+silicon and a window of at most 30 seconds.
+
+- One build runs at a time, and the recordings have to be connected. On one Mac with an M5 chip, 22
+  seconds of driving took about 15 minutes. Keep the app running until it is done; if it stops, start
+  the build again.
+- The step and the percentage are shown under the button and in **Activity**. **Cancel build** stops
+  it and keeps nothing of it.
+- **Open scene** shows the result under **View**, **Scene**. It opens where the front camera was; the
+  slider moves along the drive, and **From above** shows the whole stretch with the car's path. Drag,
+  scroll or use the arrow keys to look around. The scene looks best from the road the car drove on,
+  gets blurry away from it, and shows moving traffic as smears.
+- **Build again** makes another scene and keeps the earlier ones; choose between them above the scene.
+  A 22-second scene takes about 170 MB. They are deleted with the session.
+- A Tesla scene has no proven scale or location, so it cannot be measured, placed on the map or
+  exported.
 
 **Play the route back.** Under **View**, **Route** draws where the car went in a saved window: north
 up, to scale, on a blank background with no map. **Play** runs at real speed, or move the slider to

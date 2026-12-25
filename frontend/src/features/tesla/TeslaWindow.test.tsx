@@ -61,7 +61,7 @@ const unmeasured = (digest: string, over: Record<string, unknown> = {}) =>
   timing(digest, { state: 'not_measured', job_id: null, measurement: null, duration_us: null, total_minutes: 0, minutes: [], ...over })
 
 /** A server that keeps what the screen does to it. */
-function api(start: { drives?: unknown[]; timings?: Record<string, unknown>; capture?: Record<string, unknown>; runner?: unknown } = {}) {
+function api(start: { drives?: unknown[]; timings?: Record<string, unknown>; capture?: Record<string, unknown> } = {}) {
   const state = {
     drives: (start.drives ?? [drive('a')]) as ReturnType<typeof drive>[],
     timings: (start.timings ?? { a: unmeasured('a') }) as Record<string, ReturnType<typeof timing>>,
@@ -110,7 +110,6 @@ function api(start: { drives?: unknown[]; timings?: Record<string, unknown>; cap
     })
     if (url === '/sessions/4/tesla/drives') return jsonResponse({ drives: state.drives })
     if (url.includes('/timing')) return jsonResponse(state.timings[digest])
-    if (url === '/sessions/4/tesla/runner') return jsonResponse(start.runner ?? { usable: true, blockers: [] })
     return jsonResponse(null)
   })
   useMapStore.setState({ selectedSessionId: 4, selectedProjectId: 1 })
@@ -212,9 +211,8 @@ it('chooses a window with the keyboard alone, saves it once and shows the answer
   expect(await screen.findByText('Saved window: 00:30.0 to 01:35.5')).toBeTruthy()
   expect(saves).toEqual([{ start_us: 30 * SECOND, end_us: 95_500_000, measurement: 'm1' }])
   expect(screen.getByText('Ready')).toBeTruthy()
-  expect(screen.getByText(/Dashsplat: does not qualify/)).toBeTruthy()
-  expect(screen.getByText('Dashsplat needs all six cameras in every minute.')).toBeTruthy()
-  expect(screen.getByText(/Visual rig: qualifies/)).toBeTruthy()
+  expect(screen.getByText('Its cameras can be lined up for a 3D scene.')).toBeTruthy()
+  expect(screen.queryByText(/Dashsplat/)).toBeNull()
   expect(screen.queryByText('Not saved yet.')).toBeNull()
 
   await userEvent.dblClick(save())
@@ -328,38 +326,6 @@ it('can still save a window while the drive is away, and offers no measurement',
 })
 
 // ---- Reconstruct ----
-
-it('keeps the window and the computer apart, and starts nothing', async () => {
-  const { gets, posts } = api({
-    drives: [drive('a', { measurement_state: 'complete', window_saved: true })],
-    timings: { a: timing('a', { window: saved() }) },
-    runner: { usable: false, blockers: [
-      { code: 'not_installed', message: 'No runner is installed.', remedy: 'Install it.' },
-      { code: 'model_terms', message: 'Model A is not approved.', remedy: 'Approve A.' },
-      { code: 'model_terms', message: 'Model B is not approved.', remedy: 'Approve B.' },
-    ] },
-  })
-  const complaints = vi.spyOn(console, 'error')
-  renderWithQuery(<ReconstructSection />)
-  const usable = await screen.findByRole('region', { name: 'Saved window' })
-  expect(await within(usable).findByText('Ready')).toBeTruthy()
-  expect(within(usable).getByText(/Visual rig: qualifies/)).toBeTruthy()
-  const computer = screen.getByRole('region', { name: 'This computer' })
-  expect(await within(computer).findByText('No runner is installed.')).toBeTruthy()
-  expect(within(computer).getByText('Install it.')).toBeTruthy()
-  expect(within(computer).getByText('Not ready.')).toBeTruthy()
-  expect(complaints).not.toHaveBeenCalled()
-  expect(screen.getByText(/cannot run a Tesla reconstruction yet/)).toBeTruthy()
-  expect(screen.queryByRole('button', { name: /start|reconstruct/i })).toBeNull()
-
-  const asked = () => gets.filter((u) => u.endsWith('/runner')).length
-  fireEvent.focus(window)
-  await new Promise((resolve) => setTimeout(resolve, 50))
-  expect(asked()).toBe(1)
-  await userEvent.click(within(computer).getByRole('button', { name: 'Check again' }))
-  await waitFor(() => expect(asked()).toBe(2))
-  expect(posts).toEqual([])
-})
 
 it('says in Reconstruct that no window is saved yet', async () => {
   api()

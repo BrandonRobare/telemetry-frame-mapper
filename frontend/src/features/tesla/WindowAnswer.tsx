@@ -3,7 +3,6 @@ import { ROLES, type TeslaTiming } from './useTeslaCapture'
 
 type Window = NonNullable<TeslaTiming['window']>
 
-const SOLVERS: Record<string, string> = { dashsplat: 'Dashsplat', visual_rig: 'Visual rig' }
 const ROLE_NAMES: Record<string, string> = Object.fromEntries(ROLES)
 
 function Reasons({ reasons }: { reasons: Window['reasons'] }) {
@@ -24,6 +23,8 @@ function holeText({ role, holes }: Window['holes'][number]) {
 
 /** What was answered when a window was saved. */
 export default function WindowAnswer({ window }: { window: Window }) {
+  // Scenes are built with the app's own solver; what others would need is not shown.
+  const solver = window.eligibility.find((e) => e.solver === 'visual_rig')
   const holes = window.holes.filter((h) => h.holes === null || h.holes.length > 0)
   return (
     <div style={{ marginTop: 8 }}>
@@ -39,14 +40,12 @@ export default function WindowAnswer({ window }: { window: Window }) {
           The drive was measured again since this window was saved. Save it again.
         </p>
       )}
-      <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
-        {window.eligibility.map((solver) => (
-          <li key={solver.solver}>
-            {`${SOLVERS[solver.solver] ?? solver.solver}: ${solver.eligible ? 'qualifies' : 'does not qualify'}`}
-            <Reasons reasons={solver.reasons} />
-          </li>
-        ))}
-      </ul>
+      {solver && (
+        <div style={{ marginTop: 6 }}>
+          {solver.eligible ? 'Its cameras can be lined up for a 3D scene.' : 'It does not qualify for a 3D scene.'}
+          <Reasons reasons={solver.reasons} />
+        </div>
+      )}
       {holes.map((h) => <p key={h.role} style={{ margin: '4px 0 0' }}>{holeText(h)}</p>)}
     </div>
   )
