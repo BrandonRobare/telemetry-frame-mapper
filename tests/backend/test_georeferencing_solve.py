@@ -12,7 +12,6 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from pyproj.exceptions import CRSError
 
 from backend.services import colmap_io
 from backend.services.geometry import utm_crs_for
@@ -351,6 +350,5 @@ def test_utm_zone_boundaries_hemispheres_and_northern_latitudes(lon, lat, label)
     assert transformer.target_crs == utm_crs_for(lon, lat)
 
 
-def test_utm_zone_rejects_plus_180_longitude():
-    with pytest.raises(CRSError):
-        _utm_zone_str(180.0, 10.0)
+def test_utm_zone_puts_plus_180_longitude_in_zone_60():
+    assert _utm_zone_str(180.0, 10.0)[0] == "60N"

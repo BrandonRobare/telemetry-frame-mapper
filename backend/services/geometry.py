@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 def utm_crs_for(lon: float, lat: float) -> pyproj.CRS:
     """UTM CRS covering a WGS84 point.  Shared by footprints and coverage."""
-    zone = int((lon + 180) / 6) + 1
+    zone = min(int((lon + 180) / 6) + 1, 60)  # +180 belongs to zone 60, not 61
     return pyproj.CRS.from_dict({"proj": "utm", "zone": zone, "south": lat < 0.0})
 
 

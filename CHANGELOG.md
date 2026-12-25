@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## Unreleased
 
+### Security
+
+- Another website can no longer make your browser act on the app, such as resetting settings,
+  archiving a session or cancelling a job. Such requests are refused with `403`. Behind a proxy
+  that uses another name over plain HTTP, add that address to `deployment.cors_origins`
+  ([#1176](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1176)).
+
 ### Added
 
 - Distances and areas measured in a scene can be saved with a name, shown again, deleted and
@@ -64,6 +71,14 @@ All notable changes to this project are documented here. The format follows [Kee
   scene ([#1175](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1175)).
 - Headings and messages use the current screen names, and long addresses stay inside their
   **System Health** card ([#1175](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1175)).
+- Longitude exactly +180 no longer fails; a damaged stored geo-transform is refused with a plain
+  message instead of failing later ([#1173](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1173)).
+- Storage cleanup reports a deleted file once when the database cannot be updated, carries on, and
+  records it on the next run ([#1173](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1173)).
+- A share bundle skips an artifact path that is a directory. Restoring refuses a file that is not a
+  session archive, one from a newer format, or one with duplicate names ([#1173](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1173)).
+- A DJI log that cannot be read, and `dvg-pipeline` coverage without the app, say so in plain
+  words ([#1173](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1173)).
 - COLMAP uses only as many threads as fit in free memory while it reads photos, up to **COLMAP
   threads** in Settings. If the system still stops it, the error says that memory probably ran
   out ([#1165](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1165)).

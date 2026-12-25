@@ -12,6 +12,7 @@ import backend.services.job_queue as jq
 import backend.services.orthomosaic_export as ortho
 from backend.db.models import JobQueueEntry, Reconstruction
 from backend.db.models import Session as SessionModel
+from backend.services.reconstruction.georef import DamagedGeoTransformError
 from tests.conftest import TestSessionLocal
 
 
@@ -741,7 +742,7 @@ def test_missing_transform_renders_in_the_local_frame(geo_json, tmp_path):
 def test_malformed_stored_transform_is_an_error(tmp_path):
     rec = Reconstruction(geo_transform="{x", splat_path=str(tmp_path / "splat.ply"))
 
-    with pytest.raises(json.JSONDecodeError):
+    with pytest.raises(DamagedGeoTransformError):
         ortho._load_points_utm(rec)
 
 

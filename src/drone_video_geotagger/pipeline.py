@@ -266,7 +266,14 @@ def _run_coverage(spec: CoverageSpec, dry_run: bool, *, output_root: Path) -> st
             "footprints only ever reports 0% coverage."
         )
 
-    from backend.services.coverage import run_coverage
+    try:
+        from backend.services.coverage import run_coverage
+    except ModuleNotFoundError as exc:
+        # The installed package has no app: an expected outcome, so no traceback.
+        raise NotImplementedError(
+            "The coverage step needs the telemetry-frame-mapper app: run it from a source "
+            "checkout after `uv sync --group backend`."
+        ) from exc
 
     result = run_coverage(spec.footprints, spec.target_geojson)
     cov_log = output_root / "coverage_summary.json"
