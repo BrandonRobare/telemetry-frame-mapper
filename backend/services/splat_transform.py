@@ -164,12 +164,15 @@ def _normalize_cleanup_ply(path: Path) -> None:
 
     PlayCanvas writes rotation, scale and opacity ahead of SH, and normals
     last. Only accept a permutation of the exact all-float layout we emit.
-    The permutation preserves both header length and vertex stride.
+    The permutation preserves both header length and vertex stride. The CLI
+    copies the input's header comments, which are kept.
     """
     invalid = "splat-transform produced an invalid or incomplete 3DGS PLY."
     with path.open("r+b") as stream:
-        header, marker, _ = stream.read(4096).partition(b"end_header\n")
-        lines = header.splitlines(keepends=True)
+        header, marker, _ = stream.read(65536).partition(b"end_header\n")
+        all_lines = header.splitlines(keepends=True)
+        comments = [line for line in all_lines if line.startswith(b"comment ")]
+        lines = [line for line in all_lines if not line.startswith(b"comment ")]
         if not marker or len(lines) < 3 or lines[:2] != [
             b"ply\n", b"format binary_little_endian 1.0\n",
         ]:
@@ -194,7 +197,7 @@ def _normalize_cleanup_ply(path: Path) -> None:
             raise RuntimeError(invalid)
         order = [properties.index(field) for field in expected]
         stream.seek(0)
-        stream.writelines([*lines[:3], *expected, marker])
+        stream.writelines([*lines[:2], *comments, lines[2], *expected, marker])
         while data := stream.read(16384 * row_size):
             rows = np.frombuffer(data, dtype="<f4").reshape(-1, len(properties))
             stream.seek(-len(data), os.SEEK_CUR)
@@ -214,9 +217,13 @@ def cleanup_splat(
     if dst.suffix != ".ply" or dst.name.endswith(".compressed.ply"):
         raise RuntimeError("Cleanup requires a standard .ply output.")
     # Automatic WebGPU selection fails on machines without a Vulkan or Metal adapter.
-    flags = ["-g", "cpu"] if decimate is not None else []
+    # Decimated output otherwise names its column opacity_linear, which no PLY
+    # reader here knows. Merged opacities above 1 are clamped.
+    flags = ["--ply-logit-opacity"]
+    if decimate is not None:
+        flags += ["-g", "cpu"]
     args = [*flags, str(src.absolute()), "-N"]
-    # The CLI converts linear opacity to a logit for comparison with the PLY.
+    # The CLI compares this against linear opacity.
     if opacity_floor is not None and opacity_floor != 0:
         if not 0 < opacity_floor < 1:
             raise RuntimeError("opacity_floor must be at least 0 and less than 1.")
@@ -244,7 +251,8 @@ def compress_splat(
     """Export SPZ, SOG or compressed PLY. Only SOG supports SH iterations."""
     if format not in ("spz", "sog", "compressed.ply") or not dst.name.endswith(f".{format}"):
         raise RuntimeError("Compression requires a matching .spz, .sog or .compressed.ply output.")
-    flags = ["-g", "cpu"] if format == "sog" else []
+    # The CLI's default SOG format 3 needs a viewer that supports it.
+    flags = ["-g", "cpu", "--sog-version", "2"] if format == "sog" else []
     if quality is not None:
         if format != "sog":
             raise RuntimeError("quality sets SH iterations and is only supported for SOG.")

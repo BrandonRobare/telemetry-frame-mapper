@@ -10,6 +10,7 @@ import { useMapStore } from '../../shared/stores/mapStore'
 import { useSettingsStore } from '../settings/settingsStore'
 
 vi.mock('../hero/ReconstructionLogo3D', () => ({ default: () => null }))
+vi.mock('../review/ReviewTab', () => ({ default: () => <h1>Review</h1> }))
 
 afterEach(() => {
   cleanup()
@@ -48,11 +49,13 @@ interface Fake {
   /** Answers for a step, used up one by one before it succeeds. */
   fail?: Partial<Record<'select' | 'create' | 'inspect', string[]>>
   capture?: (url: string) => unknown
+  /** What session 4 is, when it is not a Tesla one. */
+  session?: object
   /** Holds the answer to the inspection request back. */
   beforeInspect?: () => Promise<unknown>
 }
 
-function api({ roots = ['/media/one', '/media/two'], fail = {}, capture: found = () => capture(), beforeInspect }: Fake = {}) {
+function api({ roots = ['/media/one', '/media/two'], fail = {}, capture: found = () => capture(), session = SESSION, beforeInspect }: Fake = {}) {
   let created = false
   const posts: { url: string; body: unknown }[] = []
   const gets: string[] = []
@@ -77,7 +80,7 @@ function api({ roots = ['/media/one', '/media/two'], fail = {}, capture: found =
     gets.push(url)
     if (url === '/settings') return jsonResponse({ tesla: { media_roots: roots } })
     if (url === '/health') return jsonResponse({})
-    if (url === '/sessions/4') return jsonResponse(SESSION)
+    if (url === '/sessions/4') return jsonResponse(session)
     if (url.startsWith('/sessions/4/tesla/capture')) return jsonResponse(await found(url))
     if (url.endsWith('/sessions')) return jsonResponse(created ? [SESSION] : [])
     if (url === '/projects') return jsonResponse([{ id: 1, name: 'P' }])
@@ -228,6 +231,18 @@ it('retries only the inspection once the session exists', async () => {
   await userEvent.click(view.getByRole('button', { name: 'Try the inspection again' }))
   await waitFor(() => expect(useMapStore.getState().requestedTab).toBe('review'))
   expect(urls()).toEqual(['/tesla/selections', '/sessions/tesla', '/sessions/4/tesla/inspect', '/sessions/4/tesla/inspect'])
+})
+
+it('leaves DJI import, GPS Sync and Plan to a drone session', async () => {
+  window.history.replaceState(null, '', '/?view=frames&session=4&project=1')
+  api({ session: { ...SESSION, source: 'drone', photo_count: 3, usable_count: 3 } })
+  renderWithQuery(<Shell />)
+  const views = await screen.findByRole('group', { name: 'Frames views' })
+  expect(within(views).getAllByRole('button').map((b) => b.textContent)).toEqual(['Review', 'GPS Sync'])
+  expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Plan' })).toBeTruthy()
+  await userEvent.click(screen.getAllByRole('button', { name: /import/i })[0]!)
+  expect((screen.getByRole('radio', { name: 'Drone' }) as HTMLInputElement).checked).toBe(true)
+  expect(screen.getByRole('button', { name: 'Server path' })).toBeTruthy()
 })
 
 // ---- Clips ----

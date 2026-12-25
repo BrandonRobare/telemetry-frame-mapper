@@ -206,3 +206,20 @@ def test_cli_run_probes_the_video_argument(monkeypatch, tmp_path: Path) -> None:
 
     assert cli.run(args) == 0
     assert seen["video"] == video
+
+
+@pytest.mark.parametrize("tool", ["ffmpeg", "exiftool"])
+def test_a_hung_tool_is_stopped_and_reported(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, tool: str
+) -> None:
+    def hung(argv, *, timeout, **_kwargs):
+        assert timeout > 0
+        raise subprocess.TimeoutExpired(argv, timeout)
+
+    monkeypatch.setattr(subprocess, "run", hung)
+
+    with pytest.raises(RuntimeError, match=f"{tool} did not finish"):
+        if tool == "ffmpeg":
+            probe_video("ffmpeg", tmp_path / "flight.mp4")
+        else:
+            write_exif("exiftool", [_tag(tmp_path)], tmp_path / "exif.args")

@@ -3,11 +3,15 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 from backend.core.paths import confine_path
 
 from ..core.config import get_config
+
+# Ceiling for one conversion; a converter still running after this is hung.
+_CONVERT_TIMEOUT_S = 4 * 60 * 60
 
 
 def _converter_path() -> str:
@@ -38,16 +42,37 @@ def export_potree(source_path: Path, output_dir: Path) -> Path:
     if metadata_path.is_file():
         return metadata_path
 
-    output_dir.mkdir(parents=True, exist_ok=True)
-    result = subprocess.run(
-        [_converter_path(), str(source_path), "-o", str(output_dir)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if result.returncode:
-        detail = (result.stderr or result.stdout).strip()
-        raise RuntimeError(f"PotreeConverter failed: {detail or f'exit code {result.returncode}'}")
-    if not metadata_path.is_file():
-        raise RuntimeError("PotreeConverter finished without creating metadata.json")
+    converter = _converter_path()
+    output_dir.parent.mkdir(parents=True, exist_ok=True)
+    # metadata.json marks a finished conversion, so build elsewhere and publish with one
+    # rename. The staged folder keeps the final name.
+    with tempfile.TemporaryDirectory(dir=output_dir.parent, prefix=".potree.") as staging:
+        staged = Path(staging) / output_dir.name
+        staged.mkdir()
+        try:
+            result = subprocess.run(
+                [converter, str(source_path), "-o", str(staged)],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=_CONVERT_TIMEOUT_S,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError(
+                f"PotreeConverter did not finish within {_CONVERT_TIMEOUT_S} seconds"
+            ) from exc
+        if result.returncode:
+            detail = (result.stderr or result.stdout).strip()
+            raise RuntimeError(
+                f"PotreeConverter failed: {detail or f'exit code {result.returncode}'}"
+            )
+        if not (staged / "metadata.json").is_file():
+            raise RuntimeError("PotreeConverter finished without creating metadata.json")
+        if output_dir.exists() and not metadata_path.is_file():
+            shutil.rmtree(output_dir)
+        try:
+            os.replace(staged, output_dir)
+        except OSError:
+            if not metadata_path.is_file():  # otherwise another request published first
+                raise
     return metadata_path

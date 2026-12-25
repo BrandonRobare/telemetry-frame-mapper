@@ -963,7 +963,8 @@ def render_flythrough(
                     )
                     process.stdin.write((render.cpu().numpy() * 255.0).astype(np.uint8).tobytes())
                 process.stdin.close()
-                returncode = process.wait()
+                # Every frame is in; only the encoder's flush is left.
+                returncode = process.wait(timeout=600)
                 if returncode != 0:
                     raise RuntimeError(_ffmpeg_failure(returncode, stderr_file))
                 if not output_path.exists():
@@ -976,6 +977,8 @@ def render_flythrough(
                     process.stdin.close()
                 returncode = process.wait(timeout=10)
                 raise RuntimeError(_ffmpeg_failure(returncode, stderr_file)) from exc
+            except subprocess.TimeoutExpired as exc:
+                raise RuntimeError("ffmpeg did not finish encoding the fly-through") from exc
             finally:
                 # Reap unconditionally: a raise mid-loop must not leave an ffmpeg
                 # holding the GPU while this thread walks away. kill() is a no-op

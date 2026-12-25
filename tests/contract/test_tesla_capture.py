@@ -1,4 +1,7 @@
-"""The response shapes the Tesla screens rely on, with made-up clips and a stand-in ffprobe."""
+"""What the Tesla screens rely on: response shapes, and saving, reloading and what goes wrong.
+
+Made-up clips through the real API, with a stand-in ffprobe.
+"""
 
 # ruff: noqa: F811 - the fixtures are imported, then named as arguments
 
@@ -13,14 +16,18 @@ from tests.backend.test_tesla_sessions import (  # noqa: F401
     local,
     probe,
     roots,
+    run_job,
     select,
 )
 from tests.backend.test_tesla_window import (  # noqa: F401
+    base,
     drive,
     drives,
+    film,
     made,
     measured,
     save,
+    start,
     timing,
 )
 
@@ -94,3 +101,100 @@ def test_the_drive_timing_and_window_answers_hold_what_the_screen_needs(local, d
         *("start_us", "end_us", "status", "reasons", "holes", "eligibility", "digest"),
         *("measurement_current", "frames_stored"),
     }
+
+
+def ready(local, drive) -> tuple[int, str, dict]:
+    """A measured drive with a saved window."""
+    session_id, digest = made(local, drive)
+    measured(local, session_id, digest)
+    saved = save(local, session_id, digest)
+    assert saved.status_code == 200, saved.text
+    return session_id, digest, saved.json()
+
+
+def test_a_saved_window_is_there_on_reload(local, drive):
+    session_id, digest, window = ready(local, drive)
+
+    assert timing(local, session_id, digest)["window"] == window
+    assert drives(local, session_id)[0]["window_saved"] is True
+
+
+def test_a_stale_edit_is_refused_and_changes_nothing(local, drive):
+    session_id, digest, window = ready(local, drive)
+
+    refused = save(local, session_id, digest, 0, 2_000_000, seen="0" * 64)
+
+    assert refused.status_code == 409 and "Reload" in refused.json()["detail"]
+    assert timing(local, session_id, digest)["window"] == window
+
+
+def test_a_drive_without_telemetry_can_be_read_and_says_why_it_is_blocked(
+    local, roots, probe, tmp_path
+):
+    root = tmp_path / "media" / "TeslaCam"
+    film(root, probe, telemetry=False)
+    session_id, _, window = ready(local, root)
+
+    assert capture(local, session_id)["total_groups"] == 1
+    assert window["status"] == "blocked"
+    assert all(r["code"] and r["message"] for r in window["reasons"])
+
+
+def test_disconnected_media_keeps_what_was_stored_until_it_is_back(local, drive, tmp_path):
+    session_id, digest, window = ready(local, drive)
+    drive.rename(tmp_path / "unplugged")
+
+    assert capture(local, session_id)["media_available"] is False
+    assert timing(local, session_id, digest)["window"] == window
+    measured(local, session_id, digest)
+    assert timing(local, session_id, digest)["error"] == store.NOT_CONNECTED
+
+    (tmp_path / "unplugged").rename(drive)
+    assert capture(local, session_id)["media_available"] is True
+    measured(local, session_id, digest)
+    assert timing(local, session_id, digest)["state"] == "complete"
+
+
+def test_a_second_start_is_refused(local, drive):
+    chosen = select(local, folder=str(drive)).json()["selection_id"]
+    body = {"selection_id": chosen, "name": "Drive"}
+    session_id = local.post("/sessions/tesla", json=body).json()["id"]
+    assert local.post("/sessions/tesla", json=body).status_code == 404
+
+    first = local.post(f"{base(session_id)}/inspect")
+    assert first.status_code == 202
+    assert local.post(f"{base(session_id)}/inspect").status_code == 409
+    run_job(first.json()["job_id"])
+
+    digest = drives(local, session_id)[0]["digest"]
+    assert start(local, session_id, digest).status_code == 202
+    assert start(local, session_id, digest).status_code == 409
+
+
+def test_a_cancelled_inspection_keeps_the_earlier_result_and_can_start_again(local, drive):
+    session_id, _ = made(local, drive)
+    before = capture(local, session_id)
+    job_id = local.post(f"{base(session_id)}/inspect").json()["job_id"]
+
+    assert local.post(f"/jobs/queue/{job_id}/cancel").status_code == 200
+
+    after = capture(local, session_id)
+    assert (after["inspection_state"], after["digest"]) == ("cancelled", before["digest"])
+    assert after["groups"] == before["groups"]
+    inspect(local, session_id)
+    assert capture(local, session_id)["inspection_state"] == "complete"
+
+
+def test_a_changed_file_is_not_measured_and_inspecting_again_drops_the_old_window(
+    local, drive, probe
+):
+    session_id, digest, _ = ready(local, drive)
+    film(drive, probe, first=7000)
+
+    measured(local, session_id, digest)
+    assert "inspect the capture again" in timing(local, session_id, digest)["error"]
+
+    inspect(local, session_id)
+    (found,) = drives(local, session_id)
+    assert found["digest"] != digest and found["window_saved"] is False
+    assert local.get(f"{base(session_id)}/drives/{digest}/timing").status_code == 404

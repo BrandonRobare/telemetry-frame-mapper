@@ -56,6 +56,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- Splat cleanup and compression use `splat-transform` 3.13.1. Run
+  `npm ci --prefix tools/splat-transform` again after updating. Decimated cleanup output clamps
+  opacity to 1, `.sog` exports stay in format 2, and cleanup can now write very large or very small
+  opacity values as infinity ([#1190](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1190)).
 - The guides and two empty states name the current screens instead of the old tabs
   ([#1177](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1177)).
 - **View** is one section with **Scene**, **Map** and **Side by side**; switching keeps the scene
@@ -91,6 +95,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - A 3D scene no longer turns almost empty from some places. Splats far away, such as sky, were painted
   over everything near ([#1060](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1060)).
+- A Potree export, WebODM package or set of GIS project files that fails part-way no longer leaves
+  a half-written result, or replaces a good one. A hung ffmpeg, ExifTool or PotreeConverter is now
+  stopped and reported ([#939](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/939)).
 - Scenes trained on a Mac no longer pick up magenta in thin areas such as the sky. The trainer
   now draws over black, as it already does on an NVIDIA GPU ([#1186](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1186)).
 - A new flythrough replaces the one in flight, an interrupted recording is no longer downloaded

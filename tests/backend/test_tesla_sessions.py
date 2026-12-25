@@ -9,6 +9,7 @@ import shutil
 import sqlite3
 import threading
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from fastapi.routing import iter_route_contexts
@@ -42,7 +43,7 @@ from tests.backend.test_tesla_inventory import (
     clips,
     snapshot,
 )
-from tests.conftest import TestSessionLocal
+from tests.conftest import TestSessionLocal, test_engine
 
 pytestmark = pytest.mark.integration
 
@@ -815,6 +816,30 @@ def test_a_backup_that_leaves_this_machine_holds_no_private_record(tmp_path):
     assert b"private-location-marker" not in sent
     assert b"private-location-marker" in database.read_bytes()
     artifact_backup.verify_backup(tmp_path / "sent")
+
+
+def test_a_restored_local_backup_brings_a_tesla_session_back(local, drive, probe, tmp_path):
+    session_id = create(local, drive)
+    inspect(local, session_id)
+    before = capture(local, session_id)
+    database = Path(test_engine.url.database)
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text("{}")
+    made = artifact_backup.create_backup(
+        destination="local",
+        artifacts=[],
+        cfg=get_config(),
+        config_path=config_path,
+        local_destination=str(tmp_path / "backups"),
+        database_path=database,
+        backup_config={"local_destinations": [str(tmp_path / "backups")]},
+    )
+    assert local.delete(f"/sessions/{session_id}").status_code == 200
+
+    (copy,) = (tmp_path / "backups" / made["snapshot_id"] / "database").iterdir()
+    artifact_backup.copy_sqlite_database(copy, database)
+
+    assert capture(local, session_id) == before
 
 
 def test_a_restored_archive_cannot_claim_to_be_a_tesla_session(local):
