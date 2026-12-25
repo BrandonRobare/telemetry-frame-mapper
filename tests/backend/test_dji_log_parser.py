@@ -41,7 +41,7 @@ _V12_JSON = {
                 "timeMs": 0,
                 "latitude": 35.0,
                 "longitude": -80.0,
-                "altitude": 100.0,
+                "height": 100.0,
                 "speed": 5.0,
                 "heading": 90.0,
             },
@@ -54,7 +54,7 @@ _V12_JSON = {
                 "timeMs": 100,
                 "latitude": 35.001,
                 "longitude": -80.001,
-                "altitude": 110.0,
+                "height": 110.0,
                 "speed": 6.0,
                 "heading": 95.0,
             },
@@ -94,7 +94,7 @@ _V13_DECRYPTED = {
                 "timeMs": 0,
                 "latitude": 40.0,
                 "longitude": -75.0,
-                "altitude": 200.0,
+                "height": 200.0,
                 "speed": 8.0,
                 "heading": 180.0,
             },
@@ -159,7 +159,7 @@ class TestBuildResult:
                         "timeMs": 500,
                         "latitude": 0.0,
                         "longitude": 0.0,
-                        "altitude": 0.0,
+                        "height": 0.0,
                         "speed": 0.0,
                         "heading": 0.0,
                     }
@@ -342,3 +342,35 @@ class _FakeCompletedProcess:
         self.returncode = returncode
         self.stdout = stdout
         self.stderr = stderr
+
+
+def test_a_frame_without_a_height_is_not_read_as_zero():
+    frame = {"osd": {"timeMs": 0, "latitude": 35.0, "longitude": -80.0}}
+
+    assert _build_result({"frames": [frame]}, True).frames[0].altitude_m is None
+
+
+def test_reads_the_height_and_time_pydjirecord_really_writes():
+    """Built from the library's own classes, so a renamed key fails here.
+
+    ``altitude`` is above sea level there; ``height`` is above the take-off point.
+    """
+    from pydjirecord.export.json import _dataclass_to_dict
+    from pydjirecord.frame import Frame
+    from pydjirecord.frame.osd import FrameOSD
+
+    frames = [
+        _dataclass_to_dict(Frame(osd=FrameOSD(fly_time=t, height=50.0, altitude=350.0)))
+        for t in (0.0, 10.5)
+    ]
+
+    result = _build_result({"frames": frames}, True)
+
+    assert [frame.timestamp_ms for frame in result.frames] == [0.0, 10500.0]
+    assert [frame.altitude_m for frame in result.frames] == [50.0, 50.0]
+
+
+def test_a_height_above_sea_level_is_not_used_as_flying_height():
+    frame = {"osd": {"flyTime": 1.0, "latitude": 35.0, "longitude": -80.0, "altitude": 350.0}}
+
+    assert _build_result({"frames": [frame]}, True).frames[0].altitude_m is None

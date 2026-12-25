@@ -32,8 +32,8 @@ def write_audit_csv(tags: list[FrameTag], csv_path: Path) -> None:
                     f"{tag.seconds:.3f}",
                     f"{tag.lat:.8f}",
                     f"{tag.lon:.8f}",
-                    f"{tag.rel_alt_m:.3f}",
-                    f"{tag.abs_alt_m:.3f}",
+                    "" if tag.rel_alt_m is None else f"{tag.rel_alt_m:.3f}",
+                    "" if tag.abs_alt_m is None else f"{tag.abs_alt_m:.3f}",
                     tag.timestamp.astimezone(UTC).isoformat() if tag.timestamp else "",
                 ]
             )

@@ -97,3 +97,14 @@ def test_audit_csv_guards_names_but_not_numbers(tmp_path: Path, name: str, cell:
     with (tmp_path / "audit.csv").open(newline="", encoding="utf-8") as file:
         row = list(csv.reader(file))[1]
     assert row == [cell, "1", "0.000", "-35.50000000", "-80.25000000", "-10.000", "-3.000", ""]
+
+
+def test_audit_csv_leaves_an_unknown_height_blank(tmp_path):
+    csv_path = tmp_path / "frame_geotags.csv"
+    tag = replace(_tag(tmp_path / "frame_00001.jpg"), rel_alt_m=None, abs_alt_m=None)
+
+    write_audit_csv([tag], csv_path)
+
+    with csv_path.open(encoding="utf-8") as file:
+        row = next(csv.DictReader(file))
+    assert (row["relative_altitude_m"], row["gps_altitude_m"]) == ("", "")

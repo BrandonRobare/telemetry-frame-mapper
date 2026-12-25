@@ -469,6 +469,40 @@ def test_apply_sync_creates_footprint_for_newly_positioned_image(client):
     _assert_footprint_follows_position(footprint, refreshed)
 
 
+def test_apply_sync_keeps_photo_heights_when_the_log_has_none(client):
+    """A DJI CSV without a height column used to write 0 m over every photo."""
+    from backend.db.models import Image as ImageModel
+    from backend.main import app
+
+    s = _make_session(client)
+    db = app.state.test_db_session
+    img = ImageModel(
+        session_id=s.id,
+        filename="DJI_0001.jpg",
+        filepath="/tmp/DJI_0001.jpg",
+        timestamp=T0_PLUS_ONE,
+        latitude=34.9,
+        longitude=-79.9,
+        altitude_m=42.0,
+    )
+    db.add(img)
+    db.commit()
+    _upload_log(
+        client,
+        s.id,
+        b"time(millisecond),OSD.latitude,OSD.longitude\n"
+        b"1718447401000,35.0,-80.0\n1718447402000,35.001,-80.001\n",
+    )
+
+    resp = client.post(f"/flight-logs/apply?session_id={s.id}")
+
+    assert resp.json() == {"applied": 1}
+    db.refresh(img)
+    assert (img.latitude, img.longitude) == (35.0, -80.0)
+    assert img.altitude_m == 42.0
+    assert img.synced_altitude_m is None
+
+
 def test_apply_sync_ignores_null_island_rows_and_recomputes_footprints(client):
     """(0, 0) rows never influence synced positions; footprints follow the sync."""
     from backend.db.models import Footprint, Image

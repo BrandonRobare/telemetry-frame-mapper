@@ -435,3 +435,85 @@ def test_lookup_requires_points_only_when_queried() -> None:
 
     assert _outcome(lookup, 0.0) == _outcome(_linear_interpolate, [], 0.0)
     assert _outcome(interpolate, [], 0.0) == _outcome(_linear_interpolate, [], 0.0)
+
+
+def _srt(*lines: str) -> str:
+    return "\n\n".join(
+        f"{i + 1}\n00:00:0{i},000 --> 00:00:0{i + 1},000\n{line}" for i, line in enumerate(lines)
+    )
+
+
+# Line shapes from real recordings in the DJI_SRT_Parser samples (MIT); coordinates replaced.
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        # Mavic Pro: the third GPS value is the satellite count.
+        ("GPS(-81.1000,41.1000,16) BAROMETER:1.9", 1.9),
+        ("GPS(-81.1000,41.1000,18) BAROMETER:-1.7", -1.7),
+        # Older DJI
+        ("GPS(-81.1000,41.1000,16) Hb:1.9 Hs:1.9", 1.9),
+        # Mavic Mini, Phantom 4 Pro
+        ("F/2.8, SS 30.15, GPS (-81.1000, 41.1000, 17), D 221.21m, H 200.70m, H.S n/a", 200.7),
+        # Phantom 4 RTK, with and without the RTK prefix
+        ("GPS (-81.1, 41.1, 15), HOME (-81.1, 41.1, -57.98m), D 698.70m, H 85.80m, H.S 1m/s", 85.8),
+        ("RTK (-81.1000, 41.1000, 15), D 1.00m, H 85.80m", 85.8),
+        # Matrice 300: latitude first, marked by the capital M
+        ("GPS(41.1000,-81.1000,0.0M) BAROMETER:87.9M", 87.9),
+        ("GPS(-81.1000,41.1000,16) H 10.0m", 10.0),
+    ],
+)
+def test_height_comes_from_the_height_field_not_the_satellite_count(
+    line: str, expected: float
+) -> None:
+    points = parse_srt_text(_srt(line, line))
+
+    assert (points[0].lat, points[0].lon) == (41.1, -81.1)
+    assert points[0].rel_alt_m == expected
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "GPS (-81.1000, 41.1000, 17)",
+        "GPS (-81.1000, 41.1000, 17), D n/a, H n/a",
+        "[iso : 100] [latitude : 41.1000] [longtitude : -81.1000]",  # Mavic 2 Pro, 2019
+    ],
+)
+def test_a_missing_height_stays_unknown_instead_of_zero(line: str, tmp_path: Path) -> None:
+    points = parse_srt_text(_srt(line, line))
+
+    assert [point.rel_alt_m for point in points] == [None, None]
+    with pytest.warns(UserWarning, match="2 of 2 frames.*no height"):
+        tags = build_frame_tags(
+            frames=[(Path("frame_1.jpg"), 1), (Path("frame_2.jpg"), 2)],
+            telemetry=points,
+            output_dir=tmp_path,
+            frame_rate=2,
+            takeoff_altitude_m=334.0,
+            video_start=None,
+        )
+    assert [(tag.lat, tag.rel_alt_m, tag.abs_alt_m) for tag in tags] == [(41.1, None, None)] * 2
+
+
+def test_height_is_not_interpolated_from_a_point_without_one() -> None:
+    points = [
+        TelemetryPoint(0, 1, 41.0, -81.0, 10.0),
+        TelemetryPoint(1, 2, 41.2, -81.0, None),
+    ]
+
+    assert interpolate(points, 0.0)[2] == 10.0
+    assert interpolate(points, 0.5) == (pytest.approx(41.1), -81.0, None)
+
+
+def test_positions_outside_the_globe_are_dropped_with_a_warning() -> None:
+    good = "[latitude: 41.1] [longitude: -81.1] [rel_alt: 10.0]"
+    with pytest.warns(UserWarning, match="1 SRT block.*outside"):
+        points = parse_srt_text(_srt(good, "[latitude: 116.4] [longitude: 39.9]", good))
+
+    assert [point.lat for point in points] == [41.1, 41.1]
+
+
+def test_swapped_coordinates_are_refused_with_the_reason() -> None:
+    line = "GPS(39.9000,116.4000,69.8) BAROMETER(91.2)"
+    with pytest.raises(ValueError, match="2 blocks.*outside.*may be swapped"):
+        parse_srt_text(_srt(line, line))

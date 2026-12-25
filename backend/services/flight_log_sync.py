@@ -56,6 +56,7 @@ def parse_dji_csv(content: bytes) -> list[dict]:
     """
     reader = _csv_reader(content, "DJI")
     _require_headers(reader, "DJI", ("time(millisecond)", "OSD.latitude", "OSD.longitude"))
+    has_altitude = "OSD.altitude[m]" in (reader.fieldnames or [])
     points = []
     for row in reader:
         try:
@@ -63,7 +64,7 @@ def parse_dji_csv(content: bytes) -> list[dict]:
                 "timestamp_s": float(row["time(millisecond)"]) / 1000.0,
                 "latitude": float(row["OSD.latitude"]),
                 "longitude": float(row["OSD.longitude"]),
-                "altitude_m": float(row.get("OSD.altitude[m]", 0)),
+                "altitude_m": float(row["OSD.altitude[m]"]) if has_altitude else None,
             }
         except (KeyError, TypeError, ValueError):
             continue
