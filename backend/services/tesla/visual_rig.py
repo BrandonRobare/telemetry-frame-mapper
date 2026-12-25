@@ -134,7 +134,7 @@ NEEDED = {  # command: options used
         "GlobalMapper.refine_sensor_from_rig",
     ),
     "model_converter": ("input_path", "output_path", "output_type"),
-    "image_undistorter": ("image_path", "input_path", "output_path", "image_list_path"),
+    "image_undistorter": ("image_path", "input_path", "output_path", "num_threads"),
 }
 
 
@@ -952,29 +952,49 @@ def solve(
     return min(tried, key=lambda found: len(found[1].reasons))
 
 
-def undistort_commands(
+def _lens(camera: tuple[str, int, int, np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
+    """OpenCV's matrix and distortion. COLMAP's first pixel is centred on 0.5, OpenCV's on 0."""
+    fx, fy, cx, cy, *bent = camera[3]
+    return np.array([[fx, 0, cx - 0.5], [0, fy, cy - 0.5], [0, 0, 1]]), np.array(bent or [0.0] * 4)
+
+
+def undistort(
     stage_dir: Path,
     model_dir: Path,
     out_dir: Path,
-    roles: Sequence[str],
-    moments: Sequence[str],
-) -> dict[str, tuple[list[str], dict[str, str]]]:
-    """For each camera, the command that undistorts it and {unique name: name in the model}.
+    *,
+    cancel: Cancel = lambda: False,
+    threads: int = THREADS,
+) -> None:
+    """A solved text model as a pinhole scene: ``images``, ``sparse`` and ``masks``.
 
-    The caller writes ``<out_dir>/<role>.txt``, one name in the model per line, and calls
-    ``require_colmap("image_undistorter")`` first.
+    The camera folders and names stay as they were staged. A mask is black where the picture
+    shows the car itself or where the lens saw nothing.
     """
-    out = {}
-    for role in roles:
-        argv = [
-            "colmap",
-            "image_undistorter",
-            *_options(
-                image_path=stage_dir / "rig",
-                input_path=model_dir,
-                output_path=out_dir / role,
-                image_list_path=out_dir / f"{role}.txt",
-            ),
-        ]
-        out[role] = argv, {f"{role}__{m}.jpg": f"{role}/{m}.jpg" for m in moments}
-    return out
+    require_colmap("image_undistorter", "model_converter")
+    if out_dir.exists():
+        raise _refuse("folder_exists", "The folder of another attempt is in the way.")
+    logs, sparse = out_dir / "logs", out_dir / "sparse"
+    logs.mkdir(parents=True)
+    given = _options(
+        image_path=stage_dir / "rig", input_path=model_dir, output_path=out_dir, num_threads=threads
+    )
+    _step("undistortion", ["colmap", "image_undistorter", *given], logs, cancel)
+    given = _options(input_path=sparse, output_path=sparse, output_type="TXT")
+    _step("model conversion", ["colmap", "model_converter", *given], logs, cancel)
+    bent, flat = read_text_model(model_dir), read_text_model(sparse)
+    maps = {}
+    for name, (_, _, number) in flat.images.items():
+        inventory._check(cancel)
+        source = bent.images[name][2]
+        if number not in maps:
+            matrix, coefficients = _lens(bent.cameras[source])
+            size = flat.cameras[number][1:3]
+            to = _lens(flat.cameras[number])[0]
+            maps[number] = cv2.initUndistortRectifyMap(
+                matrix, coefficients, None, to, size, cv2.CV_32FC1
+            )
+        mask = cv2.imread(str(stage_dir / "masks" / f"{name}.png"), cv2.IMREAD_GRAYSCALE)
+        path = out_dir / "masks" / f"{name}.png"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        cv2.imwrite(str(path), cv2.remap(mask, *maps[number], cv2.INTER_NEAREST))
