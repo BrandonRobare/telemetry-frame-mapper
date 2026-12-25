@@ -4304,6 +4304,8 @@ export interface components {
             failed: components["schemas"]["PolicyResultExecutedFailed"][];
             /** Removed */
             removed: string[];
+            /** Unrecorded */
+            unrecorded: string[];
         };
         /** PolicyResultExecutedFailed */
         PolicyResultExecutedFailed: {

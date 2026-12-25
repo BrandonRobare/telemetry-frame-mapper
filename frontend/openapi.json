@@ -4522,11 +4522,19 @@
             },
             "title": "Removed",
             "type": "array"
+          },
+          "unrecorded": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unrecorded",
+            "type": "array"
           }
         },
         "required": [
           "removed",
-          "failed"
+          "failed",
+          "unrecorded"
         ],
         "title": "PolicyResultExecuted",
         "type": "object"

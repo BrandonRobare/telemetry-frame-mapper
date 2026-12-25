@@ -356,6 +356,103 @@ def _write_archive_manifest(entry: dict, cfg: AppConfig) -> None:
         fh.write(json.dumps({"archived_at": stamp, **entry}) + "\n")
 
 
+# ---- Deletes the database has not heard about ------------------------------
+
+
+def _unrecorded_path(cfg: AppConfig) -> Path:
+    return _archive_root(cfg) / "unrecorded.jsonl"
+
+
+def _record_delete(db: DBSession, cand: dict, *, log_photos: bool) -> bool:
+    """Drop the database's reference to a file that is gone. False if it could not be saved.
+
+    A False leaves the session rolled back and usable for the next candidate.
+    """
+    try:
+        changed = _clear_db_reference(db, cand)
+        if log_photos and cand.get("session_id") is not None:
+            db.add(
+                SessionLogEntry(
+                    session_id=cand["session_id"],
+                    event_type="raw_frames_deleted",
+                    message="Storage cleanup deleted the original photos to free disk space",
+                )
+            )
+            changed = True
+        if changed:
+            db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        logger.warning(
+            "%s is deleted but the database could not be updated", cand["path"], exc_info=True
+        )
+        return False
+    return True
+
+
+def _write_unrecorded(cfg: AppConfig, entries: list[dict]) -> None:
+    """Keep *entries* for the next run to record."""
+    path = _unrecorded_path(cfg)
+    try:
+        if not entries:
+            path.unlink(missing_ok=True)
+            return
+        path.parent.mkdir(parents=True, exist_ok=True)
+        staged = path.with_suffix(".tmp")
+        staged.write_text("".join(json.dumps(e) + "\n" for e in entries), encoding="utf-8")
+        os.replace(staged, path)
+    except OSError:
+        logger.warning("Could not save the list of unrecorded deletes", exc_info=True)
+
+
+def _read_unrecorded(cfg: AppConfig) -> list[dict]:
+    try:
+        lines = _unrecorded_path(cfg).read_text(encoding="utf-8").splitlines()
+        return [json.loads(line) for line in lines]
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError):
+        logger.warning("Could not read the list of unrecorded deletes", exc_info=True)
+        return []
+
+
+def _still_refers_to(db: DBSession, entry: dict) -> bool:
+    """False once the column has moved on to another artifact."""
+    if entry.get("rec_id") is None:
+        return True
+    rec = db.query(Reconstruction).filter(Reconstruction.id == entry["rec_id"]).first()
+    raw = None if rec is None else getattr(rec, entry["field"], None)
+    return raw is not None and str(Path(raw).resolve()) == entry["path"]
+
+
+def _repair_unrecorded(db: DBSession, cfg: AppConfig) -> None:
+    """Record the deletes an earlier run could not."""
+    pending = _read_unrecorded(cfg)
+    if not pending:
+        return
+    left = [
+        entry
+        for entry in pending
+        # A path that exists again holds something new, which must keep its reference.
+        if not Path(entry["path"]).exists()
+        and _still_refers_to(db, entry)
+        and not _record_delete(db, entry, log_photos=entry["log_photos"])
+    ]
+    _write_unrecorded(cfg, left)
+
+
+def _note_delete(
+    db: DBSession, cfg: AppConfig, cand: dict, executed: dict, *, log_photos: bool
+) -> None:
+    """List a deleted file once, and remember it if the database would not take it."""
+    executed["removed"].append(cand["path"])
+    if _record_delete(db, cand, log_photos=log_photos):
+        return
+    executed["unrecorded"].append(cand["path"])
+    keep = {k: cand[k] for k in ("path", "rec_id", "field", "session_id") if k in cand}
+    _write_unrecorded(cfg, [*_read_unrecorded(cfg), {**keep, "log_photos": log_photos}])
+
+
 # ---- Orphaned browser uploads ----------------------------------------------
 
 
@@ -484,41 +581,14 @@ def _archive_candidate(
     return entry
 
 
-def _delete_candidate(
-    cand: dict, path: Path, resolved: Path, db: DBSession, removed: list[str]
-) -> None:
-    if path.is_dir():
-        shutil.rmtree(path)
-    else:
-        path.unlink()
-    removed.append(str(resolved))
-    session_id = cand.get("session_id")
-    if session_id is not None:
-        db.add(
-            SessionLogEntry(
-                session_id=session_id,
-                event_type="raw_frames_deleted",
-                message="Storage cleanup deleted the original photos to free disk space",
-            )
-        )
-        db.commit()
-
-
 def _sweep_candidate(
-    cand: dict,
-    cfg: AppConfig,
-    db: DBSession,
-    roots: tuple[Path, ...],
-    removed: list[str],
-    archived: list[dict],
-    failed: list[dict],
+    cand: dict, cfg: AppConfig, db: DBSession, roots: tuple[Path, ...], executed: dict
 ) -> None:
     """Archive or delete one candidate, then drop the database's reference to it."""
     p = Path(cand["path"])
+    failed = executed["failed"]
     if not p.exists():
-        removed.append(cand["path"])
-        if _clear_db_reference(db, cand):
-            db.commit()
+        _note_delete(db, cfg, cand, executed, log_photos=False)
         return
     try:
         resolved = p.resolve()
@@ -530,33 +600,30 @@ def _sweep_candidate(
         return
     try:
         if cand.get("action") == "archive":
-            archived.append(_archive_candidate(cand, p, resolved, cfg, db))
+            executed["archived"].append(_archive_candidate(cand, p, resolved, cfg, db))
             return
-        _delete_candidate(cand, p, resolved, db, removed)
+        if p.is_dir():
+            shutil.rmtree(p)
+        else:
+            p.unlink()
     except (OSError, ValueError, SQLAlchemyError):
         logger.warning("Storage cleanup failed for %s", resolved, exc_info=True)
         failed.append({"path": str(resolved), "reason": "operation failed"})
         return
     # Saved one by one, so a later failure cannot undo it.
-    if _clear_db_reference(db, cand):
-        db.commit()
+    _note_delete(db, cfg, {**cand, "path": str(resolved)}, executed, log_photos=True)
 
 
 def _execute_candidates(candidates: list[dict], cfg: AppConfig, db: DBSession) -> dict:
-    removed: list[str] = []
-    archived: list[dict] = []
-    failed: list[dict] = []
+    executed: dict = {"removed": [], "archived": [], "failed": [], "unrecorded": []}
     roots = _configured_roots(cfg)
 
+    _repair_unrecorded(db, cfg)
     for cand in candidates:
-        _sweep_candidate(cand, cfg, db, roots, removed, archived, failed)
+        _sweep_candidate(cand, cfg, db, roots, executed)
 
-    return {
-        "removed": removed,
-        "archived": archived,
-        "failed": failed,
-        "manifest": str(_manifest_path(cfg)) if archived else None,
-    }
+    executed["manifest"] = str(_manifest_path(cfg)) if executed["archived"] else None
+    return executed
 
 
 def apply_policy(

@@ -146,7 +146,7 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
   if (isLoading) {
     return (
       <div className="flex-1 flex items-center justify-center" style={{ color: 'var(--text-muted)' }}>
-        <h1 className="sr-only">Splat Viewer</h1>
+        <h1 className="sr-only">Scene</h1>
         Loading…
       </div>
     )
@@ -155,7 +155,7 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
   if (running.length === 0 && completed.length === 0) {
     return (
       <>
-        <h1 className="sr-only">Splat Viewer</h1>
+        <h1 className="sr-only">Scene</h1>
         <EmptyState
           heading="h2"
           title="No 3D scene yet"
@@ -169,7 +169,7 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
 
   return (
     <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
-      <h1 className="sr-only">Splat Viewer</h1>
+      <h1 className="sr-only">Scene</h1>
       {/* Sidebar — hidden in presentation mode for a clean, chrome-free view */}
       {!presenting && (
         <SplatSidebar

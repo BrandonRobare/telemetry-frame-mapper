@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
 from pathlib import Path
 
@@ -34,7 +35,7 @@ def _extract_geo_transform(colmap_dir: Path) -> dict | None:
     """
     geo_ref = colmap_dir / "geo_transform.json"
     if geo_ref.exists():
-        return json.loads(geo_ref.read_text())
+        return _parse_geo_transform(geo_ref.read_bytes())
     return None
 
 
@@ -74,6 +75,51 @@ def _utm_epsg(utm_zone: str) -> int | None:
     return (32600 if match.group(2).upper() == "N" else 32700) + zone
 
 
+class NotGeoreferencedError(ValueError):
+    """A product needs map coordinates but the reconstruction has no solved geo-transform."""
+
+
+class DamagedGeoTransformError(NotGeoreferencedError):
+    """A geo-transform is stored but cannot be used to place anything."""
+
+
+_DAMAGED_MESSAGE = (
+    "The stored geo-transform is damaged, so this reconstruction cannot be used as "
+    "georeferenced; run the reconstruction again"
+)
+
+
+def _finite_numbers(value: object, length: int) -> bool:
+    return (
+        isinstance(value, list)
+        and len(value) == length
+        and all(type(v) in (int, float) and math.isfinite(v) for v in value)
+    )
+
+
+def _parse_geo_transform(raw: str | bytes | dict) -> dict:
+    """The transform in *raw*, or DamagedGeoTransformError. Every reader goes through here."""
+    try:
+        geo = raw if isinstance(raw, dict) else json.loads(raw)
+        rotation = geo["rotation"]
+        zone = geo["utm_zone"]
+        usable = (
+            (zone == "unknown" or _utm_epsg(zone) is not None)
+            and _finite_numbers([geo["scale"]], 1)
+            and geo["scale"] > 0
+            and _finite_numbers(geo["translation"], 3)
+            and _finite_numbers(geo["utm_origin"], 2)
+            and isinstance(rotation, list)
+            and len(rotation) == 3
+            and all(_finite_numbers(row, 3) for row in rotation)
+        )
+    except (KeyError, TypeError, ValueError, OverflowError, RecursionError) as exc:
+        raise DamagedGeoTransformError(_DAMAGED_MESSAGE) from exc
+    if not usable:
+        raise DamagedGeoTransformError(_DAMAGED_MESSAGE)
+    return geo
+
+
 def _world_points_to_utm(points_xyz, geo: dict | None):
     import numpy as np
 
@@ -85,10 +131,6 @@ def _world_points_to_utm(points_xyz, geo: dict | None):
     origin = np.array([geo["utm_origin"][0], geo["utm_origin"][1], 0.0], dtype=np.float64)
     transformed = float(geo["scale"]) * (points_xyz @ rotation.T) + translation + origin
     return transformed
-
-
-class NotGeoreferencedError(ValueError):
-    """A product needs map coordinates but the reconstruction has no solved geo-transform."""
 
 
 def _require_geo_transform(
@@ -104,14 +146,10 @@ def _require_geo_transform(
     so a product that must be in map coordinates is refused instead of being built
     from COLMAP's arbitrary frame. Raises NotGeoreferencedError (a ValueError).
     """
-    geo = geo_transform
-    if isinstance(geo, str):
-        try:
-            geo = json.loads(geo) if geo else None
-        except ValueError:
-            geo = None
-    if isinstance(geo, dict) and _utm_epsg(str(geo.get("utm_zone", ""))) is not None:
-        return geo
+    if geo_transform is not None and geo_transform != "":
+        geo = _parse_geo_transform(geo_transform)
+        if _utm_epsg(geo["utm_zone"]) is not None:
+            return geo
     subject = (
         f"reconstruction {reconstruction_id}" if reconstruction_id is not None
         else "the reconstruction"
@@ -127,10 +165,11 @@ def _load_geo_transform_for_reconstruction(rec: Reconstruction) -> dict:
 
     Downstream point/mesh exporters always need a transform dict; a
     non-georeferenced reconstruction falls back to _LOCAL_FRAME_GEO (identity,
-    no CRS) rather than None so those consumers render in the local frame.
+    no CRS) rather than None so those consumers render in the local frame. A
+    damaged transform raises instead: it must never pass for "no transform".
     """
     if rec.geo_transform:
-        return json.loads(rec.geo_transform)
+        return _parse_geo_transform(rec.geo_transform)
     if rec.colmap_dir:
         return _extract_geo_transform(Path(rec.colmap_dir)) or _LOCAL_FRAME_GEO
     return _LOCAL_FRAME_GEO

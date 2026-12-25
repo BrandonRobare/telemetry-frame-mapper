@@ -190,6 +190,14 @@ deployment:
     - "http://192.168.1.50:5173"
 ```
 
+### Requests from other websites
+
+Anything that changes something (every method except `GET`, `HEAD` and `OPTIONS`) is refused with
+`403` when a browser says another website sent it, including a page on another port of the same
+machine. Scripts and command-line clients send no such headers and are not affected. Behind a proxy
+that serves the app under another name over plain HTTP, add that address (for example
+`http://mapper.lan`) to `deployment.cors_origins`.
+
 ### Host header allowlist
 
 The backend only answers requests addressed to a host it recognises. This blocks DNS rebinding,

@@ -134,7 +134,7 @@ it('keeps the scene when the map fails', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   fetchMock = sceneApi((url) => (url === '/sessions/4' ? new Response('{"id":4,"name":{}}', { headers: { 'content-type': 'application/json' } }) : undefined))
   await open('side-by-side')
-  expect(await screen.findByText(/This tab failed to render/)).toBeTruthy()
+  expect(await screen.findByText(/This screen failed to render/)).toBeTruthy()
   expect(await canvas()).toBeTruthy()
 })
 
