@@ -632,6 +632,7 @@ def _train(
         refine_stop_iter=config.refine_stop_iter,
         refine_every=config.refine_every,
         reset_every=config.reset_every,
+        grow_grad2d=config.densify_grad_threshold,
         verbose=False,
     )
     strategy.check_sanity(params, optimizers)

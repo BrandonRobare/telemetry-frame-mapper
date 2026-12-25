@@ -759,3 +759,26 @@ def test_undistorting_moves_the_masks_with_the_pictures(tmp_path, colmap, staged
 
     with pytest.raises(visual_rig.RigRefused, match="another attempt"):
         visual_rig.undistort(staged, colmap.home / "model", tmp_path / "out")
+
+
+def test_the_typical_layout_looks_where_a_teslas_cameras_do(tmp_path):
+    (tmp_path / "source.json").write_text(json.dumps({"roles": list(ROLES), "moments": []}))
+    for role in ROLES:
+        (tmp_path / "rig" / role).mkdir(parents=True)
+        cv2.imwrite(str(tmp_path / "rig" / role / "000000.jpg"), np.zeros((938, 1448, 3), np.uint8))
+    layout = visual_rig.typical_layout(tmp_path)
+
+    assert layout.cameras.keys() == set(ROLES)
+    for role, camera in layout.cameras.items():
+        turn = visual_rig.rotation(np.array(camera.rotation))
+        ahead = turn[2]  # in the front camera's axes: right, down, forward
+        yaw = np.degrees(np.arctan2(ahead[0], ahead[2])) - visual_rig.NOMINAL_YAW[role]
+        assert abs((yaw + 180) % 360 - 180) < 1e-6
+        assert turn[1, 1] > 0.8  # upright
+        assert ahead[1] >= 0  # level or looking down at the road
+        centre = -turn.T @ np.array(camera.translation)
+        np.testing.assert_allclose(centre, visual_rig.TYPICAL[role][2], atol=1e-9)
+        assert camera.params[2:4] == (724, 469)
+    front = layout.cameras["front"]
+    assert front.rotation == (1, 0, 0, 0) and front.translation == (0, 0, 0)
+    np.testing.assert_allclose(front.params[:2], 1830, atol=1)

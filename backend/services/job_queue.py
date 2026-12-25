@@ -35,10 +35,11 @@ SEMANTIC_LABELING = "semantic_labeling"
 ORTHOMOSAIC_EXPORT = "orthomosaic_export"
 TESLA_INSPECT = "tesla_inspect"
 TESLA_MEASURE = "tesla_measure"
+TESLA_SCENE = "tesla_scene"
 
 # Job types that contend for the GPU — the drain loop runs one of these at a time.
 GPU_JOB_TYPES = frozenset(
-    {RECONSTRUCTION, MESH_EXPORT, FLYTHROUGH_RENDER, SEMANTIC_LABELING}
+    {RECONSTRUCTION, MESH_EXPORT, FLYTHROUGH_RENDER, SEMANTIC_LABELING, TESLA_SCENE}
 )
 
 _RUNNING_JOBS: set[int] = set()

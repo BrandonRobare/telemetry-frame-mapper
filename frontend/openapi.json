@@ -10557,6 +10557,145 @@
         "title": "TeslaRunnerOut",
         "type": "object"
       },
+      "TeslaSceneOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "end_us": {
+            "title": "End Us",
+            "type": "integer"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "gaussian_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gaussian Count"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "integer"
+          },
+          "pictures": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pictures"
+          },
+          "progress_pct": {
+            "title": "Progress Pct",
+            "type": "number"
+          },
+          "start_us": {
+            "title": "Start Us",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "running",
+              "complete",
+              "failed",
+              "cancelled",
+              "interrupted"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          }
+        },
+        "required": [
+          "id",
+          "digest",
+          "start_us",
+          "end_us",
+          "state",
+          "error",
+          "job_id",
+          "step",
+          "progress_pct",
+          "pictures",
+          "gaussian_count",
+          "created_at"
+        ],
+        "title": "TeslaSceneOut",
+        "type": "object"
+      },
+      "TeslaSceneStarted": {
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "integer"
+          },
+          "scene_id": {
+            "title": "Scene Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scene_id",
+          "job_id"
+        ],
+        "title": "TeslaSceneStarted",
+        "type": "object"
+      },
+      "TeslaScenesOut": {
+        "properties": {
+          "scenes": {
+            "items": {
+              "$ref": "#/components/schemas/TeslaSceneOut"
+            },
+            "title": "Scenes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "scenes"
+        ],
+        "title": "TeslaScenesOut",
+        "type": "object"
+      },
       "TeslaSessionRequest": {
         "properties": {
           "name": {
@@ -17964,6 +18103,58 @@
         ]
       }
     },
+    "/sessions/{session_id}/tesla/drives/{digest}/scene": {
+      "post": {
+        "description": "Build a 3D scene from the drive's saved window. Cancel it like any other job.",
+        "operationId": "build_tesla_scene_sessions__session_id__tesla_drives__digest__scene_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "digest",
+            "required": true,
+            "schema": {
+              "title": "Digest",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeslaSceneStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Build Tesla Scene",
+        "tags": [
+          "tesla"
+        ]
+      }
+    },
     "/sessions/{session_id}/tesla/drives/{digest}/timing": {
       "get": {
         "operationId": "get_tesla_timing_sessions__session_id__tesla_drives__digest__timing_get",
@@ -18228,6 +18419,49 @@
           }
         },
         "summary": "Get Tesla Runner",
+        "tags": [
+          "tesla"
+        ]
+      }
+    },
+    "/sessions/{session_id}/tesla/scenes": {
+      "get": {
+        "description": "Every attempt, the newest first.",
+        "operationId": "get_tesla_scenes_sessions__session_id__tesla_scenes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeslaScenesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Tesla Scenes",
         "tags": [
           "tesla"
         ]

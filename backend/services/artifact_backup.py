@@ -95,7 +95,7 @@ def _strip_tesla_captures(database: Path) -> None:
         query = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?"
         private = [
             table
-            for table in ("tesla_captures", "tesla_drives")
+            for table in ("tesla_captures", "tesla_drives", "tesla_scenes")
             if connection.execute(query, (table,)).fetchone()
         ]
         for table in private:

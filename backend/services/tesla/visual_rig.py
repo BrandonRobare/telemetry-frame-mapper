@@ -400,6 +400,7 @@ class Model:
     points: np.ndarray  # (P, 3)
     errors: np.ndarray  # (P,) mean reprojection error in pixels
     tracks: list[list[str]]  # the pictures that see each point
+    folder: Path | None = None  # where it was read from
 
 
 def _lines(path: Path) -> list[str]:
@@ -432,6 +433,7 @@ def read_text_model(folder: Path) -> Model:
         np.array(points, dtype=float).reshape(-1, 3),
         np.array(errors, dtype=float),
         tracks,
+        folder,
     )
 
 
@@ -754,6 +756,36 @@ def layout_from_model(
     if reasons:
         raise RigRefused(reasons)
     return Layout(cameras, source)
+
+
+# One car's cameras as solved, rounded and made symmetric: degrees right of forward and downward,
+# metres right of, below and ahead of the front camera, focal length over width, k1 and k2.
+TYPICAL = {
+    "front": (0, 0, (0.0, 0.0, 0.0), 1.264, (-0.45, 0.4)),
+    "back": (180, 32, (0.0, 0.4, -2.4), 0.314, (-0.2, 0.03)),
+    "left_repeater": (-142, 4, (-0.9, 0.5, 1.0), 0.715, (-0.32, 0.07)),
+    "right_repeater": (142, 4, (0.9, 0.5, 1.0), 0.715, (-0.32, 0.07)),
+    "left_pillar": (-70, 5, (-1.0, 0.1, -0.7), 0.694, (-0.33, 0.09)),
+    "right_pillar": (70, 5, (1.0, 0.1, -0.7), 0.694, (-0.33, 0.09)),
+}
+
+
+def typical_layout(stage_dir: Path) -> Layout:
+    """A starting point for ``solve``, which refines it and refuses what does not fit.
+
+    It needs no solve of its own, so it also serves a window without a turn. It holds for cars
+    whose cameras are roughly where this one's are.
+    """
+    cameras = {}
+    for role in _read_source(stage_dir)[0]:
+        right, down, centre, focal, bent = TYPICAL[role]
+        height, width = cv2.imread(str(next((stage_dir / "rig" / role).glob("*.jpg")))).shape[:2]
+        turn = cv2.Rodrigues(np.radians([0.0, -right, 0.0]))[0]
+        turn = cv2.Rodrigues(np.radians([float(down), 0.0, 0.0]))[0] @ turn
+        params = focal * width, focal * width, width / 2, height / 2, *bent, 0.0, 0.0
+        shift = tuple(map(float, -turn @ np.array(centre)))
+        cameras[role] = RigCamera(_quaternion(turn), shift, params)
+    return Layout(cameras, "speed")
 
 
 def rig_config(layout: Layout) -> list[dict]:

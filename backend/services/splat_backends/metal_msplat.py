@@ -36,7 +36,6 @@ from backend.services.splat_backends.base import (
 _PROGRESS_START = 40.0
 _PROGRESS_END = 99.0
 _PROGRESS_MIN_INTERVAL_S = 2.0
-_DENSIFY_GRAD_THRESHOLD = 0.0002
 _REQUIRED_API = ("GaussianTrainer", "TrainingConfig", "load_dataset", "sync")
 
 
@@ -130,7 +129,7 @@ def _native_config(
         refine_every=config.refine_every,
         warmup_length=config.iterations + 1 if freeze_densification else config.refine_start_iter,
         reset_alpha_every=max(1, config.reset_every // max(1, config.refine_every)),
-        densify_grad_thresh=math.inf if freeze_densification else _DENSIFY_GRAD_THRESHOLD,
+        densify_grad_thresh=math.inf if freeze_densification else config.densify_grad_threshold,
         stop_screen_size_at=config.refine_stop_iter,
         downscale_factor=float(config.downscale_factor),
         # msplat recenters/rescales COLMAP input while loading. ask it to

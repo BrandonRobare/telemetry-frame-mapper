@@ -38,6 +38,7 @@ class TrainerConfig:
     ssim_lambda: float = 0.2
     init_opacity: float = 0.1
     sh_warmup_every: int = 1000
+    densify_grad_threshold: float = 0.0002  # lower adds detail and Gaussians
     # Opt-in benchmark controls; product presets keep their historical behavior.
     benchmark_heldout_split: bool = False
     benchmark_test_every: int = 8
