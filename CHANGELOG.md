@@ -66,6 +66,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- Scenes trained on a Mac no longer pick up magenta in thin areas such as the sky. The trainer
+  now draws over black, as it already does on an NVIDIA GPU ([#1186](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1186)).
 - A new flythrough replaces the one in flight, an interrupted recording is no longer downloaded
   as if it were finished, and choosing another tool closes an open annotation label ([#1175](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1175)).
 - Maps zoom to multi-part footprints and footprints with heights, the **Compare** diff follows the
