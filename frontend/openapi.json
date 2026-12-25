@@ -10262,6 +10262,10 @@
             "title": "Cameras",
             "type": "array"
           },
+          "end_us": {
+            "title": "End Us",
+            "type": "integer"
+          },
           "index": {
             "title": "Index",
             "type": "integer"
@@ -10278,6 +10282,7 @@
         "required": [
           "index",
           "start_us",
+          "end_us",
           "placement",
           "cameras"
         ],

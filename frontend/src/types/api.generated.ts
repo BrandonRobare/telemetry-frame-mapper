@@ -6164,6 +6164,8 @@ export interface components {
         TeslaMinuteOut: {
             /** Cameras */
             cameras: components["schemas"]["TeslaCameraTimingOut"][];
+            /** End Us */
+            end_us: number;
             /** Index */
             index: number;
             /** Placement */

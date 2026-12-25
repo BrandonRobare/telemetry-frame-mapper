@@ -285,6 +285,18 @@ it('cancels a running inspection and offers to start again', async () => {
   expect(urls()).toContain('/sessions/4/tesla/inspect')
 })
 
+it('starts one inspection for a double click, and does not cancel it', async () => {
+  let state = 'complete'
+  const { urls } = clips(() => capture({ inspection_state: state }))
+  const again = await screen.findByRole('button', { name: 'Inspect again' })
+  state = 'running'
+  await userEvent.click(again)
+  // The second click of the pair lands on the button that took its place.
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel inspection' }), { detail: 2 })
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(urls()).toEqual(['/sessions/4/tesla/inspect'])
+})
+
 it('keeps the stored result while the drive is away, and looks again on focus', async () => {
   let connected = false
   clips(() => capture({ media_available: connected }))

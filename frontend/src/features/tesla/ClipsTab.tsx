@@ -6,18 +6,10 @@ import EmptyState from '../../shared/components/EmptyState'
 import Progress from '../../shared/components/Progress'
 import TabHeader from '../../shared/components/TabHeader'
 import { useMapStore } from '../../shared/stores/mapStore'
-import { isInspecting, teslaCaptureKey, useTeslaCapture, type TeslaCapture } from './useTeslaCapture'
+import DriveSection from './DriveSection'
+import { isInspecting, ROLES, teslaCaptureKey, useTeslaCapture, type TeslaCapture } from './useTeslaCapture'
 
 type Group = TeslaCapture['groups'][number]
-
-const ROLES = [
-  ['front', 'Front'],
-  ['back', 'Back'],
-  ['left_repeater', 'Left repeater'],
-  ['right_repeater', 'Right repeater'],
-  ['left_pillar', 'Left pillar'],
-  ['right_pillar', 'Right pillar'],
-] as const
 
 const PROBLEMS: Record<string, string> = {
   partial_copy: 'Incomplete copy',
@@ -151,6 +143,10 @@ export default function ClipsTab() {
   const found = data?.pages[0]
   const groups = data?.pages.flatMap((page) => page.groups) ?? []
   const busy = isInspecting(found?.inspection_state)
+  // The second click of a double click would land on the button that took this one's place.
+  const once = (path: string) => (e: React.MouseEvent) => {
+    if (e.detail < 2) run.mutate(path)
+  }
   const problem = run.error ?? error
 
   return (
@@ -159,7 +155,7 @@ export default function ClipsTab() {
       <div className="flex-1 overflow-y-auto p-4 text-sm" style={{ color: 'var(--text)' }}>
         <p className="text-xs" style={{ ...muted, marginTop: 0 }}>
           This says whether the clips can be used. It does not say whether this computer can build a
-          scene; that is not available yet.
+          scene; see Reconstruct for that.
         </p>
 
         {problem && <p role="alert" style={{ color: 'var(--danger)' }}>{problem.message}</p>}
@@ -190,7 +186,7 @@ export default function ClipsTab() {
                   variant="ghost"
                   size="sm"
                   disabled={run.isPending}
-                  onClick={() => run.mutate(`/jobs/queue/${found.inspection_job_id}/cancel`)}
+                  onClick={once(`/jobs/queue/${found.inspection_job_id}/cancel`)}
                 >
                   Cancel inspection
                 </Button>
@@ -198,7 +194,7 @@ export default function ClipsTab() {
                 <Button
                   size="sm"
                   disabled={run.isPending || !found.media_available}
-                  onClick={() => run.mutate(`/sessions/${sessionId}/tesla/inspect`)}
+                  onClick={once(`/sessions/${sessionId}/tesla/inspect`)}
                 >
                   {found.inspection_state === 'not_inspected' ? 'Inspect' : 'Inspect again'}
                 </Button>
@@ -216,6 +212,12 @@ export default function ClipsTab() {
                     at dashcam.tesla.com, then select the result.
                   </p>
                 )}
+                <DriveSection
+                  key={sessionId}
+                  sessionId={sessionId}
+                  inspected={found.digest}
+                  canMeasure={found.media_available && !busy}
+                />
                 {groups.length > 0 ? <Minutes groups={groups} /> : <p style={muted}>No clips were found.</p>}
                 {hasNextPage && (
                   <div className="flex items-center gap-2 flex-wrap" style={{ marginTop: 8 }}>

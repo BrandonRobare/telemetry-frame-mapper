@@ -236,6 +236,9 @@ def test_measure_save_and_read_back_without_anything_private(local, drive, probe
         assert {e["method"] for e in back["estimates"]} >= {"sequence", "telemetry", "clip_end"}
         second = timing(local, session_id, digest, offset=1)["minutes"]
         assert [m["placement"] for m in second] == ["filename"]
+        # Where each minute ends, so that a gap before the next one can be seen.
+        assert 0 < found["minutes"][0]["end_us"] <= second[0]["start_us"]
+        assert second[0]["end_us"] == found["duration_us"]
         assert found["duration_us"] > 60_000_000
 
         saved = save(local, session_id, digest)

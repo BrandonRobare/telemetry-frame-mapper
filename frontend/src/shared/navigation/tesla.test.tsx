@@ -87,9 +87,9 @@ it('offers no export for a session without a scene', async () => {
   expect(screen.queryByRole('link')).toBeNull()
 })
 
-it('says the Tesla pipeline is not available in Reconstruct', async () => {
+it('says in Reconstruct that the app cannot run a Tesla reconstruction yet', async () => {
   api()
   renderWithQuery(<ReconstructSection />)
-  expect(await screen.findByText(/Tesla pipeline is not available yet/)).toBeTruthy()
+  expect(await screen.findByText(/cannot run a Tesla reconstruction yet/)).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Start Reconstruction' })).toBeNull()
 })

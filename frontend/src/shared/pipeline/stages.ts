@@ -136,6 +136,8 @@ export interface SessionInputs {
   stale?: boolean
   /** Tesla only. undefined: not loaded. */
   inspection?: Inspection
+  /** Tesla only, once inspected. undefined: not loaded. */
+  drives?: { measurement_state: string; window_saved: boolean }[]
 }
 
 export interface SessionStatus {
@@ -159,6 +161,19 @@ export function latestScene<T extends Pick<Job, 'id' | 'status'> & { step?: stri
       .filter(hasScene)
       .sort((a, b) => b.id - a.id)[0] ?? null
   )
+}
+
+/** An inspected Tesla session: measure a drive, choose a window of it, then Reconstruct. */
+function afterDrives(
+  drives: NonNullable<SessionInputs['drives']>,
+): [StageKey, Exclude<StageState, 'pending' | 'done'>, string] {
+  const some = (...states: string[]) => drives.some((d) => states.includes(d.measurement_state))
+  if (some('pending', 'running')) return ['review', 'active', 'Watch the measurement']
+  if (drives.some((d) => d.window_saved)) return ['align', 'active', 'Check Reconstruct']
+  if (some('complete')) return ['review', 'active', 'Choose a window']
+  if (some('failed', 'interrupted')) return ['review', 'failed', 'Measure the drive again']
+  if (some('measure_again')) return ['review', 'stale', 'Measure the drive again']
+  return ['review', 'active', 'Measure a drive']
 }
 
 export function deriveSessionState(input: SessionInputs): SessionStatus {
@@ -196,6 +211,7 @@ export function deriveSessionState(input: SessionInputs): SessionStatus {
 
   if (source === 'tesla') {
     if (!input.inspection) return unknown('review')
+    if (input.inspection === 'complete' && input.drives?.length) return at(...afterDrives(input.drives))
     const [state, label] = AFTER_INSPECTION[input.inspection]
     return at('review', state, label)
   }
