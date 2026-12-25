@@ -79,6 +79,10 @@ def write_exiftool_args_file(
     )
 
 
+# One run tags every frame of a flight; past this exiftool is hung.
+_EXIFTOOL_TIMEOUT_S = 4 * 60 * 60
+
+
 def write_exif(exiftool: str | Path, tags: list[FrameTag], args_path: Path) -> None:
     write_exiftool_args_file(tags, args_path, exiftool)
     # The args file is piped in on stdin rather than referenced with `-@ <path>`.
@@ -93,7 +97,10 @@ def write_exif(exiftool: str | Path, tags: list[FrameTag], args_path: Path) -> N
             input=args_bytes,
             capture_output=True,
             check=False,
+            timeout=_EXIFTOOL_TIMEOUT_S,
         )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(f"exiftool did not finish within {_EXIFTOOL_TIMEOUT_S} seconds") from exc
     except FileNotFoundError as exc:
         raise RuntimeError(
             "exiftool executable not found: "

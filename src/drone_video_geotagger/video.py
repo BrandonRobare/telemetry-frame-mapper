@@ -7,6 +7,9 @@ from pathlib import Path
 
 from drone_video_geotagger.paths import external_file_arg
 
+# Reading one flight video takes minutes at most; past this ffmpeg is hung.
+_FFMPEG_TIMEOUT_S = 60 * 60
+
 
 def _run_ffmpeg(ffmpeg: str | Path, args: list[str]) -> subprocess.CompletedProcess[str]:
     try:
@@ -15,7 +18,10 @@ def _run_ffmpeg(ffmpeg: str | Path, args: list[str]) -> subprocess.CompletedProc
             text=True,
             capture_output=True,
             check=False,
+            timeout=_FFMPEG_TIMEOUT_S,
         )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(f"ffmpeg did not finish within {_FFMPEG_TIMEOUT_S} seconds") from exc
     except FileNotFoundError as exc:
         raise RuntimeError(
             f"ffmpeg executable not found: {ffmpeg}. "

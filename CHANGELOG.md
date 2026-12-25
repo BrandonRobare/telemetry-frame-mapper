@@ -94,6 +94,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - A 3D scene no longer turns almost empty from some places. Splats far away, such as sky, were painted
   over everything near ([#1060](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1060)).
+- A Potree export, WebODM package or set of GIS project files that fails part-way no longer leaves
+  a half-written result, or replaces a good one. A hung ffmpeg, ExifTool or PotreeConverter is now
+  stopped and reported ([#939](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/939)).
 - Scenes trained on a Mac no longer pick up magenta in thin areas such as the sky. The trainer
   now draws over black, as it already does on an NVIDIA GPU ([#1186](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1186)).
 - A new flythrough replaces the one in flight, an interrupted recording is no longer downloaded
