@@ -257,6 +257,7 @@ class PolicyResultExecutedFailed(BaseModel):
 class PolicyResultExecuted(BaseModel):
     removed: list[str]
     failed: list[PolicyResultExecutedFailed]
+    unrecorded: list[str]
 
 
 class PolicyResult(BaseModel):

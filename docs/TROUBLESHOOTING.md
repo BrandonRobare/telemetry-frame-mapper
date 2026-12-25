@@ -39,7 +39,7 @@ The import field takes a path **relative to the repo's `imports/` directory** �
 **Frontend loads but every panel says it can't reach the API.**
 The backend isn't running or is on a different port. Start `python -m backend` from the **repo root**; it uses the `deployment` settings in `config.yaml` and starts one API process. The UI expects `http://localhost:8000` by default (override with `VITE_API_URL`). If the frontend is on another origin, add that exact `http://` or `https://` origin to `deployment.cors_origins` and restart.
 
-**Exports / Storage tab shows files somewhere unexpected.**
+**Exports or Settings > Storage shows files somewhere unexpected.**
 Start the app from the repo root: `config.yaml` is read from the working directory, and its relative directory settings resolve from the folder it is in. A changed `processed_dir` takes effect after a restart, and existing files are not moved.
 
 **`Using the existing database at …, although data_dir is …` in the log.**
@@ -57,7 +57,7 @@ Common causes: too few overlapping frames (extract at a higher fps or fly with m
 Training dependencies are missing; the log will show `Gaussian Splatting skipped: …` with guidance ending in "The reconstruction will complete with COLMAP sparse cloud only." Install torch + gsplat per [SETUP.md](SETUP.md). You still have the sparse cloud, LAS export, and coverage data.
 
 **`GPU ran out of memory — switch to 'quick' preset or reduce frame count`**
-Exactly that. 4 GB cards: use `quick`, reduce the frame selection in the Review tab, or crop to a target area. Close other GPU apps (browsers with WebGL tabs count).
+Exactly that. 4 GB cards: use `quick`, reduce the frame selection under **Frames > Review**, or crop to a target area. Close other GPU apps (browsers with WebGL tabs count).
 
 **First training job sits at the start of `running_gsplat` for many minutes.**
 If no prebuilt gsplat wheel matched your torch/CUDA, gsplat JIT-compiles its CUDA kernels on the **first rasterization** (5–15 min; needs MSVC `cl.exe` and `nvcc` on PATH on Windows). Warm up once before starting jobs (see the SETUP.md GPU section).
@@ -84,4 +84,4 @@ The reconstruction is not georeferenced: the COLMAP→UTM solve failed, so `geo_
 
 ## General
 
-**Anything else:** the Jobs tab log panel and the uvicorn console carry stage-specific errors; the API is self-documenting at `http://localhost:8000/docs`. File issues at the GitHub repo with the log excerpt and your OS/GPU details.
+**Anything else:** the failed run's log in **Activity** and the uvicorn console carry stage-specific errors; the API is self-documenting at `http://localhost:8000/docs`. File issues at the GitHub repo with the log excerpt and your OS/GPU details.

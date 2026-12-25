@@ -38,9 +38,9 @@ it('selects the first loaded project, clears the session when switching, and cre
   expect(JSON.parse(String(request?.[1]?.body))).toEqual({ name: 'Bridge' })
 })
 
-it('shows why a project delete was blocked and offers the Compare tab', async () => {
+it('shows why a project delete was blocked and offers Compare', async () => {
   mockApi((url, init) => {
-    if (url === '/projects/1' && init?.method === 'DELETE') return jsonResponse({ detail: 'Session 1 is used by comparison 7. Delete the comparison first (in the Compare tab); nothing was deleted.' }, 409)
+    if (url === '/projects/1' && init?.method === 'DELETE') return jsonResponse({ detail: 'Session 1 is used by comparison 7; nothing was deleted.', blocking_references: [{ type: 'comparison', id: 7 }] }, 409)
     if (url === '/projects') return jsonResponse([{ id: 1, name: 'North' }])
     if (url === '/projects/1/sessions') return jsonResponse([])
     throw new Error(`Unexpected request: ${url}`)

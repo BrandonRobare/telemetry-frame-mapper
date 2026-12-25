@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import math
 from pathlib import Path
 from typing import Annotated
@@ -16,7 +15,12 @@ from sqlalchemy.orm import Session as DBSession
 from ...db.database import get_db
 from ...db.models import Reconstruction
 from ...response_schemas import GeoTransform, OrthoStatus
-from ...services.reconstruction.georef import NotGeoreferencedError, _require_geo_transform
+from ...services.reconstruction.georef import (
+    DamagedGeoTransformError,
+    NotGeoreferencedError,
+    _parse_geo_transform,
+    _require_geo_transform,
+)
 from ...services.surface_heights import (
     MAX_QUERY_POINTS,
     SplatSurface,
@@ -39,11 +43,9 @@ def get_geo_transform(rec: Reconstruction = Depends(get_reconstruction_or_404)):
     if not rec.geo_transform:
         raise HTTPException(status_code=404, detail="Geo-transform not yet available")
     try:
-        return json.loads(rec.geo_transform)
-    except json.JSONDecodeError as exc:
-        raise HTTPException(
-            status_code=500, detail="Stored geo-transform data is malformed"
-        ) from exc
+        return _parse_geo_transform(rec.geo_transform)
+    except DamagedGeoTransformError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 SceneCoordinate = Annotated[float, Field(ge=-1e9, le=1e9)]
 
