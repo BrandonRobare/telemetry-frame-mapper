@@ -55,6 +55,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- Splat cleanup and compression use `splat-transform` 3.13.1. Run
+  `npm ci --prefix tools/splat-transform` again after updating. Decimated cleanup output clamps
+  opacity to 1, `.sog` exports stay in format 2, and cleanup can now write very large or very small
+  opacity values as infinity ([#1190](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1190)).
 - The guides and two empty states name the current screens instead of the old tabs
   ([#1177](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1177)).
 - **View** is one section with **Scene**, **Map** and **Side by side**; switching keeps the scene
