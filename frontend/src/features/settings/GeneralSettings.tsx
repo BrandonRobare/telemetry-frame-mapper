@@ -11,7 +11,7 @@ import { hasValidationErrors, validateGeneralSettings } from './settingsValidati
 
 // The stored values are the screen ids; the labels follow the navigation.
 const TABS = (Object.keys(SCREENS) as (keyof typeof SCREENS)[])
-  .filter((id) => id !== 'projects')
+  .filter((id) => id !== 'projects' && id !== 'route') // not for every session
   .map((id) => ({ id, label: screenLabel(id) }))
 
 const BASEMAPS = [

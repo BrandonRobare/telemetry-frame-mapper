@@ -30,6 +30,7 @@ export const SCREENS = {
   splat: { place: 'view', label: 'Scene' },
   map: { place: 'view', label: 'Map' },
   'side-by-side': { place: 'view', label: 'Side by side' },
+  route: { place: 'view', label: 'Route' },
   export: { place: 'export', label: 'Export' },
   projects: { place: 'projects', label: 'Sessions' },
   compare: { place: 'projects', label: 'Compare' },
@@ -45,7 +46,7 @@ export type ScreenId = keyof typeof SCREENS
 /* What each source calls itself, which screens it has no use for, and which places
    it names differently. */
 export const SOURCES: Record<CaptureSource, { badge: string; without: ScreenId[]; labels: Partial<Record<Place, string>> }> = {
-  drone: { badge: 'Drone', without: [], labels: {} },
+  drone: { badge: 'Drone', without: ['route'], labels: {} },
   tesla: { badge: 'Tesla Dashcam', without: ['gps-sync', 'map', 'side-by-side'], labels: { frames: 'Clips' } },
 }
 
@@ -92,7 +93,9 @@ export function screenLabel(id: ScreenId): string {
 export function screenFromUrl(): ScreenId | null {
   const view = getUrlParam('view')
   if (view !== null && Object.hasOwn(PLACES, view)) {
-    return screensIn(view as Place).find((id) => id === getUrlParam('panel')) ?? unnamedScreen(view as Place)
+    // Any source's panel: the address is read before the session's source is known.
+    const panel = getUrlParam('panel')
+    return isScreenId(panel) && SCREENS[panel].place === view ? panel : unnamedScreen(view as Place)
   }
   const tab = getUrlParam('tab')
   return isScreenId(tab) ? tab : null

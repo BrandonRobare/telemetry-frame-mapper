@@ -13,6 +13,7 @@ import { useSettingsStore } from '../../features/settings/settingsStore'
 
 vi.mock('../../features/hero/ReconstructionLogo3D', () => ({ default: () => null }))
 vi.mock('../../features/tesla/ClipsTab', () => ({ default: () => <h1>Clips</h1> }))
+vi.mock('../../features/tesla/TeslaRoute', () => ({ default: () => <h1>Route</h1> }))
 vi.mock('../../features/splat/SplatViewerTab', () => ({ default: () => <h1>Scene</h1> }))
 vi.mock('../../features/gps-sync/GpsSyncTab', () => ({ default: () => <h1>GPS Sync</h1> }))
 vi.mock('../../features/map/MapTab', () => ({ default: () => <h1>Map</h1> }))
@@ -45,6 +46,7 @@ function api() {
 it.each([
   ['?tab=gps-sync', 'Clips', 'view=frames'],
   ['?view=view', 'Scene', 'view=view'],
+  ['?view=view&panel=route', 'Route', 'panel=route'],
 ])('opens a screen the source has for %s', async (address, heading, rewritten) => {
   window.history.replaceState(null, '', `/${address}&session=4&project=1`)
   api()

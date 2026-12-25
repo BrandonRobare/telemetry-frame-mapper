@@ -39,7 +39,8 @@ function renderScreen(screen: ScreenId, source: CaptureSource | undefined, onImp
     case 'overview': return <OverviewTab onImport={onImport} />
     case 'splat':
     case 'map':
-    case 'side-by-side': return <ViewSection screen={screen} onImport={onImport} />
+    case 'side-by-side':
+    case 'route': return <ViewSection screen={screen} onImport={onImport} />
     case 'gps-sync': return <GpsSyncTab />
     case 'review': return source === 'tesla' ? <ClipsTab /> : <ReviewTab />
     case 'plan': return <PlanTab />
@@ -79,7 +80,8 @@ export default function Shell() {
   useSelection()
   const source = useSessionSource()
   // A link or a saved screen can name one the session's source does not have.
-  const shown = availableScreen(screen, status.source)
+  // Until the source is known the screen stays as asked, so its address is not rewritten.
+  const shown = source === undefined ? screen : availableScreen(screen, status.source)
 
   const show = useCallback((next: ScreenId) => {
     setScreen(next)

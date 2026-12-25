@@ -10335,6 +10335,199 @@
         "title": "TeslaReasonOut",
         "type": "object"
       },
+      "TeslaRouteOut": {
+        "properties": {
+          "end_us": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Us"
+          },
+          "gaps": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "has_position": {
+            "title": "Has Position",
+            "type": "boolean"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/TeslaRouteSegmentOut"
+            },
+            "title": "Segments",
+            "type": "array"
+          },
+          "start_us": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Us"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "no_window",
+              "not_connected",
+              "measure_again",
+              "unreadable"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "message",
+          "start_us",
+          "end_us",
+          "has_position",
+          "segments",
+          "gaps"
+        ],
+        "title": "TeslaRouteOut",
+        "type": "object"
+      },
+      "TeslaRouteSampleOut": {
+        "description": "A value the car did not record is null.",
+        "properties": {
+          "east_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "East M"
+          },
+          "gear": {
+            "anyOf": [
+              {
+                "enum": [
+                  "park",
+                  "drive",
+                  "reverse",
+                  "neutral"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gear"
+          },
+          "heading_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading Deg"
+          },
+          "north_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "North M"
+          },
+          "speed_mps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speed Mps"
+          },
+          "t_us": {
+            "title": "T Us",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "t_us",
+          "speed_mps",
+          "heading_deg",
+          "gear",
+          "east_m",
+          "north_m"
+        ],
+        "title": "TeslaRouteSampleOut",
+        "type": "object"
+      },
+      "TeslaRouteSegmentOut": {
+        "properties": {
+          "end_us": {
+            "title": "End Us",
+            "type": "integer"
+          },
+          "samples": {
+            "items": {
+              "$ref": "#/components/schemas/TeslaRouteSampleOut"
+            },
+            "title": "Samples",
+            "type": "array"
+          },
+          "start_us": {
+            "title": "Start Us",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start_us",
+          "end_us",
+          "samples"
+        ],
+        "title": "TeslaRouteSegmentOut",
+        "type": "object"
+      },
       "TeslaRunnerOut": {
         "properties": {
           "blockers": {
@@ -17632,6 +17825,58 @@
           }
         },
         "summary": "Get Tesla Drives",
+        "tags": [
+          "tesla"
+        ]
+      }
+    },
+    "/sessions/{session_id}/tesla/drives/{digest}/route": {
+      "get": {
+        "description": "The saved window's route, read from the recordings now. Nothing of it is stored.",
+        "operationId": "get_tesla_route_sessions__session_id__tesla_drives__digest__route_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "digest",
+            "required": true,
+            "schema": {
+              "title": "Digest",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeslaRouteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Tesla Route",
         "tags": [
           "tesla"
         ]
