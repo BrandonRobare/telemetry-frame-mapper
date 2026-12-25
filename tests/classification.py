@@ -64,6 +64,7 @@ AREA_FILES = {
          backend/test_tesla_runner.py backend/test_tesla_sessions.py backend/test_tesla_snapshot.py
          backend/test_tesla_sync.py backend/test_tesla_telemetry.py backend/test_tesla_viewer.py
         backend/test_tesla_picture.py backend/test_tesla_route.py
+        backend/test_tesla_scene_input.py
         backend/test_tesla_visual_rig.py backend/test_tesla_window.py
         test_heldout_parity_benchmark.py test_metal_preset_benchmark.py test_metal_release_gate.py
     """,
