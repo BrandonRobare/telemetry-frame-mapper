@@ -534,12 +534,14 @@ def _probe_argv(ffprobe: str, path: Path, entries: str = _ENTRIES) -> list[str]:
     ]
 
 
-def _run(argv: list[str], cancel: Cancel, timeout_s: float | None = None) -> bytes:
+def _run(
+    argv: list[str], cancel: Cancel, timeout_s: float | None = None, env: dict | None = None
+) -> bytes:
     """Output goes to a temporary file, so a flood can neither fill memory nor block the child."""
     with tempfile.TemporaryFile() as out:
         try:
             process = subprocess.Popen(
-                argv, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL
+                argv, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL, env=env
             )
         except OSError:
             raise _Rejected(ClipState.NOT_PROBED) from None
