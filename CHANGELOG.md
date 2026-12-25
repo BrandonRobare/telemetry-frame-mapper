@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- On a Mac with Apple silicon, the backend can build a 3D scene from a Tesla drive's saved window of
+  up to 30 seconds, as one job that can be cancelled. The app has no button for it and cannot open
+  the result yet ([#1059](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1059)).
 - The backend can solve where a Tesla's cameras were from the pictures alone, without GPS, and
   refuses a result it cannot believe. It is not reachable in the app yet
   ([#1064](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1064)).

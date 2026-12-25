@@ -400,6 +400,7 @@ class Model:
     points: np.ndarray  # (P, 3)
     errors: np.ndarray  # (P,) mean reprojection error in pixels
     tracks: list[list[str]]  # the pictures that see each point
+    folder: Path | None = None  # where it was read from
 
 
 def _lines(path: Path) -> list[str]:
@@ -432,6 +433,7 @@ def read_text_model(folder: Path) -> Model:
         np.array(points, dtype=float).reshape(-1, 3),
         np.array(errors, dtype=float),
         tracks,
+        folder,
     )
 
 

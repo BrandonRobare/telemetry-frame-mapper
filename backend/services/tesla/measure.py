@@ -302,6 +302,24 @@ def _evidence(db: DBSession, row: TeslaDrive, stored: dict, drive, clip_ids) -> 
     return sync.Evidence(drive.digest, tuple(proofs))
 
 
+def compute_window(
+    db: DBSession, row: TeslaDrive, stored: dict, drive, start_us: int, end_us: int
+) -> tuple[sync.SyncReport, sync.Evidence]:
+    """A window of a drive from its stored measurement, and the evidence it rests on."""
+    try:
+        alignments = sync.Alignments.from_json(stored["alignments"])
+        wanted = sync.window_clips(drive, alignments, start_us, end_us)
+        evidence = _evidence(db, row, stored, drive, wanted)
+        report = sync.align_window(
+            drive, start_us, end_us, evidence=evidence, alignments=alignments
+        )
+    except sync.WindowError:
+        raise
+    except (*_DAMAGED, EvidenceError):
+        raise Unreadable(MEASURE_AGAIN) from None
+    return report, evidence
+
+
 def save_window(
     db: DBSession, session_id: int, drive, start_us: int, end_us: int, measurement: str
 ) -> TeslaDrive:
@@ -322,17 +340,7 @@ def save_window(
         raise sync.WindowError(
             f"the window is longer than {MAX_SAVED_WINDOW_US // 60_000_000} minutes"
         )
-    try:
-        alignments = sync.Alignments.from_json(stored["alignments"])
-        wanted = sync.window_clips(drive, alignments, start_us, end_us)
-        evidence = _evidence(db, row, stored, drive, wanted)
-        report = sync.align_window(
-            drive, start_us, end_us, evidence=evidence, alignments=alignments
-        )
-    except sync.WindowError:
-        raise
-    except (*_DAMAGED, EvidenceError):
-        raise Unreadable(MEASURE_AGAIN) from None
+    report, _ = compute_window(db, row, stored, drive, start_us, end_us)
     saved = (
         db.query(TeslaDrive)
         .filter(

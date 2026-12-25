@@ -29,6 +29,7 @@ from backend.services.job_queue import (
     ORPHANED_BY_RESTART,
     TESLA_INSPECT,
     TESLA_MEASURE,
+    TESLA_SCENE,
     JobNonRetryableError,
     register_handler,
 )
@@ -211,8 +212,15 @@ def start_inspection(db: DBSession, session_id: int) -> int | None:
     return job_id
 
 
+_BLOCKS_DELETE = {
+    TESLA_INSPECT: "being inspected. Cancel the inspection under Clips",
+    TESLA_MEASURE: "having a drive measured. Cancel the measurement",
+    TESLA_SCENE: "having a scene built. Cancel the build",
+}
+
+
 def refuse_if_inspecting(db: DBSession, session_ids: Collection[int]) -> None:
-    """Refuse a delete while an inspection or a measurement is queued or running.
+    """Refuse a delete while an inspection, a measurement or a scene is queued or running.
 
     One queued between this check and the delete is harmless: it finds no capture of its
     own, stores nothing and fails.
@@ -220,20 +228,17 @@ def refuse_if_inspecting(db: DBSession, session_ids: Collection[int]) -> None:
     busy = (
         db.query(JobQueueEntry.target_id, JobQueueEntry.job_type)
         .filter(
-            JobQueueEntry.job_type.in_((TESLA_INSPECT, TESLA_MEASURE)),
+            JobQueueEntry.job_type.in_(_BLOCKS_DELETE),
             JobQueueEntry.status.in_(LIVE_JOB_STATUSES),
             JobQueueEntry.target_id.in_(session_ids),
         )
         .first()
     )
     if busy:
-        doing = (
-            "being inspected. Cancel the inspection under Clips"
-            if busy[1] == TESLA_INSPECT
-            else "having a drive measured. Cancel the measurement"
-        )
         raise DeleteBlocked(
-            f"Session {busy[0]} is {doing} or wait for it to finish; nothing was deleted.", []
+            f"Session {busy[0]} is {_BLOCKS_DELETE[busy[1]]} or wait for it to finish; "
+            "nothing was deleted.",
+            [],
         )
 
 

@@ -100,6 +100,7 @@ class Session(Base):
         "TeslaCapture", uselist=False, cascade="all, delete-orphan", passive_deletes=True
     )
     tesla_drives = relationship("TeslaDrive", cascade="all, delete-orphan", passive_deletes=True)
+    tesla_scenes = relationship("TeslaScene", cascade="all, delete-orphan", passive_deletes=True)
 
 
 class Image(Base):
@@ -565,3 +566,27 @@ class TeslaDrive(Base):
     window_report = deferred(Column(LargeBinary))  # zlib JSON of the sync report
     window_digest = Column(String)
     window_measurement = Column(String)  # the measurement the window was computed from
+
+
+class TeslaScene(Base):
+    """One attempt to build a 3D scene from a drive's window. See services/tesla/scene_job.py.
+
+    The state is its job's. A new attempt is a new row, so an earlier scene stays as it was.
+    """
+
+    __tablename__ = "tesla_scenes"
+    id = Column(Integer, primary_key=True)
+    session_id = Column(
+        Integer, ForeignKey("sessions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    digest = Column(String, nullable=False)  # of the drive
+    job_id = Column(Integer)
+    folder = Column(String, nullable=False)  # its name under data_dir/tesla_scenes/<session>
+    window_start_us = Column(BigInteger, nullable=False)
+    window_end_us = Column(BigInteger, nullable=False)
+    window_digest = Column(String, nullable=False)
+    step = Column(String)
+    progress_pct = Column(Float, default=0.0)
+    pictures = Column(Integer)
+    gaussian_count = Column(Integer)  # set only when the scene is complete
+    created_at = Column(UtcDateTime, default=lambda: datetime.now(UTC))

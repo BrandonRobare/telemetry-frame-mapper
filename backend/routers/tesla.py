@@ -18,9 +18,9 @@ from sqlalchemy.orm import Session as DBSession
 
 from ..core.config import get_deployment_config
 from ..db.database import get_db
-from ..db.models import Project, TeslaCapture, TeslaDrive
+from ..db.models import Project, TeslaCapture, TeslaDrive, TeslaScene
 from ..db.models import Session as SessionModel
-from ..services.tesla import inventory, measure, picture, route, store, sync
+from ..services.tesla import inventory, measure, picture, route, scene_job, store, sync
 from .sessions import SessionOut
 
 router = APIRouter(tags=["tesla"])
@@ -572,3 +572,73 @@ def get_tesla_runner(session_id: int, db: DBSession = Depends(get_db)):
     )
     blockers = runner.installation_blockers(runner.load_runner_config(), manifest)
     return TeslaRunnerOut(usable=not blockers, blockers=[vars(b) for b in blockers])
+
+
+# ---- scenes ----
+
+
+class TeslaSceneStarted(BaseModel):
+    scene_id: int
+    job_id: int
+
+
+class TeslaSceneOut(BaseModel):
+    id: int
+    digest: str  # of the drive
+    start_us: int
+    end_us: int
+    state: Literal["pending", "running", "complete", "failed", "cancelled", "interrupted"]
+    error: str | None
+    job_id: int
+    step: str | None
+    progress_pct: float
+    pictures: int | None
+    gaussian_count: int | None
+    created_at: datetime.datetime
+
+
+class TeslaScenesOut(BaseModel):
+    scenes: list[TeslaSceneOut]
+
+
+@router.post(
+    "/sessions/{session_id}/tesla/drives/{digest}/scene",
+    status_code=202,
+    response_model=TeslaSceneStarted,
+    dependencies=[Depends(_from_this_app)],
+)
+def build_tesla_scene(session_id: int, digest: str, db: DBSession = Depends(get_db)):
+    """Build a 3D scene from the drive's saved window. Cancel it like any other job."""
+    _drive(db, session_id, digest)
+    try:
+        scene_id, job_id = scene_job.start(db, session_id, digest)
+    except scene_job.Refused as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    return TeslaSceneStarted(scene_id=scene_id, job_id=job_id)
+
+
+@router.get("/sessions/{session_id}/tesla/scenes", response_model=TeslaScenesOut)
+def get_tesla_scenes(session_id: int, db: DBSession = Depends(get_db)):
+    """Every attempt, the newest first."""
+    _capture(db, session_id)
+    rows = db.query(TeslaScene).filter(TeslaScene.session_id == session_id)
+    out = []
+    for row in rows.order_by(TeslaScene.id.desc()):
+        state, error = scene_job.state(db, row)
+        out.append(
+            TeslaSceneOut(
+                id=row.id,
+                digest=row.digest,
+                start_us=row.window_start_us,
+                end_us=row.window_end_us,
+                state=state,
+                error=error,
+                job_id=row.job_id,
+                step=row.step,
+                progress_pct=row.progress_pct,
+                pictures=row.pictures,
+                gaussian_count=row.gaussian_count,
+                created_at=row.created_at,
+            )
+        )
+    return TeslaScenesOut(scenes=out)

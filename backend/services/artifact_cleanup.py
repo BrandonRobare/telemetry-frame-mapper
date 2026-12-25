@@ -76,6 +76,7 @@ def session_artifact_paths(
     paths = [path for rec in reconstructions for path in reconstruction_artifact_paths(rec, cfg)]
     paths.extend(Path(img.thumb_path) for img in images if img.thumb_path)
     paths.append(Path(cfg.processed_dir) / str(session_id) / "thumbs")
+    paths.append(Path(cfg.data_dir) / "tesla_scenes" / str(session_id))
     return paths
 
 
