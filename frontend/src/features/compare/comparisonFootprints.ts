@@ -20,16 +20,3 @@ export function comparisonFootprintGeoJson(footprints: Footprint[]) {
     ),
   }
 }
-
-export function comparisonFootprintBounds(footprints: Footprint[]): [number, number][] {
-  return comparisonFootprintGeoJson(footprints).features.flatMap((feature) => {
-    const geometry = feature.geometry as { coordinates?: number[][][] } | null
-    if (!geometry?.coordinates) return []
-    return geometry.coordinates.flat(2).reduce<[number, number][]>((points, value, index, flat) => {
-      if (index % 2 === 0 && typeof value === 'number' && typeof flat[index + 1] === 'number') {
-        points.push([flat[index + 1] as number, value])
-      }
-      return points
-    }, [])
-  })
-}

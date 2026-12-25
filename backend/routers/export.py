@@ -339,17 +339,18 @@ def _shape_geometry(raw_geometry: str | None):
 def _coverage_gap_records(reconstruction: Reconstruction) -> tuple[list[dict], str]:
     if not reconstruction.coverage_gaps_path:
         return [], "EPSG:4326"
+    from ..services.reconstruction.georef import (
+        _load_geo_transform_for_reconstruction,
+        _utm_epsg,
+        _world_points_to_utm,
+    )
+
+    # Outside the try: a damaged transform must be reported, not drop the layer.
+    geo_transform = _load_geo_transform_for_reconstruction(reconstruction)
     try:
         import numpy as np
 
         cells = json.loads(Path(reconstruction.coverage_gaps_path).read_text(encoding="utf-8"))
-        from ..services.reconstruction.georef import (
-            _load_geo_transform_for_reconstruction,
-            _utm_epsg,
-            _world_points_to_utm,
-        )
-
-        geo_transform = _load_geo_transform_for_reconstruction(reconstruction)
         epsg = _utm_epsg(str(geo_transform.get("utm_zone", "")))
         if epsg is None:
             return [], "EPSG:4326"

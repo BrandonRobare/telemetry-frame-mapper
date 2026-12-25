@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session as DBSession
 from ...core.config import get_config
 from ...db.database import get_db
 from ...db.models import Reconstruction
+from ...services.reconstruction.georef import DamagedGeoTransformError
 from ...services.reconstruction.pointcloud import _export_point_cloud
 from .._errors import unexpected_error
 from ..images import stored_picture_response
@@ -93,6 +94,8 @@ def download_pointcloud(
                 canonical,
                 laz_backend=(format == "laz"),
             )
+        except DamagedGeoTransformError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         except Exception as exc:
             raise unexpected_error(422, "Failed to export point cloud") from exc
         # Cache the pointcloud path: track both so the reconstruct-out model

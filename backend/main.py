@@ -13,11 +13,12 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Match, Mount
-from starlette.types import Scope
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from backend.core.application_logging import configure_application_logging
 from backend.core.config import (
@@ -229,6 +230,53 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+def _from_another_website(headers: Headers) -> bool:
+    origin = headers.get("origin")
+    if origin in deployment_config["cors_origins"]:
+        return False
+    # Set by the browser from the address the user sees, so it holds behind a proxy.
+    site = headers.get("sec-fetch-site")
+    if site is not None:
+        return site not in ("same-origin", "none")
+    # Plain HTTP on a network sends no Sec-Fetch-Site; scripts send neither header.
+    if origin is None:
+        return False
+    address = origin.partition("://")[2]  # empty for "null"
+    return not address or address.lower() != headers.get("host", "").lower()
+
+
+class RefuseCrossSiteActions:
+    """Stop another website from acting through the user's browser.
+
+    CORS only hides the answer: a page can still send a POST without a JSON body
+    or a form upload, and the action runs. Refused here, before the body is read.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if (
+            scope["type"] == "http"
+            and scope["method"] not in ("GET", "HEAD", "OPTIONS")
+            and _from_another_website(Headers(scope=scope))
+        ):
+            refusal = JSONResponse(
+                status_code=403,
+                content={
+                    "detail": "Refused because another website sent this request; if it is "
+                    "your own address for this app, add it to deployment.cors_origins."
+                },
+            )
+            await refusal(scope, receive, send)
+            return
+        await self.app(scope, receive, send)
+
+
+# Added before the Host check so that an unknown Host is still refused first.
+app.add_middleware(RefuseCrossSiteActions)
 
 # CORS does not stop DNS rebinding: an attacker page on a domain that re-resolves to
 # 127.0.0.1 becomes same-origin with a loopback-bound API, and every route here is

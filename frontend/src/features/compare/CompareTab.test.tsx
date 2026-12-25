@@ -119,3 +119,25 @@ it('polls a running comparison until it ends, then shows why it failed', async (
   expect(await screen.findByText('Comparison #7: running')).toBeTruthy()
   expect(await screen.findByText('Comparison #7: failed · No shared area', {}, { timeout: 4000 })).toBeTruthy()
 })
+
+it('draws the diff in theme colours, with added and removed cells shaped differently', async () => {
+  const cell = (type: string, x: number) => ({ type, x, y: 0, z: 0 })
+  mockApi((url, init) => {
+    if (url === '/sessions/' ) return jsonResponse([])
+    if (url === '/jobs/') return jsonResponse(jobs)
+    if (url === '/comparisons' && init?.method === 'POST') return jsonResponse({ id: 7, status: 'complete' })
+    if (url === '/comparisons') return jsonResponse([])
+    if (url === '/comparisons/7') return jsonResponse({ id: 7, status: 'complete' })
+    return jsonResponse({ new: [cell('new', 0)], removed: [cell('removed', 1)], summary: { new_count: 1, removed_count: 1 } })
+  })
+  const { container } = renderWithQuery(<CompareTab />)
+  const compare = screen.getByRole.bind(screen, 'button', { name: 'Compare' })
+  await waitFor(() => expect((compare() as HTMLButtonElement).disabled).toBe(false))
+  await userEvent.click(compare())
+  await screen.findByText('1 new · 1 removed')
+  await waitFor(() => expect(container.querySelector('[data-cell="removed"]')).toBeTruthy())
+
+  const shape = (type: string) => container.querySelector(`[data-cell="${type}"]`)!.innerHTML.match(/^<(\w+)/)![1]
+  expect(shape('new')).not.toBe(shape('removed'))
+  expect(container.innerHTML).not.toMatch(/(fill|stroke)="#/)
+})

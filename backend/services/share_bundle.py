@@ -164,6 +164,8 @@ def _open_artifact(raw: str, exports_dir: Path, reconstruction_id: int | None) -
     # Python on Windows lacks dir_fd/O_NOFOLLOW. This is a best-effort
     # recheck, not a defense against a local writer replacing a directory.
     source_path = confine_path(absolute, root)
+    if os.path.isdir(source_path):  # Windows cannot even open one
+        return None
     try:
         return os.open(source_path, os.O_RDONLY)
     except FileNotFoundError:
@@ -178,6 +180,9 @@ def _artifact_source(raw: str, exports_dir: Path, reconstruction_id: int | None)
     Reject even in-root symlinks rather than attempting to resolve them during a race.
     """
     fd = _open_artifact(raw, exports_dir, reconstruction_id)
+    if fd is not None and stat.S_ISDIR(os.fstat(fd).st_mode):
+        os.close(fd)  # fdopen would refuse it and leave it open
+        fd = None
     if fd is None:
         yield None
         return
