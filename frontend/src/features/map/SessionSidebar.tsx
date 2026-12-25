@@ -262,7 +262,7 @@ export default function SessionSidebar({
               </select>
             ) : (
               <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                Draw a target area in the Plan tab first.
+                Draw a target area in Plan first.
               </p>
             )}
             <button

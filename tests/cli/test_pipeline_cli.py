@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 from datetime import UTC
 from pathlib import Path
 
@@ -132,3 +133,20 @@ def test_format_result_failure() -> None:
     assert "ffmpeg not found" in formatted
     assert result.success is False
     assert result.exit_code == 1
+
+def test_coverage_without_the_app_says_what_is_needed_in_one_line(tmp_path, monkeypatch, capsys):
+    # The installed package ships without `backend`.
+    monkeypatch.setitem(sys.modules, "backend.services.coverage", None)
+    square = '{"type":"Polygon","coordinates":[[[0,0],[0.001,0],[0.001,0.001],[0,0]]]}'
+    job = tmp_path / "job.yml"
+    job.write_text(
+        f"name: t\noutput_root: {tmp_path / 'out'}\nsteps:\n"
+        f"  - kind: coverage\n    target_geojson: '{square}'\n    footprints: ['{square}']\n",
+        encoding="utf-8",
+    )
+
+    assert main([str(job)]) == 1
+
+    out, err = capsys.readouterr()
+    assert "ERROR: The coverage step needs the telemetry-frame-mapper app" in out
+    assert "Traceback" not in err

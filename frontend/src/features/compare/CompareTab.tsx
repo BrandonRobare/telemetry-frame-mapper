@@ -61,10 +61,22 @@ function useProjectTrends(projectId: number | null) {
   })
 }
 
+// Added and removed differ in shape as well as colour.
+const DIFF_COLOR = { new: 'var(--success)', removed: 'var(--danger)' }
+
+function DiffMark({ type }: { type: 'new' | 'removed' }) {
+  return type === 'new'
+    ? <circle r="4.5" style={{ fill: DIFF_COLOR.new }} />
+    : <path d="M-4-4 4 4M4-4-4 4" style={{ stroke: DIFF_COLOR.removed, strokeWidth: 2.5 }} />
+}
+
+/** The same mark beside its checkbox, as the legend. */
+function DiffKey({ type }: { type: 'new' | 'removed' }) {
+  return <svg aria-hidden="true" width="10" height="10" viewBox="-5 -5 10 10"><DiffMark type={type} /></svg>
+}
+
 function DiffOverlay({ cells }: { cells: ComparisonCell[] }) {
   const normalized = normalizeCellsForOverlay(cells)
-  // Diff dots use literal hex (SVG fill attribute won't resolve CSS vars), kept in
-  // sync with the warm tokens: --success (sage, new) and --danger-accent (brick, removed).
   return (
     <div
       style={{
@@ -76,17 +88,18 @@ function DiffOverlay({ cells }: { cells: ComparisonCell[] }) {
         overflow: 'hidden',
       }}
     >
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ width: '100%', height: '100%' }}>
-        <rect x="0" y="0" width="100" height="100" fill="#F1E8D2" />
+      {/* Positions in percent, so the marks keep their shape at any width. */}
+      <svg width="100%" height="100%">
         {normalized.map((cell, index) => (
-          <circle
+          <svg
             key={`${cell.type}-${index}-${cell.x}-${cell.y}-${cell.z}`}
-            cx={cell.overlayX}
-            cy={cell.overlayY}
-            r={cell.type === 'new' ? 1.8 : 1.5}
-            fill={cell.type === 'new' ? '#4F6349' : '#B5503C'}
-            opacity="0.82"
-          />
+            data-cell={cell.type}
+            x={`${cell.overlayX}%`}
+            y={`${cell.overlayY}%`}
+            overflow="visible"
+          >
+            <DiffMark type={cell.type === 'new' ? 'new' : 'removed'} />
+          </svg>
         ))}
       </svg>
       {normalized.length === 0 && (
@@ -369,7 +382,7 @@ export default function CompareTab() {
           className="p-5 flex flex-col gap-4"
           style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
         >
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
                 Diff Overlay
@@ -378,7 +391,7 @@ export default function CompareTab() {
                 {formatComparisonSummary(diff)}
               </p>
             </div>
-            <div className="flex items-center gap-4 text-xs" style={{ color: 'var(--text-muted)' }}>
+            <div className="flex flex-wrap items-center gap-4 text-xs" style={{ color: 'var(--text-muted)' }}>
               <label className="flex items-center gap-1">
                 <input
                   type="checkbox"
@@ -386,6 +399,7 @@ export default function CompareTab() {
                   onChange={(event) => setShowNew(event.target.checked)}
                   style={{ accentColor: 'var(--accent)' }}
                 />
+                <DiffKey type="new" />
                 New
               </label>
               <label className="flex items-center gap-1">
@@ -395,6 +409,7 @@ export default function CompareTab() {
                   onChange={(event) => setShowRemoved(event.target.checked)}
                   style={{ accentColor: 'var(--accent)' }}
                 />
+                <DiffKey type="removed" />
                 Removed
               </label>
               {comparison?.status === 'complete' && (
