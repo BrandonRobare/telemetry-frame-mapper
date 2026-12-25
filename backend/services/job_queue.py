@@ -125,9 +125,7 @@ class JobNonRetryableError(RuntimeError):
     """A handler failure that should be recorded without re-queuing the job."""
 
 
-def register_handler(
-    job_type: str, handler: Callable, *, recover: Callable | None = None
-) -> None:
+def register_handler(job_type: str, handler: Callable, *, recover: Callable | None = None) -> None:
     """Register a callable to execute when a job of ``job_type`` is drained.
 
     Signature: handler(job_entry: JobQueueEntry, db: Session, cancel: Event) -> None
