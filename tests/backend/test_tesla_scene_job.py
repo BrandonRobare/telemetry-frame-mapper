@@ -60,10 +60,6 @@ def solver(monkeypatch, tmp_path):
         rows = [{"sync_id": name, "drive_us": 7 * n} for n, name in enumerate(CENTRES)]
         (out / "source.json").write_text(json.dumps({"moments": rows}))
 
-    def calibrate(stage_dir, run_dir, *, cancel):
-        reach("calibrate")
-        return "layout"
-
     def solve(stage_dir, layout, run_dir, *, cancel):
         reach("solve")
         assert layout == "layout"
@@ -98,7 +94,7 @@ def solver(monkeypatch, tmp_path):
 
     for name, fake in (
         ("stage", stage),
-        ("calibrate", calibrate),
+        ("typical_layout", lambda stage_dir: "layout"),
         ("solve", solve),
         ("undistort", undistort),
     ):
@@ -163,7 +159,7 @@ def test_a_window_becomes_a_scene_and_nothing_else_is_kept(local, window, solver
     assert (scene["start_us"], scene["end_us"]) == (0, 4_000_000)
     assert (scene["pictures"], scene["gaussian_count"]) == (3, len(OUTSIDE))
     assert (scene["step"], scene["progress_pct"]) == (None, 100)
-    slow = ["stage 4", "calibrate", "solve", "undistort", "stage 8", "prepare", "train"]
+    slow = ["stage 4", "solve", "undistort", "stage 8", "prepare", "train"]
     assert solver.calls == slow
     assert solver.config == replace(scene_job.TRAINING, background_color=solver.background)
 
@@ -186,6 +182,21 @@ def test_without_a_scale_or_a_bright_sky_nothing_is_cleared_and_the_background_i
     built(local, window)
     assert scenes(local, window)[0]["gaussian_count"] == len(INSIDE + OUTSIDE)
     assert solver.config.background_color == (0.0, 0.0, 0.0)
+
+
+def test_the_pictures_are_gone_before_the_scene_reads_as_complete(
+    local, window, solver, monkeypatch
+):
+    seen = []
+    real = scene_job.shutil.rmtree
+
+    def look(path, **kwargs):
+        seen.append((path.name, scenes(local, window)[0]["state"]))
+        real(path, **kwargs)
+
+    monkeypatch.setattr(scene_job.shutil, "rmtree", look)
+    built(local, window)
+    assert seen == [("work", "running")]
 
 
 def test_the_answers_hold_no_folder(local, window, solver):

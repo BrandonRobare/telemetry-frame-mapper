@@ -189,9 +189,8 @@ def build(
     stage, dense, flat = work / "stage", work / "dense", work / "flat"
     progress("reading the clips", 1)
     visual_rig.stage(drive, report, evidence, files, stage, cancel=stop)
-    progress("finding the cameras", 5)
-    layout = visual_rig.calibrate(stage, work / "calibration", cancel=stop)
-    progress("following the car", 15)
+    progress("following the car", 5)
+    layout = visual_rig.typical_layout(stage)
     models, verdict = visual_rig.solve(stage, layout, work / "solve", cancel=stop)
     if not verdict.accepted:
         raise visual_rig.RigRefused(verdict.reasons)
@@ -271,6 +270,8 @@ def _save(db: DBSession, job_id: int, scene_id: int, folder: Path, built: Built)
     """Keep the two files and finish the job together, unless the job was cancelled."""
     for name in ("scene.ply", "scene.json"):
         os.replace(folder / "work" / name, folder / name)
+    # Before the job reads as complete: the app may be closed the moment it does.
+    shutil.rmtree(folder / "work", ignore_errors=True)
     finished = (
         db.query(JobQueueEntry)
         .filter(JobQueueEntry.id == job_id, JobQueueEntry.status == "running")
@@ -333,8 +334,8 @@ def _run_scene(entry: JobQueueEntry, db: DBSession, cancel: threading.Event) -> 
         what = f"The scene could not be built. It failed while {at} ({type(exc).__name__})."
         raise JobNonRetryableError(what) from None
     finally:
-        if folder is not None:
-            shutil.rmtree(folder / "work" if kept else folder, ignore_errors=True)
+        if folder is not None and not kept:
+            shutil.rmtree(folder, ignore_errors=True)
 
 
 register_handler(TESLA_SCENE, _run_scene)
