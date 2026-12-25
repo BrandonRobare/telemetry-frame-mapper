@@ -77,14 +77,15 @@ def _inside(path: str, folder: str) -> bool:
     return True
 
 
-def _allowed(path: str, roots: list[str]) -> bool:
-    """Inside a media root, and neither inside nor around any of the app's storage folders."""
+def _apart_from_storage(path: str) -> bool:
+    """Neither inside nor around any of the app's storage folders."""
     cfg = get_config()
     storage = (cfg.imports_dir, cfg.processed_dir, cfg.exports_dir, cfg.data_dir)
-    return any(_inside(path, root) for root in roots) and not any(
-        _inside(path, folder) or (os.path.isdir(path) and _inside(folder, path))
-        for folder in storage
-    )
+    return not any(_inside(path, folder) or _inside(folder, path) for folder in storage)
+
+
+def _allowed(path: str, roots: list[str]) -> bool:
+    return any(_inside(path, root) for root in roots) and _apart_from_storage(path)
 
 
 def _media_roots() -> list[str]:
@@ -98,11 +99,15 @@ def _real(text: str, roots: list[str]) -> str:
     path = Path(os.path.expanduser(text))  # roots may be written with ~ in config.yaml
     if "\0" in text or not path.is_absolute() or ".." in path.parts:
         raise MediaError(NOT_ALLOWED)
-    real = os.path.realpath(path)
     # Containment before existence, so a location outside says nothing about what is there.
-    if not _allowed(real, roots):
-        raise MediaError(NOT_ALLOWED)
-    return real
+    for root in roots:
+        try:
+            real = str(confine_path(path, Path(root), allow_root=True))
+        except (OSError, RuntimeError, ValueError):
+            continue
+        if _apart_from_storage(real):
+            return real
+    raise MediaError(NOT_ALLOWED)
 
 
 def choose(folder: str | None, files: list[str] | None) -> Selection:
