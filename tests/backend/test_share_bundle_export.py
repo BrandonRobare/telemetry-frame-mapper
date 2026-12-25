@@ -630,12 +630,18 @@ def test_artifact_source_outcomes(tmp_path, monkeypatch, platform):
         lambda: SimpleNamespace(processed_dir=str(tmp_path / "gone"), data_dir=str(tmp_path)),
     )
     if platform == "nt":
+
+        def windows_open(path, flags):
+            if os.path.isdir(path):
+                raise PermissionError(13, "Permission denied")  # what Windows does
+            return os.open(path, flags)
+
         monkeypatch.setattr(
             share_bundle,
             "os",
             SimpleNamespace(
-                name="nt", path=os.path, open=os.open, fdopen=os.fdopen, O_RDONLY=os.O_RDONLY,
-                fstat=os.fstat,
+                name="nt", path=os.path, open=windows_open, fdopen=os.fdopen,
+                O_RDONLY=os.O_RDONLY, fstat=os.fstat, close=os.close,
             ),
         )
 
@@ -655,6 +661,10 @@ def test_artifact_source_outcomes(tmp_path, monkeypatch, platform):
     ):
         with pytest.raises(ValueError, match=message):
             read(path)
-    # fdopen refuses a directory before the non-file check is reached.
-    with pytest.raises(IsADirectoryError):
-        read(exports / "dir")
+    # A directory is skipped like a missing file, and leaves no descriptor open.
+    lowest_free = os.dup(0)
+    os.close(lowest_free)
+    assert read(exports / "dir") is None
+    after = os.dup(0)
+    os.close(after)
+    assert after == lowest_free

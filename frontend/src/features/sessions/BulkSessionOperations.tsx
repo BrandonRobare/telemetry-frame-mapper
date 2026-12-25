@@ -189,7 +189,7 @@ export default function BulkSessionOperations({ sessions }: Props) {
             #{outcome.session_id}: {outcome.error}
           </div>
         ))}
-        {result?.outcomes.some((outcome) => outcome.error?.includes('Compare tab')) && (
+        {result?.outcomes.some((outcome) => outcome.error?.includes('Projects, Compare')) && (
           <button onClick={() => setRequestedTab('compare')} style={{ ...controlStyle, marginTop: 4 }}>
             Open Compare
           </button>

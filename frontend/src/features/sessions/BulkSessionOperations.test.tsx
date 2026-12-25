@@ -45,10 +45,10 @@ it('requires explicit DELETE confirmation before posting a destructive request',
   expect(JSON.parse(String(request?.[1]?.body))).toEqual({ operation: 'delete', session_ids: [1], confirm: 'DELETE' })
 })
 
-it('offers the Compare tab when a comparison blocks a delete', async () => {
+it('offers Compare when a comparison blocks a delete', async () => {
   mockApi((url) => {
     if (url === '/projects') return jsonResponse([])
-    if (url === '/sessions/bulk') return jsonResponse({ operation: 'delete', outcomes: [{ session_id: 1, ok: false, error: 'Session 1 is used by comparison 7. Delete the comparison first (in the Compare tab); nothing was deleted.' }] })
+    if (url === '/sessions/bulk') return jsonResponse({ operation: 'delete', outcomes: [{ session_id: 1, ok: false, error: 'Session 1 is used by comparison 7. Delete the comparison first (in Projects, Compare); nothing was deleted.' }] })
     throw new Error(`Unexpected request: ${url}`)
   })
   renderWithQuery(<BulkSessionOperations sessions={[{ id: 1, name: 'North field' }] as Session[]} />)

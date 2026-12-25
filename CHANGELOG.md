@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## Unreleased
 
+### Security
+
+- Another website can no longer make your browser act on the app, such as resetting settings,
+  archiving a session or cancelling a job. Such requests are refused with `403`. Behind a proxy
+  that uses another name over plain HTTP, add that address to `deployment.cors_origins`
+  ([#1176](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1176)).
+
 ### Added
 
 - The backend can solve where a Tesla's cameras were from the pictures alone, without GPS, and
@@ -43,6 +50,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- The guides and two empty states name the current screens instead of the old tabs
+  ([#1177](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1177)).
 - **View** is one section with **Scene**, **Map** and **Side by side**; switching keeps the scene
   loaded. Side by side replaces the Split View button ([#1136](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1136)).
 - Distance and Area are off, like the other measuring tools, in a scene with no proven scale or
@@ -74,6 +83,23 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- Scenes trained on a Mac no longer pick up magenta in thin areas such as the sky. The trainer
+  now draws over black, as it already does on an NVIDIA GPU ([#1186](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1186)).
+- A new flythrough replaces the one in flight, an interrupted recording is no longer downloaded
+  as if it were finished, and choosing another tool closes an open annotation label ([#1175](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1175)).
+- Maps zoom to multi-part footprints and footprints with heights, the **Compare** diff follows the
+  theme and marks removed cells with a cross, and the Tesla viewer draws the camera path over the
+  scene ([#1175](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1175)).
+- Headings and messages use the current screen names, and long addresses stay inside their
+  **System Health** card ([#1175](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1175)).
+- Longitude exactly +180 no longer fails; a damaged stored geo-transform is refused with a plain
+  message instead of failing later ([#1173](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1173)).
+- Storage cleanup reports a deleted file once when the database cannot be updated, carries on, and
+  records it on the next run ([#1173](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1173)).
+- A share bundle skips an artifact path that is a directory. Restoring refuses a file that is not a
+  session archive, one from a newer format, or one with duplicate names ([#1173](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1173)).
+- A DJI log that cannot be read, and `dvg-pipeline` coverage without the app, say so in plain
+  words ([#1173](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1173)).
 - COLMAP uses only as many threads as fit in free memory while it reads photos, up to **COLMAP
   threads** in Settings. If the system still stops it, the error says that memory probably ran
   out ([#1165](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1165)).
