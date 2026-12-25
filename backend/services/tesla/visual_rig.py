@@ -47,7 +47,7 @@ MIN_MASK_AREA = 0.005
 DECODE_TIMEOUT_S = 600.0
 MAX_FEATURES = 4096
 THREADS = 4
-ATTEMPTS = 5  # the rig solver starts at random: some windows need another start, some never work
+ATTEMPTS = 5  # both solvers start at random: some windows need another start, some never work
 
 # Limits of the check, chosen before it saw a model. Good trial runs placed every picture under
 # 1.2 px, with a step correlation of 0.995 or more and a median step error of 1 to 2 %; bad runs
@@ -117,7 +117,13 @@ NEEDED = {  # command: options used
         "match_type",
         "FeatureMatching.num_threads",
     ),
-    "mapper": ("database_path", "image_path", "output_path", "Mapper.num_threads"),
+    "mapper": (
+        "database_path",
+        "image_path",
+        "output_path",
+        "Mapper.num_threads",
+        "Mapper.random_seed",
+    ),
     "rig_configurator": ("database_path", "rig_config_path"),
     "global_mapper": (
         "database_path",
@@ -882,18 +888,34 @@ def _map(
 
 
 def calibrate(
-    stage_dir: Path, run_dir: Path, *, cancel: Cancel = lambda: False, threads: int = THREADS
+    stage_dir: Path,
+    run_dir: Path,
+    *,
+    cancel: Cancel = lambda: False,
+    threads: int = THREADS,
+    attempts: int = ATTEMPTS,
 ) -> Layout:
-    """A plain solve of a staged window, and the layout most of its moments agree on."""
+    """A plain solve of a staged window, and the layout most of its moments agree on.
+
+    Like ``solve``, it tries up to ``attempts`` seeds. The last refusal is raised if all fail.
+    """
     require_colmap("feature_extractor", "matches_importer", "mapper", "model_converter")
     _match(stage_dir, run_dir, None, cancel, threads)
-    tuning = {"Mapper.num_threads": threads}
-    models = _map(stage_dir, run_dir, "mapper", "sparse", cancel, **tuning)
-    if not models:
-        raise _refuse("no_model", "The solver built no model.")
     roles, _, travelled = _read_source(stage_dir)
-    largest = max(models, key=lambda m: len(m.images))
-    return layout_from_model(largest, roles=roles, travelled=travelled)
+    refused = _refuse("no_model", "The solver built no model.")
+    for seed in range(1, attempts + 1):
+        tuning = {"Mapper.num_threads": threads, "Mapper.random_seed": seed}
+        models = _map(stage_dir, run_dir, "mapper", f"sparse-{seed}", cancel, **tuning)
+        if not models:
+            continue
+        largest = max(models, key=lambda m: len(m.images))
+        try:
+            return layout_from_model(largest, roles=roles, travelled=travelled)
+        except RigRefused as exc:
+            refused = exc
+            if exc.reasons[0].code == "no_turn":  # the car's doing, not the solver's
+                break
+    raise refused
 
 
 def solve(

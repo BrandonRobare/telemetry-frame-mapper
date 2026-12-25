@@ -322,10 +322,12 @@ def refused(model, **given):
     return {r.code for r in caught.value.reasons}
 
 
-def test_a_layout_without_a_clear_majority_is_refused(tmp_path):
-    def half(role, k):
-        return (40 if role == "back" and k % 2 else 0, np.zeros(3))
+def half(role, k):
+    """The back camera sits one way in half of the moments and another way in the rest."""
+    return (40 if role == "back" and k % 2 else 0, np.zeros(3))
 
+
+def test_a_layout_without_a_clear_majority_is_refused(tmp_path):
     assert refused(rig_model(tmp_path, drifting=half)) == {"no_majority"}
 
 
@@ -535,8 +537,8 @@ if args[0] == config.get("sleep"):
 if args[0] in ("mapper", "global_mapper"):
     out = pathlib.Path(args[args.index("--output_path") + 1]) / "0"
     out.mkdir(parents=True)
-    seed = "--GlobalMapper.random_seed"
-    bad = seed in args and int(args[args.index(seed) + 1]) in config.get("bad_seeds", [])
+    seed = [args[n + 1] for n, a in enumerate(args) if a.endswith("Mapper.random_seed")][0]
+    bad = int(seed) in config.get("bad_seeds", [])
     for name in ("cameras.txt", "images.txt", "points3D.txt"):
         (out / name).write_text((here / ("bad" if bad else "model") / name).read_text())
 """
@@ -551,7 +553,7 @@ def colmap(tmp_path, monkeypatch):
     (home / "model").mkdir(parents=True)
     rig_model(home / "model")
     (home / "bad").mkdir()
-    rig_model(home / "bad", moments=MOMENTS[:30])
+    rig_model(home / "bad", drifting=half)
     exe = home / "colmap"
     exe.write_text(STAND_IN.format(python=sys.executable))
     exe.chmod(0o755)
@@ -620,8 +622,30 @@ def test_solve_gives_the_layout_to_the_rig_before_the_global_mapper(tmp_path, co
 
 
 def seeds(calls):
-    option = "--GlobalMapper.random_seed"
-    return [c[c.index(option) + 1] for c in calls if c[0] == "global_mapper"]
+    return [c[c.index(o) + 1] for c in calls for o in c if o.endswith("Mapper.random_seed")]
+
+
+def test_calibrate_tries_other_seeds_until_a_layout_is_found(tmp_path, colmap, staged):
+    colmap(bad_seeds=[1, 2])
+
+    assert set(visual_rig.calibrate(staged, tmp_path / "run").cameras) == set(ROLES)
+
+    assert seeds(colmap.calls()) == ["1", "2", "3"]
+    assert [c[0] for c in colmap.calls()].count("matches_importer") == 1
+
+    with pytest.raises(visual_rig.RigRefused) as caught:
+        visual_rig.calibrate(staged, tmp_path / "again", attempts=2)
+    assert codes(caught.value) == {"no_majority"}
+
+
+def test_calibrate_does_not_try_again_where_the_car_never_turned(tmp_path, colmap, staged):
+    rig_model(colmap.home / "model", path_of=drive(turn=0.0))
+
+    with pytest.raises(visual_rig.RigRefused) as caught:
+        visual_rig.calibrate(staged, tmp_path / "run")
+
+    assert codes(caught.value) == {"no_turn"}
+    assert seeds(colmap.calls()) == ["1"]
 
 
 def test_solve_tries_other_seeds_until_a_result_can_be_believed(tmp_path, colmap, staged):
@@ -645,7 +669,7 @@ def test_solve_says_why_when_no_seed_gives_a_result_to_believe(tmp_path, colmap,
     _, verdict = visual_rig.solve(staged, layout, tmp_path / "run", attempts=3)
 
     assert not verdict.accepted
-    assert "missing_moments" in codes(verdict)
+    assert "layout_drifts" in codes(verdict)
     assert seeds(colmap.calls()) == ["1", "2", "3"]
 
 
