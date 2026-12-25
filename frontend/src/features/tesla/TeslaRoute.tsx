@@ -16,6 +16,7 @@ type Placed = Sample & { east_m: number; north_m: number }
 
 const muted = { color: 'var(--text-muted)' }
 const TICK_MS = 100
+const FOLLOW_M = 60 // across the drawing while it follows the car
 
 const placed = (s: Sample): s is Placed => s.east_m !== null && s.north_m !== null
 
@@ -59,7 +60,7 @@ function round125(most: number) {
 }
 
 /** North up, one scale for both axes. Units are metres, y grows southwards. */
-function Drawing({ segments, at }: { segments: Segment[]; at: Sample | null }) {
+function Drawing({ segments, at, time, follow }: { segments: Segment[]; at: Sample | null; time: number; follow: boolean }) {
   const drawn = segments.flatMap(lines)
   const all = drawn.flat()
   const east = all.map((s) => s.east_m)
@@ -67,9 +68,12 @@ function Drawing({ segments, at }: { segments: Segment[]; at: Sample | null }) {
   const [left, right] = [Math.min(...east), Math.max(...east)]
   const [low, high] = [Math.min(...north), Math.max(...north)]
   // Never closer than 20 m across, so the scatter of a standing car does not look like a drive.
-  const size = Math.max(right - left, high - low, 20) * 1.3
-  const x = (left + right) / 2 - size / 2
-  const y = -(low + high) / 2 - size / 2
+  const whole = Math.max(right - left, high - low, 20) * 1.3
+  // While the car has no position, following stays where it last had one.
+  const car = at && placed(at) ? at : (all.filter((s) => s.t_us <= time).at(-1) ?? all[0]!)
+  const size = follow ? Math.min(FOLLOW_M, whole / 2) : whole // closer even on a short drive
+  const x = (follow ? car.east_m : (left + right) / 2) - size / 2
+  const y = -(follow ? car.north_m : (low + high) / 2) - size / 2
   const unit = size / 100
   const bar = round125(size / 4)
   const first = all[0]!
@@ -149,6 +153,7 @@ function Playback({ route, path, visible }: { route: Route; path: string; visibl
   const end = route.end_us!
   const [head, setHead] = useState(start)
   const [playing, setPlaying] = useState(false)
+  const [follow, setFollow] = useState(false)
   // Leaving the panel stops it for good: coming back must not start anything.
   if (playing && !visible) setPlaying(false)
   const time = Math.min(Math.max(head, start), end)
@@ -175,7 +180,7 @@ function Playback({ route, path, visible }: { route: Route; path: string; visibl
     <div className="flex flex-wrap items-start gap-4">
       <div style={{ flex: '1 1 300px', minWidth: 0, maxWidth: 560 }}>
         {route.has_position ? (
-          <Drawing segments={route.segments} at={at} />
+          <Drawing segments={route.segments} at={at} time={time} follow={follow} />
         ) : (
           <p>No position was recorded in this window, so there is no route to draw.</p>
         )}
@@ -192,6 +197,11 @@ function Playback({ route, path, visible }: { route: Route; path: string; visibl
             onChange={(e) => setHead(Number(e.target.value))}
             style={{ flex: 1, minWidth: 140, minHeight: 24, accentColor: 'var(--accent)' }}
           />
+          {route.has_position && (
+            <Button size="sm" variant={follow ? 'primary' : 'ghost'} aria-pressed={follow} onClick={() => setFollow(!follow)}>
+              Follow car
+            </Button>
+          )}
         </div>
         <Values time={time} at={at} />
         {route.gaps.length > 0 && (

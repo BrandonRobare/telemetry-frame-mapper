@@ -886,7 +886,9 @@ silicon and a window of at most 30 seconds.
 **Play the route back.** Under **View**, **Route** draws where the car went in a saved window: north
 up, to scale, on a blank background with no map. **Play** runs at real speed, or move the slider to
 any time to read the speed, heading and gear there. Where nothing was recorded the line is broken and
-the marker disappears. Beside the drawing, or under it on a narrow screen, is one camera's picture at
+the marker disappears. **Follow car** draws the route closer and keeps the car in the middle as
+the time moves; while there is no position it stays where the car last had one. Press it again for
+the whole route. Beside the drawing, or under it on a narrow screen, is one camera's picture at
 the same time; **Camera** chooses which. While playing it changes about twice a second at most, so it
 is a way to look around a moment and not smooth video. A camera with a gap, no file or no line-up with
 the others shows no picture and says why. Pictures are read from the recording when asked for and are

@@ -353,3 +353,81 @@ it('shows pictures for a drive without a position, and none without a camera', a
   await asked.at(-1)!.answer(jpeg())
   expect(picture()).toBeTruthy()
 })
+
+const view = () => screen.getByRole('img', { name: /Route from above/ }).getAttribute('viewBox')
+const follow = () => screen.getByRole('button', { name: 'Follow car' })
+
+it('follows the car closer only when asked, by keyboard too, and shows the whole route again', async () => {
+  api()
+  renderWithQuery(<TeslaRoute visible />)
+  await seek(1)
+  const whole = view()
+  expect(follow().getAttribute('aria-pressed')).toBe('false')
+  follow().focus()
+  await userEvent.keyboard('{Enter}')
+  expect(follow().getAttribute('aria-pressed')).toBe('true')
+  expect(view()).toBe('-26 -36 52 52') // half the whole route, the car at (0, -10) in the middle
+  expect(screen.getByRole('img', { name: /scale bar is 10 metres/ })).toBeTruthy()
+  await seek(7)
+  expect(view()).toBe('-26 -96 52 52')
+  await userEvent.keyboard(' ')
+  expect(follow().getAttribute('aria-pressed')).toBe('false')
+  await seek(1)
+  expect(view()).toBe(whole)
+})
+
+it('stays at the last known position while the car has none', async () => {
+  const nowhere = { east_m: null, north_m: null }
+  api({
+    routes: {
+      '4/a': answer({
+        segments: [
+          { start_us: 0, end_us: 2 * SECOND, samples: [sample(0, nowhere), sample(1), sample(2)] },
+          { start_us: 6 * SECOND, end_us: 8 * SECOND, samples: [sample(6, nowhere), sample(8)] },
+        ],
+      }),
+    },
+  })
+  renderWithQuery(<TeslaRoute visible />)
+  await slider()
+  await userEvent.click(follow())
+  const centre = () => {
+    const [x, y, size] = view()!.split(' ').map(Number) as [number, number, number]
+    return [x + size / 2, y + size / 2]
+  }
+  expect(centre()).toEqual([0, -10]) // nothing yet: the first position there is
+  for (const t of [4, 7]) {
+    await seek(t)
+    expect(marker()).toBeNull()
+    expect(centre()).toEqual([0, -20])
+  }
+})
+
+it('offers no following without a position', async () => {
+  api({ routes: { '4/a': answer({ has_position: false, segments: [], gaps: [] }) } })
+  renderWithQuery(<TeslaRoute visible />)
+  await slider()
+  expect(screen.queryByRole('button', { name: 'Follow car' })).toBeNull()
+})
+
+it('lets only the user and the play timer move the playhead, never an answer', async () => {
+  const { asked, view } = await opened()
+  const at = () => (screen.getByRole('slider') as HTMLInputElement).value
+  await asked.at(-1)!.answer(jpeg())
+  await move(2)
+  await wait(150)
+  const late = asked.at(-1)!
+  await move(3)
+  await wait(150)
+  await late.answer(jpeg())
+  await asked.at(-1)!.answer(jsonResponse({ detail: 'no picture' }, 404))
+  await act(async () => void view.client.refetchQueries({ queryKey: ['tesla-route'] }))
+  const before = asked.length
+  await wait(2000)
+  expect([at(), asked.length]).toEqual([String(3 * SECOND), before])
+
+  fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+  await wait(1000)
+  await asked.at(-1)!.answer(jpeg())
+  expect(at()).toBe(String(4 * SECOND))
+})
