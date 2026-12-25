@@ -7,6 +7,10 @@ import { BufferGeometry, Material, PerspectiveCamera, Scene, Vector3 } from 'thr
 import SplatCanvas from './SplatCanvas'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import type { Annotation } from '../../types/api'
+import { downloadBlob } from '../../shared/utils/downloadBlob'
+import { useToast } from '../../shared/hooks/useToast'
+
+vi.mock('../../shared/utils/downloadBlob', () => ({ downloadBlob: vi.fn() }))
 
 // The real plyViewer drives a fake library, so loading and disposal are the app's own.
 const library = vi.hoisted(() => ({ viewers: [] as FakeViewer[] }))
@@ -30,6 +34,7 @@ vi.mock('@mkkellogg/gaussian-splats-3d', async () => {
       finishLoading = () => {}
       addSplatScene = () => new Promise<void>((resolve) => { this.finishLoading = resolve })
       start = vi.fn()
+      stop = vi.fn()
       render() {}
       forceRenderNextFrame() {}
       dispose = vi.fn(async () => {})
@@ -226,4 +231,101 @@ it('records keyframes, previews them, and steers the presentation from the keybo
   fireEvent.keyDown(window, { key: 'Escape' })
   expect(exit).toHaveBeenCalledOnce()
   expect(cancelAnimationFrame).toHaveBeenCalled()
+})
+
+/** Frames that can really be cancelled, so a superseded loop shows up as a second one. */
+function flightClock() {
+  const pending = new Map<number, FrameRequestCallback>()
+  let id = 0
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { pending.set(++id, callback); return id })
+  vi.stubGlobal('cancelAnimationFrame', (handle: number) => { pending.delete(handle) })
+  const run = (now: number) => act(async () => {
+    const due = [...pending.values()]
+    pending.clear()
+    for (const frame of due) frame(now)
+  })
+  return { pending, run }
+}
+
+class FakeRecorder {
+  static isTypeSupported = () => true
+  state = 'inactive'
+  ondataavailable: unknown = null
+  onstop: (() => void) | null = null
+  start() { this.state = 'recording' }
+  stop() { this.state = 'inactive'; this.onstop?.() }
+}
+
+async function mountFlight(changes: Partial<ComponentProps<typeof SplatCanvas>> = {}) {
+  vi.stubGlobal('MediaRecorder', FakeRecorder)
+  vi.mocked(downloadBlob).mockClear()
+  useToast.setState({ toasts: [] })
+  const view = await mountReady(changes)
+  const canvas = document.createElement('canvas')
+  Object.assign(canvas, { captureStream: () => ({ getTracks: () => [] }) })
+  screen.getByRole('application').append(canvas)
+  view.viewer.camera.position.set(0, 0, 0)
+  fireEvent.click(screen.getByRole('button', { name: 'Add Keyframe' }))
+  view.viewer.camera.position.set(10, 0, 0)
+  fireEvent.click(screen.getByRole('button', { name: 'Add Keyframe' }))
+  return view
+}
+
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+const toasts = () => useToast.getState().toasts.map((toast) => toast.message)
+
+it.each(['Preview', 'Record', '\u25b6 Present'])('lets %s take over from a running preview', async (next) => {
+  const clock = flightClock()
+  const view = await mountFlight()
+  press('Preview')
+  await clock.run(0)
+  await clock.run(1500)
+  press(next)
+  expect(clock.pending.size).toBe(next === '\u25b6 Present' ? 0 : 1)
+  await settle()
+  expect(screen.queryByText('Preview complete.')).toBeNull()
+  view.unmount()
+})
+
+it('downloads a finished recording, once', async () => {
+  const clock = flightClock()
+  await mountFlight()
+  press('Record')
+  await clock.run(0)
+  await clock.run(3000)
+  expect(downloadBlob).toHaveBeenCalledExactlyOnceWith(expect.any(Blob), 'flythrough_8.mp4')
+  expect(toasts()).toEqual([])
+})
+
+it.each(['another scene', 'leaving the page', 'a hidden panel'])('drops a recording cut off by %s and says so', async (cut) => {
+  const clock = flightClock()
+  const view = await mountFlight()
+  press('Record')
+  await clock.run(0)
+  await clock.run(1500)
+  if (cut === 'another scene') view.rerender(props({ reconstructionId: 9 }))
+  else if (cut === 'a hidden panel') view.rerender(props({ visible: false }))
+  else view.unmount()
+  await settle()
+  expect(downloadBlob).not.toHaveBeenCalled()
+  expect(toasts()).toEqual(['Recording stopped. The unfinished video was not saved.'])
+})
+
+it('closes the label popover when another tool or scene is chosen', async () => {
+  const located = { activeTool: 'annotate' as const, locateClick: () => ({ x: 0, y: 0, z: 0 }) }
+  const view = await mountReady(located)
+  const click = async () => {
+    fireEvent.click(screen.getByRole('application'), { detail: 1 })
+    await screen.findByText('New annotation')
+  }
+  await click()
+  view.rerender(props({ ...located, activeTool: 'measure-dist', drawing: 1 }))
+  await settle()
+  expect(screen.queryByText('New annotation')).toBeNull()
+
+  view.rerender(props({ ...located, drawing: 2 }))
+  await click()
+  view.rerender(props({ ...located, reconstructionId: 9, drawing: 2 }))
+  await settle()
+  expect(screen.queryByText('New annotation')).toBeNull()
 })

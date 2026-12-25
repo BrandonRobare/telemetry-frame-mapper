@@ -125,7 +125,7 @@ function ToolStatusCard({ tool }: { tool: SystemTool }) {
           <StatusBadge color={tool.available ? 'sage' : 'red'} label={tool.available ? 'Available' : 'Unavailable'} />
         </span>
       </div>
-      <div style={{ color: 'var(--text-muted)', fontSize: 11, lineHeight: 1.5 }}>
+      <div style={{ color: 'var(--text-muted)', fontSize: 11, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
         <div title={tool.path ?? undefined} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           Path: {tool.path ?? 'Not found'}
         </div>
@@ -239,7 +239,7 @@ export default function JobsTab() {
   if (isLoading) {
     return (
       <div className="flex flex-col flex-1 overflow-hidden">
-        <h1 className="sr-only">Jobs</h1>
+        <h1 className="sr-only">Activity</h1>
         <div className="flex-1 overflow-y-auto p-6">
           <div className="mx-auto" style={{ maxWidth: 800, display: 'flex', flexDirection: 'column', gap: 8 }}>
             {Array.from({ length: 4 }).map((_, i) => (
@@ -290,7 +290,7 @@ export default function JobsTab() {
   return (
     <div className="flex flex-col flex-1 overflow-hidden">
       <TabHeader
-        title="Jobs"
+        title="Activity"
         description="Every reconstruction job across all sessions, with live system resources."
       />
       <div className="flex-1 overflow-y-auto p-6" style={{ color: 'var(--text)' }}>
@@ -307,7 +307,7 @@ export default function JobsTab() {
             className="flex items-center justify-center"
             style={{ color: 'var(--text-muted)', padding: '48px 0' }}
           >
-            No jobs yet.{selectedSessionId === null && ' Start a reconstruction from the Reconstruct tab.'}
+            No jobs yet.{selectedSessionId === null && ' Start a reconstruction from Reconstruct.'}
           </div>
         )}
 

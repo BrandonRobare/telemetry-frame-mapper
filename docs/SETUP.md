@@ -122,7 +122,7 @@ Required for the CLI release gate:
 
 Optional/manual reconstruction tools:
 
-- **colmap** — Structure from Motion for Reconstruct tab jobs. Missing COLMAP should fail the reconstruction job with clear install/PATH guidance, not break backend import.
+- **colmap** — Structure from Motion for reconstruction jobs. Missing COLMAP should fail the reconstruction job with clear install/PATH guidance, not break backend import.
 - **torch + gsplat** + CUDA-capable GPU — Gaussian splat training and optional server-side video rendering. Manual two-step install (see the GPU section above); intentionally not included in the `reconstruction` dependency group.
 - **SuGaR** (`sugar_scene`/`sugar`) — mesh export only. [SuGaR](https://github.com/Anttwo/SuGaR) has no pip-installable release; it must be installed manually by cloning that repo, and is not included in the `reconstruction` dependency group. Mesh export is optional — splat viewing and the rest of reconstruction work fine without it.
 

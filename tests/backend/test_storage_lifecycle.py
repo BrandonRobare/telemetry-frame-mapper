@@ -943,6 +943,7 @@ def test_execute_handles_vanished_outside_and_unresolvable_candidates(
 
     assert result["executed"] == {
         "removed": [gone],
+        "unrecorded": [],
         "archived": [],
         "failed": [
             {"path": str(broken), "reason": "resolve error"},
@@ -1063,3 +1064,105 @@ def test_an_unwritable_manifest_leaves_everything_in_place(tmp_path, db_session,
     db_session.expire_all()
     assert (folder / "frame.jpg").exists() and splat.exists()
     assert (session.folder_path, rec.splat_path) == (str(folder), str(splat))
+
+
+def _fail_commits(monkeypatch, db_session, *numbers):
+    """Make the numbered commits of *db_session* fail, counting from 1."""
+    real_commit = db_session.commit
+    commits = []
+
+    def commit():
+        commits.append(1)
+        if len(commits) in numbers:
+            raise SQLAlchemyError("database is locked")
+        real_commit()
+
+    monkeypatch.setattr(db_session, "commit", commit)
+
+
+_DISK_RULE = [{"target": "reconstruction_artifacts", "disk_pct": 0}]
+
+
+def _two_artifacts(tmp_path, db_session):
+    cfg = _root_cfg(tmp_path)
+    splat = tmp_path / "exports" / "splat.ply"
+    splat.write_bytes(b"x")
+    mesh = tmp_path / "exports" / "mesh.glb"
+    mesh.write_bytes(b"x")
+    rec = _finished_rec(db_session, splat_path=str(splat), mesh_glb_path=str(mesh))
+    return cfg, rec, splat, mesh
+
+
+@pytest.mark.parametrize("vanished", [False, True], ids=["deleted", "already-gone"])
+def test_an_unrecorded_delete_is_reported_once_and_repaired_by_the_next_run(
+    tmp_path, db_session, monkeypatch, vanished
+):
+    cfg, rec, splat, mesh = _two_artifacts(tmp_path, db_session)
+    if vanished:
+        # Gone between discovery and the sweep.
+        real_exists = Path.exists
+        seen = []
+
+        def exists(path):
+            if path.name == "splat.ply":
+                seen.append(1)
+                if len(seen) > 1:
+                    path.unlink(missing_ok=True)
+            return real_exists(path)
+
+        monkeypatch.setattr(Path, "exists", exists)
+    _fail_commits(monkeypatch, db_session, 1)
+
+    executed = apply_policy(_DISK_RULE, execute=True, cfg=cfg, db=db_session)["executed"]
+    monkeypatch.undo()
+
+    assert executed["removed"] == [str(splat.resolve()), str(mesh.resolve())]
+    assert executed["unrecorded"] == [str(splat.resolve())]
+    assert executed["failed"] == []
+    db_session.refresh(rec)
+    assert (rec.splat_path, rec.mesh_glb_path) == (str(splat), None)
+
+    apply_policy(_DISK_RULE, execute=True, cfg=cfg, db=db_session)
+
+    db_session.refresh(rec)
+    assert (rec.splat_path, rec.status) == (None, "archived")
+
+
+def test_the_repair_leaves_a_file_that_is_back(tmp_path, db_session, monkeypatch):
+    cfg, rec, splat, _ = _two_artifacts(tmp_path, db_session)
+    _fail_commits(monkeypatch, db_session, 1)
+    apply_policy(_DISK_RULE, execute=True, cfg=cfg, db=db_session)
+    monkeypatch.undo()
+    splat.write_bytes(b"made again")
+
+    # An age rule that matches nothing: only the repair runs.
+    apply_policy(
+        [{"target": "reconstruction_artifacts", "age_days": 9999}],
+        execute=True, cfg=cfg, db=db_session,
+    )
+
+    db_session.refresh(rec)
+    assert (rec.splat_path, rec.status) == (str(splat), "complete")
+
+
+def test_an_unrecorded_photo_delete_reaches_the_session_log_on_the_next_run(
+    tmp_path, db_session, monkeypatch
+):
+    cfg = _root_cfg(tmp_path)
+    folder = tmp_path / "imports" / "flight"
+    folder.mkdir()
+    (folder / "frame.jpg").write_bytes(b"x")
+    _old_session(db_session, folder)
+    rules = [{"target": "raw_frames", "disk_pct": 0}]
+    # The next run's repair fails too, and is kept for the one after.
+    _fail_commits(monkeypatch, db_session, 1, 2)
+
+    first = apply_policy(rules, execute=True, cfg=cfg, db=db_session)["executed"]
+    apply_policy(rules, execute=True, cfg=cfg, db=db_session)
+    apply_policy(rules, execute=True, cfg=cfg, db=db_session)
+
+    assert not folder.exists()
+    assert first["removed"] == first["unrecorded"] == [str(folder.resolve())]
+    assert first["failed"] == []
+    [entry] = db_session.query(SessionLogEntry).all()
+    assert entry.event_type == "raw_frames_deleted"

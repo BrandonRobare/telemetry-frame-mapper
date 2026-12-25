@@ -264,6 +264,12 @@ function LifecyclePolicy() {
           {result.executed && (
             <div style={{ color: 'var(--success)', marginTop: 4 }}>
               Removed: {result.executed.removed.length} files
+              {result.executed.unrecorded?.length > 0 && (
+                <span style={{ color: 'var(--danger)' }}>
+                  {' '}{result.executed.unrecorded.length} deleted, but the record could not be
+                  updated. The next run will repair it.
+                </span>
+              )}
               {result.executed.failed.length > 0 && (
                 <span style={{ color: 'var(--danger)' }}>
                   {' '}Failed: {result.executed.failed.length}
