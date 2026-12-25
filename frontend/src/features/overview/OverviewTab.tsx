@@ -9,7 +9,6 @@ import LogoMark from '../../shared/components/LogoMark'
 import CornerTicks from '../../shared/components/CornerTicks'
 import Button from '../../shared/components/Button'
 import { RECONSTRUCTION_ACTIVITY_LABELS } from '../../shared/jobs/status'
-import type { Job } from '../../types/api'
 
 interface Props {
   onImport?: () => void
@@ -34,9 +33,9 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 // Old rows can hold a status that is no longer in use.
-function runLabel(latest: Job | null | undefined): string {
+function runLabel(latest: { status: string } | null | undefined): string {
   if (!latest) return latest === null ? 'none' : '—'
-  return RECONSTRUCTION_ACTIVITY_LABELS[latest.status] ?? latest.status.replace('running_', '')
+  return (RECONSTRUCTION_ACTIVITY_LABELS as Record<string, string>)[latest.status] ?? latest.status.replace('running_', '')
 }
 
 export default function OverviewTab({ onImport }: Props) {

@@ -115,6 +115,7 @@ export function sessionApi({ inputs, errors = [] }: SessionCase) {
     if (path === '/sessions') return jsonResponse(inputs.session === null ? [] : [{ id: 4, name: 'Roof', photo_count: 0, usable_count: 0 }])
     if (path === '/sessions/4') return reply(path, inputs.session && { id: 4, name: 'Roof', ...inputs.session })
     if (path === '/jobs/') return reply(path, jobs)
+    if (path === '/jobs/queue') return jsonResponse([])
     if (path === '/coverage/results') return jsonResponse(inputs.coverage ?? null)
     if (path === '/system/resources') {
       return reply(path, inputs.tools && {

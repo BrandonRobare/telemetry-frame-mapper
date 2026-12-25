@@ -6,6 +6,7 @@ import { useSession } from '../../features/map/hooks/useSession'
 import { useCoverageResult } from '../../features/map/hooks/useCoverageResult'
 import { useSystemResources } from '../../features/splat/queries'
 import { useTeslaCapture, useTeslaDrives } from '../../features/tesla/useTeslaCapture'
+import { useTeslaScenes } from '../../features/tesla/useTeslaScenes'
 import { useSourceOf } from './useSessionSource'
 import { deriveSessionState, latestScene, type CaptureSource, type PipelineStage, type SessionStatus, type StageKey, type StageState } from './stages'
 
@@ -13,8 +14,8 @@ export interface PipelineStatus extends Omit<SessionStatus, 'stages'> {
   session: ReturnType<typeof useSession>['data']
   coverage: ReturnType<typeof useCoverageResult>['data']
   source: CaptureSource
-  /** null: no run. undefined: the job list has not loaded. */
-  latest: Job | null | undefined
+  /** The newest run or Tesla build. null: none. undefined: not loaded. */
+  latest: { status: string; error_msg?: string | null } | null | undefined
   states: Record<StageKey, StageState>
   /** The current stage, or null once the session is finished. */
   activeStage: PipelineStage | null
@@ -59,6 +60,7 @@ export function usePipelineStatus(sessionId: number | null): PipelineStatus {
     known === 'tesla' ? sessionId : null,
     found?.manifest_state === 'ready' ? found.digest : null,
   )
+  const { data: scenes } = useTeslaScenes(known === 'tesla' ? sessionId : null)
   const { data: jobs } = useQuery<Job[]>({
     queryKey: ['jobs'],
     queryFn: () => get<Job[]>('/jobs/'),
@@ -95,6 +97,7 @@ export function usePipelineStatus(sessionId: number | null): PipelineStatus {
         : found.inspection_state
       : capture.isError ? 'unavailable' : undefined,
     drives: drives.data?.drives,
+    scenes,
   })
   const activeStage =
     status.state === 'finished' ? null : status.stageList.find((s) => s.key === status.stage)!
@@ -105,7 +108,9 @@ export function usePipelineStatus(sessionId: number | null): PipelineStatus {
     session,
     coverage,
     source,
-    latest: sessionJobs && (sessionJobs[0] ?? null),
+    latest: source === 'tesla'
+      ? scenes && (scenes[0] ? { status: scenes[0].state, error_msg: scenes[0].error } : null)
+      : sessionJobs && (sessionJobs[0] ?? null),
     states: stages,
     activeStage,
     failed: status.state === 'failed',

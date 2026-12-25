@@ -2480,6 +2480,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sessions/{session_id}/tesla/scenes/{scene_id}/splat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Tesla Scene Splat */
+        get: operations["get_tesla_scene_splat_sessions__session_id__tesla_scenes__scene_id__splat_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{session_id}/tesla/scenes/{scene_id}/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tesla Scene View
+         * @description The front camera's path through a finished scene, in the scene's own axes.
+         */
+        get: operations["get_tesla_scene_view_sessions__session_id__tesla_scenes__scene_id__view_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sessions/bulk": {
         parameters: {
             query?: never;
@@ -6253,6 +6290,29 @@ export interface components {
             /** Start Us */
             start_us: number;
         };
+        /** TeslaPoseOut */
+        TeslaPoseOut: {
+            /** Forward */
+            forward: [
+                number,
+                number,
+                number
+            ];
+            /** Position */
+            position: [
+                number,
+                number,
+                number
+            ];
+            /** T Us */
+            t_us: number;
+            /** Up */
+            up: [
+                number,
+                number,
+                number
+            ];
+        };
         /** TeslaQuarantinedOut */
         TeslaQuarantinedOut: {
             /** Clip Id */
@@ -6375,6 +6435,17 @@ export interface components {
             /** Scene Id */
             scene_id: number;
         };
+        /** TeslaSceneViewOut */
+        TeslaSceneViewOut: {
+            /** Background */
+            background: [
+                number,
+                number,
+                number
+            ] | null;
+            /** Cameras */
+            cameras: components["schemas"]["TeslaPoseOut"][];
+        };
         /** TeslaSessionRequest */
         TeslaSessionRequest: {
             /** Name */
@@ -6407,6 +6478,8 @@ export interface components {
             minutes: components["schemas"]["TeslaMinuteOut"][];
             /** Offset */
             offset: number;
+            /** Scene Blocker */
+            scene_blocker: string | null;
             /** Session Id */
             session_id: number;
             /**
@@ -11257,6 +11330,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TeslaScenesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tesla_scene_splat_sessions__session_id__tesla_scenes__scene_id__splat_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scene_id: number;
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tesla_scene_view_sessions__session_id__tesla_scenes__scene_id__view_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scene_id: number;
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeslaSceneViewOut"];
                 };
             };
             /** @description Validation Error */

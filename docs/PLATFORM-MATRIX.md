@@ -31,11 +31,10 @@ One-table capabilities across distribution and hardware boundaries, per #791/#81
 - The full Mac floor is: Apple Silicon (arm64), macOS 14+, Python 3.12 or 3.13. Everything above
   except Metal training also works on older/non-arm64 setups; Metal training cannot install there
   (msplat ships `macosx_14_0_arm64` cp312/cp313 wheels only).
+
 ## Tesla Dashcam
 
-Added after v3.5.0. Only source installs have been tried. A scene is built by a backend job,
-`POST /sessions/{session_id}/tesla/drives/{digest}/scene`, and `GET /sessions/{session_id}/tesla/scenes`
-lists the attempts (see `/docs` on the running app). What the screens offer is in the
+Added after v3.5.0. Only source installs have been tried. How to use it is in the
 [user manual](USER-MANUAL.md#tesla-dashcam-clips).
 
 | Capability | Where it works |

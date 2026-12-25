@@ -120,9 +120,6 @@ Move the window so that it stays inside one minute file.
 **`A camera is missing for longer than a solver can bridge.`** or **`A minute in this window has no usable front camera.`**
 Choose a window without that gap.
 
-**Messages that start with `Dashsplat needs …` or name Dashsplat's picture sizes**
-These are about the separate Dashsplat runner. They do not stop the app's own scenes.
-
 ### Building a scene
 
 **`Scenes can only be built on a Mac with Apple silicon and msplat installed.`**

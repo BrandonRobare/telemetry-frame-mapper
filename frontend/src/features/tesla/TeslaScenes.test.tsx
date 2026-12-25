@@ -1,0 +1,208 @@
+// level: component; area: reconstruction-splat
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import ReconstructSection from '../reconstruct/ReconstructSection'
+import ViewSection from '../../shared/navigation/ViewSection'
+import JobsTab from '../jobs/JobsTab'
+import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
+import { viewers } from '../../test/splatLibrary'
+import { useMapStore } from '../../shared/stores/mapStore'
+
+vi.mock('@mkkellogg/gaussian-splats-3d', async () => (await import('../../test/splatLibrary')).library)
+vi.mock('../splat/teslaScene', async (original) => ({
+  ...(await original<typeof import('../splat/teslaScene')>()),
+  prepareSnapshotMesh: () => {}, // the stand-in viewer has no mesh
+}))
+
+const SECOND = 1_000_000
+const SESSION = { id: 4, name: 'Drive', source: 'tesla', photo_count: 0, usable_count: 0, project_id: 1 }
+const DRIVE = {
+  digest: 'a', folder: 'RecentClips', event: '', start_time: '2026-01-02T03:00:00', minutes: 1,
+  measurement_state: 'complete', window_saved: true,
+}
+const TIMING = {
+  session_id: 4, digest: 'a', state: 'complete', error: null, job_id: 7, measurement: 'm1', duration_us: 60 * SECOND,
+  max_window_us: 120 * SECOND, total_minutes: 0, offset: 0, minutes: [], scene_blocker: null,
+  window: {
+    start_us: 10 * SECOND, end_us: 32 * SECOND, status: 'ready', reasons: [], holes: [],
+    eligibility: [{ solver: 'visual_rig', eligible: true, reasons: [] }],
+    digest: 'w', measurement_current: true, frames_stored: true,
+  },
+}
+const scene = (id: number, over: Record<string, unknown> = {}) => ({
+  id, digest: 'a', start_us: 10 * SECOND, end_us: 32 * SECOND, state: 'complete', error: null, job_id: 20 + id,
+  step: null, progress_pct: 100, pictures: 1026, gaussian_count: 1000, created_at: '2026-01-02T04:00:00Z', ...over,
+})
+const pose = (seconds: number, x: number) => ({ t_us: seconds * SECOND, position: [x, 0, 0], forward: [1, 0, 0], up: [0, -1, 0] })
+const VIEW = { background: [0.5, 0.6, 0.7], cameras: [pose(10, 0), pose(20, 5), pose(32, 11)] }
+
+type Scene = ReturnType<typeof scene>
+function api(start: { scenes?: Scene[]; blocker?: string; refuse?: string; queue?: unknown[]; view?: unknown } = {}) {
+  const state = { scenes: start.scenes ?? [] }
+  const posts: string[] = []
+  mockApi((url, init) => {
+    if (init.method === 'POST') {
+      posts.push(url)
+      if (url.endsWith('/scene')) {
+        if (start.refuse) return jsonResponse({ detail: start.refuse }, 409)
+        const next = scene(state.scenes.length + 1, { state: 'running', step: 'following the car', progress_pct: 5 })
+        state.scenes = [next, ...state.scenes]
+        return jsonResponse({ scene_id: next.id, job_id: next.job_id }, 202)
+      }
+      state.scenes = state.scenes.map((s) => (s.state === 'running' ? { ...s, state: 'cancelled' } : s))
+      return jsonResponse({ ok: true })
+    }
+    if (url === '/sessions/4') return jsonResponse(SESSION)
+    if (url.startsWith('/sessions/4/tesla/capture')) return jsonResponse({
+      inspection_state: 'complete', manifest_state: 'ready', digest: 'c', total_groups: 0, offset: 0, groups: [],
+    })
+    if (url === '/sessions/4/tesla/drives') return jsonResponse({ drives: [DRIVE] })
+    if (url.includes('/timing')) return jsonResponse({ ...TIMING, scene_blocker: start.blocker ?? null })
+    if (url === '/sessions/4/tesla/scenes') return jsonResponse({ scenes: state.scenes })
+    if (url.endsWith('/view')) return start.view ? jsonResponse(start.view, 404) : jsonResponse(VIEW)
+    if (url.startsWith('/jobs/queue?job_type=tesla_scene')) return jsonResponse(start.queue ?? [])
+    if (url.startsWith('/jobs/')) return jsonResponse([])
+    return jsonResponse(null)
+  })
+  return { state, posts }
+}
+
+beforeEach(() => { viewers.length = 0; useMapStore.setState({ selectedSessionId: 4, selectedProjectId: null }) })
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  useMapStore.setState({ selectedSessionId: null, requestedTab: null, teslaSceneId: null })
+})
+
+const button = (name: string) => screen.findByRole('button', { name }) as Promise<HTMLButtonElement>
+
+// ---- Reconstruct ----
+
+it('builds a scene once per click, follows it, cancels it and offers it again', async () => {
+  const { posts } = api()
+  renderWithQuery(<ReconstructSection />)
+  await userEvent.dblClick(await button('Build scene'))
+  const bar = await screen.findByRole('progressbar', { name: 'Scene build progress' })
+  expect(bar.getAttribute('aria-valuenow')).toBe('5')
+  expect(screen.getByText('5% · following the car')).toBeTruthy()
+  expect(posts).toEqual(['/sessions/4/tesla/drives/a/scene'])
+  expect(screen.queryByRole('button', { name: /^Build/ })).toBeNull()
+
+  await userEvent.click(await button('Cancel build'))
+  expect(await screen.findByText('The build was cancelled.')).toBeTruthy()
+  expect(posts.at(-1)).toBe('/jobs/queue/21/cancel')
+  expect((await button('Build scene')).disabled).toBe(false)
+})
+
+it('opens the drive’s own finished scene, and keeps it on offer after a failed second build', async () => {
+  api({ scenes: [scene(3, { state: 'failed', error: 'The clips moved.' }), scene(2, { digest: 'b' }), scene(1)] })
+  renderWithQuery(<ReconstructSection />)
+  expect(await screen.findByText('The clips moved.')).toBeTruthy()
+  expect(screen.getByText(/Built from 00:10.0 to 00:32.0, 1,026 pictures/)).toBeTruthy()
+  expect(await button('Build again')).toBeTruthy()
+  await userEvent.click(await button('Open scene'))
+  expect(useMapStore.getState()).toMatchObject({ teslaSceneId: 1, requestedTab: 'splat' })
+})
+
+it.each([
+  ['the window or computer does not allow one', { blocker: 'Choose a window of at most 30 seconds for a scene.' }, /at most 30 seconds/],
+  ['another drive is being built', { scenes: [scene(1, { digest: 'b', state: 'pending' })] }, /another drive is being built/],
+])('says why no scene can be built when %s', async (_name, start, reason) => {
+  const { posts } = api(start)
+  renderWithQuery(<ReconstructSection />)
+  expect(await screen.findByText(reason)).toBeTruthy()
+  const build = await button('Build scene')
+  expect(build.disabled).toBe(true)
+  await userEvent.click(build)
+  expect(posts).toEqual([])
+})
+
+it('shows a refusal in the server’s words', async () => {
+  api({ refuse: 'There is too little free space to build a scene.' })
+  renderWithQuery(<ReconstructSection />)
+  await userEvent.click(await button('Build scene'))
+  expect((await screen.findByRole('alert')).textContent).toMatch(/too little free space/)
+})
+
+// ---- View ----
+
+const openView = () => renderWithQuery(<ViewSection screen="splat" onImport={() => {}} />)
+
+it('opens the newest finished scene from the car and moves along the drive', async () => {
+  api({ scenes: [scene(3, { state: 'cancelled' }), scene(2), scene(1)] })
+  openView()
+  const slider = (await screen.findByRole('slider', { name: 'Along the drive' })) as HTMLInputElement
+  await waitFor(() => expect(slider.disabled).toBe(false))
+  const viewer = viewers[0]!
+  expect(viewer.url).toBe('/sessions/4/tesla/scenes/2/splat')
+  expect(viewer.camera.position.toArray()).toEqual([0, 0, 0])
+  expect(viewer.controls.target.toArray()).toEqual([1, 0, expect.closeTo(0)])
+  expect(viewer.camera.up.toArray()).toEqual([0, -1, 0])
+  const canvas = screen.getByRole('application', { name: '3D scene' })
+  expect(canvas.style.background).toBe('rgb(128, 153, 179)')
+
+  fireEvent.change(slider, { target: { value: String(15 * SECOND) } })
+  expect(viewer.camera.position.toArray()).toEqual([2.5, 0, 0]) // halfway to the next pose
+  expect(slider.getAttribute('aria-valuetext')).toBe('00:15.0')
+
+  await userEvent.click(await button('From above'))
+  expect(viewer.camera.position.y).toBeLessThan(-5) // up is −y
+  await userEvent.click(await button('From the car'))
+  expect(viewer.camera.position.toArray()).toEqual([2.5, 0, 0])
+  fireEvent.keyDown(canvas, { key: '+' })
+  expect(viewer.camera.position.x).toBeGreaterThan(2.5)
+})
+
+it('switches scenes, lets go of the old one, and opens the one asked for', async () => {
+  api({ scenes: [scene(2), scene(1)] })
+  useMapStore.setState({ teslaSceneId: 1 })
+  openView()
+  const choice = (await screen.findByRole('combobox', { name: 'Scene' })) as HTMLSelectElement
+  await waitFor(() => expect(viewers[0]?.url).toBe('/sessions/4/tesla/scenes/1/splat'))
+  await userEvent.selectOptions(choice, '2')
+  await waitFor(() => expect(viewers[1]?.url).toBe('/sessions/4/tesla/scenes/2/splat'))
+  expect(viewers[0]!.dispose).toHaveBeenCalledOnce()
+})
+
+it.each([
+  ['nothing was built', [], 'No 3D scene yet'],
+  ['one is being built', [scene(1, { state: 'running', step: 'training', progress_pct: 40 })], '40% · training'],
+])('says so when %s, and leads to Reconstruct', async (_name, scenes, text) => {
+  api({ scenes })
+  openView()
+  expect(await screen.findByText(text)).toBeTruthy()
+  await userEvent.click(await button('Open Reconstruct'))
+  expect(useMapStore.getState().requestedTab).toBe('reconstruct')
+  expect(viewers).toHaveLength(0)
+})
+
+it('says when a finished scene’s files are gone', async () => {
+  api({ scenes: [scene(1)], view: { detail: 'This session has no such finished scene.' } })
+  openView()
+  expect((await screen.findByRole('alert')).textContent).toMatch(/no such finished scene/)
+})
+
+// ---- Activity ----
+
+it('lists scene builds in Activity, with the step of a running one, and cancels it', async () => {
+  const entry = (id: number, status: string, over = {}) => ({
+    id, job_type: 'tesla_scene', target_id: 4, status, priority: 0, error_msg: null, attempt: 1, max_attempts: 1,
+    created_at: null, started_at: '2026-01-02T04:00:00Z', completed_at: '2026-01-02T04:15:20Z', remote_job_id: null, ...over,
+  })
+  const { posts } = api({
+    scenes: [scene(1, { state: 'running', step: 'training', progress_pct: 40 })],
+    queue: [entry(21, 'running', { completed_at: null }), entry(20, 'failed', { error_msg: 'The clips moved.' }), entry(19, 'completed')],
+  })
+  renderWithQuery(<JobsTab />)
+  const table = await screen.findByRole('table', { name: 'Tesla scene builds' })
+  expect(screen.queryByText(/No jobs yet/)).toBeNull()
+  const [running, failed, done] = within(table).getAllByRole('row').slice(1)
+  expect(await within(running!).findByText('40% · training')).toBeTruthy()
+  expect(failed!.textContent).toContain('The clips moved.')
+  expect(done!.textContent).toContain('Complete')
+  expect(done!.textContent).toContain('15m 20s')
+  expect(within(table).getAllByRole('button')).toHaveLength(1)
+  await userEvent.click(within(running!).getByRole('button', { name: 'Cancel' }))
+  expect(posts).toEqual(['/jobs/queue/21/cancel'])
+})

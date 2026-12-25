@@ -17,6 +17,8 @@ import { StatusBadge } from '../../shared/components/Badge'
 import { Progress } from '../../shared/components/Progress'
 import { Table } from '../../shared/components/Table'
 import { useToast } from '../../shared/hooks/useToast'
+import TeslaBuilds from '../tesla/TeslaBuilds'
+import { useTeslaBuilds } from '../tesla/useTeslaScenes'
 import { ReconstructionLog } from './ReconstructionLog'
 import { RunDetails } from './RunDetails'
 import { formatEffectiveSplatSettings, formatInstallCommands } from './systemHealth'
@@ -231,6 +233,7 @@ export default function JobsTab() {
   const isLoading = isLoadingActive && isLoadingHistory
   const selectedSessionId = useMapStore((s) => s.selectedSessionId)
   const sessionStatus = usePipelineStatus(selectedSessionId)
+  const { data: builds = [] } = useTeslaBuilds()
   const [openId, setOpenId] = useState<number | null>(null)
   const [startedId, setStartedId] = useState<number | null>(null)
   // A restart is clicked down in History; bring the new run's card into view.
@@ -259,7 +262,7 @@ export default function JobsTab() {
   // COLMAP/torch/gsplat were found, plus the install commands. Returning early
   // here hid the first-run diagnostic screen until after a job had succeeded —
   // exactly when it is no longer needed.
-  const noJobsAtAll =
+  const noRuns =
     activeList.length === 0 && historyPageJobs.length === 0 && !searchNeedle && statusFilter === 'all'
 
   const running = activeList.filter((j) => isLiveReconstructionStatus(j.status))
@@ -302,7 +305,7 @@ export default function JobsTab() {
           </p>
         )}
 
-        {noJobsAtAll && (
+        {noRuns && builds.length === 0 && (
           <div
             className="flex items-center justify-center"
             style={{ color: 'var(--text-muted)', padding: '48px 0' }}
@@ -310,6 +313,8 @@ export default function JobsTab() {
             No jobs yet.{selectedSessionId === null && ' Start a reconstruction from Reconstruct.'}
           </div>
         )}
+
+        <TeslaBuilds builds={builds} />
 
         {running.length > 0 && (
           <section style={{ marginBottom: 24 }}>
@@ -360,7 +365,7 @@ export default function JobsTab() {
           </section>
         )}
 
-        <section style={noJobsAtAll ? { display: 'none' } : undefined}>
+        <section style={noRuns ? { display: 'none' } : undefined}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
             <h2 className="text-sm font-semibold" style={{ color: 'var(--text)', margin: 0, marginRight: 'auto' }}>
               History

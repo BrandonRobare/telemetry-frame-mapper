@@ -1,4 +1,3 @@
-import { useSessionSource } from '../../shared/pipeline/useSessionSource'
 import type { Dispatch, ReactNode, SetStateAction } from 'react'
 import { apiUrl } from '../../shared/api/client'
 import { isLiveJobStatus } from '../../shared/jobs/status'
@@ -86,7 +85,6 @@ export default function SplatSidebar({
   profileSamples,
   volumeResult,
 }: SplatSidebarProps) {
-  const tesla = useSessionSource() === 'tesla'
   const semanticAvailable = semanticWorkflow?.available ?? false
   return (
     <div
@@ -156,7 +154,6 @@ export default function SplatSidebar({
               onClearMeasure={onClearMeasure}
               surfaceToolsUnavailableReason={geoAvailable ? surfaceToolsUnavailableReason : null}
               surfaceStatus={surfaceStatus}
-              measuring={!tesla}
             />
           )}
           <a
@@ -183,7 +180,7 @@ export default function SplatSidebar({
         <TrainingMetricsPanel metrics={reconstructionDetails.training_metrics} />
       )}
 
-      {activeId !== null && selectedJobComplete && !tesla && (
+      {activeId !== null && selectedJobComplete && (
         <div style={{ marginTop: 8 }}>
           <button
             onClick={() => setShowCoverageGaps((v) => !v)}
