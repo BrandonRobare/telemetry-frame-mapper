@@ -148,6 +148,15 @@ def built(client, window) -> int:
     return started.json()["scene_id"]
 
 
+def begin_again(client, window) -> int:
+    """Start a scene and end it unbuilt, as a dead app would leave it: the ID of its row."""
+    started = begin(client, window).json()
+    with TestSessionLocal() as db:
+        db.get(JobQueueEntry, started["job_id"]).status = "failed"
+        db.commit()
+    return started["scene_id"]
+
+
 def scenes(client, window) -> list[dict]:
     response = client.get(f"{base(window[0])}/scenes")
     assert response.status_code == 200, response.text
@@ -631,3 +640,27 @@ def test_deleting_the_session_waits_for_the_build_and_takes_the_scene(
     assert kept(solver) == ["scene.ply"] and other.exists()
     with TestSessionLocal() as db:
         assert db.query(TeslaScene).count() == db.query(TeslaDrive).count() == 0
+
+
+@pytest.mark.parametrize("name", ["", ".", "..", "../..", "../../outside", "absolute", "\0"])
+def test_a_restart_removes_nothing_for_a_folder_name_that_is_not_its_own(
+    local, window, solver, tmp_path, name
+):
+    built(local, window)
+    files = files_under(solver.root)
+    outside = tmp_path / "data" / "outside"
+    outside.mkdir()
+    (outside / "mine").write_bytes(b"x")
+    bad, good = (begin_again(local, window) for _ in range(2))
+    with TestSessionLocal() as db:
+        db.get(TeslaScene, bad).folder = str(outside) if name == "absolute" else name
+        folder = db.get(TeslaScene, good).folder
+        db.commit()
+    left = solver.root / str(window[0]) / folder / "work"
+    left.mkdir(parents=True)
+    (left / "private.jpg").write_bytes(b"x")
+
+    job_queue.claim_stale_jobs()
+
+    assert files_under(solver.root) == files
+    assert (outside / "mine").is_file()

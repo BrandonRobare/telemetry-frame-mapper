@@ -9,6 +9,7 @@ through their own session, and no message holds a location.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import shutil
 import threading
@@ -23,6 +24,7 @@ import psutil
 from sqlalchemy.orm import Session as DBSession
 
 from backend.core.config import get_config
+from backend.core.paths import confine_path
 from backend.db.models import JobQueueEntry, TeslaCapture, TeslaDrive, TeslaScene
 from backend.services.colmap_io import qvec_to_rotmat, read_images_bin
 from backend.services.job_queue import (
@@ -39,6 +41,8 @@ from backend.services.splat_backends import (
     TrainerConfig,
 )
 from backend.services.tesla import inventory, measure, scene_input, store, sync, visual_rig
+
+logger = logging.getLogger(__name__)
 
 MAX_WINDOW_US = int(visual_rig.MAX_MOMENTS * 1e6 / scene_input.PICTURE_RATE_HZ)
 MIN_FREE_BYTES = 10 * 1024**3
@@ -319,7 +323,12 @@ def _clear_leftovers() -> None:
 def _clear_unfinished(db: DBSession) -> None:
     """At startup nothing is being built, so an attempt without a scene has only leftovers."""
     for scene in db.query(TeslaScene).filter(TeslaScene.gaussian_count.is_(None)):
-        shutil.rmtree(_root() / str(scene.session_id) / scene.folder, ignore_errors=True)
+        session = _root() / str(scene.session_id)
+        try:  # the name comes from the database: only a folder below its session is removed
+            folder = confine_path(session / scene.folder, session, reject_aliases=True)
+            shutil.rmtree(folder, ignore_errors=True)
+        except (OSError, RuntimeError, ValueError):  # their text names the folder
+            logger.warning("Left the files of unfinished scene %d: bad folder name", scene.id)
 
 
 def _save(db: DBSession, job_id: int, scene_id: int, folder: Path, built: Built) -> bool:
