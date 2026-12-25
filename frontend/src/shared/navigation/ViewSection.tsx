@@ -7,6 +7,7 @@ import type { ScreenId } from './screens'
 
 const SplatViewerTab = lazy(() => import('../../features/splat/SplatViewerTab'))
 const MapTab = lazy(() => import('../../features/map/MapTab'))
+const TeslaRoute = lazy(() => import('../../features/tesla/TeslaRoute'))
 
 /* Each panel fails on its own: a crash in the map must not take the scene down. */
 function ViewPanel({ hidden, children }: { hidden: boolean; children: ReactNode }) {
@@ -19,17 +20,23 @@ function ViewPanel({ hidden, children }: { hidden: boolean; children: ReactNode 
   )
 }
 
-/** Scene, Map and both together. A panel stays mounted once shown, so switching keeps it. */
+/** Scene, Map, both together, or a Tesla's Route. A panel stays mounted once shown. */
 export default function ViewSection({ screen, onImport }: { screen: ScreenId; onImport: () => void }) {
   const sessionId = useMapStore((s) => s.selectedSessionId)
-  const scene = screen !== 'map'
-  const map = screen !== 'splat'
+  const scene = screen === 'splat' || screen === 'side-by-side'
+  const map = screen === 'map' || screen === 'side-by-side'
+  const route = screen === 'route'
   const both = scene && map
-  const [kept, setKept] = useState({ sessionId, scene, map })
+  const [kept, setKept] = useState({ sessionId, scene, map, route })
   // A hidden panel is not carried into another session: the scene would load unseen.
   const same = kept.sessionId === sessionId
-  const next = { sessionId, scene: scene || (same && kept.scene), map: map || (same && kept.map) }
-  if (!same || next.scene !== kept.scene || next.map !== kept.map) setKept(next)
+  const next = {
+    sessionId,
+    scene: scene || (same && kept.scene),
+    map: map || (same && kept.map),
+    route: route || (same && kept.route),
+  }
+  if (!same || next.scene !== kept.scene || next.map !== kept.map || next.route !== kept.route) setKept(next)
 
   return (
     <div className={both ? 'fm-view fm-view-both' : 'fm-view'}>
@@ -38,6 +45,9 @@ export default function ViewSection({ screen, onImport }: { screen: ScreenId; on
       )}
       {next.map && (
         <ViewPanel hidden={!map}><MapTab onImport={onImport} secondary={both} follow={both} /></ViewPanel>
+      )}
+      {next.route && (
+        <ViewPanel hidden={!route}><TeslaRoute visible={route} /></ViewPanel>
       )}
     </div>
   )

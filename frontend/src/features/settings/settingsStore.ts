@@ -7,6 +7,7 @@ import { create } from 'zustand'
 export type SettingsTab =
   | 'overview'
   | 'map'
+  | 'route'
   | 'gps-sync'
   | 'review'
   | 'plan'

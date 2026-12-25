@@ -869,6 +869,12 @@ measuring, measured, failed, or window saved. Pick one if there are several.
 **Reconstruct** shows the saved window's answer and, separately, whether this computer has what the
 runner needs (**Check again** asks anew). The app cannot run a Tesla reconstruction yet.
 
+**Play the route back.** Under **View**, **Route** draws where the car went in a saved window: north
+up, to scale, on a blank background with no map. **Play** runs at real speed, or move the slider to
+any time to read the speed, heading and gear there. Where nothing was recorded the line is broken and
+the marker disappears. The route is read from the recordings each time it is opened, so they have to
+be connected, and no position is stored or sent anywhere else. Anyone who can open the app can see it, as with photo positions; share links cannot.
+
 ### SD-card and watch-folder auto-import
 
 Set `auto_import.enabled` and list each mounted card or staging folder explicitly, then restart the

@@ -9,6 +9,9 @@ All notable changes to this project are documented here. The format follows [Kee
 - The backend can solve where a Tesla's cameras were from the pictures alone, without GPS, and
   refuses a result it cannot believe. It is not reachable in the app yet
   ([#1064](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1064)).
+- Under **View**, a Tesla session has **Route**: the saved window's route drawn on this computer
+  without any map, with a playhead that shows speed, heading and gear. Nothing about the position
+  is stored ([#1063](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1063)).
 - Under **Clips**, measure how the cameras of a Tesla drive line up and save a time window of it.
   **Reconstruct** shows whether the window can be used and whether this computer is ready. It
   cannot run a Tesla reconstruction yet
