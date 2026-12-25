@@ -140,9 +140,10 @@ def _native_config(
         keep_crs=True,
         output=str(output_path.parent),
         save_every=-1,
+        # msplat's own default is magenta, which shows wherever a scene stays thin,
+        # such as the sky. The CUDA trainer renders over black.
+        bg_color=list(config.background_color or (0.0, 0.0, 0.0)),
     )
-    if config.background_color is not None:
-        kwargs["bg_color"] = list(config.background_color)
     return runtime.TrainingConfig(**kwargs)
 
 

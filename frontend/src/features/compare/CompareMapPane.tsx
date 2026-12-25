@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react'
 import { GeoJSON, MapContainer, TileLayer, useMap } from 'react-leaflet'
-import type { LatLngBoundsExpression } from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { useFootprints } from '../map/hooks/useFootprints'
 import type { Footprint } from '../../types/api'
 import { comparisonViewportSource, shouldApplyComparisonViewport } from './comparisonViewport'
-import { comparisonFootprintBounds, comparisonFootprintGeoJson } from './comparisonFootprints'
+import { comparisonFootprintGeoJson } from './comparisonFootprints'
+import { footprintBounds } from '../map/footprintBounds'
 
 const ESRI_SATELLITE =
   'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
@@ -50,9 +50,9 @@ function InitialSessionBounds({ footprints }: { footprints: Footprint[] }) {
 
   useEffect(() => {
     if (fitted.current || syncedViewport) return
-    const bounds = comparisonFootprintBounds(footprints)
-    if (bounds.length > 0) {
-      map.fitBounds(bounds as LatLngBoundsExpression, { padding: [12, 12] })
+    const bounds = footprintBounds(footprints)
+    if (bounds.isValid()) {
+      map.fitBounds(bounds, { padding: [12, 12] })
       fitted.current = true
     }
   }, [footprints, map, syncedViewport])
