@@ -599,12 +599,17 @@ class RenderSettingsRead(BaseModel):
     lod_medium_ratio: float
 
 
+class TeslaSettingsRead(BaseModel):
+    media_roots: list[str]
+
+
 class AppSettings(BaseModel):
     general: GeneralSettingsRead
     mission: MissionSettingsRead
     ingest: IngestSettingsRead
     reconstruction: ReconstructionSettingsRead
     render: RenderSettingsRead
+    tesla: TeslaSettingsRead = None
 
 
 class SessionProgress(BaseModel):

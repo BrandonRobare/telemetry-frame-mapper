@@ -78,6 +78,7 @@ def area(path: str) -> str:
             "backend/services/reconstruction/",
             "backend/services/splat_backends/",
             "backend/services/tesla/",
+            "backend/routers/tesla.py",
         )
     ):
         return "reconstruction-splat"

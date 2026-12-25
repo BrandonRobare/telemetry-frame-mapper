@@ -20,6 +20,7 @@ from ..core.config import (
     get_ingest_config,
     get_reconstruction_config,
     get_render_config,
+    get_tesla_media_roots,
     load_config,
     read_config_yaml,
     resolve_reconstruction_preset,
@@ -379,6 +380,8 @@ def _build_full_response() -> dict:
         "ingest": ingest_cfg,
         "reconstruction": recon,
         "render": render_cfg,
+        # Shown only: PATCH refuses this section and reset leaves it alone.
+        "tesla": {"media_roots": get_tesla_media_roots(CONFIG_PATH)},
     }
 
 

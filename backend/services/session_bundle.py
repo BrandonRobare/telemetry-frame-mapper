@@ -327,6 +327,8 @@ def _create_session(db: DBSession, row: dict) -> Session:
     data.pop("id", None)
     # project_id points outside the bundle (projects aren't archived) — drop it.
     data["project_id"] = None
+    # Tesla sessions are never archived, so a manifest that claims to be one is forged.
+    data.pop("source", None)
     session = Session(**data)
     db.add(session)
     db.flush()

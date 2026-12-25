@@ -104,6 +104,9 @@
           },
           "render": {
             "$ref": "#/components/schemas/RenderSettingsRead"
+          },
+          "tesla": {
+            "$ref": "#/components/schemas/TeslaSettingsRead"
           }
         },
         "required": [
@@ -3405,6 +3408,19 @@
           "filter_zero_gps"
         ],
         "title": "IngestSettingsRead",
+        "type": "object"
+      },
+      "InspectionStarted": {
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "InspectionStarted",
         "type": "object"
       },
       "Job": {
@@ -7094,6 +7110,57 @@
         "title": "SegmentOut",
         "type": "object"
       },
+      "SelectionOut": {
+        "properties": {
+          "expires_in_s": {
+            "title": "Expires In S",
+            "type": "integer"
+          },
+          "selection_id": {
+            "title": "Selection Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "selection_id",
+          "expires_in_s"
+        ],
+        "title": "SelectionOut",
+        "type": "object"
+      },
+      "SelectionRequest": {
+        "properties": {
+          "files": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 10000,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Files"
+          },
+          "folder": {
+            "anyOf": [
+              {
+                "maxLength": 4096,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder"
+          }
+        },
+        "title": "SelectionRequest",
+        "type": "object"
+      },
       "SemanticClassCounts": {
         "properties": {
           "ground": {
@@ -7287,6 +7354,15 @@
             ],
             "title": "Project Id"
           },
+          "source": {
+            "default": "drone",
+            "enum": [
+              "drone",
+              "tesla"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
           "tags": {
             "default": [],
             "items": {
@@ -7469,6 +7545,15 @@
               }
             ],
             "title": "Project Id"
+          },
+          "source": {
+            "default": "drone",
+            "enum": [
+              "drone",
+              "tesla"
+            ],
+            "title": "Source",
+            "type": "string"
           },
           "tags": {
             "default": [],
@@ -9586,6 +9671,304 @@
           "value"
         ],
         "title": "TaskOption",
+        "type": "object"
+      },
+      "TeslaCaptureOut": {
+        "properties": {
+          "digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digest"
+          },
+          "encrypted_folder": {
+            "title": "Encrypted Folder",
+            "type": "boolean"
+          },
+          "frame_tables_stored": {
+            "title": "Frame Tables Stored",
+            "type": "boolean"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/TeslaGroupOut"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "inspection_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inspection Error"
+          },
+          "inspection_job_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inspection Job Id"
+          },
+          "inspection_state": {
+            "enum": [
+              "not_inspected",
+              "pending",
+              "running",
+              "complete",
+              "failed",
+              "cancelled",
+              "interrupted"
+            ],
+            "title": "Inspection State",
+            "type": "string"
+          },
+          "manifest_state": {
+            "enum": [
+              "none",
+              "ready",
+              "inspect_again"
+            ],
+            "title": "Manifest State",
+            "type": "string"
+          },
+          "media_available": {
+            "title": "Media Available",
+            "type": "boolean"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "quarantine": {
+            "items": {
+              "$ref": "#/components/schemas/TeslaQuarantinedOut"
+            },
+            "title": "Quarantine",
+            "type": "array"
+          },
+          "schema_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schema Version"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "integer"
+          },
+          "total_groups": {
+            "title": "Total Groups",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "session_id",
+          "media_available",
+          "inspection_state",
+          "inspection_job_id",
+          "inspection_error",
+          "manifest_state",
+          "schema_version",
+          "digest",
+          "encrypted_folder",
+          "total_groups",
+          "offset",
+          "groups",
+          "quarantine",
+          "frame_tables_stored"
+        ],
+        "title": "TeslaCaptureOut",
+        "type": "object"
+      },
+      "TeslaClipOut": {
+        "properties": {
+          "clip_id": {
+            "title": "Clip Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Bytes"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clip_id",
+          "name",
+          "role",
+          "state",
+          "message",
+          "size_bytes"
+        ],
+        "title": "TeslaClipOut",
+        "type": "object"
+      },
+      "TeslaGroupOut": {
+        "properties": {
+          "clips": {
+            "items": {
+              "$ref": "#/components/schemas/TeslaClipOut"
+            },
+            "title": "Clips",
+            "type": "array"
+          },
+          "event": {
+            "title": "Event",
+            "type": "string"
+          },
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "local_time": {
+            "title": "Local Time",
+            "type": "string"
+          },
+          "missing_roles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Roles",
+            "type": "array"
+          },
+          "partial": {
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "timestamp_text": {
+            "title": "Timestamp Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder",
+          "event",
+          "timestamp_text",
+          "local_time",
+          "partial",
+          "missing_roles",
+          "clips"
+        ],
+        "title": "TeslaGroupOut",
+        "type": "object"
+      },
+      "TeslaQuarantinedOut": {
+        "properties": {
+          "clip_id": {
+            "title": "Clip Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clip_id",
+          "name",
+          "reason",
+          "message"
+        ],
+        "title": "TeslaQuarantinedOut",
+        "type": "object"
+      },
+      "TeslaSessionRequest": {
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "selection_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Selection Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "selection_id",
+          "name"
+        ],
+        "title": "TeslaSessionRequest",
+        "type": "object"
+      },
+      "TeslaSettingsRead": {
+        "properties": {
+          "media_roots": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Media Roots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "media_roots"
+        ],
+        "title": "TeslaSettingsRead",
         "type": "object"
       },
       "TrainingMetricPoint": {
@@ -15789,6 +16172,47 @@
         ]
       }
     },
+    "/sessions/tesla": {
+      "post": {
+        "operationId": "create_tesla_session_sessions_tesla_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeslaSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Tesla Session",
+        "tags": [
+          "tesla"
+        ]
+      }
+    },
     "/sessions/{session_id}": {
       "delete": {
         "operationId": "delete_session_sessions__session_id__delete",
@@ -16466,6 +16890,113 @@
         "summary": "Get Quick Report",
         "tags": [
           "sessions"
+        ]
+      }
+    },
+    "/sessions/{session_id}/tesla/capture": {
+      "get": {
+        "operationId": "get_tesla_capture_sessions__session_id__tesla_capture_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeslaCaptureOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Tesla Capture",
+        "tags": [
+          "tesla"
+        ]
+      }
+    },
+    "/sessions/{session_id}/tesla/inspect": {
+      "post": {
+        "operationId": "inspect_tesla_session_sessions__session_id__tesla_inspect_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectionStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Inspect Tesla Session",
+        "tags": [
+          "tesla"
         ]
       }
     },
@@ -17230,6 +17761,47 @@
         "summary": "Delete Target Area",
         "tags": [
           "target-areas"
+        ]
+      }
+    },
+    "/tesla/selections": {
+      "post": {
+        "operationId": "create_selection_tesla_selections_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Selection",
+        "tags": [
+          "tesla"
         ]
       }
     },

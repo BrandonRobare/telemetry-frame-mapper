@@ -749,8 +749,11 @@ def test_fk_rule_migration_upgrades_a_v3_0_0_database_without_data_loss(isolated
 
     head = ScriptDirectory.from_config(database_module._alembic_config()).get_current_head()
     assert _revision(db_path) == head
-    # Every row of every table survives, byte for byte. 0020 adds an empty column to images.
+    # Every row of every table survives, byte for byte. 0020 adds an empty column to images,
+    # and 0021 a source to sessions and an empty table.
     before["images"] = [(*row, None) for row in before["images"]]
+    before["sessions"] = [(*row, "drone") for row in before["sessions"]]
+    before["tesla_captures"] = []
     assert _all_rows(db_path) == before
     inspector = sa.inspect(isolated_engine)
     for table in database_module.Base.metadata.tables:
@@ -1029,7 +1032,8 @@ def test_upgrade_fails_older_duplicate_live_runs_and_replays_cleanly(isolated_en
     assert jobs == {1: "failed", 2: "failed", 3: "running", 4: "completed", 5: "pending"}
     assert errors[1] and errors[3] and errors[2] is None and errors[4] is None
     after = _all_rows(db_path)
-    assert {t: len(r) for t, r in after.items()} == {t: len(r) for t, r in before.items()}
+    counts = {t: len(r) for t, r in before.items()} | {"tesla_captures": 0}  # new in 0021
+    assert {t: len(r) for t, r in after.items()} == counts
     assert LIVE_INDEX in _index_names(sa.inspect(isolated_engine), "reconstructions")
 
     # Replaying over a database that already has the index is a no-op.
@@ -1104,3 +1108,41 @@ def test_early_column_migrations_fill_in_an_old_database(tmp_path, revision, tab
         assert columns(connection) == {"id", "name"}
         assert connection.execute(sa.text(f"SELECT * FROM {table}")).all() == [(1, "kept")]
     engine.dispose()
+
+
+def test_tesla_source_migration_keeps_every_column_and_downgrades(isolated_engine):
+    database_module.init_db()
+    cfg = database_module._alembic_config()
+    db_path = Path(isolated_engine.url.database)
+    command.downgrade(cfg, "0020")
+    with isolated_engine.begin() as conn:
+        conn.exec_driver_sql("insert into projects (id, name) values (1, 'roof')")
+        conn.exec_driver_sql(
+            "insert into sessions (id, name, folder_path, import_mode, project_id, imported_at, "
+            "photo_count, usable_count, notes, tags) values (7, 'a', 'imports/a', 'full', 1, "
+            "'2026-09-02 14:59:59.000000', 1, 1, 'note', '[\"roof\"]')"
+        )
+        conn.exec_driver_sql(
+            "insert into images (id, session_id, filename, filepath) "
+            "values (3, 7, 'a.jpg', 'imports/a/a.jpg')"
+        )
+        conn.exec_driver_sql("insert into reconstructions (id, session_id) values (5, 7)")
+    before = _all_rows(db_path)
+
+    database_module.init_db()
+
+    upgraded = _all_rows(db_path)
+    assert upgraded["sessions"] == [(*row, "drone") for row in before["sessions"]]
+    assert upgraded["tesla_captures"] == []
+    for table in ("projects", "images", "reconstructions"):
+        assert upgraded[table] == before[table], table
+    with isolated_engine.connect() as conn:
+        assert conn.exec_driver_sql("PRAGMA foreign_key_check").all() == []
+
+    command.downgrade(cfg, "0020")
+    after = _all_rows(db_path)
+    assert "tesla_captures" not in after
+    for table in ("projects", "sessions", "images", "reconstructions"):
+        assert after[table] == before[table], table
+    database_module.init_db()
+    assert _all_rows(db_path)["sessions"] == upgraded["sessions"]

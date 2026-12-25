@@ -33,6 +33,7 @@ FLYTHROUGH_RENDER = "flythrough_render"
 SESSION_COMPARISON = "session_comparison"
 SEMANTIC_LABELING = "semantic_labeling"
 ORTHOMOSAIC_EXPORT = "orthomosaic_export"
+TESLA_INSPECT = "tesla_inspect"
 
 # Job types that contend for the GPU — the drain loop runs one of these at a time.
 GPU_JOB_TYPES = frozenset(
@@ -105,6 +106,8 @@ _OUTPUT_COLUMN_PREFIXES = {
     ORTHOMOSAIC_EXPORT: "ortho",
 }
 
+# Recorded on a local job that was running when the app stopped.
+ORPHANED_BY_RESTART = "Worker restart — job was orphaned by previous shutdown"
 # Recorded when a handler returns while its entry still reads 'running'.
 HANDLER_RETURNED_WITHOUT_TERMINAL_STATE = (
     "Job handler returned without reaching a terminal state"
@@ -390,7 +393,7 @@ def claim_stale_jobs() -> int:
                 entry.error_msg = None
             else:
                 entry.status = "failed"
-                error = "Worker restart — job was orphaned by previous shutdown"
+                error = ORPHANED_BY_RESTART
                 entry.error_msg = error
                 entry.completed_at = now
                 _terminalize_target(entry, "failed", error, now, db)
