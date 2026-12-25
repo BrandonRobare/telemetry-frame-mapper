@@ -1,6 +1,13 @@
 # The local Dashsplat runner
 
-The app can check a [Dashsplat](https://github.com/R44VC0RP/dashsplat) installation that you make and keep yourself, and say what is missing. Nothing runs a reconstruction yet. There is no screen for this. `GET /sessions/{id}/tesla/runner`, on the computer that runs the app, lists what is missing from the installation.
+> **Note, 2026-12-24.** The owner decided that the app builds Tesla scenes with its own camera
+> layout and Mac trainer, not with Dashsplat
+> ([#1184](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1184),
+> [#1187](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1187),
+> [#1188](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1188)). **The app's own scenes do not use this runner.**
+> This page only describes the Dashsplat installation check.
+
+The app can check a [Dashsplat](https://github.com/R44VC0RP/dashsplat) installation that you make and keep yourself, and say what is missing. It does not run a reconstruction. `GET /sessions/{id}/tesla/runner`, on the computer that runs the app, lists what is missing from the installation.
 
 The one supported revision is [`56c652ff96df4667009f3e7e2bb30985e1963c2f`](https://github.com/R44VC0RP/dashsplat/tree/56c652ff96df4667009f3e7e2bb30985e1963c2f). Line numbers below are at that revision.
 

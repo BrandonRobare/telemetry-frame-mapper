@@ -1,5 +1,13 @@
 # Tesla Dashcam reconstruction design
 
+> **Note, 2026-12-24.** The owner decided that the app builds Tesla scenes with its own camera
+> layout and Mac trainer, not with Dashsplat
+> ([#1184](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1184),
+> [#1187](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1187),
+> [#1188](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1188)). The Dashsplat worker, conversion
+> and publication parts of this design are history. What works today is in the
+> [platform matrix](../PLATFORM-MATRIX.md#tesla-dashcam).
+
 **Proposed, 2026-12-13.** This is a second capture source inside Telemetry Frame Mapper. A driver selects a short local window and gets a static scene they can inspect. The first useful result is a verified environment. A GPS route is optional. Generated chase footage, online processing and metric survey claims are outside the first release series.
 
 [Release index](../releases/README.md) · [Research and test protocol](RESEARCH.md) · [Local runner setup](RUNNER.md) · [Existing architecture](../ARCHITECTURE.md)
