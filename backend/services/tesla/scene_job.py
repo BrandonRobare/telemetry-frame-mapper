@@ -40,7 +40,15 @@ from backend.services.splat_backends import (
     ReconstructionCancelled,
     TrainerConfig,
 )
-from backend.services.tesla import inventory, measure, scene_input, store, sync, visual_rig
+from backend.services.tesla import (
+    inventory,
+    measure,
+    scene_input,
+    store,
+    sync,
+    traffic,
+    visual_rig,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -285,6 +293,20 @@ def build(
 
     trained = work / "trained.ply"
     config = replace(TRAINING, background_color=ready.background or (0.0, 0.0, 0.0))
+    without_cars = None  # nobody looked for them
+    if (net := traffic.load(Path(get_config().data_dir) / "models")) is not None:
+        step = "taking out moving cars"
+        report_step(step, 30)
+
+        def train_first(folder, ply, first, finished) -> None:
+            def on_step(_: str, percent: float) -> None:  # the trainer counts from 40 to 99
+                report_step(step, 32 + (percent - 40) / 10)
+
+            METAL_MSPLAT_BACKEND.train(folder, ply, first, on_step, cancel, finished)
+
+        without_cars = traffic.remove(
+            net, ready.folder, flat, stage, dense, work / "first", config, train_first, cancel=stop
+        )
     METAL_MSPLAT_BACKEND.train(ready.folder, trained, config, report_step, cancel)
 
     report_step("saving the scene", 99)
@@ -307,6 +329,7 @@ def build(
         "metres_per_unit": verdict.scale,
         "background": ready.background,
         "pictures": ready.pictures,
+        "pictures_without_moving_cars": without_cars,
         "gaussian_count": count,
         # The front camera (x right, y down, z forward) from the scene, in the scene's units.
         "front_camera": [

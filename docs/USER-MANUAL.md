@@ -877,7 +877,7 @@ silicon and a window of at most 30 seconds.
 - **Open scene** shows the result under **View**, **Scene**. It opens where the front camera was; the
   slider moves along the drive, and **From above** shows the whole stretch with the car's path. Drag,
   scroll or use the arrow keys to look around. The scene looks best from the road the car drove on,
-  gets blurry away from it, and shows moving traffic as smears.
+  gets blurry away from it, and shows moving traffic as smears unless it is taken out as below.
 - **Build again** makes another scene and keeps the earlier ones; choose between them above the scene.
   A 22-second scene takes about 170 MB.
 - **Delete scene**, above the scene, removes the one on show and its files after asking. It cannot be
@@ -885,6 +885,20 @@ silicon and a window of at most 30 seconds.
   **Activity** instead. Deleting the session deletes all its scenes.
 - A Tesla scene has no proven scale or location, so it cannot be measured, placed on the map or
   exported.
+
+**Take moving cars out of scenes.** This is off until you add a car detector, YOLOX-s from OpenCV's
+model zoo. The app never downloads it.
+
+1. Download `object_detection_yolox_2022nov.onnx` (36 MB, listed as Apache 2.0) from
+   [OpenCV's page](https://huggingface.co/opencv/object_detection_yolox).
+2. Put it, under that name, in a folder named `models` inside the app's data folder, `data_dir` in
+   `config.yaml`. The app checks that it is exactly this file and otherwise builds scenes as before.
+3. Build a scene. **taking out moving cars** appears among its steps and adds a few minutes.
+
+The detector runs on this computer. Each vehicle's place on the road is worked out from the car's
+path; one that travels at least 14 m along the road counts as moving and is replaced by what the
+street looks like without it. Parked cars stay. So do people, cars that cross your road or move off
+slowly, and all traffic when moving cars are in more than half of the pictures.
 
 **Play the route back.** Under **View**, **Route** draws where the car went in a saved window: north
 up, to scale, on a blank background with no map. **Play** runs at real speed, or move the slider to
