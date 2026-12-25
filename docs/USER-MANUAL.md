@@ -58,7 +58,7 @@ ingest, analysis, planning, reconstruction, and export.
   Battery estimates include the horizontal route distance and use the configured
   range. Each segment keeps its survey lanes intact, even when one lane alone
   exceeds that range. Check the return path and reserve separately.
-- **Distance from edge.** Set this in the Plan tab, in metres (`edge_distance_m`
+- **Distance from edge.** Set this under **Plan > Mission**, in metres (`edge_distance_m`
   in the API), to keep lanes and connections at least that far inside the area you
   drew and away from its holes. It is 0 by default, which lets the route run along
   the edge. It is measured on the ground along the planned line, so allow for GPS
@@ -72,7 +72,7 @@ ingest, analysis, planning, reconstruction, and export.
   part of the plan and are not checked. A re-fly plan measures the distance from the
   drawn area, not from each gap, so a small gap in the middle is still flown and a
   gap beside the edge may stay partly uncovered.
-- **Follow terrain.** Tick this in the Plan tab (`terrain_follow` in the API) to
+- **Follow terrain.** Tick this under **Plan > Mission** (`terrain_follow` in the API) to
   keep the set height above the ground. It is off by default. It needs a GeoTIFF
   terrain model, named in the `TERRAIN_DEM_PATH` environment variable, with
   heights in **metres above sea level**. The height unit is not checked, so a
@@ -95,13 +95,13 @@ ingest, analysis, planning, reconstruction, and export.
   missing or unrecognized coordinate headers are rejected; this app does not
   fabricate a position. A log whose clock counts from the start of the flight
   (timestamps before 2000-01-01) is anchored to the start time a DJI binary log
-  records, or to the GPS Sync tab's optional **Flight start (UTC)** field (sent as
+  records, or to the optional **Flight start (UTC)** field under **Frames > GPS Sync** (sent as
   `start_time`, ISO 8601, UTC unless an offset is given); without one the upload is
   rejected, with the reason shown at that field, rather than placed in 1970. Points at
   (0, 0), the receiver's no-fix placeholder, never feed matching, and applying a
   sync recomputes the footprint of every frame it repositions.
   Photo times are converted to UTC on import when the photo records its time zone or
-  GPS time. Otherwise the camera's local time is kept, and the GPS Sync tab asks for
+  GPS time. Otherwise the camera's local time is kept, and **GPS Sync** asks for
   the difference to UTC as the time offset. Photos imported before this was added keep
   their stored times; import them again to have the time zone read.
 - **Battery/flight records:** per-session operator field records
@@ -110,8 +110,8 @@ ingest, analysis, planning, reconstruction, and export.
 - **Defect flagging:** per-session defect records (`/sessions/{id}/defects`) —
   category (crack, corrosion, vegetation, water damage, missing material,
   other), optional severity (low/medium/high) and note, linked to one or more
-  source photos (which carry the GPS coordinates). Flagged from the Review tab;
-  listed per-session in Session Log.
+  source photos (which carry the GPS coordinates). Flagged under **Frames > Review**;
+  listed per-session under **Overview > Log**.
 - **Reconstruction jobs:** COLMAP structure-from-motion plus gaussian-splat
   training, run as cancellable background jobs with live progress and logs.
 - **Geo-registration:** a COLMAP↔UTM similarity transform, solved in-process from
@@ -272,7 +272,7 @@ shell entirely. It shows:
 - Session status: frame/usable counts, coverage %, and which pipeline stage
   is active.
 - The post-landing quick QA summary — the same `RapidQACard` and
-  `/sessions/{id}/quick-report` data as the Overview tab's Rapid QA card,
+  `/sessions/{id}/quick-report` data as the Post-landing QA card on Overview,
   with GPS-lock heuristic warnings (frozen fix, no-lock points, implausible
   jumps — see #384) surfaced ahead of other warnings since space is tight.
 - Running-job progress, both for the selected session and any other session
@@ -382,11 +382,11 @@ real surveys therefore never use the `matcher` value at all; drop
 raise it above to force the configured matcher.
 
 Per-frame reprojection errors from COLMAP are stored and surfaced as badges in
-the Review tab. If torch/gsplat are not installed, the job completes gracefully
+**Frames > Review**. If torch/gsplat are not installed, the job completes gracefully
 as **`colmap_only`** — you still get the sparse cloud, LAS export, and coverage
 data, just no splat.
 
-**Outputs you can download** (Splat Viewer / Export tab / API):
+**Outputs you can download** (**View > Scene** / **Export** / API):
 `splat.ply` and its `_preview`/`_medium` LODs, LAS 1.4 point cloud, optional
 SuGaR mesh, a server-rendered or browser-recorded flythrough MP4, GeoJSON, and a
 WebODM/OpenDroneMap georeferencing CSV-only zip.
@@ -511,7 +511,7 @@ backend runs (and all tests pass) without the GPU stack installed.
 5. **Spherical-harmonic warmup** raises the active SH degree gradually for stable
    view-dependent color.
 6. **Evaluation** every N iterations renders held sample views and records PSNR +
-   SSIM; these become the sparkline you see in the Splat Viewer. (Metrics are on
+   SSIM; these become the sparkline you see under **View > Scene**. (Metrics are on
    training views — at drone-survey frame counts a holdout split would cost
    reconstruction quality.)
 7. **Export** the final gaussians to `splat.ply` in INRIA layout.
@@ -550,7 +550,7 @@ feature matching included, run identically under both (see §2b).
 - **Flythrough**: the in-browser recorder is the primary path; the server-side
   MP4 render (raw frames piped to `ffmpeg`/libx264, smoothstep keyframe easing
   that matches the browser preview exactly) needs the full GPU stack.
-- **Profile and Volume** in the Splat Viewer read heights from the trained splat, so they need a
+- **Profile and Volume** under **View > Scene** read heights from the trained splat, so they need a
   georeferenced reconstruction with a splat. Heights are metres on the photos' altitude scale
   (for DJI, above take-off), not sea level.
   - A height is the median of up to 16 solid Gaussians within 1 m that agree on a layer and
@@ -581,7 +581,7 @@ feature matching included, run identically under both (see §2b).
     and `median_height_m`. `POST /reconstruction/{id}/surface-point` with `origin` and `direction`
     returns the `point` where that line first meets the surface, or `null`. Reconstructions without
     a geo-transform get `422`.
-- **Presentation mode**: in the Splat Viewer, once you've captured at least two
+- **Presentation mode**: under **View > Scene**, once you've captured at least two
   flythrough keyframes, click **▶ Present** to enter a chrome-free walkthrough —
   the sidebar, toolbar, and split-pane map hide and the camera flies the same
   keyframe path with pause/resume and 0.5x/1x/1.5x/2x speed. GPS-pinned
@@ -625,7 +625,7 @@ Output lands in `extracted_geotagged/`. Add `--in-place` to update the original 
 
 ### Browser upload import
 
-From **Overview** or **Map**, open **Import**. The default **Browser upload** mode lets you choose or drag a local folder of frames; the browser streams those files to the backend in chunks, then the backend starts the normal import pipeline. Use this when the frames are on your workstation and not already under the backend `imports/` folder. Use **Server path** mode only when the folder already exists under `imports/` on the machine running the backend.
+Click **+ Import** in the top bar. The default **Upload / cloud drive** mode lets you choose or drag a local folder of frames; the browser streams those files to the backend in chunks, then the backend starts the normal import pipeline. Use this when the frames are on your workstation and not already under the backend `imports/` folder. Use **Server path** mode only when the folder already exists under `imports/` on the machine running the backend.
 
 ### Run the web app
 
@@ -638,9 +638,9 @@ cd frontend && npm install && npm run dev   # http://localhost:5173
 ```
 
 Then: drop a geotagged frame folder under `imports/`, import it from the app,
-mark usable frames in **Review**, and start a reconstruction from **Reconstruct**
-(start with the `quick` preset). Watch progress in **Jobs**, then open the result
-in **Splat Viewer**.
+mark usable frames under **Frames > Review**, and start a reconstruction from **Reconstruct**
+(start with the `quick` preset). Watch progress in **Activity**, then open the result
+under **View > Scene**.
 
 External binaries: `ffmpeg` and `exiftool` are required for the CLI; `colmap`
 plus a CUDA GPU with torch + gsplat are required for reconstruction (all optional
@@ -649,7 +649,7 @@ and detected at runtime). See [INSTALL.md](INSTALL.md) and [SETUP.md](SETUP.md).
 
 ## 5. Sharing a reconstruction
 
-The Export tab creates a revocable, opaque link to one completed reconstruction. Links default to
+**Export** creates a revocable, opaque link to one completed reconstruction. Links default to
 seven days and can carry an optional password.
 
 The bearer token is returned once, in the creation response, and lives only in the viewer URL — it
@@ -667,7 +667,7 @@ Public responses distinguish the failure modes:
 
 The viewer shows its password form on that `code`, not on the message text.
 
-The Export tab lists each reconstruction's links that still work (created and expiry dates, and
+**Export** lists each reconstruction's links that still work (created and expiry dates, and
 whether a password is set) with a **Revoke** button. Over the API, owners can inspect and revoke
 links:
 
@@ -809,7 +809,7 @@ host-specific secret, so an existing link keeps working until its recorded expir
 
 ## 7. Importing
 
-The Import dialog defaults to **Browser upload**: pick or drag a folder of frames and the app
+The Import dialog defaults to **Upload / cloud drive**: pick or drag a folder of frames and the app
 streams it to the backend in chunks, then runs the same import pipeline as any other source. This
 is the easiest route when the images are on your workstation but not already under `imports/`. The
 **Server path** mode remains for folders that already live there. A finished upload is kept under
@@ -888,7 +888,7 @@ curl -X POST "http://127.0.0.1:8000/export/reproducibility-manifest?workflow=rec
 `workflow` is the stage to describe; add `artifact_path` to pin the manifest to one output file.
 
 **WebODM package** — a complete OpenDroneMap job: the images plus an options manifest, rather than
-the CSV-only georeferencing zip the Export tab produces.
+the CSV-only georeferencing zip **Export** produces.
 
 ```bash
 curl -X POST "http://127.0.0.1:8000/export/webodm-package?session_id=1&mode=exif&include_images=true"
@@ -965,7 +965,7 @@ the region is defect-free or defective. The model card identifies this checkpoin
 as ADE20K `scene_parse_150`, not an aerial-inspection or defect dataset
 ([model card](https://huggingface.co/nvidia/segformer-b0-finetuned-ade-512-512)).
 
-Use the existing **Review** tab to flag a defect, select one or more supporting
+Use **Frames > Review** to flag a defect, select one or more supporting
 photos, and record category, severity, and notes. Semantic Labels can be used as
 an optional scene-context overlay while reviewing, but never to create defect
 records automatically or to prioritize a safety decision without operator review.

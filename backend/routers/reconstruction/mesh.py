@@ -16,7 +16,10 @@ from starlette.background import BackgroundTask
 from ...db.database import get_db
 from ...db.models import Reconstruction
 from ...services.job_queue import LIVE_JOB_STATUSES
-from ...services.reconstruction.georef import _load_geo_transform_for_reconstruction
+from ...services.reconstruction.georef import (
+    DamagedGeoTransformError,
+    _load_geo_transform_for_reconstruction,
+)
 from ...services.reconstruction.mesh import _write_mesh_georef, start_mesh_export
 from .._errors import unexpected_error
 from ._common import (
@@ -130,6 +133,8 @@ def download_reconstruction_bundle(rec: Reconstruction = Depends(get_reconstruct
         try:
             geo = _load_geo_transform_for_reconstruction(rec)
             georef_path = _write_mesh_georef(georef_path.parent, rec, geo)
+        except DamagedGeoTransformError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         except Exception as exc:
             raise unexpected_error(422, "Failed to build mesh georef sidecar") from exc
 
