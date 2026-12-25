@@ -1,0 +1,5 @@
+# Docker publishes only to a random IPv4 loopback port on the test host.
+deployment:
+  allow_unauthenticated_lan: true
+tesla:
+  media_roots: [/app/media]

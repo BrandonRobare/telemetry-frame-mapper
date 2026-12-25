@@ -879,14 +879,19 @@ silicon and a window of at most 30 seconds.
   scroll or use the arrow keys to look around. The scene looks best from the road the car drove on,
   gets blurry away from it, and shows moving traffic as smears.
 - **Build again** makes another scene and keeps the earlier ones; choose between them above the scene.
-  A 22-second scene takes about 170 MB. They are deleted with the session.
+  A 22-second scene takes about 170 MB.
+- **Delete scene**, above the scene, removes the one on show and its files after asking. It cannot be
+  undone, and your recordings are not touched. A scene still being built is cancelled in
+  **Activity** instead. Deleting the session deletes all its scenes.
 - A Tesla scene has no proven scale or location, so it cannot be measured, placed on the map or
   exported.
 
 **Play the route back.** Under **View**, **Route** draws where the car went in a saved window: north
 up, to scale, on a blank background with no map. **Play** runs at real speed, or move the slider to
 any time to read the speed, heading and gear there. Where nothing was recorded the line is broken and
-the marker disappears. Beside the drawing, or under it on a narrow screen, is one camera's picture at
+the marker disappears. **Follow car** draws the route closer and keeps the car in the middle as
+the time moves; while there is no position it stays where the car last had one. Press it again for
+the whole route. Beside the drawing, or under it on a narrow screen, is one camera's picture at
 the same time; **Camera** chooses which. While playing it changes about twice a second at most, so it
 is a way to look around a moment and not smooth video. A camera with a gap, no file or no line-up with
 the others shows no picture and says why. Pictures are read from the recording when asked for and are

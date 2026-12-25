@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from backend import main
 from backend.core.config import get_config
 from backend.db.models import JobQueueEntry, TeslaCapture, TeslaDrive, TeslaScene
 from backend.db.models import Session as SessionModel
@@ -487,3 +488,68 @@ def test_deleting_the_session_waits_for_the_build_and_takes_the_scene(
     assert kept(solver) == ["scene.ply"] and other.exists()
     with TestSessionLocal() as db:
         assert db.query(TeslaScene).count() == db.query(TeslaDrive).count() == 0
+
+
+def remove(client, window, scene_id, **headers):
+    return client.delete(f"/sessions/{window[0]}/tesla/scenes/{scene_id}", headers=headers)
+
+
+def test_one_finished_scene_is_deleted_and_the_others_stay(local, window, solver):
+    first, second = built(local, window), built(local, window)
+    assert remove(local, window, first).status_code == 200
+    assert [s["id"] for s in scenes(local, window)] == [second]
+    assert kept(solver) == ["scene.json", "scene.ply"]
+    assert len(list((solver.root / str(window[0])).iterdir())) == 1
+    assert opened(local, window, second, "splat").status_code == 200
+    assert remove(local, window, first).status_code == 404
+
+
+def test_a_scene_whose_files_are_already_gone_can_still_be_deleted(local, window, solver):
+    scene_id = built(local, window)
+    next(solver.root.rglob("scene.json")).unlink()
+    assert remove(local, window, scene_id).status_code == 200
+    assert scenes(local, window) == [] and kept(solver) == []
+
+
+def test_only_a_finished_scene_of_this_session_is_deleted(local, window, solver, monkeypatch):
+    finished = built(local, window)
+    live = begin(local, window).json()
+    refused = remove(local, window, live["scene_id"])
+    assert refused.status_code == 409 and "Activity" in refused.json()["detail"]
+    assert remove(local, (999,), finished).status_code == 404
+    assert remove(local, window, 999).status_code == 404
+    assert remove(local, window, finished, origin="https://example.org").status_code == 403
+    monkeypatch.setitem(main.pin_lock_config, "enabled", True)
+    assert remove(local, window, finished).status_code == 401
+    monkeypatch.setitem(main.pin_lock_config, "enabled", False)
+    assert local.post(f"/jobs/queue/{live['job_id']}/cancel").status_code == 200
+    assert remove(local, window, live["scene_id"]).status_code == 404  # never finished
+    assert len(scenes(local, window)) == 2 and len(kept(solver)) == 2
+
+
+def test_a_file_that_cannot_be_removed_keeps_the_scene_listed(local, window, solver, monkeypatch):
+    scene_id = built(local, window)
+
+    def locked(path, *args, **kwargs):
+        raise PermissionError(13, "in use", str(path))
+
+    with monkeypatch.context() as patch:
+        patch.setattr(scene_job.shutil, "rmtree", locked)
+        refused = remove(local, window, scene_id)
+    assert refused.status_code == 409 and refused.json()["detail"] == scene_job.NOT_REMOVED
+    assert [s["id"] for s in scenes(local, window)] == [scene_id]
+    assert opened(local, window, scene_id, "splat").status_code == 200
+    assert remove(local, window, scene_id).status_code == 200
+    assert scenes(local, window) == [] and kept(solver) == []
+
+
+def test_a_folder_that_leads_outside_the_scenes_is_left_alone(local, window, solver, tmp_path):
+    scene_id = built(local, window)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "other.txt").write_bytes(b"x")
+    with TestSessionLocal() as db:
+        db.query(TeslaScene).update({"folder": "../../../outside"})
+        db.commit()
+    assert remove(local, window, scene_id).status_code == 409
+    assert (outside / "other.txt").exists() and len(scenes(local, window)) == 1

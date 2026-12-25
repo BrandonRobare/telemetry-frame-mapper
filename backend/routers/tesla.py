@@ -23,7 +23,7 @@ from ..db.database import get_db
 from ..db.models import Project, TeslaCapture, TeslaDrive, TeslaScene
 from ..db.models import Session as SessionModel
 from ..services.tesla import inventory, measure, picture, route, scene_job, store, sync
-from .sessions import SessionOut
+from .sessions import DeleteOut, SessionOut
 
 router = APIRouter(tags=["tesla"])
 
@@ -39,6 +39,7 @@ MeasurementState = Literal[
 ]
 
 _LOOPBACK_NAMES = ("localhost", "127.0.0.1", "::1")
+_NO_SCENE = "This session has no such finished scene."
 _NOT_A_CAPTURE = "This session has no recordings chosen. Delete it and create it again."
 
 
@@ -672,8 +673,25 @@ def _finished_scene(session_id: int, scene_id: int, db: DBSession = Depends(get_
     _capture(db, session_id)
     folder = scene_job.finished(db, session_id, scene_id)
     if folder is None:
-        raise HTTPException(status_code=404, detail="This session has no such finished scene.")
+        raise HTTPException(status_code=404, detail=_NO_SCENE)
     return folder
+
+
+@router.delete(
+    "/sessions/{session_id}/tesla/scenes/{scene_id}",
+    response_model=DeleteOut,
+    dependencies=[Depends(_from_this_app)],
+)
+def delete_tesla_scene(session_id: int, scene_id: int, db: DBSession = Depends(get_db)):
+    """Delete one finished scene and its files. The recordings are not touched."""
+    _capture(db, session_id)
+    try:
+        deleted = scene_job.delete(db, session_id, scene_id)
+    except scene_job.Refused as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    if not deleted:
+        raise HTTPException(status_code=404, detail=_NO_SCENE)
+    return {"ok": True}
 
 
 @router.get("/sessions/{session_id}/tesla/scenes/{scene_id}/view", response_model=TeslaSceneViewOut)
