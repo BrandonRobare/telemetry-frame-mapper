@@ -416,8 +416,8 @@ def test_a_finished_scene_can_be_opened_along_the_front_cameras_path(local, wind
         [c["position"] for c in about["cameras"]], list(CENTRES.values()), atol=1e-9
     )
     for camera in about["cameras"]:  # it looks along +x, and the scene's y points down
-        np.testing.assert_allclose(camera["forward"], [1, 0, 0])
-        np.testing.assert_allclose(camera["up"], [0, -1, 0])
+        np.testing.assert_allclose(camera["forward"], [1, 0, 0], atol=1e-9)
+        np.testing.assert_allclose(camera["up"], [0, -1, 0], atol=1e-9)
 
     splat = opened(local, window, scene["id"], "splat")
     assert splat.status_code == 200 and "no-store" in splat.headers["cache-control"]
