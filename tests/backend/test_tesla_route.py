@@ -283,6 +283,15 @@ def test_only_this_sessions_drives_are_answered(local, root, probe, tmp_path):
     assert ask(local, 9999, digest).status_code == 404
 
 
+def test_a_drive_chosen_before_its_clips_changed_is_no_longer_answered(local, root, probe):
+    film(root, probe, going())
+    session_id, old = ready(local, root)
+    film(root, probe, going(first_m=50))
+    inspect(local, session_id)
+    assert drives(local, session_id)[0]["digest"] != old
+    assert ask(local, session_id, old).status_code == 404
+
+
 def test_the_pin_lock_covers_the_route(local, root, probe, monkeypatch):
     film(root, probe, going())
     made = ready(local, root)

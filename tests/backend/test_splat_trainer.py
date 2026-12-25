@@ -663,3 +663,19 @@ def test_initial_scales_of_tiny_clouds(n):
         np.testing.assert_allclose(scales, np.log(0.01))
     else:
         np.testing.assert_allclose(scales, _reference_scales(points), rtol=1e-5)
+
+
+def test_render_flythrough_stops_an_ffmpeg_that_never_finishes(tmp_path: Path, monkeypatch):
+    def hung(self, timeout=None):
+        if self.killed:
+            return -9
+        assert timeout is not None, "waited for ffmpeg without a limit"
+        raise subprocess.TimeoutExpired(self.command, timeout)
+
+    monkeypatch.setattr(_FakeFfmpeg, "wait", hung)
+    spawned: list[_FakeFfmpeg] = []
+    with _fake_render_stack(spawned), pytest.raises(RuntimeError, match="did not finish"):
+        _render_flythrough(tmp_path)
+
+    assert spawned[0].killed
+    assert not (tmp_path / "flythrough.mp4").exists()

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -8,6 +9,7 @@ import pytest
 
 from backend.db.models import Reconstruction
 from backend.db.models import Session as SessionModel
+from backend.services.potree_export import export_potree
 from tests.conftest import set_router_config
 
 
@@ -70,7 +72,12 @@ def test_potree_export_runs_converter_and_returns_metadata(client, tmp_path, mon
 
     assert response.status_code == 200
     assert Path(response.json()["metadata_path"]).is_file()
-    assert calls == [["converter", str(source), "-o", str(exports_dir / str(rec.id) / "potree")]]
+    [command] = calls
+    assert command[:3] == ["converter", str(source), "-o"]
+    # The converter writes into a staging folder with the final folder's name.
+    assert Path(command[3]).name == "potree"
+    assert Path(command[3]) != exports_dir / str(rec.id) / "potree"
+    assert [p.name for p in (exports_dir / str(rec.id)).iterdir() if p.is_dir()] == ["potree"]
 
 
 def test_potree_export_reports_missing_converter(client, tmp_path, monkeypatch):
@@ -147,3 +154,46 @@ def test_potree_export_reports_a_missing_source_without_its_path(tmp_path, monke
     )
     with pytest.raises(ValueError, match="^LAS point cloud file not found on disk$"):
         export_potree(tmp_path / "gone.las", tmp_path / "potree")
+
+
+def _potree_paths(tmp_path, monkeypatch):
+    exports_dir = tmp_path / "exports"
+    exports_dir.mkdir()
+    source = exports_dir / "pointcloud.las"
+    source.write_bytes(b"LAS")
+    monkeypatch.setattr(
+        "backend.services.potree_export.get_config",
+        lambda: type("Cfg", (), {"exports_dir": str(exports_dir)})(),
+    )
+    monkeypatch.setattr("backend.services.potree_export._converter_path", lambda: "converter")
+    return source, exports_dir / "potree"
+
+
+@pytest.mark.parametrize("failure", ["exit code", "hang"])
+def test_failed_potree_conversion_publishes_nothing_and_can_be_retried(
+    tmp_path, monkeypatch, failure
+):
+    source, output_dir = _potree_paths(tmp_path, monkeypatch)
+    # A folder left without metadata.json is a dead conversion, not a result.
+    output_dir.mkdir()
+    (output_dir / "octree.bin").write_bytes(b"stale")
+    good = False
+
+    def fake_run(command, *, timeout, **_kwargs):
+        assert timeout > 0
+        Path(command[-1]).mkdir(parents=True, exist_ok=True)
+        Path(command[-1], "metadata.json").write_text("{}", encoding="utf-8")
+        if not good and failure == "hang":
+            raise subprocess.TimeoutExpired(command, timeout)
+        return subprocess.CompletedProcess(command, 0 if good else 1, "", "boom")
+
+    monkeypatch.setattr("backend.services.potree_export.subprocess.run", fake_run)
+
+    with pytest.raises(RuntimeError, match="PotreeConverter"):
+        export_potree(source, output_dir)
+    assert not (output_dir / "metadata.json").exists()
+    assert not list(output_dir.parent.glob(".potree*"))
+
+    good = True
+    assert export_potree(source, output_dir) == output_dir / "metadata.json"
+    assert not (output_dir / "octree.bin").exists()

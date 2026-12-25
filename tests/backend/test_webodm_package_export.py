@@ -223,3 +223,23 @@ def test_webodm_package_csv_names_match_zip_members_one_to_one(tmp_path):
         assert zf.read("images/_-flight.jpg") == b"f"
     assert len(rows) == manifest["copied_image_count"] == 6
     assert manifest["image_count"] == 7
+
+
+def test_webodm_package_crash_mid_write_keeps_previous_zip(tmp_path):
+    exports = tmp_path / "exports"
+    zip_path = exports / "package.zip"
+    frame = tmp_path / "a.jpg"
+    frame.write_bytes(b"jpg")
+    images = [Image(filename="a.jpg", filepath=str(frame), latitude=1, longitude=2, altitude_m=3)]
+    options = WebodmPackageOptions()
+    build_webodm_package(zip_path, images, options, exports_dir=exports)
+    good = zip_path.read_bytes()
+
+    with patch(
+        "backend.services.webodm_package.zipfile.ZipFile.write", side_effect=OSError("disk full")
+    ):
+        with pytest.raises(OSError, match="disk full"):
+            build_webodm_package(zip_path, images, options, exports_dir=exports)
+
+    assert zip_path.read_bytes() == good
+    assert list(exports.iterdir()) == [zip_path]

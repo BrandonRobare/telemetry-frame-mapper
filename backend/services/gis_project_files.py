@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import zipfile
 from pathlib import Path
+from uuid import uuid4
 from xml.etree.ElementTree import Element, SubElement, tostring
 
 _GPKG_NAME = "mapped_products.gpkg"
@@ -24,16 +26,27 @@ def write_gis_project_files(output_dir: Path) -> dict[str, list[str] | str]:
     qgis_path = output_dir / _QGIS_NAME
     arcgis_path = output_dir / _ARCGIS_NAME
     manifest_path = output_dir / _MANIFEST_NAME
-    _write_qgis_project(qgis_path, layers, rasters)
-    _write_arcgis_layer(arcgis_path, layers, rasters)
     manifest = {
         "files": [_GPKG_NAME, _QGIS_NAME, _ARCGIS_NAME, _MANIFEST_NAME],
         "layers": layers,
         "rasters": rasters,
     }
-    manifest_path.write_text(
-        json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-    )
+    # The three files describe one export: write them all before replacing any.
+    staged = {
+        path: path.with_name(f".{uuid4().hex}.{path.name}")
+        for path in (qgis_path, arcgis_path, manifest_path)
+    }
+    try:
+        _write_qgis_project(staged[qgis_path], layers, rasters)
+        _write_arcgis_layer(staged[arcgis_path], layers, rasters)
+        staged[manifest_path].write_text(
+            json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        for path, temporary in staged.items():
+            os.replace(temporary, path)
+    finally:
+        for temporary in staged.values():
+            temporary.unlink(missing_ok=True)
     return manifest
 
 

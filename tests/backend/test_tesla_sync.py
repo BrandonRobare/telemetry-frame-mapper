@@ -488,6 +488,14 @@ def test_eligibility(world):
     assert verdict(report, "dashsplat")[1] == {"size_unknown"}
 
 
+def test_a_six_camera_part_of_a_partial_drive_qualifies_on_its_own(world):
+    manifest, evidence = capture(world, six(), four(start=612))
+    whole = align(manifest, evidence)
+    assert "roles_missing" in verdict(whole, "dashsplat")[1]
+    part = align(manifest, evidence, 0, whole.groups[1].start_us - 500_000)
+    assert verdict(part, "dashsplat") == (True, set())
+
+
 def test_no_position_still_aligns(world):
     cameras = {role: replace(cam, position=False) for role, cam in staggered(world).items()}
     report = align(*capture(world, cameras))
@@ -671,6 +679,73 @@ def test_odd_files_do_not_crash_or_run_away(world):
     group = replace(manifest.groups[0], clips=(front, replace(back, video=huge)))
     report = align_window(replace(manifest, groups=(group,)), 0, 1_000_000)
     assert [camera.role for camera in report.cameras] == ["front"]
+
+
+def test_each_stream_is_timed_by_its_own_time_base(world):
+    cameras = staggered(world)
+    manifest, evidence = capture(world, cameras)
+    (group,) = manifest.groups
+
+    def finer(clip):
+        ticks = array("q", [9 * p for p in clip.video.timestamps()])
+        video = replace(clip.video, time_base_den=90_000, pts=ticks.tobytes())
+        return replace(clip, video=video) if clip.role == "back" else clip
+
+    group = replace(group, clips=tuple(map(finer, group.clips)))
+    manifest = replace(manifest, groups=(group,))
+    evidence = replace(evidence, manifest_digest=manifest.digest)
+    report = align(manifest, evidence)
+    assert report.status == "ready", report.reasons
+    assert clock(report, "back").time_base == (1, 90_000)
+    assert native_for_sequence(report, "back", 31) == 0
+    assert assert_pairs_are_true(report, manifest, [cameras], tolerance=0) > 1000
+
+
+def test_decoder_guard_frames_are_outside_the_window(world):
+    manifest, evidence = capture(world, four())
+    whole = align(manifest, evidence)
+    start, end = 4_000_000, 6_000_000
+    report = align_window(manifest, start, end, evidence=evidence)
+    for camera in report.cameras:
+        ((_, first, stop, guard),) = camera.segments
+        assert guard < first < stop
+        times = {n: t for _, n, t in whole.frames(camera.role)}
+        assert all(times[n] < start for n in range(guard, first))
+        wanted = [n for n, t in times.items() if start <= t < end]
+        assert [n for _, n, _ in report.frames(camera.role)] == wanted
+        if camera.role != "front":
+            paired = [i for i in report.pairs(camera.role) if i is not None]
+            assert paired and 0 <= min(paired) and max(paired) < len(wanted)
+
+
+def test_minute_three_frames_are_the_ones_recorded_at_those_moments(world):
+    groups = minutes(3)
+    manifest, evidence = capture(world, *groups)
+    third = align(manifest, evidence).groups[2].start_us
+    report = align_window(manifest, third + 2_000_000, third + 4_000_000, evidence=evidence)
+    opened = float(world.time[groups[2]["front"].start])
+    for camera in report.cameras:
+        for clip_id, native, time_us in report.frames(camera.role):
+            moment = float(world.time[tick_of(manifest, groups, clip_id, native)])
+            assert abs((time_us - report.groups[0].start_us) - (moment - opened) * 1e6) < 6_000
+
+
+def test_one_camera_is_no_rig(world):
+    report = align(*capture(world, {"front": Cam(0, 600)}))
+    assert report.status == "ready"
+    assert verdict(report, "visual_rig") == (False, {"one_camera"})
+
+
+def test_stored_evidence_keeps_the_counter_and_tells_zero_from_absent():
+    samples = (
+        Sample(SampleStatus.USABLE, sequence=2**64 - 1, speed_mps=0.0),
+        Sample(SampleStatus.USABLE, sequence=0),
+        Sample(SampleStatus.CONFLICTING),
+    )
+    kept = ClipEvidence("a" * 32, "b" * 64, ClipTelemetry("a" * 32, "b" * 64, samples))
+    again = ClipEvidence.decode(kept.encode())
+    assert again == kept and again.telemetry.samples == samples
+    assert [s.speed_mps for s in again.telemetry.samples] == [0.0, None, None]
 
 
 # --- what real recordings do: times that jitter, and clip ends a frame out -----------------------

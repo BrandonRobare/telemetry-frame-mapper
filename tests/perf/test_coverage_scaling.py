@@ -8,7 +8,8 @@ from __future__ import annotations
 import json
 import math
 import statistics
-import time
+import timeit
+from functools import partial
 
 import pytest
 from shapely.geometry import box, mapping
@@ -17,7 +18,9 @@ from backend.services.coverage import run_coverage
 
 pytestmark = pytest.mark.perf
 
-SIZES = (500, 1000, 2000)
+# Large enough that all-pairs work shows up in the growth, well clear of the limit.
+SIZES = (1000, 2000, 4000)
+ROUNDS = 5
 # About 0.4 s on the machine the budget was set on; the rest is headroom for CI runners.
 BUDGET_AT_2000_S = 3.0
 
@@ -36,22 +39,22 @@ def _survey_grid(n: int) -> tuple[list[str], str]:
 
 
 def test_coverage_scales_with_neighbours_not_pairs() -> None:
-    medians = []
+    timers = []
     for n in SIZES:
         footprints, target = _survey_grid(n)
-        run_coverage(footprints, target)
-        times = []
-        for _ in range(5):
-            started = time.perf_counter()
-            result = run_coverage(footprints, target)
-            times.append(time.perf_counter() - started)
-        medians.append(statistics.median(times))
-        print(f"\n{n} footprints: median {medians[-1]:.3f}s ({min(times):.3f}-{max(times):.3f})")
-        assert result["overlap_geojson"]
+        assert run_coverage(footprints, target)["overlap_geojson"]  # also warms up
+        timers.append(timeit.Timer(partial(run_coverage, footprints, target)))
+
+    # The fastest run is the one least disturbed by other work (timeit also pauses the
+    # garbage collector). Taking the sizes in turn spreads a slow spell over all of them.
+    rounds = [[timer.timeit(number=1) for timer in timers] for _ in range(ROUNDS)]
+    best = [min(times) for times in zip(*rounds, strict=True)]
+    for n, seconds in zip(SIZES, best, strict=True):
+        print(f"\n{n} footprints: fastest {seconds:.3f}s")
 
     exponent = statistics.linear_regression(
-        [math.log(n) for n in SIZES], [math.log(t) for t in medians]
+        [math.log(n) for n in SIZES], [math.log(t) for t in best]
     ).slope
     print(f"growth exponent {exponent:.2f}")
     assert exponent < 1.3
-    assert medians[-1] < BUDGET_AT_2000_S
+    assert best[SIZES.index(2000)] < BUDGET_AT_2000_S

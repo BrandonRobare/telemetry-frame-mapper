@@ -69,7 +69,9 @@ it('badges the session, names Clips and shows no drone-only control', async () =
   for (const name of ['Plan', 'GPS Sync']) {
     expect(within(screen.getByRole('main')).queryByRole('button', { name })).toBeNull()
   }
-  expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Plan' })).toBeTruthy()
+  const main = within(screen.getByRole('navigation', { name: 'Main' }))
+  // Activity holds the jobs and Settings the storage screen.
+  for (const name of ['Projects', 'Plan', 'Activity', 'Settings']) expect(main.getByRole('button', { name })).toBeTruthy()
   await userEvent.click(within(sections).getByRole('button', { name: 'Clips' }))
   expect(screen.queryByRole('group', { name: 'Clips views' })).toBeNull()
 })
