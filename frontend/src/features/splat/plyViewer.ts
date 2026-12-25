@@ -223,7 +223,7 @@ export function mountPlyViewer(rootElement: HTMLElement, url: string, options: P
     viewer = instance
     releaseWindowKeys(instance)
     respectReducedMotion(instance)
-    if (!options.threeScene) drawOverlaysOnTop(instance)
+    drawOverlaysOnTop(instance)
     await instance.addSplatScene(url, { streamView: true, format: SceneFormat.Ply })
     if (cancelled) return
     instance.start()

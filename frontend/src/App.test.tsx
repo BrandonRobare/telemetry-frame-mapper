@@ -26,7 +26,7 @@ vi.mock('./features/overview/OverviewTab', () => ({
   },
 }))
 
-const INLINE_ERROR = /This tab failed to render/
+const INLINE_ERROR = /This screen failed to render/
 
 afterEach(() => {
   cleanup()

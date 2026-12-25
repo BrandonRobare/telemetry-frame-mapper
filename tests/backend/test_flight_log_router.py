@@ -537,3 +537,25 @@ def test_apply_sync_ignores_null_island_rows_and_recomputes_footprints(client):
     outside = synced["outside.jpg"]
     assert (outside.latitude, outside.longitude, outside.gps_source) == (36.0, -81.0, "none")
     assert footprints[outside.id].geom_wkt == "PRE-SYNC"
+
+
+def test_a_parser_failure_is_told_plainly_and_logged_in_full(client, monkeypatch, caplog):
+    session = _make_session(client)
+    monkeypatch.setattr("backend.services.dji_log_parser.dji_parser_available", lambda: True)
+
+    def fail(*_args, **_kwargs):
+        raise RuntimeError("djirecord exited with code 2: panic at /srv/private/tmp1234.txt")
+
+    monkeypatch.setattr("backend.services.dji_log_parser.parse_dji_binary_bytes", fail)
+
+    response = client.post(
+        "/flight-logs/upload",
+        files={"file": ("flight.txt", b"not really a log", "text/plain")},
+        data={"session_id": session.id},
+    )
+
+    assert response.status_code == 422
+    detail = response.json()["detail"]
+    assert "Could not read this DJI log" in detail and "DJI_API_KEY" in detail
+    assert "/srv/private" not in detail and "code 2" not in detail
+    assert "/srv/private/tmp1234.txt" in caplog.text
