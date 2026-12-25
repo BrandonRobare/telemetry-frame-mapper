@@ -893,7 +893,8 @@ model zoo. The app never downloads it.
    [OpenCV's page](https://huggingface.co/opencv/object_detection_yolox).
 2. Put it, under that name, in a folder named `models` inside the app's data folder, `data_dir` in
    `config.yaml`. The app checks that it is exactly this file and otherwise builds scenes as before.
-3. Build a scene. **taking out moving cars** appears among its steps and adds a few minutes.
+3. Build a scene. **taking out moving cars** appears among its steps. For 22 seconds of
+   driving it added about 2 minutes on a Mac with an M5 chip.
 
 The detector runs on this computer. Each vehicle's place on the road is worked out from the car's
 path; one seen to travel about 15 m or more along the road counts as moving and is replaced by what the
