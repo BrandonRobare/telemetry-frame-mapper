@@ -535,8 +535,10 @@ if args[0] == config.get("sleep"):
 if args[0] in ("mapper", "global_mapper"):
     out = pathlib.Path(args[args.index("--output_path") + 1]) / "0"
     out.mkdir(parents=True)
+    seed = "--GlobalMapper.random_seed"
+    bad = seed in args and int(args[args.index(seed) + 1]) in config.get("bad_seeds", [])
     for name in ("cameras.txt", "images.txt", "points3D.txt"):
-        (out / name).write_text((here / "model" / name).read_text())
+        (out / name).write_text((here / ("bad" if bad else "model") / name).read_text())
 """
 
 
@@ -548,6 +550,8 @@ def colmap(tmp_path, monkeypatch):
     home = tmp_path / "bin"
     (home / "model").mkdir(parents=True)
     rig_model(home / "model")
+    (home / "bad").mkdir()
+    rig_model(home / "bad", moments=MOMENTS[:30])
     exe = home / "colmap"
     exe.write_text(STAND_IN.format(python=sys.executable))
     exe.chmod(0o755)
@@ -597,9 +601,9 @@ def test_solve_gives_the_layout_to_the_rig_before_the_global_mapper(tmp_path, co
     layout = visual_rig.calibrate(staged, tmp_path / "first")
     (colmap.home / "calls.jsonl").unlink()
 
-    models = visual_rig.solve(staged, layout, tmp_path / "run", threads=2)
+    models, verdict = visual_rig.solve(staged, layout, tmp_path / "run", threads=2)
 
-    assert visual_rig.check(models, MOMENTS, travelled()).accepted
+    assert models and verdict.accepted
     calls = colmap.calls()
     assert [c[0] for c in calls] == [
         "feature_extractor",
@@ -613,6 +617,36 @@ def test_solve_gives_the_layout_to_the_rig_before_the_global_mapper(tmp_path, co
     assert calls[3][calls[3].index("--GlobalMapper.num_threads") + 1] == "2"
     with pytest.raises(visual_rig.RigRefused):
         visual_rig.solve(staged, layout, tmp_path / "run")
+
+
+def seeds(calls):
+    option = "--GlobalMapper.random_seed"
+    return [c[c.index(option) + 1] for c in calls if c[0] == "global_mapper"]
+
+
+def test_solve_tries_other_seeds_until_a_result_can_be_believed(tmp_path, colmap, staged):
+    layout = visual_rig.calibrate(staged, tmp_path / "first")
+    colmap(bad_seeds=[1, 2])
+    (colmap.home / "calls.jsonl").unlink()
+
+    models, verdict = visual_rig.solve(staged, layout, tmp_path / "run")
+
+    assert verdict.accepted
+    assert len(models[0].images) == len(MOMENTS) * len(ROLES)
+    assert seeds(colmap.calls()) == ["1", "2", "3"]
+    assert [c[0] for c in colmap.calls()].count("matches_importer") == 1
+
+
+def test_solve_says_why_when_no_seed_gives_a_result_to_believe(tmp_path, colmap, staged):
+    layout = visual_rig.calibrate(staged, tmp_path / "first")
+    colmap(bad_seeds=[1, 2, 3])
+    (colmap.home / "calls.jsonl").unlink()
+
+    _, verdict = visual_rig.solve(staged, layout, tmp_path / "run", attempts=3)
+
+    assert not verdict.accepted
+    assert "missing_moments" in codes(verdict)
+    assert seeds(colmap.calls()) == ["1", "2", "3"]
 
 
 def test_matching_uses_the_option_the_app_uses(tmp_path, colmap, staged, monkeypatch):

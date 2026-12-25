@@ -47,6 +47,7 @@ MIN_MASK_AREA = 0.005
 DECODE_TIMEOUT_S = 600.0
 MAX_FEATURES = 4096
 THREADS = 4
+ATTEMPTS = 5  # the rig solver starts at random: some windows need another start, some never work
 
 # Limits of the check, chosen before it saw a model. Good trial runs placed every picture under
 # 1.2 px, with a step correlation of 0.995 or more and a median step error of 1 to 2 %; bad runs
@@ -123,6 +124,7 @@ NEEDED = {  # command: options used
         "image_path",
         "output_path",
         "GlobalMapper.num_threads",
+        "GlobalMapper.random_seed",
         "GlobalMapper.refine_sensor_from_rig",
     ),
     "model_converter": ("input_path", "output_path", "output_type"),
@@ -814,76 +816,67 @@ def _options(**given) -> list[str]:
     return [part for name, value in given.items() for part in (f"--{name}", str(value))]
 
 
-def _run_solver(
-    stage_dir: Path, run_dir: Path, layout: Layout | None, cancel: Cancel, threads: int
-) -> list[Model]:
-    mapper = "mapper" if layout is None else "global_mapper"
-    rig = [] if layout is None else ["rig_configurator"]
-    require_colmap("feature_extractor", "matches_importer", mapper, "model_converter", *rig)
+def _read_source(stage_dir: Path) -> tuple[list[str], list[str], dict[str, float] | None]:
+    """(roles, sync IDs, metres travelled by sync ID if known) of a staged window."""
     source = json.loads((stage_dir / "source.json").read_text(encoding="utf-8"))
-    moments = [m["sync_id"] for m in source["moments"]]
+    travelled = {m["sync_id"]: m["travelled_m"] for m in source["moments"]}
+    return source["roles"], list(travelled), None if None in travelled.values() else travelled
+
+
+def _match(
+    stage_dir: Path, run_dir: Path, layout: Layout | None, cancel: Cancel, threads: int
+) -> None:
+    """A new ``run_dir`` with a database of matched pictures."""
     if run_dir.exists():
         raise _refuse("folder_exists", "The folder of another attempt is in the way.")
-    logs, sparse = run_dir / "logs", run_dir / "sparse"
+    logs = run_dir / "logs"
     logs.mkdir(parents=True)
-    sparse.mkdir()
-    database, images = run_dir / "database.db", stage_dir / "rig"
-    matches = run_dir / "pairs.txt"
-    matches.write_text(
-        "".join(f"{a} {b}\n" for a, b in pairs(source["roles"], moments)), encoding="utf-8"
-    )
-
-    def colmap(name: str, command: str, extra: Sequence[str] = (), **given) -> None:
-        _step(name, ["colmap", command, *_options(**given), *extra], logs, cancel)
-
-    colmap(
-        "feature extraction",
-        "feature_extractor",
-        cpu_options("feature_extractor"),
-        database_path=database,
-        image_path=images,
-        **{
-            "ImageReader.mask_path": stage_dir / "masks",
-            "ImageReader.camera_model": "OPENCV",
-            "ImageReader.single_camera_per_folder": 1,
-            "SiftExtraction.max_num_features": MAX_FEATURES,
-            "FeatureExtraction.num_threads": threads,
-        },
-    )
+    roles, moments, _ = _read_source(stage_dir)
+    database, matches = run_dir / "database.db", run_dir / "pairs.txt"
+    matches.write_text("".join(f"{a} {b}\n" for a, b in pairs(roles, moments)), encoding="utf-8")
+    extract = {
+        "database_path": database,
+        "image_path": stage_dir / "rig",
+        "ImageReader.mask_path": stage_dir / "masks",
+        "ImageReader.camera_model": "OPENCV",
+        "ImageReader.single_camera_per_folder": 1,
+        "SiftExtraction.max_num_features": MAX_FEATURES,
+        "FeatureExtraction.num_threads": threads,
+    }
+    argv = ["colmap", "feature_extractor", *_options(**extract)]
+    _step("feature extraction", argv + cpu_options("feature_extractor"), logs, cancel)
     if layout is not None:
         config = run_dir / "rig.json"
         config.write_text(json.dumps(rig_config(layout), indent=1), encoding="utf-8")
-        colmap("rig setup", "rig_configurator", database_path=database, rig_config_path=config)
-    colmap(
-        "feature matching",
-        "matches_importer",
-        cpu_options("matches_importer"),
-        database_path=database,
-        match_list_path=matches,
-        match_type="pairs",
-        **{"FeatureMatching.num_threads": threads},
-    )
-    namespace = "Mapper" if layout is None else "GlobalMapper"
-    tuning = {f"{namespace}.num_threads": threads}
-    if layout is not None:
-        tuning["GlobalMapper.refine_sensor_from_rig"] = 1
-    colmap(
-        "bundle adjustment",
-        mapper,
-        database_path=database,
-        image_path=images,
+        given = _options(database_path=database, rig_config_path=config)
+        _step("rig setup", ["colmap", "rig_configurator", *given], logs, cancel)
+    match = {
+        "database_path": database,
+        "match_list_path": matches,
+        "match_type": "pairs",
+        "FeatureMatching.num_threads": threads,
+    }
+    argv = ["colmap", "matches_importer", *_options(**match)]
+    _step("feature matching", argv + cpu_options("matches_importer"), logs, cancel)
+
+
+def _map(
+    stage_dir: Path, run_dir: Path, mapper: str, name: str, cancel: Cancel, **tuning
+) -> list[Model]:
+    """The models one mapper run builds, kept in ``<run_dir>/<name>``."""
+    logs, sparse = run_dir / "logs", run_dir / name
+    sparse.mkdir()
+    given = _options(
+        database_path=run_dir / "database.db",
+        image_path=stage_dir / "rig",
         output_path=sparse,
         **tuning,
     )
+    _step("bundle adjustment", ["colmap", mapper, *given], logs, cancel)
     models = []
     for folder in sorted(p for p in sparse.iterdir() if p.is_dir()):
-        colmap(
-            "model conversion",
-            "model_converter",
-            input_path=folder,
-            output_path=folder,
-            output_type="TXT",
-        )
+        given = _options(input_path=folder, output_path=folder, output_type="TXT")
+        _step("model conversion", ["colmap", "model_converter", *given], logs, cancel)
         models.append(read_text_model(folder))
     return models
 
@@ -892,16 +885,15 @@ def calibrate(
     stage_dir: Path, run_dir: Path, *, cancel: Cancel = lambda: False, threads: int = THREADS
 ) -> Layout:
     """A plain solve of a staged window, and the layout most of its moments agree on."""
-    models = _run_solver(stage_dir, run_dir, None, cancel, threads)
+    require_colmap("feature_extractor", "matches_importer", "mapper", "model_converter")
+    _match(stage_dir, run_dir, None, cancel, threads)
+    tuning = {"Mapper.num_threads": threads}
+    models = _map(stage_dir, run_dir, "mapper", "sparse", cancel, **tuning)
     if not models:
         raise _refuse("no_model", "The solver built no model.")
-    source = json.loads((stage_dir / "source.json").read_text(encoding="utf-8"))
-    travelled = {m["sync_id"]: m["travelled_m"] for m in source["moments"]}
-    return layout_from_model(
-        max(models, key=lambda m: len(m.images)),
-        roles=source["roles"],
-        travelled=None if None in travelled.values() else travelled,
-    )
+    roles, _, travelled = _read_source(stage_dir)
+    largest = max(models, key=lambda m: len(m.images))
+    return layout_from_model(largest, roles=roles, travelled=travelled)
 
 
 def solve(
@@ -911,9 +903,31 @@ def solve(
     *,
     cancel: Cancel = lambda: False,
     threads: int = THREADS,
-) -> list[Model]:
-    """Solve a staged window with a known layout. Pass the models to ``check``."""
-    return _run_solver(stage_dir, run_dir, layout, cancel, threads)
+    attempts: int = ATTEMPTS,
+) -> tuple[list[Model], Verdict]:
+    """Solve a staged window with a known layout: the models and what ``check`` says of them.
+
+    The rig solver's result depends on its random start, so up to ``attempts`` seeds are tried
+    until one is accepted. If none is, the one with the fewest reasons against it comes back.
+    Attempt ``n`` is kept in ``<run_dir>/sparse-<n>``.
+    """
+    needed = "feature_extractor", "matches_importer", "rig_configurator", "global_mapper"
+    require_colmap(*needed, "model_converter")
+    _match(stage_dir, run_dir, layout, cancel, threads)
+    roles, moments, travelled = _read_source(stage_dir)
+    tried = []
+    for seed in range(1, attempts + 1):
+        tuning = {
+            "GlobalMapper.num_threads": threads,
+            "GlobalMapper.random_seed": seed,
+            "GlobalMapper.refine_sensor_from_rig": 1,
+        }
+        models = _map(stage_dir, run_dir, "global_mapper", f"sparse-{seed}", cancel, **tuning)
+        verdict = check(models, moments, travelled, roles=roles)
+        tried.append((models, verdict))
+        if verdict.accepted:
+            break
+    return min(tried, key=lambda found: len(found[1].reasons))
 
 
 def undistort_commands(
