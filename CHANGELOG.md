@@ -124,6 +124,11 @@ All notable changes to this project are documented here. The format follows [Kee
 - A library call inventories TeslaCam folders or clips without changing them: camera groups,
   quarantined files, and each clip's codec, frame timestamps, hash and state. Nothing in the app
   calls it yet ([#1053](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1053)).
+- A library call lines up the cameras of one TeslaCam drive or event and reports a chosen time
+  window: each camera's original frames, offsets and the evidence for them, missing intervals and
+  which solvers the window qualifies for. It reads the telemetry in H.264 clips where there is
+  any. The inventory no longer counts a discarded packet as a frame. Nothing in the app calls it
+  yet ([#1054](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1054)).
 
 ## [3.5.0] — 2026-12-23
 
