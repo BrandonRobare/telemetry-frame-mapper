@@ -488,6 +488,14 @@ def test_eligibility(world):
     assert verdict(report, "dashsplat")[1] == {"size_unknown"}
 
 
+def test_a_six_camera_part_of_a_partial_drive_qualifies_on_its_own(world):
+    manifest, evidence = capture(world, six(), four(start=612))
+    whole = align(manifest, evidence)
+    assert "roles_missing" in verdict(whole, "dashsplat")[1]
+    part = align(manifest, evidence, 0, whole.groups[1].start_us - 500_000)
+    assert verdict(part, "dashsplat") == (True, set())
+
+
 def test_no_position_still_aligns(world):
     cameras = {role: replace(cam, position=False) for role, cam in staggered(world).items()}
     report = align(*capture(world, cameras))
