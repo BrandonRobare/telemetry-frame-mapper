@@ -11,7 +11,7 @@
 
 [**v3.5.0**](https://github.com/BrandonRobare/telemetry-frame-mapper/releases/tag/v3.5.0) is the latest published release. It covers v3.5 and the v3.4 work that was not in v3.2.0. See the [upgrade guide](../../release-notes/v3.5.0.md) and the [release evidence](v3.5.md). Before the next release, update Pillow once a fix is published, because the accepted advisory covers only the `v3.5.0` tag, and confirm the physical M5 runner is available.
 
-Not yet in a published release: TeslaCam import, timing, windows, route, and a backend job that builds a scene on an Apple silicon Mac ([what works](../PLATFORM-MATRIX.md#tesla-dashcam)). The [developer preview](../tesla/INSPECT.md) takes an existing Dashsplat scene.
+Not yet in a published release: TeslaCam import, timing, windows, route, and building and viewing a 3D scene on an Apple silicon Mac ([what works](../PLATFORM-MATRIX.md#tesla-dashcam)). The [developer preview](../tesla/INSPECT.md) takes an existing Dashsplat scene.
 
 ## Milestones
 
