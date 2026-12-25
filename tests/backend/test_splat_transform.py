@@ -5,6 +5,7 @@ import json
 import os
 import re
 import subprocess
+import zipfile
 from itertools import product
 from pathlib import Path
 from unittest.mock import patch
@@ -100,7 +101,7 @@ def source(tmp_path):
 
 @pytest.mark.contract
 def test_cleanup_actions_match_pinned_cli_usage(source, monkeypatch):
-    """3.8.0 usage: input [actions] output. Decimate must be the last action."""
+    """3.13.1 usage: [options] input [actions] output. Decimate must be the last action."""
     monkeypatch.chdir(source.parent)
     monkeypatch.setattr(splat_transform, "splat_transform_available", lambda: _PROBE_OK)
     version = _pinned_version()
@@ -112,7 +113,7 @@ def test_cleanup_actions_match_pinned_cli_usage(source, monkeypatch):
         assert argv[:4] == [
             "/usr/bin/npx", "--no-install", "--offline", f"@playcanvas/splat-transform@{version}",
         ]
-        flags = ["-g", "cpu"] if ratio is not None else []
+        flags = ["--ply-logit-opacity", *(["-g", "cpu"] if ratio is not None else [])]
         assert argv[4:-1] == [*flags, str(source), *actions]
         staged = Path(argv[-1])
         assert staged.is_absolute() and staged != dst and staged.suffix == ".ply"
@@ -146,8 +147,8 @@ def test_cleanup_actions_match_pinned_cli_usage(source, monkeypatch):
     ("fmt", "quality", "flags"),
     [
         ("spz", None, []),
-        ("sog", None, ["-g", "cpu"]),
-        ("sog", 7, ["-g", "cpu", "-i", "7"]),
+        ("sog", None, ["-g", "cpu", "--sog-version", "2"]),
+        ("sog", 7, ["-g", "cpu", "--sog-version", "2", "-i", "7"]),
         ("compressed.ply", None, []),
     ],
 )
@@ -360,6 +361,19 @@ def test_real_cleanup_options_and_retry(client, reconstruction, source, installe
     assert client.get(f"{reconstruction}/splat").content == original_bytes
 
 
+def test_real_cleanup_accepts_header_comments(source, installed_cli):
+    """The CLI copies input comments to its output, ahead of the element line."""
+    header = b"format binary_little_endian 1.0\n"
+    comment = b"comment " + b"x" * 5000 + b"\n"
+    source.write_bytes(source.read_bytes().replace(header, header + comment, 1))
+    dst = source.with_name("cleaned.ply")
+
+    cleanup_splat(source, dst, opacity_floor=None, sh_bands=None, morton=False)
+
+    assert comment in dst.read_bytes()
+    np.testing.assert_array_equal(read_3dgs_ply(dst).shN, read_3dgs_ply(source).shN)
+
+
 @pytest.mark.parametrize(
     ("body", "extension"),
     [(None, "spz"), ({"format": "sog", "quality": 2}, "sog"),
@@ -383,6 +397,10 @@ def test_real_compress_and_retry(client, reconstruction, installed_cli, body, ex
         assert metadata["gaussian"]
         assert metadata["numGaussians"] == 128
         assert metadata["shBands"] == 2
+    if extension == "sog":
+        # Older viewers cannot open the CLI's default, format 3.
+        with zipfile.ZipFile(dst) as archive:
+            assert json.loads(archive.read("meta.json"))["version"] == 2
 
 
 @pytest.mark.parametrize(
