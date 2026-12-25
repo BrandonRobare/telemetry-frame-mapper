@@ -101,6 +101,30 @@ macOS 14 or later with Python 3.12 or 3.13** (#818). This is the single authorit
 
 See [PLATFORM-MATRIX.md](PLATFORM-MATRIX.md) for the one-table capability matrix (#791).
 
+### Tesla Dashcam
+
+What each step needs:
+
+| Step | Needs |
+|---|---|
+| Choose and inspect clips | A folder listed in `tesla.media_roots` in `config.yaml`, and `ffprobe` (comes with `ffmpeg`) |
+| Measure timing, route pictures | `ffmpeg` |
+| Build a 3D scene | Mac with Apple silicon, the [`splat-metal` group](#metal-splat-training-macos), `ffmpeg`, COLMAP, 16 GB memory and 10 GB free disk for `data_dir` |
+
+```yaml
+tesla:
+  media_roots:
+    - /path/to/folder-that-holds-TeslaCam
+```
+
+On a Mac: `brew install ffmpeg colmap`. COLMAP must have `rig_configurator` and `global_mapper`;
+4.2.1 is the version tried. The app says which command or option is missing. No Dashsplat
+installation, model download or NVIDIA GPU is needed for scenes.
+
+Recordings can only be chosen on the computer that runs the app, opened as `localhost`. A 22-second
+window took about 15 minutes on one M5 Mac. What works on which system is in
+[PLATFORM-MATRIX.md](PLATFORM-MATRIX.md#tesla-dashcam).
+
 ## 3. Frontend
 
 ```bash
@@ -127,7 +151,7 @@ A `config.yaml` with a wrong type of value stops the app at startup with a messa
 
 Optional mission parameters (camera FOV, overlap targets, CRS, directories) live in [config.yaml](../config.yaml).
 
-`tesla.media_roots` (a list of folders, empty by default) says where Tesla Dashcam recordings may be chosen from; it can only be changed in `config.yaml`. The same `tesla` section holds `dashsplat_dir` and `accepted_models` for the [local runner](tesla/RUNNER.md); any other key in it is refused.
+`tesla.media_roots` (a list of folders, empty by default) says where Tesla Dashcam recordings may be chosen from; it can only be changed in `config.yaml`. The same `tesla` section holds `dashsplat_dir` and `accepted_models` for the [local Dashsplat runner](tesla/RUNNER.md), which the app's own scenes do not use; any other key in it is refused.
 
 ### Optional local PIN lock
 
