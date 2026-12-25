@@ -11,7 +11,8 @@ import numpy as np
 import pytest
 
 from backend.core.config import get_config
-from backend.db.models import JobQueueEntry, TeslaDrive, TeslaScene
+from backend.db.models import JobQueueEntry, TeslaCapture, TeslaDrive, TeslaScene
+from backend.db.models import Session as SessionModel
 from backend.services import job_queue
 from backend.services.ply_io import GaussianCloud, read_3dgs_ply, write_3dgs_ply
 from backend.services.splat_backends import ReconstructionCancelled
@@ -394,6 +395,73 @@ def test_a_folder_no_longer_allowed_is_not_read(local, window, solver, monkeypat
     run_job(started["job_id"])
     assert scenes(local, window)[0]["error"] == store.NO_ROOTS
     assert solver.calls == []
+
+
+# ---- opening a finished scene ----
+
+
+def opened(client, window, scene_id, what):
+    return client.get(f"/sessions/{window[0]}/tesla/scenes/{scene_id}/{what}")
+
+
+def test_a_finished_scene_can_be_opened_along_the_front_cameras_path(local, window, solver):
+    built(local, window)
+    (scene,) = scenes(local, window)
+    found = opened(local, window, scene["id"], "view")
+    assert found.status_code == 200 and "no-store" in found.headers["cache-control"]
+    about = found.json()
+    assert about["background"] == [0.5, 0.6, 0.7]
+    assert [c["t_us"] for c in about["cameras"]] == [0, 7]
+    np.testing.assert_allclose(
+        [c["position"] for c in about["cameras"]], list(CENTRES.values()), atol=1e-9
+    )
+    for camera in about["cameras"]:  # it looks along +x, and the scene's y points down
+        np.testing.assert_allclose(camera["forward"], [1, 0, 0], atol=1e-9)
+        np.testing.assert_allclose(camera["up"], [0, -1, 0], atol=1e-9)
+
+    splat = opened(local, window, scene["id"], "splat")
+    assert splat.status_code == 200 and "no-store" in splat.headers["cache-control"]
+    (path,) = solver.root.rglob("scene.ply")
+    assert splat.content == path.read_bytes()
+    assert path.parent.name not in str(splat.headers) + found.text
+
+
+def test_only_a_finished_scene_of_its_own_session_opens(local, window, solver):
+    built(local, window)
+    (scene,) = scenes(local, window)
+    started = begin(local, window).json()  # not finished
+    with TestSessionLocal() as db:
+        other = SessionModel(name="Other", source="tesla", photo_count=0, usable_count=0)
+        other.tesla_capture = TeslaCapture(
+            selection_json=db.query(TeslaCapture).one().selection_json
+        )
+        db.add(other)
+        db.commit()
+        other_id = other.id
+    for what in ("view", "splat"):
+        assert opened(local, window, scene["id"], what).status_code == 200
+        assert opened(local, window, started["scene_id"], what).status_code == 404
+        assert opened(local, window, 999, what).status_code == 404
+        assert opened(local, (other_id,), scene["id"], what).status_code == 404
+    run_job(started["job_id"])
+    next(solver.root.rglob("scene.ply")).unlink()
+    states = {opened(local, window, s["id"], "splat").status_code for s in scenes(local, window)}
+    assert states == {200, 404}
+
+
+def test_the_timing_says_whether_a_scene_can_be_built(local, window, solver):
+    def blocker():
+        return local.get(f"/sessions/{window[0]}/tesla/drives/{window[1]}/timing").json()[
+            "scene_blocker"
+        ]
+
+    assert blocker() is None
+    solver.space.free = 0
+    assert blocker() == scene_job.NO_SPACE
+    with TestSessionLocal() as db:
+        db.query(TeslaDrive).update({"window_report": None, "window_digest": None})
+        db.commit()
+    assert blocker() == scene_job.NO_WINDOW
 
 
 # ---- deleting ----

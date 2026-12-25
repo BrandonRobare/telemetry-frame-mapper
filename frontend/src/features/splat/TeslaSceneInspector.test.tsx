@@ -104,6 +104,7 @@ it('uses the normal PLY loader, tears down the static overlay and reopens DJI in
   expect(secondViewer.splatMesh.material.vertexShader).toBe(shaderLine)
   expect(options.threeScene).toBeUndefined()
   expect(options.sceneRevealMode).toBe(0)
+  expect(options.integerBasedSort).toBe(false) // whole numbers overflow for distant sky
   expect(options.cameraUp).toEqual([0, -1, 0])
   expect(options.initialCameraPosition).toEqual([0, -1, -3])
   expect(options.initialCameraLookAt).toEqual([0, 0, 0])

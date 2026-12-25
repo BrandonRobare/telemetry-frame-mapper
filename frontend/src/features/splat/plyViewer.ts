@@ -219,6 +219,8 @@ export function mountPlyViewer(rootElement: HTMLElement, url: string, options: P
       sceneRevealMode: options.revealImmediately ? SceneRevealMode.Instant : SceneRevealMode.Default,
       // SharedArrayBuffer requires COOP/COEP, unavailable on normal static hosts.
       sharedMemoryForWorkers: false,
+      // The default whole-number sort overflows 2,147 units away and draws that sky over everything.
+      integerBasedSort: false,
     })
     viewer = instance
     releaseWindowKeys(instance)

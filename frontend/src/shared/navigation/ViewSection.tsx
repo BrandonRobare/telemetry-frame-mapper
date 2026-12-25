@@ -1,12 +1,14 @@
 import { lazy, Suspense, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ErrorBoundary } from '../../ErrorBoundary'
+import { useSessionSource } from '../pipeline/useSessionSource'
 import { useMapStore } from '../stores/mapStore'
 import { ScreenLoading } from './ScreenLoading'
 import type { ScreenId } from './screens'
 
 const SplatViewerTab = lazy(() => import('../../features/splat/SplatViewerTab'))
 const MapTab = lazy(() => import('../../features/map/MapTab'))
+const TeslaScene = lazy(() => import('../../features/tesla/TeslaScene'))
 const TeslaRoute = lazy(() => import('../../features/tesla/TeslaRoute'))
 
 /* Each panel fails on its own: a crash in the map must not take the scene down. */
@@ -23,6 +25,7 @@ function ViewPanel({ hidden, children }: { hidden: boolean; children: ReactNode 
 /** Scene, Map, both together, or a Tesla's Route. A panel stays mounted once shown. */
 export default function ViewSection({ screen, onImport }: { screen: ScreenId; onImport: () => void }) {
   const sessionId = useMapStore((s) => s.selectedSessionId)
+  const source = useSessionSource()
   const scene = screen === 'splat' || screen === 'side-by-side'
   const map = screen === 'map' || screen === 'side-by-side'
   const route = screen === 'route'
@@ -41,7 +44,13 @@ export default function ViewSection({ screen, onImport }: { screen: ScreenId; on
   return (
     <div className={both ? 'fm-view fm-view-both' : 'fm-view'}>
       {next.scene && (
-        <ViewPanel hidden={!scene}><SplatViewerTab visible={scene} followMap={both} /></ViewPanel>
+        <ViewPanel hidden={!scene}>
+          {source === undefined
+            ? <ScreenLoading />
+            : source === 'tesla'
+              ? <TeslaScene visible={scene} />
+              : <SplatViewerTab visible={scene} followMap={both} />}
+        </ViewPanel>
       )}
       {next.map && (
         <ViewPanel hidden={!map}><MapTab onImport={onImport} secondary={both} follow={both} /></ViewPanel>

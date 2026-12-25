@@ -584,13 +584,13 @@ export default function ExportTab() {
     )
   }
 
-  // Everything below needs photos or a scene, and a Tesla session has neither.
+  // Everything below reads photos or a drone reconstruction, and a Tesla session has neither.
   if (tesla) {
     return (
       <div className="flex flex-col flex-1 overflow-hidden">
         <TabHeader title="Export" description="Download what was built from this session." />
         <p className="p-6 text-sm" style={{ color: 'var(--text-muted)', margin: 0 }}>
-          There is nothing to export: a Tesla Dashcam session cannot be made into a scene yet.
+          Tesla Dashcam scenes cannot be exported yet.
         </p>
       </div>
     )

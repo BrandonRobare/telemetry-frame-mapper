@@ -6,7 +6,6 @@ import { useMapStore } from '../../shared/stores/mapStore'
 import { Button } from '../../shared/components/Button'
 import EmptyState from '../../shared/components/EmptyState'
 import { useToast } from '../../shared/hooks/useToast'
-import { useSessionSource } from '../../shared/pipeline/useSessionSource'
 import type { SemanticStatus } from '../../types/api'
 import { gpsToWorld, metresPerSceneUnit } from './useViewerCoords'
 import { resolveActiveJobId } from './activeJob'
@@ -38,7 +37,6 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
   const targetReconstructionId = useMapStore((s) => s.targetReconstructionId)
   const setTargetReconstructionId = useMapStore((s) => s.setTargetReconstructionId)
   const setRequestedTab = useMapStore((s) => s.setRequestedTab)
-  const tesla = useSessionSource() === 'tesla'
   const { data: allJobs, isLoading } = useAllJobsForSession(selectedSessionId)
   const [selectedJobId, setSelectedJobId] = useState<number | null>(null)
   const [showCoverageGaps, setShowCoverageGaps] = useState(false)
@@ -159,11 +157,9 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
         <EmptyState
           heading="h2"
           title="No 3D scene yet"
-          description={tesla
-            ? 'A Tesla Dashcam session cannot be made into a scene yet.'
-            : 'No reconstructions for this session. Start one in Reconstruct.'}
-          actionLabel={tesla ? 'Open Clips' : 'Open Reconstruct'}
-          onAction={() => setRequestedTab(tesla ? 'review' : 'reconstruct')}
+          description="No reconstructions for this session. Start one in Reconstruct."
+          actionLabel="Open Reconstruct"
+          onAction={() => setRequestedTab('reconstruct')}
         />
       </>
     )
@@ -196,7 +192,7 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
               drawing={drawing}
               onSaved={setSavedDrawing}
               onShow={showMeasurement}
-              offered={geoAvailable && !tesla}
+              offered={geoAvailable}
             />
           )}
           onToolChange={(tool) => {

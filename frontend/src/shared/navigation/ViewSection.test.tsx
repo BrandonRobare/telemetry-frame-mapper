@@ -127,7 +127,7 @@ it('says why the map does not follow a scene with no location', async () => {
     : undefined))
   await open('side-by-side')
   expect(await screen.findByText(/The map does not follow the camera/)).toBeTruthy()
-  expect(mapPanel()).not.toBeNull()
+  await waitFor(() => expect(mapPanel()).not.toBeNull())
 })
 
 it('keeps the scene when the map fails', async () => {

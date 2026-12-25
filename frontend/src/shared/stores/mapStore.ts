@@ -37,6 +37,9 @@ interface MapStore {
   setTargetSessionId: (id: number | null) => void
   targetReconstructionId: number | null
   setTargetReconstructionId: (id: number | null) => void
+  /** The Tesla scene chosen to look at; its own numbering, not a reconstruction's. */
+  teslaSceneId: number | null
+  setTeslaSceneId: (id: number | null) => void
   syncedViewport: SyncedViewport | null
   setSyncedViewport: (vp: SyncedViewport) => void
 }
@@ -126,6 +129,8 @@ export const useMapStore = create<MapStore>((set) => ({
   setTargetSessionId: (id) => set({ targetSessionId: id }),
   targetReconstructionId: null,
   setTargetReconstructionId: (id) => set({ targetReconstructionId: id }),
+  teslaSceneId: null,
+  setTeslaSceneId: (id) => set({ teslaSceneId: id }),
   syncedViewport: null,
   setSyncedViewport: (vp) => set({ syncedViewport: vp }),
 }))

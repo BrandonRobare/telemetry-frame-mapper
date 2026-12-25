@@ -138,6 +138,8 @@ export interface SessionInputs {
   inspection?: Inspection
   /** Tesla only, once inspected. undefined: not loaded. */
   drives?: { measurement_state: string; window_saved: boolean }[]
+  /** Tesla only: its scene builds, the newest first. undefined: not loaded. */
+  scenes?: { state: string }[]
 }
 
 export interface SessionStatus {
@@ -169,7 +171,7 @@ function afterDrives(
 ): [StageKey, Exclude<StageState, 'pending' | 'done'>, string] {
   const some = (...states: string[]) => drives.some((d) => states.includes(d.measurement_state))
   if (some('pending', 'running')) return ['review', 'active', 'Watch the measurement']
-  if (drives.some((d) => d.window_saved)) return ['align', 'active', 'Check Reconstruct']
+  if (drives.some((d) => d.window_saved)) return ['align', 'active', 'Build a scene']
   if (some('complete')) return ['review', 'active', 'Choose a window']
   if (some('failed', 'interrupted')) return ['review', 'failed', 'Measure the drive again']
   if (some('measure_again')) return ['review', 'stale', 'Measure the drive again']
@@ -183,7 +185,7 @@ export function deriveSessionState(input: SessionInputs): SessionStatus {
   const latest = [...(jobs ?? [])].sort((a, b) => b.id - a.id)[0]
   const scene = latestScene(jobs ?? [])
   // A Tesla session has no map and no photos: what it has to show is inspected clips.
-  const result: BestResult = scene
+  const result: BestResult = scene || input.scenes?.some((s) => s.state === 'complete')
     ? 'scene'
     : source === 'tesla'
       ? input.inspection === 'complete' ? 'frames' : 'none'
@@ -211,6 +213,10 @@ export function deriveSessionState(input: SessionInputs): SessionStatus {
 
   if (source === 'tesla') {
     if (!input.inspection) return unknown('review')
+    const build = input.scenes?.[0]?.state
+    if (build === 'pending' || build === 'running') return at('train', 'active', 'Watch the build')
+    if (build === 'failed' || build === 'interrupted') return at('train', 'failed', 'Check the failed build')
+    if (result === 'scene') return at('view', 'active', 'Open the scene')
     if (input.inspection === 'complete' && input.drives?.length) return at(...afterDrives(input.drives))
     const [state, label] = AFTER_INSPECTION[input.inspection]
     return at('review', state, label)

@@ -1,0 +1,87 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { post } from '../../shared/api/client'
+import Button from '../../shared/components/Button'
+import { Progress } from '../../shared/components/Progress'
+import { isLiveJobStatus } from '../../shared/jobs/status'
+import { useMapStore } from '../../shared/stores/mapStore'
+import { formatTime } from './time'
+import type { TeslaTiming } from './useTeslaCapture'
+import { buildStep, teslaScenesKey, useTeslaScenes } from './useTeslaScenes'
+
+const muted = { color: 'var(--text-muted)' }
+
+/** Build a 3D scene from a drive's saved window, follow it, stop it and open the result. */
+export default function SceneBuild({ sessionId, timing }: { sessionId: number; timing: TeslaTiming }) {
+  const qc = useQueryClient()
+  const setRequestedTab = useMapStore((s) => s.setRequestedTab)
+  const setTeslaSceneId = useMapStore((s) => s.setTeslaSceneId)
+  const { data: scenes, error } = useTeslaScenes(sessionId)
+  const run = useMutation({
+    mutationFn: (path: string) => post(path),
+    onSettled: () => qc.invalidateQueries({ queryKey: teslaScenesKey(sessionId) }),
+  })
+  // The second click of a double click would land on the button that took this one's place.
+  const once = (path: string) => (e: React.MouseEvent) => {
+    if (e.detail < 2) run.mutate(path)
+  }
+
+  if (error) return <p role="alert" style={{ color: 'var(--danger)' }}>{error.message}</p>
+  if (!scenes) return <p style={muted}>Loading…</p>
+  const latest = scenes.find((s) => s.digest === timing.digest)
+  const finished = scenes.find((s) => s.digest === timing.digest && s.state === 'complete')
+  const live = latest && isLiveJobStatus(latest.state) ? latest : undefined
+  const elsewhere = !live && scenes.some((s) => isLiveJobStatus(s.state))
+  const blocker = elsewhere ? 'A scene of another drive is being built.' : timing.scene_blocker
+
+  return (
+    <div style={{ marginTop: 12 }}>
+      <h3 className="text-sm font-semibold" style={{ margin: '0 0 6px' }}>3D scene</h3>
+      <div role="status">
+        {live && <p style={{ margin: '0 0 6px' }}>{buildStep(live)}</p>}
+        {latest?.state === 'cancelled' && <p style={{ margin: '0 0 6px' }}>The build was cancelled.</p>}
+        {(latest?.state === 'failed' || latest?.state === 'interrupted') && (
+          <p style={{ color: 'var(--danger)', margin: '0 0 6px' }}>{latest.error}</p>
+        )}
+        {finished && !live && (
+          <p style={{ margin: '0 0 6px' }}>
+            {`Built from ${formatTime(finished.start_us)} to ${formatTime(finished.end_us)}, `}
+            {`${finished.pictures?.toLocaleString()} pictures.`}
+          </p>
+        )}
+      </div>
+      {live ? (
+        <>
+          <Progress label="Scene build progress" value={live.state === 'pending' ? undefined : live.progress_pct} />
+          <Button
+            variant="ghost" size="sm" disabled={run.isPending} style={{ marginTop: 8 }}
+            onClick={once(`/jobs/queue/${live.job_id}/cancel`)}
+          >
+            Cancel build
+          </Button>
+        </>
+      ) : (
+        <>
+          <p className="text-xs" style={{ ...muted, margin: '0 0 8px' }}>
+            On one Mac with an M5 chip, 22 seconds of driving took about 15 minutes. Keep the app
+            running until it is done.
+          </p>
+          <div className="flex items-center gap-2 flex-wrap">
+            {finished && (
+              <Button size="sm" onClick={() => { setTeslaSceneId(finished.id); setRequestedTab('splat') }}>
+                Open scene
+              </Button>
+            )}
+            <Button
+              variant={finished ? 'ghost' : 'primary'} size="sm" disabled={!!blocker || run.isPending}
+              onClick={once(`/sessions/${sessionId}/tesla/drives/${timing.digest}/scene`)}
+            >
+              {finished ? 'Build again' : 'Build scene'}
+            </Button>
+          </div>
+          {blocker && <p style={{ color: 'var(--warning)', margin: '6px 0 0' }}>{blocker}</p>}
+        </>
+      )}
+      {run.error && <p role="alert" style={{ color: 'var(--danger)' }}>{run.error.message}</p>}
+    </div>
+  )
+}

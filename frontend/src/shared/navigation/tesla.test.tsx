@@ -33,9 +33,10 @@ function api() {
   mockApi((url) => {
     if (url === '/sessions/4') return jsonResponse(SESSION)
     if (url.startsWith('/sessions/4/tesla/capture')) return jsonResponse({
-      inspection_state: 'complete', manifest_state: 'ready', total_groups: 1, offset: 0, groups: [{}],
+      inspection_state: 'complete', manifest_state: 'ready', digest: 'd', total_groups: 1, offset: 0, groups: [{}],
     })
     if (url.endsWith('/sessions')) return jsonResponse([SESSION])
+    if (url === '/sessions/4/tesla/drives') return jsonResponse({ drives: [] })
     if (url === '/projects') return jsonResponse([{ id: 1, name: 'P' }])
     if (url === '/jobs/') return jsonResponse([])
     return jsonResponse(null)
@@ -83,17 +84,17 @@ it('shows no photo or coverage figure in Overview', async () => {
   for (const label of ['Frames', 'Usable', 'Coverage', 'Overlap']) expect(screen.queryByText(label)).toBeNull()
 })
 
-it('offers no export for a session without a scene', async () => {
+it('offers no export for a Tesla session', async () => {
   api()
   renderWithQuery(<ExportTab />)
-  expect(await screen.findByText(/There is nothing to export/)).toBeTruthy()
+  expect(await screen.findByText(/scenes cannot be exported yet/)).toBeTruthy()
   expect(screen.queryByRole('button')).toBeNull()
   expect(screen.queryByRole('link')).toBeNull()
 })
 
-it('says in Reconstruct that the app cannot run a Tesla reconstruction yet', async () => {
+it('shows the saved windows in Reconstruct, not the drone form', async () => {
   api()
   renderWithQuery(<ReconstructSection />)
-  expect(await screen.findByText(/cannot run a Tesla reconstruction yet/)).toBeTruthy()
+  expect(await screen.findByText(/No window is saved yet/)).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Start Reconstruction' })).toBeNull()
 })

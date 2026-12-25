@@ -10,8 +10,6 @@ interface ViewerToolbarProps {
   surfaceToolsUnavailableReason: string | null
   /** Progress or failure of the current profile or volume. */
   surfaceStatus?: { kind: 'loading' | 'error' | 'ready'; text: string } | null
-  /** False hides the measuring tools altogether. */
-  measuring?: boolean
 }
 
 export default function ViewerToolbar({
@@ -22,7 +20,6 @@ export default function ViewerToolbar({
   onClearMeasure,
   surfaceToolsUnavailableReason,
   surfaceStatus = null,
-  measuring = true,
 }: ViewerToolbarProps) {
   function toolBtn(tool: ActiveTool, label: string, title: string, blockedReason: string | null = null) {
     const active = activeTool === tool
@@ -53,14 +50,10 @@ export default function ViewerToolbar({
   return (
     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 8 }}>
       {toolBtn('annotate', '⊕ Annotate', help('Place GPS annotation'))}
-      {measuring && (
-        <>
-          {toolBtn('measure-dist', '↔ Distance', help('Measure horizontal and slope distance between two points'))}
-          {toolBtn('measure-area', '⬡ Area', help('Measure horizontal polygon area (double-click or Finish to close)'))}
-          {toolBtn('measure-profile', '〰 Profile', help('Draw line for elevation profile (double-click or Finish to sample)'), surfaceToolsUnavailableReason)}
-          {toolBtn('measure-volume', '◫ Volume', help('Draw polygon for cut/fill volume (double-click or Finish to compute)'), surfaceToolsUnavailableReason)}
-        </>
-      )}
+      {toolBtn('measure-dist', '↔ Distance', help('Measure horizontal and slope distance between two points'))}
+      {toolBtn('measure-area', '⬡ Area', help('Measure horizontal polygon area (double-click or Finish to close)'))}
+      {toolBtn('measure-profile', '〰 Profile', help('Draw line for elevation profile (double-click or Finish to sample)'), surfaceToolsUnavailableReason)}
+      {toolBtn('measure-volume', '◫ Volume', help('Draw polygon for cut/fill volume (double-click or Finish to compute)'), surfaceToolsUnavailableReason)}
       {hasMeasurePoints && (
         <button
           onClick={onClearMeasure}
@@ -74,7 +67,7 @@ export default function ViewerToolbar({
           ✕ Clear
         </button>
       )}
-      {measuring && surfaceToolsUnavailableReason && (
+      {surfaceToolsUnavailableReason && (
         <p style={{ flexBasis: '100%', margin: '2px 0 0', fontSize: 10, color: 'var(--text-muted)' }}>
           {surfaceToolsUnavailableReason}
         </p>

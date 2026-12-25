@@ -10289,6 +10289,73 @@
         "title": "TeslaMinuteOut",
         "type": "object"
       },
+      "TeslaPoseOut": {
+        "properties": {
+          "forward": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Forward",
+            "type": "array"
+          },
+          "position": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Position",
+            "type": "array"
+          },
+          "t_us": {
+            "title": "T Us",
+            "type": "integer"
+          },
+          "up": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Up",
+            "type": "array"
+          }
+        },
+        "required": [
+          "t_us",
+          "position",
+          "forward",
+          "up"
+        ],
+        "title": "TeslaPoseOut",
+        "type": "object"
+      },
       "TeslaQuarantinedOut": {
         "properties": {
           "clip_id": {
@@ -10680,6 +10747,47 @@
         "title": "TeslaSceneStarted",
         "type": "object"
       },
+      "TeslaSceneViewOut": {
+        "properties": {
+          "background": {
+            "anyOf": [
+              {
+                "maxItems": 3,
+                "minItems": 3,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Background"
+          },
+          "cameras": {
+            "items": {
+              "$ref": "#/components/schemas/TeslaPoseOut"
+            },
+            "title": "Cameras",
+            "type": "array"
+          }
+        },
+        "required": [
+          "background",
+          "cameras"
+        ],
+        "title": "TeslaSceneViewOut",
+        "type": "object"
+      },
       "TeslaScenesOut": {
         "properties": {
           "scenes": {
@@ -10811,6 +10919,17 @@
             "title": "Offset",
             "type": "integer"
           },
+          "scene_blocker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene Blocker"
+          },
           "session_id": {
             "title": "Session Id",
             "type": "integer"
@@ -10856,7 +10975,8 @@
           "total_minutes",
           "offset",
           "minutes",
-          "window"
+          "window",
+          "scene_blocker"
         ],
         "title": "TeslaTimingOut",
         "type": "object"
@@ -18462,6 +18582,102 @@
           }
         },
         "summary": "Get Tesla Scenes",
+        "tags": [
+          "tesla"
+        ]
+      }
+    },
+    "/sessions/{session_id}/tesla/scenes/{scene_id}/splat": {
+      "get": {
+        "operationId": "get_tesla_scene_splat_sessions__session_id__tesla_scenes__scene_id__splat_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scene_id",
+            "required": true,
+            "schema": {
+              "title": "Scene Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Tesla Scene Splat",
+        "tags": [
+          "tesla"
+        ]
+      }
+    },
+    "/sessions/{session_id}/tesla/scenes/{scene_id}/view": {
+      "get": {
+        "description": "The front camera's path through a finished scene, in the scene's own axes.",
+        "operationId": "get_tesla_scene_view_sessions__session_id__tesla_scenes__scene_id__view_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scene_id",
+            "required": true,
+            "schema": {
+              "title": "Scene Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeslaSceneViewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Tesla Scene View",
         "tags": [
           "tesla"
         ]

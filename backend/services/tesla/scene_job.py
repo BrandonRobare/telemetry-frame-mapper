@@ -2,8 +2,8 @@
 
 Everything is made in ``data_dir/tesla_scenes/<session>/<attempt>/work``, which is always removed.
 What stays is ``scene.ply`` and ``scene.json``, and only of an attempt that finished. Both are
-private: the pictures show places, and the poses are the route's shape. Nothing here is served,
-and no message holds a location.
+private: the pictures show places, and the poses are the route's shape. They are served only
+through their own session, and no message holds a location.
 """
 
 from __future__ import annotations
@@ -90,9 +90,8 @@ def check_computer() -> None:
 # ---- starting ----
 
 
-def start(db: DBSession, session_id: int, digest: str) -> tuple[int, int]:
-    """Queue a scene of the drive's saved window: (scene ID, job ID)."""
-    row = db.get(TeslaDrive, (session_id, digest))
+def check(row: TeslaDrive | None) -> dict:
+    """The drive's saved window, if a scene can be built from it on this computer."""
     window = measure.read_window(row)
     if window is None:
         raise Refused(NO_WINDOW)
@@ -107,6 +106,12 @@ def start(db: DBSession, session_id: int, digest: str) -> tuple[int, int]:
     if not answer["eligible"]:
         raise Refused(" ".join(reason["message"] for reason in answer["reasons"]))
     check_computer()
+    return window
+
+
+def start(db: DBSession, session_id: int, digest: str) -> tuple[int, int]:
+    """Queue a scene of the drive's saved window: (scene ID, job ID)."""
+    window = check(db.get(TeslaDrive, (session_id, digest)))
     job = JobQueueEntry(job_type=TESLA_SCENE, target_id=session_id)
     db.add(job)
     db.flush()  # takes the write lock, so the read below sees what others committed
@@ -141,6 +146,36 @@ def state(db: DBSession, scene: TeslaScene) -> tuple[str, str | None]:
     if scene.gaussian_count is not None:
         return "complete", None
     return store.job_state(db.get(JobQueueEntry, scene.job_id), "build", "interrupted")
+
+
+# ---- reading a finished scene ----
+
+
+def finished(db: DBSession, session_id: int, scene_id: int) -> Path | None:
+    """The folder of a finished scene of this session, if its files are still there."""
+    scene = db.get(TeslaScene, scene_id)
+    if scene is None or scene.session_id != session_id or scene.gaussian_count is None:
+        return None
+    folder = _root() / str(session_id) / scene.folder
+    there = all((folder / name).is_file() for name in ("scene.ply", "scene.json"))
+    return folder if there else None
+
+
+def view(folder: Path) -> dict:
+    """What a viewer needs beside the splats, in the scene's own axes and units."""
+    about = json.loads((folder / "scene.json").read_text(encoding="utf-8"))
+    cameras = []
+    for pose in about["front_camera"]:
+        turn = np.array(pose["rotation"])
+        cameras.append(
+            {
+                "t_us": pose["drive_us"],
+                "position": (-turn.T @ np.array(pose["translation"])).tolist(),
+                "forward": turn[2].tolist(),
+                "up": (-turn[1]).tolist(),
+            }
+        )
+    return {"background": about["background"], "cameras": cameras}
 
 
 # ---- building ----

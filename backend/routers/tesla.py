@@ -8,10 +8,12 @@ from __future__ import annotations
 
 import datetime
 import ipaddress
+from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session as DBSession
@@ -342,6 +344,7 @@ class TeslaTimingOut(BaseModel):
     offset: int
     minutes: list[TeslaMinuteOut]
     window: TeslaWindowOut | None
+    scene_blocker: str | None  # why no scene can be built from the saved window
 
 
 class TeslaWindowRequest(BaseModel):
@@ -444,6 +447,14 @@ def measure_tesla_drive(session_id: int, digest: str, db: DBSession = Depends(ge
     return InspectionStarted(job_id=job_id)
 
 
+def _scene_blocker(row: TeslaDrive | None) -> str | None:
+    try:
+        scene_job.check(row)
+    except scene_job.Refused as exc:
+        return str(exc)
+    return None
+
+
 @router.get("/sessions/{session_id}/tesla/drives/{digest}/timing", response_model=TeslaTimingOut)
 def get_tesla_timing(
     session_id: int,
@@ -484,6 +495,7 @@ def get_tesla_timing(
         offset=offset,
         minutes=minutes,
         window=measure.read_window(row),
+        scene_blocker=_scene_blocker(row),
     )
 
 
@@ -601,6 +613,18 @@ class TeslaScenesOut(BaseModel):
     scenes: list[TeslaSceneOut]
 
 
+class TeslaPoseOut(BaseModel):
+    t_us: int  # from the start of the drive
+    position: tuple[float, float, float]
+    forward: tuple[float, float, float]
+    up: tuple[float, float, float]
+
+
+class TeslaSceneViewOut(BaseModel):
+    background: tuple[float, float, float] | None  # the sky's colour, 0 to 1
+    cameras: list[TeslaPoseOut]  # the front camera along the window
+
+
 @router.post(
     "/sessions/{session_id}/tesla/drives/{digest}/scene",
     status_code=202,
@@ -642,3 +666,26 @@ def get_tesla_scenes(session_id: int, db: DBSession = Depends(get_db)):
             )
         )
     return TeslaScenesOut(scenes=out)
+
+
+def _finished_scene(session_id: int, scene_id: int, db: DBSession = Depends(get_db)) -> Path:
+    _capture(db, session_id)
+    folder = scene_job.finished(db, session_id, scene_id)
+    if folder is None:
+        raise HTTPException(status_code=404, detail="This session has no such finished scene.")
+    return folder
+
+
+@router.get("/sessions/{session_id}/tesla/scenes/{scene_id}/view", response_model=TeslaSceneViewOut)
+def get_tesla_scene_view(response: Response, folder: Path = Depends(_finished_scene)):
+    """The front camera's path through a finished scene, in the scene's own axes."""
+    response.headers["Cache-Control"] = "private, no-store"
+    return scene_job.view(folder)
+
+
+@router.get("/sessions/{session_id}/tesla/scenes/{scene_id}/splat", response_class=FileResponse)
+def get_tesla_scene_splat(folder: Path = Depends(_finished_scene)):
+    headers = {"Cache-Control": "private, no-store"}
+    return FileResponse(
+        folder / "scene.ply", media_type="application/octet-stream", headers=headers
+    )

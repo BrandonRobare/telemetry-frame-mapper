@@ -52,11 +52,28 @@ it.each([
   [[driveIn('failed')], 'failed', 'review', 'Measure the drive again', 'review'],
   [[driveIn('measure_again')], 'stale', 'review', 'Measure the drive again', 'review'],
   [[driveIn('failed'), driveIn('complete')], 'active', 'review', 'Choose a window', 'review'],
-  [[driveIn('complete'), driveIn('failed', true)], 'active', 'align', 'Check Reconstruct', 'reconstruct'],
+  [[driveIn('complete'), driveIn('failed', true)], 'active', 'align', 'Build a scene', 'reconstruct'],
 ])('leads a Tesla session from a measured drive to a window: %o', (drives, state, stage, label, tab) => {
   const status = deriveSessionState({
     source: 'tesla', session: { photo_count: 0, usable_count: 0 }, jobs: [], inspection: 'complete',
     drives: drives as SessionInputs['drives'],
   })
   expect([status.state, status.stage, status.nextAction.label, status.nextAction.tab]).toEqual([state, stage, label, tab])
+})
+
+it.each([
+  [['pending'], 'active', 'train', 'Watch the build', 'reconstruct', 'frames'],
+  [['running', 'complete'], 'active', 'train', 'Watch the build', 'reconstruct', 'scene'],
+  [['failed'], 'failed', 'train', 'Check the failed build', 'reconstruct', 'frames'],
+  [['interrupted', 'complete'], 'failed', 'train', 'Check the failed build', 'reconstruct', 'scene'],
+  [['cancelled'], 'active', 'align', 'Build a scene', 'reconstruct', 'frames'],
+  [['cancelled', 'complete'], 'active', 'view', 'Open the scene', 'splat', 'scene'],
+  [['complete'], 'active', 'view', 'Open the scene', 'splat', 'scene'],
+])('follows a Tesla session’s scene builds: %o', (states, state, stage, label, tab, result) => {
+  const status = deriveSessionState({
+    source: 'tesla', session: { photo_count: 0, usable_count: 0 }, jobs: [], inspection: 'complete',
+    drives: [driveIn('complete', true)], scenes: states.map((s) => ({ state: s })),
+  })
+  expect([status.state, status.stage, status.nextAction.label, status.nextAction.tab, status.result])
+    .toEqual([state, stage, label, tab, result])
 })
