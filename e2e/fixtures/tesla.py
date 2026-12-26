@@ -91,7 +91,7 @@ def check_computer():
         raise scene_job.Refused(scene_job.NOT_THIS_COMPUTER)
 
 
-def build(drive, report, evidence, files, work, *, cancel, progress):
+def build(drive, report, evidence, files, work, *, cancel, progress, take_out_moving_cars):
     """Report a few steps, then write a small scene the real viewer opens."""
 
     def wait(seconds):

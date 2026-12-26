@@ -10624,6 +10624,17 @@
         "title": "TeslaRunnerOut",
         "type": "object"
       },
+      "TeslaSceneOptions": {
+        "properties": {
+          "take_out_moving_cars": {
+            "default": true,
+            "title": "Take Out Moving Cars",
+            "type": "boolean"
+          }
+        },
+        "title": "TeslaSceneOptions",
+        "type": "object"
+      },
       "TeslaSceneOut": {
         "properties": {
           "created_at": {
@@ -10927,6 +10938,17 @@
             "title": "Minutes",
             "type": "array"
           },
+          "moving_cars_blocker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moving Cars Blocker"
+          },
           "offset": {
             "title": "Offset",
             "type": "integer"
@@ -10988,7 +11010,8 @@
           "offset",
           "minutes",
           "window",
-          "scene_blocker"
+          "scene_blocker",
+          "moving_cars_blocker"
         ],
         "title": "TeslaTimingOut",
         "type": "object"
@@ -18259,6 +18282,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/TeslaSceneOptions"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Options"
+              }
+            }
+          }
+        },
         "responses": {
           "202": {
             "content": {

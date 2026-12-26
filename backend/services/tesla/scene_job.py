@@ -93,6 +93,10 @@ def _root() -> Path:
     return Path(get_config().data_dir).resolve() / "tesla_scenes"
 
 
+def detector_folder() -> Path:
+    return Path(get_config().data_dir) / "models"
+
+
 def check_computer() -> None:
     if not METAL_MSPLAT_BACKEND.is_available():
         raise Refused(NOT_THIS_COMPUTER)
@@ -126,7 +130,9 @@ def check(row: TeslaDrive | None) -> dict:
     return window
 
 
-def start(db: DBSession, session_id: int, digest: str) -> tuple[int, int]:
+def start(
+    db: DBSession, session_id: int, digest: str, *, take_out_moving_cars: bool = True
+) -> tuple[int, int]:
     """Queue a scene of the drive's saved window: (scene ID, job ID)."""
     window = check(db.get(TeslaDrive, (session_id, digest)))
     job = JobQueueEntry(job_type=TESLA_SCENE, target_id=session_id)
@@ -152,7 +158,13 @@ def start(db: DBSession, session_id: int, digest: str) -> tuple[int, int]:
     )
     db.add(scene)
     db.flush()
-    job.payload_json = json.dumps({"session_id": session_id, "scene_id": scene.id})
+    job.payload_json = json.dumps(
+        {
+            "session_id": session_id,
+            "scene_id": scene.id,
+            "take_out_moving_cars": take_out_moving_cars,
+        }
+    )
     ids = scene.id, job.id
     db.commit()
     return ids
@@ -266,6 +278,7 @@ def build(
     *,
     cancel: threading.Event,
     progress: Progress,
+    take_out_moving_cars: bool = True,
 ) -> Built:
     """Solve, prepare and train one window. Leaves ``scene.ply`` and ``scene.json`` in ``work``."""
 
@@ -299,7 +312,7 @@ def build(
     trained = work / "trained.ply"
     config = replace(TRAINING, background_color=ready.background or (0.0, 0.0, 0.0))
     without_cars = None  # nobody looked for them
-    if (net := traffic.load(Path(get_config().data_dir) / "models")) is not None:
+    if take_out_moving_cars and (net := traffic.load(detector_folder())) is not None:
         step = "taking out moving cars"
         report_step(step, 30)
 
@@ -417,6 +430,8 @@ def _run_scene(entry: JobQueueEntry, db: DBSession, cancel: threading.Event) -> 
     job_id, folder, kept, at = entry.id, None, False, "starting"
     try:
         scene_id, folder, selection, *window = _inputs(db, entry)
+        # Queued by an earlier version, it does not say.
+        cars = json.loads(entry.payload_json).get("take_out_moving_cars", True)
         db.rollback()  # hold no transaction while working
         check_computer()
         _clear_leftovers()
@@ -435,7 +450,12 @@ def _run_scene(entry: JobQueueEntry, db: DBSession, cancel: threading.Event) -> 
         store.confirm(selection)
         try:
             files = inventory.resolve_files(selection.root or list(selection.files))
-            built = build(*window, files, folder / "work", cancel=cancel, progress=progress)
+            built = build(
+                *(*window, files, folder / "work"),
+                cancel=cancel,
+                progress=progress,
+                take_out_moving_cars=cars,
+            )
         except inventory.CaptureError:
             store.confirm(selection)  # a drive pulled part way through is the better explanation
             raise

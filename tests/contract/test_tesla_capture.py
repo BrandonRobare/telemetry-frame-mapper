@@ -89,6 +89,7 @@ def test_the_drive_timing_and_window_answers_hold_what_the_screen_needs(local, d
     assert set(found) == {
         *("session_id", "digest", "state", "error", "job_id", "measurement", "duration_us"),
         *("max_window_us", "total_minutes", "offset", "minutes", "window", "scene_blocker"),
+        "moving_cars_blocker",
     }
     minute = found["minutes"][0]
     assert set(minute) == {"index", "start_us", "end_us", "placement", "cameras"}

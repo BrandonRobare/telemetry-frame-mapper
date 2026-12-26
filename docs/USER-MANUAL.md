@@ -893,15 +893,16 @@ model zoo. The app never downloads it.
    [OpenCV's page](https://huggingface.co/opencv/object_detection_yolox).
 2. Put it, under that name, in a folder named `models` inside the app's data folder, `data_dir` in
    `config.yaml`. The app checks that it is exactly this file and otherwise builds scenes as before.
-3. Build a scene. **taking out moving cars** appears among its steps. For 22 seconds of
-   driving it added about 2 minutes on a Mac with an M5 chip.
+3. Under **Reconstruct**, leave **Take out moving cars** ticked and build a scene. For 22 seconds of
+   driving it added about 2 minutes on a Mac with an M5 chip. Untick it to keep the cars, for example
+   when a parked one went missing. Without the right file the box is off and says why.
 
 The detector runs on this computer. Each vehicle's place on the road is worked out from the car's
 path; one seen to travel about 15 m or more along the road counts as moving and is replaced by what the
 street looks like without it. Parked cars stay. So do people, cars that cross your road or move off
 slowly, and all traffic when moving cars are in more than half of the pictures. Above an open scene the
 app says how many pictures moving cars were taken out of. It says they were not looked for when the
-detector was missing or not the right file, and for scenes built before this was added.
+box was off, and for scenes built before this was added.
 
 **Play the route back.** Under **View**, **Route** draws where the car went in a saved window: north
 up, to scale, on a blank background with no map. **Play** runs at real speed, or move the slider to

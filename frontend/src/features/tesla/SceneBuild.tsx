@@ -1,3 +1,4 @@
+import { useId, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { post } from '../../shared/api/client'
 import Button from '../../shared/components/Button'
@@ -5,8 +6,11 @@ import { Progress } from '../../shared/components/Progress'
 import { isLiveJobStatus } from '../../shared/jobs/status'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { formatTime } from './time'
+import type { components } from '../../types/api.generated'
 import type { TeslaTiming } from './useTeslaCapture'
 import { buildStep, teslaScenesKey, useTeslaScenes } from './useTeslaScenes'
+
+type SceneOptions = components['schemas']['TeslaSceneOptions']
 
 const muted = { color: 'var(--text-muted)' }
 
@@ -17,12 +21,16 @@ export default function SceneBuild({ sessionId, timing }: { sessionId: number; t
   const setTeslaSceneId = useMapStore((s) => s.setTeslaSceneId)
   const { data: scenes, error } = useTeslaScenes(sessionId)
   const run = useMutation({
-    mutationFn: (path: string) => post(path),
+    mutationFn: ({ path, body }: { path: string; body?: SceneOptions }) => post(path, body),
     onSettled: () => qc.invalidateQueries({ queryKey: teslaScenesKey(sessionId) }),
   })
+  const [wanted, setWanted] = useState(true)
+  const noDetector = timing.moving_cars_blocker
+  const takeOut = wanted && !noDetector
+  const carsHint = useId()
   // The second click of a double click would land on the button that took this one's place.
-  const once = (path: string) => (e: React.MouseEvent) => {
-    if (e.detail < 2) run.mutate(path)
+  const once = (path: string, body?: SceneOptions) => (e: React.MouseEvent) => {
+    if (e.detail < 2) run.mutate({ path, body })
   }
 
   if (error) return <p role="alert" style={{ color: 'var(--danger)' }}>{error.message}</p>
@@ -65,6 +73,21 @@ export default function SceneBuild({ sessionId, timing }: { sessionId: number; t
             On one Mac with an M5 chip, 22 seconds of driving took 15 to 20 minutes. Keep the
             app running until it is done.
           </p>
+          {!timing.scene_blocker && (
+            <div style={{ margin: '0 0 8px' }}>
+              <label className="flex items-center gap-2" style={{ width: 'fit-content', cursor: noDetector ? 'default' : 'pointer' }}>
+                <input
+                  type="checkbox" checked={takeOut} disabled={!!noDetector} aria-describedby={carsHint}
+                  onChange={(e) => setWanted(e.target.checked)}
+                  style={{ accentColor: 'var(--accent)', width: 14, height: 14 }}
+                />
+                Take out moving cars
+              </label>
+              <p id={carsHint} className="text-xs" style={{ ...muted, margin: 0 }}>
+                {noDetector ?? 'Adds about 2 minutes. If a parked car goes missing, build again without it.'}
+              </p>
+            </div>
+          )}
           <div className="flex items-center gap-2 flex-wrap">
             {finished && (
               <Button size="sm" onClick={() => { setTeslaSceneId(finished.id); setRequestedTab('splat') }}>
@@ -73,7 +96,7 @@ export default function SceneBuild({ sessionId, timing }: { sessionId: number; t
             )}
             <Button
               variant={finished ? 'ghost' : 'primary'} size="sm" disabled={!!blocker || run.isPending}
-              onClick={once(`/sessions/${sessionId}/tesla/drives/${timing.digest}/scene`)}
+              onClick={once(`/sessions/${sessionId}/tesla/drives/${timing.digest}/scene`, { take_out_moving_cars: takeOut })}
             >
               {finished ? 'Build again' : 'Build scene'}
             </Button>
