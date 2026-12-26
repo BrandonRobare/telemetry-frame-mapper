@@ -31,10 +31,10 @@ def _write_colmap_fixture(root: Path) -> Path:
 
     names = ["frame-01.png", "frame-02.png", "frame-03.png"]
     for index, name in enumerate(names):
-        image = Image.new("RGB", (32, 32), (60 + index * 50, 90, 150 - index * 30))
+        image = Image.new("RGB", (320, 320), (60 + index * 50, 90, 150 - index * 30))
         image.save(images_dir / name)
 
-    camera = struct.pack("<IIQQdddd", 1, 1, 32, 32, 26.0, 26.0, 16.0, 16.0)
+    camera = struct.pack("<IIQQdddd", 1, 1, 320, 320, 260.0, 260.0, 160.0, 160.0)
     (sparse / "cameras.bin").write_bytes(struct.pack("<Q", 1) + camera)
 
     image_bytes = bytearray(struct.pack("<Q", len(names)))

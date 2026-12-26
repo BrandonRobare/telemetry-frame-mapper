@@ -155,7 +155,7 @@ def test_the_model_still_fits_the_cropped_and_halved_pictures(solved, tmp_path, 
     camera = model.cameras[image.camera_id]
     picture = cv2.imread(str(found.folder / "images" / image.name))
     assert picture.shape[:2] == (camera.height, camera.width)
-    assert 217 <= camera.width <= 221 and 133 <= camera.height <= 136  # the car is gone
+    assert (camera.width, camera.height) == (208, 128)  # the car is gone
     sharp, seen = draw(world, "front", 1.0)
     # Where the cropped picture sits in the whole one, by its looks alone.
     small = cv2.resize(sharp, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
@@ -241,6 +241,15 @@ def test_a_night_sky_and_a_roof_of_leaves_are_left_alone(top):
     assert scene_input.sky_colour([noise] * 4) is None
 
 
+def test_the_pictures_have_a_size_the_mac_trainer_can_use_as_it_is(solved, tmp_path):
+    # Taking out moving cars puts renders of the trainer back into these pictures, so the
+    # trainer must not crop them itself.
+    scene_input.prepare(*solved, tmp_path / "input")
+
+    sizes = {cv2.imread(str(p)).shape[:2] for p in (tmp_path / "input").rglob("*.jpg")}
+    assert sizes and all(side % 16 == 0 for size in sizes for side in size)
+
+
 def test_the_car_is_cropped_away_and_a_hopeless_mask_is_refused():
     mask = np.full((1000, 1600), 255, np.uint8)
     mask[800:, 300:1300] = 0
@@ -249,7 +258,7 @@ def test_the_car_is_cropped_away_and_a_hopeless_mask_is_refused():
     left, top, right, bottom = scene_input.crop(mask)
 
     assert (mask[top:bottom, left:right] == 0).mean() <= scene_input.MAX_CAR_SHARE
-    assert left <= 128 and top == 0 and right == 1600 and 790 <= bottom <= 820
+    assert left <= 128 and top == 0 and 1568 < right <= 1600 and 760 <= bottom <= 820
     with pytest.raises(visual_rig.RigRefused, match="fills too much"):
         scene_input.crop(np.zeros_like(mask))
 

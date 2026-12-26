@@ -7,17 +7,23 @@ import json
 import math
 import platform
 import shutil
+import struct
 import tempfile
 import threading
 import time
 from collections.abc import Callable, Sized
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+import cv2
 import numpy as np
 
 from backend.services.colmap_io import (
+    ColmapCamera,
+    ColmapImage,
     _pick_best_submodel,
     read_cameras_bin,
     read_images_bin,
@@ -36,6 +42,10 @@ from backend.services.splat_backends.base import (
 _PROGRESS_START = 40.0
 _PROGRESS_END = 99.0
 _PROGRESS_MIN_INTERVAL_S = 2.0
+# msplat 1.1.4 trains on memory it never wrote when a picture's side is not a multiple of its
+# 16-pixel tile, or when a picture has fewer than 400 tiles.
+_TILE = 16
+_MIN_TILES = 400
 _REQUIRED_API = ("GaussianTrainer", "TrainingConfig", "load_dataset", "sync")
 
 
@@ -146,7 +156,73 @@ def _native_config(
     return runtime.TrainingConfig(**kwargs)
 
 
-def _selected_model_view(colmap_dir: Path) -> Path | None:
+def _safe_sizes(
+    cameras: dict[int, ColmapCamera], downscale: int
+) -> tuple[dict[int, tuple[int, int]], int]:
+    """What to crop each camera's pictures to, and the highest downscale with enough tiles."""
+    for used in range(downscale, 0, -1):
+        step = _TILE * used
+        tiles = {n: (c.width // step, c.height // step) for n, c in cameras.items()}
+        if all(across * down >= _MIN_TILES for across, down in tiles.values()):
+            return {n: (across * step, down * step) for n, (across, down) in tiles.items()}, used
+    smallest = min(cameras.values(), key=lambda c: c.width * c.height)
+    raise RuntimeError(
+        f"The pictures are too small to train on a Mac: {smallest.width} × {smallest.height}. "
+        "Use pictures of at least 320 × 320 pixels."
+    )
+
+
+def _write_cropped(
+    view: Path,
+    selected: Path,
+    pictures: Path,
+    cameras: dict[int, ColmapCamera],
+    images: list[ColmapImage],
+    sizes: dict[int, tuple[int, int]],
+    cancel: threading.Event | None,
+) -> None:
+    """Write the pictures without their right and bottom edge, and cameras.bin to match.
+
+    Pixels are counted from the top left, so the lens and the poses stay as they are. The size in
+    cameras.bin has to follow: msplat takes a difference for a resize and changes the lens.
+    """
+    data, offset = bytearray((selected / "cameras.bin").read_bytes()), 8
+    for number, camera in cameras.items():
+        struct.pack_into("<QQ", data, offset + 8, *sizes.get(number, (camera.width, camera.height)))
+        offset += struct.calcsize("<iiQQ") + 8 * len(camera.params)
+    (view / "cameras.bin").write_bytes(data)
+
+    folder = (view / "images").resolve()
+
+    def write(image: ColmapImage) -> None:
+        if cancel is not None and cancel.is_set():
+            raise ReconstructionCancelled("Cancelled by user")
+        path = folder / image.name
+        if ".." in path.parts or not path.is_relative_to(folder):
+            raise RuntimeError(f"The COLMAP model names a picture outside its folder: {image.name}")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        camera, (width, height) = cameras[image.camera_id], sizes[image.camera_id]
+        if (width, height) == (camera.width, camera.height):
+            path.symlink_to((pictures / image.name).resolve())
+            return
+        # COLMAP does not turn a photo by its EXIF tag, so neither may this.
+        flags = cv2.IMREAD_COLOR | cv2.IMREAD_IGNORE_ORIENTATION
+        picture = cv2.imread(str(pictures / image.name), flags)
+        if picture is None:
+            raise RuntimeError(f"Could not read the picture {image.name}.")
+        if picture.shape[:2] != (camera.height, camera.width):
+            size = camera.width, camera.height
+            picture = cv2.resize(picture, size, interpolation=cv2.INTER_AREA)
+        if not cv2.imwrite(str(path), picture[:height, :width], [cv2.IMWRITE_JPEG_QUALITY, 98]):
+            raise RuntimeError(f"Could not write a cropped copy of {image.name}. Is the disk full?")
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(write, images))
+
+
+def _selected_model_view(
+    colmap_dir: Path, downscale: int, cancel: threading.Event | None = None
+) -> tuple[Path | None, int]:
     """Build a temporary COLMAP view of the app-selected submodel for msplat.
 
     msplat 1.1.4's COLMAP dispatcher resolves ``<root>/cameras.bin`` or
@@ -162,26 +238,41 @@ def _selected_model_view(colmap_dir: Path) -> Path | None:
     record each, so a missing, truncated or empty model fails here instead of
     reaching the native loader (#850).
 
+    Pictures of a size that msplat handles wrongly are cropped in the view. The
+    photos and the COLMAP folder are never written to.
+
     Returns the view directory (caller must remove it) or None when no real
-    model exists and msplat's own fallback applies.
+    model exists and msplat's own fallback applies, and the downscale to train at.
     """
     selected = _pick_best_submodel(colmap_dir / "sparse")
     if not selected.is_dir():
-        return None
+        return None, downscale
     _require_binary(selected, "cameras.bin", read_cameras_bin)
     _require_binary(selected, "images.bin", read_images_bin)
     if (selected / "points3D.bin").exists() or not (selected / "points3D.ply").exists():
         _require_binary(selected, "points3D.bin", lambda path: read_points3d_bin(path)[0])
+    cameras = read_cameras_bin(selected / "cameras.bin")
+    images = read_images_bin(selected / "images.bin")
+    in_use = {n: cameras[n] for n in {image.camera_id for image in images}}
+    sizes, downscale = _safe_sizes(in_use, downscale)
+    pictures = colmap_dir / "images"
     view = Path(tempfile.mkdtemp(prefix="metal-colmap-view-"))
-    (view / "cameras.bin").symlink_to(selected / "cameras.bin")
-    (view / "images.bin").symlink_to(selected / "images.bin")
-    if (colmap_dir / "images").is_dir():
-        (view / "images").symlink_to(colmap_dir / "images", target_is_directory=True)
-    if (selected / "points3D.bin").exists():
-        (view / "points3D.bin").symlink_to(selected / "points3D.bin")
-    elif (selected / "points3D.ply").exists():
-        (view / "points3D.ply").symlink_to(selected / "points3D.ply")
-    return view
+    try:
+        if all(sizes[n] == (c.width, c.height) for n, c in in_use.items()):
+            (view / "cameras.bin").symlink_to(selected / "cameras.bin")
+            if pictures.is_dir():
+                (view / "images").symlink_to(pictures, target_is_directory=True)
+        else:
+            _write_cropped(view, selected, pictures, cameras, images, sizes, cancel)
+        (view / "images.bin").symlink_to(selected / "images.bin")
+        if (selected / "points3D.bin").exists():
+            (view / "points3D.bin").symlink_to(selected / "points3D.bin")
+        elif (selected / "points3D.ply").exists():
+            (view / "points3D.ply").symlink_to(selected / "points3D.ply")
+    except BaseException:
+        shutil.rmtree(view, ignore_errors=True)
+        raise
+    return view, downscale
 
 
 def _require_binary(selected: Path, name: str, read: Callable[[Path], Sized]) -> None:
@@ -287,17 +378,18 @@ def _train(
     progress = _ProgressThrottle(progress_cb)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     progress("loading COLMAP model", _PROGRESS_START, force=True)
+    # msplat resolves sparse/0 unconditionally; mirror the app's selected
+    # submodel through a temporary view directory for the load duration. After
+    # load, cameras and points live in the in-memory dataset, so the view is
+    # only needed until load_dataset returns.
+    model_view, downscale = _selected_model_view(colmap_dir, config.downscale_factor, cancel)
+    config = replace(config, downscale_factor=downscale)
     dataset_kwargs: dict[str, Any] = {
         "downscale_factor": float(config.downscale_factor),
         "eval_mode": config.benchmark_heldout_split,
     }
     if config.benchmark_heldout_split:
         dataset_kwargs["test_every"] = config.benchmark_test_every
-    # msplat resolves sparse/0 unconditionally; mirror the app's selected
-    # submodel through a temporary view directory for the load duration. After
-    # load, cameras and points live in the in-memory dataset, so the view is
-    # only needed until load_dataset returns.
-    model_view = _selected_model_view(colmap_dir)
     try:
         dataset = runtime.load_dataset(
             str(model_view if model_view is not None else colmap_dir),

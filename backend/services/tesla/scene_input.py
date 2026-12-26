@@ -37,6 +37,7 @@ from backend.services.tesla.visual_rig import (
 
 PICTURE_RATE_HZ = 2 * RATE_HZ
 SCALE = 0.5  # of the undistorted pictures
+TILE = 16  # the Mac trainer crops a picture whose sides are not a multiple of this
 JPEG_QUALITY = 97
 
 MAX_CAR_SHARE = 0.005  # of a cropped picture that may still show the car
@@ -87,7 +88,8 @@ def crop(mask: np.ndarray) -> tuple[int, int, int, int]:
         side = int(np.argmax([s.mean() for s in strips]))
         left, top = left + dx * (side == 0), top + dy * (side == 1)
         right, bottom = right - dx * (side == 2), bottom - dy * (side == 3)
-    return left, top, right, bottom
+    step = round(TILE / SCALE)
+    return left, top, right - (right - left) % step, bottom - (bottom - top) % step
 
 
 def gains(model: Model, images: Path, roles: Sequence[str]) -> dict[str, np.ndarray]:
