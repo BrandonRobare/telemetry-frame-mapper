@@ -1,4 +1,7 @@
-# Windows installer release workflow
+# Windows app and installer
+
+Releases carry the app as a plain zip, `windows-x64-bundle.zip`, not as an installer. To use it, see
+[Ways to install](INSTALL.md#ways-to-install). This page is for building the app or the installer yourself.
 
 The installer bundles one FastAPI API process, the built React frontend, default `config.yaml`, and the Alembic migration assets into a Windows application directory. At first launch the app creates `%LOCALAPPDATA%\Telemetry Frame Mapper\` and copies the default config there. SQLite data, imports, processed files, exports, and logs stay in that writable per-user directory; uninstalling deliberately preserves them.
 
@@ -27,6 +30,6 @@ uv run --frozen --no-sync powershell -ExecutionPolicy Bypass -File packaging/win
 ISCC.exe .\packaging\windows\telemetry-frame-mapper.iss
 ```
 
-The smoke script starts the unpacked application against a fresh temporary `LOCALAPPDATA`, waits for `http://127.0.0.1:8000/health`, and verifies the SQLite database reached the current Alembic head. The installer is then written to `dist-installer\telemetry-frame-mapper-2.0.0-setup.exe`. Run it, launch **Telemetry Frame Mapper** from the Start menu, and confirm its persisted config and data directories exist under `%LOCALAPPDATA%\Telemetry Frame Mapper\`.
+The smoke script starts the unpacked application against a fresh temporary `LOCALAPPDATA`, waits for `http://127.0.0.1:8000/health`, and verifies the SQLite database reached the current Alembic head. The installer is then written to `dist-installer\telemetry-frame-mapper-<version>-setup.exe`. Run it, launch **Telemetry Frame Mapper** from the Start menu, and confirm its persisted config and data directories exist under `%LOCALAPPDATA%\Telemetry Frame Mapper\`.
 
 The generated `build/`, `dist/`, and `dist-installer/` folders are release artifacts and are not committed.

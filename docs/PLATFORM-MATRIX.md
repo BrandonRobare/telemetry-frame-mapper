@@ -2,20 +2,20 @@
 
 One-table capabilities across distribution and hardware boundaries, per #791/#818.
 
-| Capability | Source (Linux/Mac dev) | Windows installer | Docker image | macOS bundled app (arm64, macOS 14+, Python 3.12/3.13) |
+| Capability | Source (Linux/Mac dev) | Windows app | Docker image | macOS bundled app (arm64, macOS 14+, Python 3.12/3.13) |
 |---|---|---|---|---|
-| CLI geotagging (ffmpeg + exiftool) | ✅ | ✅ | ✅ | ✅ (Homebrew tools discovered at runtime) |
+| CLI geotagging (ffmpeg + exiftool) | ✅ | — | ✅ | — |
 | Import / review / coverage / mission planning | ✅ | ✅ | ✅ | ✅ |
 | GPS sync, session logs, defects, compare | ✅ | ✅ | ✅ | ✅ |
 | COLMAP reconstruction | ✅ w/ COLMAP on PATH | ✅ w/ COLMAP on PATH | ✅ (bundled) | ✅ w/ COLMAP installed |
 | `colmap_only` output | ✅ | ✅ | ✅ | ✅ |
-| Semantic segmentation (per-frame, CPU) | ✅ (transformers group) | ⚠️ install `semantic` group manually | ✅ (since #872) | ✅ |
-| Native splat training — CUDA | ⚠️ manual torch/gsplat, NVIDIA GPU | ⚠️ manual | ⚭ not installed | — |
+| Semantic segmentation (per-frame, CPU) | ✅ (transformers group) | — | ✅ (since #872) | — |
+| Native splat training — CUDA | ⚠️ manual torch/gsplat, NVIDIA GPU | — | ⚭ not installed | — |
 | Native splat training — Metal (msplat) | ⚠️ experimental, Mac with `splat-metal` | — | — | ⚠️ experimental; arm64 + macOS 14+, validated on Apple M5 only, [compared with CUDA on one scene](benchmarks/cuda-metal-heldout-parity.md#result-2026-12-24-pass) |
 | Splat viewing / annotations / measurements / flythrough | ✅ | ✅ (CUDA-trained splats) | ✅ | ✅ |
 | Splat cleanup and compression | Optional, run `npm ci --prefix tools/splat-transform` | — | — | — |
 | Exports (survey report, geopackage, KML, USD, potree, orthomosaic) | ✅ | ✅ | ✅ | ✅ |
-| Per-Gaussian semantic labeling | CUDA-only (expected-depth rendering) | CUDA-only | — | ✕ (boundary per #791) |
+| Per-Gaussian semantic labeling | CUDA-only (expected-depth rendering) | — | — | ✕ (boundary per #791) |
 
 ## Boundary notes
 
@@ -25,7 +25,8 @@ One-table capabilities across distribution and hardware boundaries, per #791/#81
   existing Dashsplat scene. It is not how the app builds [Tesla scenes](#tesla-dashcam).
 
 - **Per-frame CPU segmentation** (six super-categories) works everywhere the `semantic`
-  dependency group is installed.
+  dependency group is installed. The Windows and Mac apps do not include it, and packages cannot be
+  added to them.
 - **Per-Gaussian splat labeling** requires CUDA expected-depth rendering through the CUDA renderer
   and is outside the supported Mac scope.
 - The full Mac floor is: Apple Silicon (arm64), macOS 14+, Python 3.12 or 3.13. Everything above
@@ -41,7 +42,7 @@ Added after v3.5.0. Only source installs have been tried. How to use it is in th
 |---|---|
 | Choose and inspect clips, measure timing, save a window, route | Source install on a Mac. Needs `ffprobe` and `ffmpeg`. |
 | Build a 3D scene | Mac with Apple silicon only (see [INSTALL.md](INSTALL.md#tesla-dashcam) for what it needs). |
-| Windows, Linux, Docker, Windows installer, packaged macOS app | Untested. No scene building outside an Apple silicon Mac. Docker with published ports refuses choosing recordings. |
+| Windows, Linux, Docker, the Windows app, the Mac app | Untested. No scene building outside an Apple silicon Mac. Docker with published ports refuses choosing recordings. |
 
 **Recordings.** MP4 files with the car's own names, from `RecentClips`, `SavedClips` or
 `SentryClips`. The video must be H.264 or HEVC. The cameras are front, back, left and right

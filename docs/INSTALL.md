@@ -1,45 +1,77 @@
 # Installation
 
+## Ways to install
+
+These are the only ones. The files are on the
+[releases page](https://github.com/BrandonRobare/telemetry-frame-mapper/releases/latest).
+
+| Route | What you download | What it cannot do | Warning you will see |
+|---|---|---|---|
+| **Source checkout** (macOS, Linux, Windows): [below](#1-source-checkout) | The repository, with `git` | Nothing is left out; GPU training and semantic labels need extra steps | None |
+| **Mac app** (Apple silicon, macOS 14+) | `macos-arm64-bundle.zip` | Geotag frames, semantic labels | macOS refuses to open it, because it is not signed by a registered developer or checked by Apple. Allow it with **Open Anyway** in System Settings, **Privacy & Security** ([Apple's steps](https://support.apple.com/en-us/102445)) |
+| **Windows app** (64-bit) | `windows-x64-bundle.zip`: unzip it and run `Telemetry Frame Mapper.exe`. There is no setup program | Geotag frames, train splats, semantic labels | SmartScreen may say it does not recognise the app; **More info**, then **Run anyway**. Smart App Control can block it outright |
+| **Docker** (CPU only) | The repository; you [build the image](../README.md#docker) yourself | Train splats, use a GPU, choose Tesla recordings | None, but by default it refuses to start until you turn on a PIN |
+
+`macos-arm64-bundle.zip.sha256` is the checksum of the Mac file. `frontend-dist.zip` is only the built
+web pages, not an app. The apps do not contain FFmpeg, ExifTool or COLMAP programs: see
+[External binaries](#2-external-binaries). The warnings are from Apple's and Microsoft's documentation;
+nobody has recorded them for these files.
+
+**What was tried.** On 2026-12-25, on an Apple silicon Mac with a fresh clone and an empty home folder:
+the commands under [Source checkout](#1-source-checkout),
+[Metal splat training](#metal-splat-training-macos), [Frontend](#3-frontend) and [Run it](#4-run-it).
+CI builds and starts the Docker image and both apps. **Untested:** the `winget`, `apt` and `brew`
+lines, every PowerShell command, and opening the downloaded apps on a computer that never had them.
+
+## What you need
+
 What you need depends on how much of the pipeline you use:
 
 | You want to… | You need |
 |---|---|
 | Geotag video frames (CLI only) | Python 3.11+, `ffmpeg`, `exiftool` |
-| Use the web app (map, review, plan, export) | A source checkout with `uv`, Docker, or the Windows installer; + Node 22 LTS (>=22.12) for the source frontend |
+| Use the web app (map, review, plan, export) | Any of the routes above; + `uv` and Node 22 LTS (>=22.12) for the source frontend |
 | Run 3D reconstruction | + COLMAP on PATH |
 | Train gaussian splats / render server-side | + NVIDIA GPU (4 GB+ VRAM), CUDA toolkit, torch + gsplat (see [SETUP.md](SETUP.md)) |
 
 **Hardware guidance:** any modern machine handles the CLI and web app. COLMAP benefits from a GPU but runs CPU-only (slowly). Splat training requires an NVIDIA GPU; 4 GB VRAM works with the `quick` preset and capped scene sizes, 8 GB+ is comfortable for `full`. 16 GB system RAM recommended when training (frame cache).
 
-## 1. CLI package or source checkout
+## 1. Source checkout
+
+You need `git` and [uv](https://docs.astral.sh/uv/getting-started/installation/), which also fetches Python.
 
 ```bash
-# CLI only: this is the complete published wheel contract.
-pip install drone-video-geotagger
-
-# Web app / source development: clone first, then install source-only groups.
 git clone https://github.com/BrandonRobare/telemetry-frame-mapper.git
 cd telemetry-frame-mapper
+```
+
+Then one of these:
+
+```bash
+# Only the command-line tools, drone-video-geotagger and dvg-pipeline
+uv tool install .
+
+# The web app, and everything for development
 uv sync --group backend --group dev
 ```
 
-The Python wheel intentionally contains only the CLI package. `backend` and `dev` are PEP 735
-dependency groups for a source checkout, not pip-installable wheel extras. The backend, migrations,
-config, and frontend are available from a source checkout, the Docker image, or the Windows installer
-— they are not installed by any wheel extra. Verify the source checkout with
+`uv tool install .` installs a package that holds only the command-line tools. The backend,
+migrations, config and frontend stay in the checkout. Verify the source checkout with
 `uv run --no-sync drone-video-geotagger --help` and `uv run --no-sync pytest` (all tests should pass
 without any external binaries installed).
 
-For a packaged Windows application instead of a developer checkout, see the
-[Windows installer workflow](WINDOWS-INSTALLER.md).
+To build the apps yourself, see [MACOS-BUNDLE.md](MACOS-BUNDLE.md) and
+[WINDOWS-INSTALLER.md](WINDOWS-INSTALLER.md).
 
 ### Metal splat training (macOS)
 
 Apple-Silicon splat training is optional and requires macOS 14+, Python 3.12–3.13, and the platform-scoped dependency group:
 
 ```bash
-uv sync --frozen --group backend --group reconstruction --group splat-metal
+uv sync --frozen --python 3.12 --group backend --group reconstruction --group splat-metal
 ```
+
+Without `--python 3.12`, `uv` may pick a newer Python, and then leaves msplat out without a message.
 
 The group pins `msplat==1.1.4`; its marker prevents installation on non-arm64 macOS, Linux, Windows, and unsupported Python versions. If the young, single-maintainer project becomes unavailable or incompatible, omit `splat-metal`: the application remains usable and reconstruction completes as `colmap_only`. CUDA users continue to follow the separate manual torch/gsplat procedure above.
 
@@ -85,7 +117,7 @@ colmap -h
 #### Supported macOS floor
 
 The v3.5 macOS bundle runs on **Apple Silicon (arm64) Macs running
-macOS 14 or later with Python 3.12 or 3.13** (#818). This is the single authoritative statement;
+macOS 14 or later**, and building it needs **Python 3.12 or 3.13** (#818). This is the single authoritative statement;
 `docs/MACOS-BUNDLE.md` references it instead of restating a version.
 
 - Everything except native splat training works outside that floor too: the CLI, import, review,
@@ -130,10 +162,12 @@ window took about 15 minutes on one M5 Mac. What works on which system is in
 ```bash
 cd frontend
 npm install
-npm run dev      # http://localhost:5173
+VITE_API_URL=http://localhost:8000 npm run dev      # http://localhost:5173
 ```
 
-Requires Node 22 LTS (>=22.12; Vite 8 declares `^20.19.0 || >=22.12.0` — CI and the Docker image run 22). The UI expects the backend at `http://localhost:8000` (override with a `VITE_API_URL` env var).
+In PowerShell, run `$env:VITE_API_URL = "http://localhost:8000"` first, then `npm run dev`.
+
+Requires Node 22 LTS (>=22.12; Vite 8 declares `^20.19.0 || >=22.12.0` — CI and the Docker image run 22). `VITE_API_URL` is the address of the backend; without it the pages load but stay empty. `./dev.sh` (macOS, Linux) and `dev.bat` (Windows), in the repo root, install the packages and start both parts.
 
 ## 4. Run it
 
@@ -303,4 +337,4 @@ Torch and gsplat are **deliberately not** in the dependency groups — CUDA-enab
 
 ## Uninstall / clean state
 
-All state is local and file-based: delete `data/` (database), `processed/` (thumbnails), `exports/` (outputs), and `imports/` (your images) to reset. `pip uninstall drone-video-geotagger` removes the package.
+All state is local and file-based: delete `data/` (database), `processed/` (thumbnails), `exports/` (outputs), and `imports/` (your images) to reset. `uv tool uninstall drone-video-geotagger` removes the command-line tools.

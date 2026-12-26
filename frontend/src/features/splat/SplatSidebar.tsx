@@ -244,6 +244,11 @@ export default function SplatSidebar({
                 ? showSemanticOverlay ? '◉ Semantic Labels' : '○ Semantic Labels'
                 : 'Compute semantic labels'}
           </button>
+          {semanticAvailable && semanticStatus?.semantic_status !== 'complete' && (
+            <p style={{ color: 'var(--text-muted)', fontSize: 10, margin: '4px 0 0' }}>
+              Downloads NVIDIA&apos;s SegFormer model on first use. Its licence is for research or evaluation only.
+            </p>
+          )}
           {semanticStatus?.semantic_error && (
             <p style={{ color: 'var(--danger)', fontSize: 10, margin: '4px 0 0' }}>{semanticStatus.semantic_error}</p>
           )}

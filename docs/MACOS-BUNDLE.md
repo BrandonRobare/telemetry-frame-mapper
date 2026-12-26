@@ -1,6 +1,6 @@
 # macOS application bundle workflow
 
-This is an arm64-only, unsigned local-build workflow. It creates a `.app` bundle for local validation; it does not sign, notarize, publish a release asset, or produce a universal2 binary.
+This is how the Mac app is built, for Apple silicon only. Releases carry the result as `macos-arm64-bundle.zip`, built by CI with the same scripts. It is not signed with a developer certificate or notarized, so macOS warns before opening it: see [Ways to install](INSTALL.md#ways-to-install).
 
 ## Build prerequisites
 
@@ -15,7 +15,7 @@ remain local: install ffmpeg and ExifTool for CLI geotagging, and COLMAP for rec
 From the repository root:
 
 ```bash
-uv sync --frozen --group backend --group reconstruction --group splat-metal --group desktop-package
+uv sync --frozen --python 3.12 --group backend --group reconstruction --group splat-metal --group desktop-package
 (
   cd frontend
   npm ci
