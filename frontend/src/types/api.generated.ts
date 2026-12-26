@@ -6465,6 +6465,8 @@ export interface components {
             ] | null;
             /** Cameras */
             cameras: components["schemas"]["TeslaPoseOut"][];
+            /** Pictures Without Moving Cars */
+            pictures_without_moving_cars: number | null;
         };
         /** TeslaSessionRequest */
         TeslaSessionRequest: {

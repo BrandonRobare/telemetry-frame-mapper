@@ -623,6 +623,7 @@ class TeslaPoseOut(BaseModel):
 
 class TeslaSceneViewOut(BaseModel):
     background: tuple[float, float, float] | None  # the sky's colour, 0 to 1
+    pictures_without_moving_cars: int | None  # None if nobody looked for them
     cameras: list[TeslaPoseOut]  # the front camera along the window
 
 

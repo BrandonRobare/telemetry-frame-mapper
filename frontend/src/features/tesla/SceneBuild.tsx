@@ -62,8 +62,8 @@ export default function SceneBuild({ sessionId, timing }: { sessionId: number; t
       ) : (
         <>
           <p className="text-xs" style={{ ...muted, margin: '0 0 8px' }}>
-            On one Mac with an M5 chip, 22 seconds of driving took about 15 minutes. Keep the app
-            running until it is done.
+            On one Mac with an M5 chip, 22 seconds of driving took 15 to 20 minutes. Keep the
+            app running until it is done.
           </p>
           <div className="flex items-center gap-2 flex-wrap">
             {finished && (

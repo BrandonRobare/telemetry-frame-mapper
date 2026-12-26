@@ -14,7 +14,8 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 
 - Tesla scenes can be built without the ghosts of cars that drove past. It needs a car detector that
-  you add yourself, as the user manual explains; nothing is downloaded
+  you add yourself, as the user manual explains; nothing is downloaded. An open scene says how many
+  pictures cars were taken out of
   ([#1065](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1065)).
 - **Follow car** under **View**, **Route** draws the route closer and keeps the car in the middle as
   the playhead moves; press it again for the whole route
