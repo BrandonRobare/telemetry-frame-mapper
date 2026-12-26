@@ -35,10 +35,10 @@ const scene = (id: number, over: Record<string, unknown> = {}) => ({
   step: null, progress_pct: 100, pictures: 1026, gaussian_count: 1000, created_at: '2026-01-02T04:00:00Z', ...over,
 })
 const pose = (seconds: number, x: number) => ({ t_us: seconds * SECOND, position: [x, 0, 0], forward: [1, 0, 0], up: [0, -1, 0] })
-const VIEW = { background: [0.5, 0.6, 0.7], cameras: [pose(10, 0), pose(20, 5), pose(32, 11)] }
+const VIEW = { background: [0.5, 0.6, 0.7], pictures_without_moving_cars: null as number | null, cameras: [pose(10, 0), pose(20, 5), pose(32, 11)] }
 
 type Scene = ReturnType<typeof scene>
-function api(start: { scenes?: Scene[]; blocker?: string; refuse?: string; queue?: unknown[]; view?: unknown } = {}) {
+function api(start: { scenes?: Scene[]; blocker?: string; refuse?: string; queue?: unknown[]; view?: unknown; cars?: number } = {}) {
   const state = { scenes: start.scenes ?? [] }
   const posts: string[] = []
   mockApi((url, init) => {
@@ -66,7 +66,7 @@ function api(start: { scenes?: Scene[]; blocker?: string; refuse?: string; queue
     if (url === '/sessions/4/tesla/drives') return jsonResponse({ drives: [DRIVE] })
     if (url.includes('/timing')) return jsonResponse({ ...TIMING, scene_blocker: start.blocker ?? null })
     if (url === '/sessions/4/tesla/scenes') return jsonResponse({ scenes: state.scenes })
-    if (url.endsWith('/view')) return start.view ? jsonResponse(start.view, 404) : jsonResponse(VIEW)
+    if (url.endsWith('/view')) return start.view ? jsonResponse(start.view, 404) : jsonResponse({ ...VIEW, pictures_without_moving_cars: start.cars ?? null })
     if (url.startsWith('/jobs/queue?job_type=tesla_scene')) return jsonResponse(start.queue ?? [])
     if (url.startsWith('/jobs/')) return jsonResponse([])
     return jsonResponse(null)
@@ -158,6 +158,17 @@ it('opens the newest finished scene from the car and moves along the drive', asy
   expect(viewer.camera.position.toArray()).toEqual([2.5, 0, 0])
   fireEvent.keyDown(canvas, { key: '+' })
   expect(viewer.camera.position.x).toBeGreaterThan(2.5)
+})
+
+it.each([
+  [1187, 'Moving cars were taken out of 1,187 pictures.'],
+  [1, 'Moving cars were taken out of 1 picture.'],
+  [0, 'No moving cars were taken out.'],
+  [undefined, 'Moving cars were not looked for.'],
+])('says what became of moving cars (%s)', async (cars, words) => {
+  api({ scenes: [scene(1)], cars })
+  openView()
+  expect(await screen.findByText(words)).toBeTruthy()
 })
 
 it('switches scenes, lets go of the old one, and opens the one asked for', async () => {

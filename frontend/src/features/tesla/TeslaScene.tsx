@@ -122,6 +122,12 @@ function Viewer({ sessionId, scene, about, visible }: {
   )
 }
 
+function movingCars(pictures: number | null) {
+  if (pictures === null) return 'Moving cars were not looked for.'
+  if (pictures === 0) return 'No moving cars were taken out.'
+  return `Moving cars were taken out of ${pictures.toLocaleString()} ${pictures === 1 ? 'picture' : 'pictures'}.`
+}
+
 const viewKey = (sessionId: number, sceneId: number) => ['tesla-scene-view', sessionId, sceneId]
 const windowOf = (s: Scene) => `${formatTime(s.start_us)} to ${formatTime(s.end_us)}, built ${new Date(s.created_at).toLocaleString()}`
 
@@ -134,7 +140,14 @@ function OpenScene({ sessionId, scene, visible }: { sessionId: number; scene: Sc
   })
   if (error) return <p role="alert" className="p-4" style={{ color: 'var(--danger)' }}>{error.message}</p>
   if (!data) return <p className="p-4" style={{ color: 'var(--text-muted)' }}>Loading…</p>
-  return <Viewer sessionId={sessionId} scene={scene} about={data} visible={visible} />
+  return (
+    <>
+      <p className="text-xs" style={{ margin: 0, padding: '0 12px 8px', color: 'var(--text-muted)' }}>
+        {movingCars(data.pictures_without_moving_cars)}
+      </p>
+      <Viewer sessionId={sessionId} scene={scene} about={data} visible={visible} />
+    </>
+  )
 }
 
 /** View, Scene for a Tesla session: a finished scene, seen from the car or from above. */

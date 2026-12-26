@@ -192,7 +192,12 @@ def view(folder: Path) -> dict:
                 "up": (-turn[1]).tolist(),
             }
         )
-    return {"background": about["background"], "cameras": cameras}
+    return {
+        "background": about["background"],
+        # Scenes built before cars could be taken out do not have it.
+        "pictures_without_moving_cars": about.get("pictures_without_moving_cars"),
+        "cameras": cameras,
+    }
 
 
 def delete(db: DBSession, session_id: int, scene_id: int) -> bool:

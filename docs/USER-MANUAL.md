@@ -870,7 +870,7 @@ cannot be built, the button is off and the reason is written below it: scenes ne
 silicon and a window of at most 30 seconds.
 
 - One build runs at a time, and the recordings have to be connected. On one Mac with an M5 chip, 22
-  seconds of driving took about 15 minutes. Keep the app running until it is done; if it stops, start
+  seconds of driving took 15 to 20 minutes. Keep the app running until it is done; if it stops, start
   the build again.
 - The step and the percentage are shown under the button and in **Activity**. **Cancel build** stops
   it and keeps nothing of it.
@@ -899,7 +899,9 @@ model zoo. The app never downloads it.
 The detector runs on this computer. Each vehicle's place on the road is worked out from the car's
 path; one seen to travel about 15 m or more along the road counts as moving and is replaced by what the
 street looks like without it. Parked cars stay. So do people, cars that cross your road or move off
-slowly, and all traffic when moving cars are in more than half of the pictures.
+slowly, and all traffic when moving cars are in more than half of the pictures. Above an open scene the
+app says how many pictures moving cars were taken out of. It says they were not looked for when the
+detector was missing or not the right file, and for scenes built before this was added.
 
 **Play the route back.** Under **View**, **Route** draws where the car went in a saved window: north
 up, to scale, on a blank background with no map. **Play** runs at real speed, or move the slider to

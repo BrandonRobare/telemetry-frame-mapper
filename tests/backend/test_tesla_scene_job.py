@@ -231,8 +231,15 @@ def test_moving_cars_are_taken_out_first_where_the_detector_is_installed(
     assert asked == [solver.root.parent / "models"]
     assert solver.calls[5:] == (["remove", "train", "train"] if weights else ["train"])
     assert solver.config == replace(scene_job.TRAINING, background_color=solver.background)
-    about = json.loads(next(solver.root.rglob("scene.json")).read_text())
+    stored = next(solver.root.rglob("scene.json"))
+    about = json.loads(stored.read_text())
     assert about["pictures_without_moving_cars"] == (17 if weights else None)
+    url = f"{base(window[0])}/scenes/{scene['id']}/view"
+    assert local.get(url).json()["pictures_without_moving_cars"] == (17 if weights else None)
+
+    del about["pictures_without_moving_cars"]  # a scene built before cars could be taken out
+    stored.write_text(json.dumps(about))
+    assert local.get(url).json()["pictures_without_moving_cars"] is None
 
 
 def test_without_a_scale_or_a_bright_sky_nothing_is_cleared_and_the_background_is_black(

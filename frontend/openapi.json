@@ -10779,10 +10779,22 @@
             },
             "title": "Cameras",
             "type": "array"
+          },
+          "pictures_without_moving_cars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pictures Without Moving Cars"
           }
         },
         "required": [
           "background",
+          "pictures_without_moving_cars",
           "cameras"
         ],
         "title": "TeslaSceneViewOut",
