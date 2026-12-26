@@ -23,7 +23,6 @@ function holeText({ role, holes }: Window['holes'][number]) {
 
 /** What was answered when a window was saved. */
 export default function WindowAnswer({ window }: { window: Window }) {
-  // Scenes are built with the app's own solver; what others would need is not shown.
   const solver = window.eligibility.find((e) => e.solver === 'visual_rig')
   const holes = window.holes.filter((h) => h.holes === null || h.holes.length > 0)
   return (
@@ -37,7 +36,7 @@ export default function WindowAnswer({ window }: { window: Window }) {
       <Reasons reasons={window.reasons} />
       {!window.measurement_current && (
         <p style={{ color: 'var(--warning)' }}>
-          The drive was measured again since this window was saved. Save it again.
+          This saved window is out of date. Save it again.
         </p>
       )}
       {solver && (

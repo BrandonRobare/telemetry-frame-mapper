@@ -21,7 +21,15 @@ from backend.db.models import Session as SessionModel
 from backend.services import job_queue
 from backend.services.ply_io import GaussianCloud, read_3dgs_ply, write_3dgs_ply
 from backend.services.splat_backends import ReconstructionCancelled
-from backend.services.tesla import inventory, scene_input, scene_job, store, traffic, visual_rig
+from backend.services.tesla import (
+    inventory,
+    measure,
+    scene_input,
+    scene_job,
+    store,
+    traffic,
+    visual_rig,
+)
 from backend.services.tesla.sync import Reason
 from tests.backend.test_tesla_sessions import local, probe, roots, run_job  # noqa: F401
 from tests.backend.test_tesla_window import base, change, film, made, measured, save
@@ -678,6 +686,26 @@ def test_the_timing_says_whether_a_scene_can_be_built(local, window, solver):
         db.query(TeslaDrive).update({"window_report": None, "window_digest": None})
         db.commit()
     assert blocker() == scene_job.NO_WINDOW
+
+
+def test_a_window_saved_with_the_dashsplat_answer_has_to_be_saved_again(local, window, solver):
+    # Its digest no longer matches what the build works out, so say so before Build is pressed.
+    session_id, digest = window
+    with TestSessionLocal() as db:
+        row = db.get(TeslaDrive, (session_id, digest))
+        report = json.loads(measure._unpack(row.window_report, 10**8))
+        report["eligibility"].insert(0, {"solver": "dashsplat", "eligible": True, "reasons": []})
+        row.window_report = measure._pack(json.dumps(report).encode())
+        db.commit()
+
+    def timing():
+        return local.get(f"{base(session_id)}/drives/{digest}/timing").json()
+
+    assert timing()["window"]["measurement_current"] is False
+    assert timing()["scene_blocker"] == scene_job.STALE
+    assert begin(local, window).status_code == 409
+    assert save(local, session_id, digest).status_code == 200
+    assert timing()["window"]["measurement_current"] and timing()["scene_blocker"] is None
 
 
 # ---- deleting ----

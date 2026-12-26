@@ -137,7 +137,7 @@ Free space on the disk that holds `data_dir`, then build again. Earlier scenes a
 **`The app stopped during the build. Start it again.`**
 Nothing of that build was kept, and it does not restart by itself.
 
-**`Save a time window of this drive first.`** or **`The window was saved from an older measurement. Save it again.`**
+**`Save a time window of this drive first.`** or **`The saved window is out of date. Save it again.`**
 Save the window, then build.
 
 **`Choose a window of at most 30 seconds for a scene.`** or **`A scene needs all six cameras. …`**

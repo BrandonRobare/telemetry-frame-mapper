@@ -9673,29 +9673,6 @@
         "title": "TaskOption",
         "type": "object"
       },
-      "TeslaBlockerOut": {
-        "properties": {
-          "code": {
-            "title": "Code",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          },
-          "remedy": {
-            "title": "Remedy",
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "remedy"
-        ],
-        "title": "TeslaBlockerOut",
-        "type": "object"
-      },
       "TeslaCameraTimingOut": {
         "properties": {
           "clip_id": {
@@ -10601,27 +10578,6 @@
           "samples"
         ],
         "title": "TeslaRouteSegmentOut",
-        "type": "object"
-      },
-      "TeslaRunnerOut": {
-        "properties": {
-          "blockers": {
-            "items": {
-              "$ref": "#/components/schemas/TeslaBlockerOut"
-            },
-            "title": "Blockers",
-            "type": "array"
-          },
-          "usable": {
-            "title": "Usable",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "usable",
-          "blockers"
-        ],
-        "title": "TeslaRunnerOut",
         "type": "object"
       },
       "TeslaSceneOptions": {
@@ -18548,49 +18504,6 @@
           }
         },
         "summary": "Inspect Tesla Session",
-        "tags": [
-          "tesla"
-        ]
-      }
-    },
-    "/sessions/{session_id}/tesla/runner": {
-      "get": {
-        "description": "What stops the installed runner on this computer. It says nothing about a window.",
-        "operationId": "get_tesla_runner_sessions__session_id__tesla_runner_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "session_id",
-            "required": true,
-            "schema": {
-              "title": "Session Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TeslaRunnerOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Tesla Runner",
         "tags": [
           "tesla"
         ]

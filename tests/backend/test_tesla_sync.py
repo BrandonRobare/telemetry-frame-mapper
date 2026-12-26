@@ -466,34 +466,9 @@ def six(length=600):
 
 def test_eligibility(world):
     report = align(*capture(world, six()))
-    assert verdict(report, "dashsplat") == (True, set())
+    assert [e.solver for e in report.eligibility] == ["visual_rig"]
     assert verdict(report, "visual_rig") == (True, set())
-    assert all(r.message.endswith(".") for e in report.eligibility for r in e.reasons)
-    for changes, code in (
-        ({"front": dict(position=False)}, "telemetry_missing"),
-        ({"front": dict(telemetry=False)}, "telemetry_missing"),
-        ({"front": dict(stationary=True)}, "not_moving"),
-        ({"front": dict(sequence=lambda tick: tick % 100)}, "front_clock"),
-        ({"back": dict(codec="hevc", telemetry=False)}, "codec"),
-    ):
-        cameras = six()
-        for role, change in changes.items():
-            cameras[role] = replace(cameras[role], **change)
-        eligible, reasons = verdict(align(*capture(world, cameras)), "dashsplat")
-        assert not eligible and code in reasons, (code, reasons)
-    report = align(*capture(world, four()))
-    assert "roles_missing" in verdict(report, "dashsplat")[1]
-    assert verdict(report, "visual_rig")[0]
-    report = align(*capture(world, six(), sizes={}))
-    assert verdict(report, "dashsplat")[1] == {"size_unknown"}
-
-
-def test_a_six_camera_part_of_a_partial_drive_qualifies_on_its_own(world):
-    manifest, evidence = capture(world, six(), four(start=612))
-    whole = align(manifest, evidence)
-    assert "roles_missing" in verdict(whole, "dashsplat")[1]
-    part = align(manifest, evidence, 0, whole.groups[1].start_us - 500_000)
-    assert verdict(part, "dashsplat") == (True, set())
+    assert verdict(align(*capture(world, four())), "visual_rig")[0]
 
 
 def test_no_position_still_aligns(world):

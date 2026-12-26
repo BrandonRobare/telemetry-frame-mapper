@@ -858,6 +858,8 @@ def test_media_roots_come_from_the_config_file_only(local, tmp_path, monkeypatch
     assert config.get_tesla_config(str(path))["media_roots"] == []
     path.write_text("tesla:\n  media_roots:\n    - /example/drive\n")
     assert config.get_tesla_config(str(path))["media_roots"] == ["/example/drive"]
+    path.write_text("tesla:\n  dashsplat_dir: /opt/d\n  accepted_models: [org/model]\n")
+    assert config.get_tesla_config(str(path)) == {"media_roots": []}  # an old file still starts
     for wrong in ("media_roots: /example/drive", "media_root: [/a]", "media_roots: [1]"):
         path.write_text(f"tesla:\n  {wrong}\n")
         with pytest.raises(config.ConfigError):

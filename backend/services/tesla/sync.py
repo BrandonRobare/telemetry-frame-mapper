@@ -71,7 +71,7 @@ MAX_WINDOW_US = 3_600_000_000  # frame times are stored as 32-bit offsets from t
 DECODE_TIMEOUT_S = 120.0
 _FILE_TIME_SLACK_US = 2_000_000  # file names are accurate to a second
 _MOTION_WIDTH, _MOTION_HEIGHT = 32, 24
-_DASHSPLAT_SIZES = {role: (2896, 1876) if role == "front" else (1448, 938) for role in ROLES}
+SOLVER = "visual_rig"  # the app's own, the only one a window is checked for
 _CHANNELS = (
     "speed_mps",
     "accelerator",
@@ -98,12 +98,6 @@ _TEXT = {
     "window_blocked": "The cameras in this window could not all be lined up.",
     "hole_too_long": "A camera is missing for longer than a solver can bridge.",
     "one_camera": "A rig needs at least two cameras.",
-    "roles_missing": "Dashsplat needs all six cameras in every minute.",
-    "codec": "Dashsplat needs H.264 video.",
-    "size_unknown": "The picture sizes are not the ones Dashsplat is calibrated for.",
-    "telemetry_missing": "The front camera lacks a frame counter, speed or position.",
-    "front_clock": "The front camera's frame counter is missing, repeats or restarts.",
-    "not_moving": "The car is not moving for most of the window.",
 }
 
 
@@ -1029,70 +1023,13 @@ def _reasons(codes) -> tuple[Reason, ...]:
     return tuple(Reason(code, _TEXT[code]) for code in codes)
 
 
-def _front_clock_ok(touched: list[_Group]) -> bool:
-    last = None
-    for group in touched:
-        if group.front is None:
-            return False
-        frames, problem = _counted(group.front)
-        if problem or not 10 <= _rate(group.front, frames) * 10**6 <= 70:
-            return False
-        if last is not None and group.front.seq[frames[0]] <= last:
-            return False
-        last = group.front.seq[frames[-1]]
-    return True
-
-
-def _has_telemetry(group: _Group, proofs) -> bool:
-    clip = group.clips.get("front")
-    proof = proofs.get(clip.clip_id) if clip else None
-    samples = proof.telemetry.samples if proof else ()
-    full = [s for s in samples if None not in (s.sequence, s.speed_mps, s.latitude_deg)]
-    return len(full) >= 2
-
-
-def _moving(touched: list[_Group], proofs, start: int, end: int) -> bool:
-    moving = total = 0
-    for group in touched:
-        clip = group.clips.get("front")
-        if not clip:
-            continue
-        proof = proofs.get(clip.clip_id)
-        samples = proof.telemetry.samples if proof else ()
-        for native, local in enumerate(group.front.times.tolist()):
-            if start <= group.start + local < end:
-                total += 1
-                speed = samples[native].speed_mps if native < len(samples) else None
-                moving += speed is not None and abs(speed) >= 0.1
-    return 2 * moving >= total > 0
-
-
-def _dashsplat(touched: list[_Group], proofs, start: int, end: int) -> list[str]:
-    """What the runner at the pinned revision requires of its input."""
-    clips = [(role, clip) for g in touched for role, clip in g.clips.items()]
-    codes = []
-    if any(set(g.clips) != set(ROLES) for g in touched):
-        codes.append("roles_missing")
-    if any(clip.video.codec != "h264" for _, clip in clips):
-        codes.append("codec")
-    if any((c.video.width, c.video.height) != _DASHSPLAT_SIZES[role] for role, c in clips):
-        codes.append("size_unknown")
-    if not all(_has_telemetry(g, proofs) for g in touched):
-        codes.append("telemetry_missing")
-    if not _front_clock_ok(touched):
-        codes.append("front_clock")
-    if not _moving(touched, proofs, start, end):
-        codes.append("not_moving")
-    return codes
-
-
-def _eligibility(touched, proofs, cameras, blocked, start, end) -> tuple[Eligibility, ...]:
-    shared = ["window_blocked"] if blocked else []
+def _eligibility(cameras, blocked) -> tuple[Eligibility, ...]:
+    codes = ["window_blocked"] if blocked else []
     if any(b - a > MAX_HOLE_US for c in cameras for a, b in c.holes or ()):
-        shared.append("hole_too_long")
-    rig = shared + (["one_camera"] if len(cameras) < 2 else [])
-    solvers = {"dashsplat": _dashsplat(touched, proofs, start, end) + shared, "visual_rig": rig}
-    return tuple(Eligibility(name, not c, _reasons(c)) for name, c in solvers.items())
+        codes.append("hole_too_long")
+    if len(cameras) < 2:
+        codes.append("one_camera")
+    return (Eligibility(SOLVER, not codes, _reasons(codes)),)
 
 
 def window_clips(
@@ -1177,7 +1114,7 @@ def align_window(
         clocks,
         tuple(cameras),
         pairing,
-        _eligibility(touched, proofs, cameras, bool(codes), start_us, end_us),
+        _eligibility(cameras, bool(codes)),
     )
 
 

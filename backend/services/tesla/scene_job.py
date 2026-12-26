@@ -72,7 +72,7 @@ CAR = np.array([(-1.15, 1.15), (-0.6, 0.95), (-3.5, 2.5)])
 
 BUSY = "A scene is already being built for this session."
 NO_WINDOW = "Save a time window of this drive first."
-STALE = "The window was saved from an older measurement. Save it again."
+STALE = "The saved window is out of date. Save it again."
 TOO_LONG = f"Choose a window of at most {MAX_WINDOW_US // 1_000_000} seconds for a scene."
 MISSING_CAMERA = "A scene needs all six cameras. This window has no file of: {}."
 NOT_THIS_COMPUTER = "Scenes can only be built on a Mac with Apple silicon and msplat installed."
