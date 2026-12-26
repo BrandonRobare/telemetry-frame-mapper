@@ -280,8 +280,28 @@ def test_metal_backend_uses_shared_gpu_lock_and_full_contract(monkeypatch, tmp_p
     assert metal_msplat._GPU_LOCK is cuda_gsplat._GPU_LOCK
     assert result == expected
     train.assert_called_once_with(
-        runtime, tmp_path / "colmap", tmp_path / "splat.ply", config, progress, cancel
+        runtime, tmp_path / "colmap", tmp_path / "splat.ply", config, progress, cancel, None
     )
+
+
+def test_metal_hands_over_the_trainer_once_its_export_is_known_to_be_good(tmp_path: Path) -> None:
+    from backend.services.splat_backends.metal_msplat import _train
+
+    runtime, trainer = _runtime(tmp_path, [2, 3, 4, 5])
+    output, given = tmp_path / "splat.ply", []
+
+    def finished(handed) -> None:
+        given.append((handed, output.is_file()))
+
+    args = runtime, tmp_path, output, _config(), MagicMock(), threading.Event()
+    _train(*args, finished)
+    assert given == [(trainer, True)]
+
+    trainer.iteration = 0
+    trainer.export_ply.side_effect = lambda path: _valid_ply(Path(path), 1)
+    with pytest.raises(RuntimeError, match="invalid splat PLY"):
+        _train(*args, finished)
+    assert len(given) == 1
 
 
 def test_metal_backend_missing_dependency_degrades_to_colmap_only(

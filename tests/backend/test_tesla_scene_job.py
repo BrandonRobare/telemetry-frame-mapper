@@ -21,7 +21,7 @@ from backend.db.models import Session as SessionModel
 from backend.services import job_queue
 from backend.services.ply_io import GaussianCloud, read_3dgs_ply, write_3dgs_ply
 from backend.services.splat_backends import ReconstructionCancelled
-from backend.services.tesla import inventory, scene_input, scene_job, store, visual_rig
+from backend.services.tesla import inventory, scene_input, scene_job, store, traffic, visual_rig
 from backend.services.tesla.sync import Reason
 from tests.backend.test_tesla_sessions import local, probe, roots, run_job  # noqa: F401
 from tests.backend.test_tesla_window import base, change, film, made, measured, save
@@ -95,7 +95,7 @@ def solver(monkeypatch, tmp_path):
         scene_input._write_model(sparse, {1: (10, 10, (9.0, 9, 5, 5))}, images)
         return scene_input.SceneInput(out, len(images), 0, 0, seen.background)
 
-    def train(colmap_dir, output, config, progress, cancel):
+    def train(colmap_dir, output, config, progress, cancel, finished=None):
         progress("training 1/2", 50.0)
         reach("train")
         progress("training 2/2", 60.0)
@@ -195,6 +195,44 @@ def test_a_window_becomes_a_scene_and_nothing_else_is_kept(local, window, solver
     assert (about["metres_per_unit"], about["background"]) == (SCALE, [0.5, 0.6, 0.7])
     assert [pose["drive_us"] for pose in about["front_camera"]] == [0, 7]
     np.testing.assert_allclose(about["front_camera"][1]["rotation"], TURN, atol=1e-9)
+
+
+@pytest.mark.parametrize("weights", [True, False])
+def test_moving_cars_are_taken_out_first_where_the_detector_is_installed(
+    local, window, solver, monkeypatch, weights
+):
+    asked = []
+
+    def load(folder):
+        asked.append(folder)
+        return "detector" if weights else None
+
+    def remove(net, pictures, flat, solved, dense, work, config, train, *, cancel):
+        assert (net, cancel()) == ("detector", False)
+        assert [p.name for p in (pictures, flat, solved, dense)] == [
+            "input",
+            "flat",
+            "stage",
+            "dense",
+        ]
+        solver.calls.append("remove")
+        train(pictures, work.with_suffix(".ply"), replace(config, iterations=5), "finished")
+        assert solver.config.iterations == 5
+        with TestSessionLocal() as db:
+            (row,) = db.query(TeslaScene)
+            assert (row.step, 32 <= row.progress_pct < 40) == ("taking out moving cars", True)
+        return 17
+
+    monkeypatch.setattr(traffic, "load", load)
+    monkeypatch.setattr(traffic, "remove", remove)
+    built(local, window)
+    (scene,) = scenes(local, window)
+    assert (scene["state"], scene["pictures"]) == ("complete", 3)
+    assert asked == [solver.root.parent / "models"]
+    assert solver.calls[5:] == (["remove", "train", "train"] if weights else ["train"])
+    assert solver.config == replace(scene_job.TRAINING, background_color=solver.background)
+    about = json.loads(next(solver.root.rglob("scene.json")).read_text())
+    assert about["pictures_without_moving_cars"] == (17 if weights else None)
 
 
 def test_without_a_scale_or_a_bright_sky_nothing_is_cleared_and_the_background_is_black(

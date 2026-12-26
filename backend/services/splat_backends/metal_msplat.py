@@ -282,6 +282,7 @@ def _train(
     config: TrainerConfig,
     progress_cb: ProgressCallback,
     cancel: threading.Event,
+    finished: Callable[[Any], None] | None = None,
 ) -> TrainingResult:
     progress = _ProgressThrottle(progress_cb)
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -390,6 +391,8 @@ def _train(
     # successful Metal output (#849/#851). Validate through the same parser the
     # rest of the pipeline consumes; the failed job retains the artifact.
     validate_exported_ply(output_path, expected_count=int(trainer.splat_count))
+    if finished is not None:
+        finished(trainer)
     return {
         "gaussian_count": int(trainer.splat_count),
         "psnr": None,
@@ -411,7 +414,9 @@ class MetalMsplatBackend:
         config: TrainerConfig,
         progress_cb: ProgressCallback,
         cancel: threading.Event,
+        finished: Callable[[Any], None] | None = None,
     ) -> TrainingResult:
+        """``finished`` gets the trainer once it is done, such as to render held-out pictures."""
         try:
             runtime = _load_msplat()
         except (ImportError, OSError, RuntimeError) as exc:
@@ -420,7 +425,7 @@ class MetalMsplatBackend:
                 "complete with COLMAP sparse cloud only."
             ) from exc
         with _GPU_LOCK:
-            return _train(runtime, colmap_dir, output_path, config, progress_cb, cancel)
+            return _train(runtime, colmap_dir, output_path, config, progress_cb, cancel, finished)
 
 
 METAL_MSPLAT_BACKEND = MetalMsplatBackend()
