@@ -25,6 +25,11 @@ uv run --frozen --no-sync bash packaging/macos/build.sh
 uv run --frozen --no-sync bash packaging/macos/smoke.sh
 ```
 
+The build first replaces the OpenCV package in `.venv` with one compiled from source without FFmpeg,
+because the ready-made package brings in GPL video libraries. This needs Xcode's command line tools and
+takes a few minutes the first time; uv keeps the result. The smoke script fails if those libraries are in
+the bundle, or if the compiled OpenCV needs a newer macOS than 14.
+
 The build emits `dist/Telemetry Frame Mapper.app`. The smoke script launches the bundle with a fresh temporary `HOME`, waits for `http://127.0.0.1:8000/health`, verifies its writable data paths under `~/Library/Application Support/Telemetry Frame Mapper`, and confirms the generated SQLite database is at the current Alembic head. It removes the temporary data directory and stops the app on exit.
 
 `splat-metal` pins `msplat==1.1.4` only for arm64 macOS and Python 3.12–3.13. Other platforms never install it. If that young, single-maintainer dependency becomes unavailable, omit the group: reconstruction continues with the supported `colmap_only` result instead of making the base application depend on it.

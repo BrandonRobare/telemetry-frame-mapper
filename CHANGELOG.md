@@ -142,6 +142,9 @@ All notable changes to this project are documented here. The format follows [Kee
   ([#1206](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1206)).
 - Longitude exactly +180 no longer fails; a damaged stored geo-transform is refused with a plain
   message instead of failing later ([#1173](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1173)).
+- The Mac download no longer contains GPL video libraries (`libx264`, `libx265`) and FFmpeg, which came
+  with OpenCV and were never used. It is also smaller. FFmpeg is still installed separately, as before
+  ([#1203](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1203)).
 - Storage cleanup reports a deleted file once when the database cannot be updated, carries on, and
   records it on the next run ([#1173](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1173)).
 - A share bundle skips an artifact path that is a directory. Restoring refuses a file that is not a

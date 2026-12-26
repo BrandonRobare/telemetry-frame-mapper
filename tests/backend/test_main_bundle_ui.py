@@ -139,3 +139,15 @@ def test_reconstruction_capability_check_fails_when_lazrs_backend_is_missing(mon
 
     monkeypatch.setattr(laspy.LasData, "write", _no_lazrs_backend)
     assert main._check_reconstruction_capabilities() == 1
+
+
+def test_reconstruction_capability_check_fails_when_a_photo_cannot_be_scored(monkeypatch, capsys):
+    # The Mac bundle carries its own build of OpenCV, so a missing JPEG reader must show up here.
+    _require_reconstruction_dependencies()
+    import cv2
+
+    import backend.__main__ as main
+
+    monkeypatch.setattr(cv2, "imread", lambda *_: None)
+    assert main._check_reconstruction_capabilities() == 1
+    assert "blur" in capsys.readouterr().err
