@@ -10,7 +10,7 @@
 
 **Proposed, 2026-12-13.** This is a second capture source inside Telemetry Frame Mapper. A driver selects a short local window and gets a static scene they can inspect. The first useful result is a verified environment. A GPS route is optional. Generated chase footage, online processing and metric survey claims are outside the first release series.
 
-[Release index](../releases/README.md) · [Research and test protocol](RESEARCH.md) · [Local runner setup](RUNNER.md) · [Existing architecture](../ARCHITECTURE.md)
+[Release index](../releases/README.md) · [Research and test protocol](RESEARCH.md) · [Existing architecture](../ARCHITECTURE.md)
 
 | Milestone | What a user should be able to do | What must remain unavailable |
 |---|---|---|

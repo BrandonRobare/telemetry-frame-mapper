@@ -44,7 +44,6 @@ const saved = (over: Record<string, unknown> = {}) => ({
   start_us: 10 * SECOND, end_us: 70 * SECOND, status: 'ready', reasons: [],
   holes: [{ role: 'front', holes: [] }, { role: 'back', holes: [] }],
   eligibility: [
-    { solver: 'dashsplat', eligible: false, reasons: [{ code: 'roles_missing', message: 'Dashsplat needs all six cameras in every minute.' }] },
     { solver: 'visual_rig', eligible: true, reasons: [] },
   ],
   digest: 'w', measurement_current: true, frames_stored: true, ...over,
@@ -212,7 +211,6 @@ it('chooses a window with the keyboard alone, saves it once and shows the answer
   expect(saves).toEqual([{ start_us: 30 * SECOND, end_us: 95_500_000, measurement: 'm1' }])
   expect(screen.getByText('Ready')).toBeTruthy()
   expect(screen.getByText('Its cameras can be lined up for a 3D scene.')).toBeTruthy()
-  expect(screen.queryByText(/Dashsplat/)).toBeNull()
   expect(screen.queryByText('Not saved yet.')).toBeNull()
 
   await userEvent.dblClick(save())
@@ -249,7 +247,7 @@ it('shows the saved window again, blocked with its reasons and gaps', async () =
   expect([field('Start time').value, field('End time').value]).toEqual(['00:10.0', '01:10.0'])
   expect(screen.getByText('Front: gaps at 00:20.0 (5.00 s), 01:00.0 (0.03 s).')).toBeTruthy()
   expect(screen.getByText('Back: gaps not known, not lined up.')).toBeTruthy()
-  expect(screen.getByText(/measured again since this window was saved/)).toBeTruthy()
+  expect(screen.getByText(/This saved window is out of date\. Save it again\./)).toBeTruthy()
 })
 
 it('keeps unsaved edits while the answer is refreshed', async () => {

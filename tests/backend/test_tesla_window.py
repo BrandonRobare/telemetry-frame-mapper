@@ -552,7 +552,6 @@ def test_an_unreadable_manifest_asks_for_a_new_inspection(local, drive, probe, s
         save(local, session_id, digest, seen="x"),
     ):
         assert response.status_code == 409 and "Inspect" in response.json()["detail"]
-    assert local.get(f"{base(session_id)}/runner").status_code == 200
 
 
 def test_before_an_inspection_there_are_no_drives(local, drive):
@@ -586,7 +585,6 @@ def test_a_drone_session_has_none_of_this(local):
         local.get(f"{url}/x/timing"),
         local.post(f"{url}/x/timing"),
         local.patch(f"{url}/x/window", json={"start_us": 0, "end_us": 1, "measurement": "x"}),
-        local.get(f"{base(session_id)}/runner"),
     ):
         assert response.status_code == 409, response.text
 
@@ -619,29 +617,3 @@ def test_a_page_from_elsewhere_cannot_measure_or_save(local, drive, probe):
     body = {"start_us": 0, "end_us": 1, "measurement": "x"}
     assert local.post(f"{url}/timing", headers=headers).status_code == 403
     assert local.patch(f"{url}/window", json=body, headers=headers).status_code == 403
-
-
-# ---- the runner ----
-
-
-def test_the_runner_answer_is_about_the_installation_and_only_for_this_machine(
-    local, drive, probe, monkeypatch, tmp_path
-):
-    from backend.services.tesla import runner
-
-    session_id, _ = made(local, drive)
-    folder = tmp_path / "private-install"
-    monkeypatch.setattr(runner, "load_runner_config", lambda: runner.RunnerConfig(str(folder)))
-    url = f"{base(session_id)}/runner"
-    found = local.get(url)
-    assert found.status_code == 200, found.text
-    body = found.json()
-    assert set(body) == {"usable", "blockers"} and body["usable"] is False
-    assert all(set(b) == {"code", "message", "remedy"} for b in body["blockers"])
-    codes = {b["code"] for b in body["blockers"]}
-    assert codes & {"folder_missing", "platform"}
-    assert not codes & set(runner.WINDOW_REMEDIES)
-    assert str(tmp_path) not in found.text
-
-    elsewhere = TestClient(app, base_url="http://localhost", client=("192.0.2.1", 1))
-    assert elsewhere.get(url).status_code == 403

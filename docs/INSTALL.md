@@ -118,8 +118,8 @@ tesla:
 ```
 
 On a Mac: `brew install ffmpeg colmap`. COLMAP must have `rig_configurator` and `global_mapper`;
-4.2.1 is the version tried. The app says which command or option is missing. No Dashsplat
-installation, model download or NVIDIA GPU is needed for scenes.
+4.2.1 is the version tried. The app says which command or option is missing. No model
+download or NVIDIA GPU is needed for scenes.
 
 Recordings can only be chosen on the computer that runs the app, opened as `localhost`. A 22-second
 window took about 15 minutes on one M5 Mac. What works on which system is in
@@ -151,7 +151,7 @@ A `config.yaml` with a wrong type of value stops the app at startup with a messa
 
 Optional mission parameters (camera FOV, overlap targets, CRS, directories) live in [config.yaml](../config.yaml).
 
-`tesla.media_roots` (a list of folders, empty by default) says where Tesla Dashcam recordings may be chosen from; it can only be changed in `config.yaml`. The same `tesla` section holds `dashsplat_dir` and `accepted_models` for the [local Dashsplat runner](tesla/RUNNER.md), which the app's own scenes do not use; any other key in it is refused.
+`tesla.media_roots` (a list of folders, empty by default) says where Tesla Dashcam recordings may be chosen from; it can only be changed in `config.yaml`. Do not add other keys to the `tesla` section.
 
 ### Optional local PIN lock
 

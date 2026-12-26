@@ -547,19 +547,14 @@ def get_tesla_config(path: str = "config.yaml") -> dict:
     Kept out of AppConfig, so that neither a settings change nor a reset can touch it.
     """
     section = _section(read_config_yaml(path), "tesla")
+    # The last two belonged to a check that is gone. They are ignored, so an old file still starts.
     unknown = set(section) - {"media_roots", "dashsplat_dir", "accepted_models"}
     if unknown:
         raise ConfigError(f"tesla.{sorted(map(str, unknown))[0]} is not a setting")
-    folder = section.get("dashsplat_dir") or ""
-    if not isinstance(folder, str):
-        raise ConfigError("tesla.dashsplat_dir must be a single folder")
-    lists = {}
-    for name, what in (("media_roots", "folders"), ("accepted_models", "model names")):
-        items = section.get(name) or []
-        if not isinstance(items, list) or not all(isinstance(item, str) for item in items):
-            raise ConfigError(f"tesla.{name} must be a list of {what}")
-        lists[name] = [item for item in items if item.strip()]
-    return {"dashsplat_dir": folder, **lists}
+    roots = section.get("media_roots") or []
+    if not isinstance(roots, list) or not all(isinstance(root, str) for root in roots):
+        raise ConfigError("tesla.media_roots must be a list of folders")
+    return {"media_roots": [root for root in roots if root.strip()]}
 
 
 def get_backup_config(path: str = "config.yaml") -> dict:

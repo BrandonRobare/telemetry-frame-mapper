@@ -2440,26 +2440,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/sessions/{session_id}/tesla/runner": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Tesla Runner
-         * @description What stops the installed runner on this computer. It says nothing about a window.
-         */
-        get: operations["get_tesla_runner_sessions__session_id__tesla_runner_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/sessions/{session_id}/tesla/scenes": {
         parameters: {
             query?: never;
@@ -6125,15 +6105,6 @@ export interface components {
             /** Value */
             value: string | number | boolean;
         };
-        /** TeslaBlockerOut */
-        TeslaBlockerOut: {
-            /** Code */
-            code: string;
-            /** Message */
-            message: string;
-            /** Remedy */
-            remedy: string;
-        };
         /** TeslaCameraTimingOut */
         TeslaCameraTimingOut: {
             /** Clip Id */
@@ -6402,13 +6373,6 @@ export interface components {
             samples: components["schemas"]["TeslaRouteSampleOut"][];
             /** Start Us */
             start_us: number;
-        };
-        /** TeslaRunnerOut */
-        TeslaRunnerOut: {
-            /** Blockers */
-            blockers: components["schemas"]["TeslaBlockerOut"][];
-            /** Usable */
-            usable: boolean;
         };
         /** TeslaSceneOptions */
         TeslaSceneOptions: {
@@ -11304,37 +11268,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InspectionStarted"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_tesla_runner_sessions__session_id__tesla_runner_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                session_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TeslaRunnerOut"];
                 };
             };
             /** @description Validation Error */

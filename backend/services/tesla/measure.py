@@ -148,7 +148,10 @@ def read_window(row: TeslaDrive | None) -> dict | None:
             "holes": [{"role": c["role"], "holes": c["holes"]} for c in report["cameras"]],
             "eligibility": report["eligibility"],
             "digest": report["digest"],
-            "measurement_current": row.window_measurement == row.measurement,
+            # A window from before v4.0.0 also holds the answer for a solver that is gone, so the
+            # digest that a build works out would not match.
+            "measurement_current": row.window_measurement == row.measurement
+            and [e["solver"] for e in report["eligibility"]] == [sync.SOLVER],
             "frames_stored": True,
         }
     except _DAMAGED:

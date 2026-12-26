@@ -163,8 +163,6 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Internal
 
-- A check of a separately installed, pinned Dashsplat reports what is missing for a TeslaCam
-  reconstruction and builds its command line. Nothing calls it or runs Dashsplat yet ([#1057](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1057)).
 - Metal training met the preregistered quality thresholds against CUDA on one public scene, with an
   M5 Mac and an RTX 3050 Ti laptop ([result](docs/benchmarks/cuda-metal-heldout-parity.md#result-2026-12-24-pass)). It stays experimental ([#784](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/784)).
 - The CUDA benchmark no longer crashes on its fixed background, and its CI job looks for gsplat's

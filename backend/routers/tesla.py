@@ -328,7 +328,7 @@ class TeslaWindowOut(BaseModel):
     holes: list[TeslaHolesOut]
     eligibility: list[TeslaEligibilityOut]
     digest: str
-    measurement_current: bool  # false: the drive was measured differently since
+    measurement_current: bool  # false: the window has to be saved again
     frames_stored: bool  # frame lists and pairing are kept, and not returned
 
 
@@ -381,17 +381,6 @@ class TeslaRouteOut(BaseModel):
     cameras: list[str]  # those of the saved window, front first
     segments: list[TeslaRouteSegmentOut]
     gaps: list[tuple[int, int]]  # times without any observation
-
-
-class TeslaBlockerOut(BaseModel):
-    code: str
-    message: str
-    remedy: str
-
-
-class TeslaRunnerOut(BaseModel):
-    usable: bool
-    blockers: list[TeslaBlockerOut]
 
 
 def _drives(capture: TeslaCapture) -> dict:
@@ -566,28 +555,6 @@ def get_tesla_picture(
         raise HTTPException(status_code=409, detail=str(exc)) from None
     headers = {"Cache-Control": "private, no-store"}
     return Response(found, media_type="image/jpeg", headers=headers)
-
-
-@router.get(
-    "/sessions/{session_id}/tesla/runner",
-    response_model=TeslaRunnerOut,
-    dependencies=[Depends(_from_this_machine)],
-)
-def get_tesla_runner(session_id: int, db: DBSession = Depends(get_db)):
-    """What stops the installed runner on this computer. It says nothing about a window."""
-    from ..services.tesla import runner  # nothing of the runner is loaded before it is asked
-
-    capture = _capture(db, session_id)
-    try:
-        found = measure.drives(capture)
-    except measure.Unreadable:
-        found = {}
-    # The calibration check compares picture sizes with those of this recording.
-    manifest = inventory.CaptureManifest(
-        inventory.SCHEMA_VERSION, tuple(g for d in found.values() for g in d.groups), (), False
-    )
-    blockers = runner.installation_blockers(runner.load_runner_config(), manifest)
-    return TeslaRunnerOut(usable=not blockers, blockers=[vars(b) for b in blockers])
 
 
 # ---- scenes ----
