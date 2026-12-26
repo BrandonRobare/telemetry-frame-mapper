@@ -29,6 +29,13 @@ def build_exiftool_args(tags: list[FrameTag], exiftool: str | Path = "exiftool")
     args: list[str] = []
     for tag in tags:
         exif_time, gps_date, gps_time, subsec = timestamp_values(tag.timestamp)
+        # An empty value deletes the tag, so tagging a frame again without a height also
+        # removes one an earlier run wrote.
+        altitude = altitude_ref = relative_altitude = ""
+        if tag.abs_alt_m is not None and tag.rel_alt_m is not None:
+            altitude = f"{abs(tag.abs_alt_m):.3f}"
+            altitude_ref = gps_ref(tag.abs_alt_m, "Above Sea Level", "Below Sea Level")
+            relative_altitude = f"{tag.rel_alt_m:+.3f}"
         args.extend(
             [
                 # ExifTool resets its options at every -execute, so this must be
@@ -44,8 +51,8 @@ def build_exiftool_args(tags: list[FrameTag], exiftool: str | Path = "exiftool")
                 f"-GPSLatitudeRef={gps_ref(tag.lat, 'N', 'S')}",
                 f"-GPSLongitude={abs(tag.lon):.8f}",
                 f"-GPSLongitudeRef={gps_ref(tag.lon, 'E', 'W')}",
-                f"-GPSAltitude={abs(tag.abs_alt_m):.3f}",
-                f"-GPSAltitudeRef={gps_ref(tag.abs_alt_m, 'Above Sea Level', 'Below Sea Level')}",
+                f"-GPSAltitude={altitude}",
+                f"-GPSAltitudeRef={altitude_ref}",
                 "-GPSMapDatum=WGS-84",
                 "-Make=DJI",
                 # Height above the launch point, matching what a DJI still writes.
@@ -53,7 +60,7 @@ def build_exiftool_args(tags: list[FrameTag], exiftool: str | Path = "exiftool")
                 # ground footprints from height above ground: without this tag a
                 # video-derived frame is treated as flying at its MSL altitude, which
                 # made footprints several times too large on any non-zero terrain.
-                f"-XMP-drone-dji:RelativeAltitude={tag.rel_alt_m:+.3f}",
+                f"-XMP-drone-dji:RelativeAltitude={relative_altitude}",
             ]
         )
         if exif_time and gps_date and gps_time and subsec:

@@ -104,6 +104,16 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- Geotagging no longer writes a wrong height for older DJI subtitles. The third number in
+  `GPS(…)` is a satellite count and was used as the height; the height now comes from `H`,
+  `BAROMETER` or `Hb`. When a recording stored no height, the frames get a position and no
+  altitude, with a warning, instead of 0 m. Syncing a DJI flight log that has no heights keeps
+  each photo's own height instead of writing 0 m. Matrice 300 and `RTK (…)` subtitles are read, and a
+  position outside latitude ±90 or longitude ±180 is dropped with a warning. Geotag frames from
+  the affected subtitles again.
+- Importing a DJI `.txt` flight log reads the height above take-off and the time of each point. It
+  used the height above sea level, which made footprints too large, and gave every point the same
+  time. Upload those logs and sync them again.
 - A 3D scene no longer turns almost empty from some places. Splats far away, such as sky, were painted
   over everything near ([#1060](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1060)).
 - A Potree export, WebODM package or set of GIS project files that fails part-way no longer leaves

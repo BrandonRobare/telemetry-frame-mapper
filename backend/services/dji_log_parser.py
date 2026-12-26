@@ -50,7 +50,8 @@ class DJILogFrame:
     timestamp_ms: float
     latitude: float
     longitude: float
-    altitude_m: float
+    # Height above take-off, as in a photo's RelativeAltitude; None when the log has none.
+    altitude_m: float | None
     speed_ms: float
     heading: float
 
@@ -246,10 +247,14 @@ def _build_result(data: dict, decrypted: bool) -> DJILogResult:
 
         frames.append(
             DJILogFrame(
-                timestamp_ms=float(osd.get("timeMs", osd.get("timestamp_ms", 0))),
+                timestamp_ms=(
+                    float(osd["flyTime"]) * 1000.0  # seconds
+                    if "flyTime" in osd
+                    else float(osd.get("timeMs", osd.get("timestamp_ms", 0)))
+                ),
                 latitude=float(osd.get("latitude", 0)),
                 longitude=float(osd.get("longitude", 0)),
-                altitude_m=float(osd.get("altitude", osd.get("altitude_m", 0))),
+                altitude_m=_opt_float(osd.get("height", osd.get("altitude_m"))),
                 speed_ms=float(osd.get("speed", osd.get("speed_ms", 0))),
                 heading=float(osd.get("heading", 0)),
                 roll=_opt_float(attitude.get("roll")),

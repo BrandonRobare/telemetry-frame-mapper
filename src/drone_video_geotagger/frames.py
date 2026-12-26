@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 import re
+import warnings
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -22,8 +23,9 @@ class FrameTag:
     seconds: float
     lat: float
     lon: float
-    rel_alt_m: float
-    abs_alt_m: float
+    # Both None when the recording stored no height.
+    rel_alt_m: float | None
+    abs_alt_m: float | None
     timestamp: datetime | None
 
 
@@ -199,8 +201,16 @@ def build_frame_tags(
                 lat=lat,
                 lon=lon,
                 rel_alt_m=rel_alt_m,
-                abs_alt_m=takeoff_altitude_m + rel_alt_m,
+                abs_alt_m=None if rel_alt_m is None else takeoff_altitude_m + rel_alt_m,
                 timestamp=timestamp,
             )
+        )
+    no_height = sum(tag.rel_alt_m is None for tag in tags)
+    if no_height:
+        warnings.warn(
+            f"{no_height} of {len(tags)} frames have no height, because the telemetry did not "
+            "record one. They get a position but no altitude, so the app cannot draw their "
+            "footprints. To add heights, sync a flight log that has them.",
+            stacklevel=2,
         )
     return tags

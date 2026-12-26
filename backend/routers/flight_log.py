@@ -403,7 +403,10 @@ def apply_sync(
             img.synced_altitude_m = m["altitude_m"]
             img.latitude = m["latitude"]
             img.longitude = m["longitude"]
-            img.altitude_m = m["altitude_m"]
+            # A log without heights moves the photo but leaves it the height it came with.
+            img.altitude_m = (
+                img.original_altitude_m if m["altitude_m"] is None else m["altitude_m"]
+            )
             img.gps_source = "flight_log"
             # Every repositioned image, not just ones whose values moved on this
             # call: re-applying a sync also repairs footprints left stale by
