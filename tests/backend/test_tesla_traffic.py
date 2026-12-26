@@ -1,6 +1,7 @@
 """Taking moving cars out of a scene's pictures. A made-up road and made-up cars; no recording, and
 no weights: the detector is a stand-in, except for how its answer is read."""
 
+import hashlib
 import json
 import shutil
 import struct
@@ -351,8 +352,16 @@ def test_it_can_be_cancelled_while_looking(folder, stages, tmp_path):
 def test_only_the_known_weights_are_loaded(tmp_path, caplog, content):
     if content is not None:
         (tmp_path / traffic.WEIGHTS).write_bytes(content)
+    assert traffic.blocker(tmp_path) == (traffic.MISSING if content is None else traffic.WRONG)
+    assert caplog.text == ""  # a page asks this again and again
     assert traffic.load(tmp_path) is None
     assert ("not the expected file" in caplog.text) == (content is not None)
+
+
+def test_the_known_weights_block_nothing(tmp_path, monkeypatch):
+    (tmp_path / traffic.WEIGHTS).write_bytes(b"weights")
+    monkeypatch.setattr(traffic, "WEIGHTS_SHA256", hashlib.sha256(b"weights").hexdigest())
+    assert traffic.blocker(tmp_path) is None
 
 
 def test_the_detectors_answer_is_read_as_boxes_of_vehicles():

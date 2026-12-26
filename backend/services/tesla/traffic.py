@@ -44,6 +44,8 @@ WEIGHTS_SHA256 = "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe9980
 INPUT_PX = 640
 STRIDES = 8, 16, 32
 VEHICLES = 2, 3, 5, 7  # COCO's car, motorcycle, bus and truck
+MISSING = "The car detector is not installed. The user manual says how to add it."
+WRONG = "The car detector is not the expected file. The user manual says which one to add."
 MIN_CONFIDENCE = 0.35
 MAX_OVERLAP = 0.5
 
@@ -81,17 +83,27 @@ Pose = tuple[np.ndarray, np.ndarray]
 # --- finding vehicles --------------------------------------------------------------------------
 
 
+def _weights(folder: Path) -> tuple[bytes, str | None]:
+    """(the weights, why they cannot be used)."""
+    try:
+        data = (folder / WEIGHTS).read_bytes()
+    except OSError:
+        return b"", MISSING
+    known = hashlib.sha256(data).hexdigest() == WEIGHTS_SHA256
+    return data, None if known else WRONG
+
+
+def blocker(folder: Path) -> str | None:
+    """Why moving cars cannot be taken out, or None."""
+    return _weights(folder)[1]
+
+
 def load(folder: Path):
     """The detector, or None if its weights are not in ``folder`` or are not the known ones."""
-    path = folder / WEIGHTS
-    try:
-        data = path.read_bytes()
-    except OSError:
-        return None
-    if hashlib.sha256(data).hexdigest() != WEIGHTS_SHA256:
+    data, problem = _weights(folder)
+    if problem == WRONG:
         logger.warning("%s is not the expected file; moving cars stay in the scene", WEIGHTS)
-        return None
-    return cv2.dnn.readNetFromONNX(np.frombuffer(data, np.uint8))
+    return None if problem else cv2.dnn.readNetFromONNX(np.frombuffer(data, np.uint8))
 
 
 def _cells() -> tuple[np.ndarray, np.ndarray]:

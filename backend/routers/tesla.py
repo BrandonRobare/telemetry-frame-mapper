@@ -22,7 +22,7 @@ from ..core.config import get_deployment_config
 from ..db.database import get_db
 from ..db.models import Project, TeslaCapture, TeslaDrive, TeslaScene
 from ..db.models import Session as SessionModel
-from ..services.tesla import inventory, measure, picture, route, scene_job, store, sync
+from ..services.tesla import inventory, measure, picture, route, scene_job, store, sync, traffic
 from .sessions import DeleteOut, SessionOut
 
 router = APIRouter(tags=["tesla"])
@@ -346,6 +346,7 @@ class TeslaTimingOut(BaseModel):
     minutes: list[TeslaMinuteOut]
     window: TeslaWindowOut | None
     scene_blocker: str | None  # why no scene can be built from the saved window
+    moving_cars_blocker: str | None  # why a scene that can be built would keep moving cars
 
 
 class TeslaWindowRequest(BaseModel):
@@ -483,6 +484,7 @@ def get_tesla_timing(
             clocks[offset : offset + limit], spans[offset : offset + limit], strict=True
         )
     ]
+    scene_blocker = _scene_blocker(row)
     return TeslaTimingOut(
         session_id=session_id,
         digest=drive.digest,
@@ -496,7 +498,8 @@ def get_tesla_timing(
         offset=offset,
         minutes=minutes,
         window=measure.read_window(row),
-        scene_blocker=_scene_blocker(row),
+        scene_blocker=scene_blocker,
+        moving_cars_blocker=None if scene_blocker else traffic.blocker(scene_job.detector_folder()),
     )
 
 
@@ -621,6 +624,10 @@ class TeslaPoseOut(BaseModel):
     up: tuple[float, float, float]
 
 
+class TeslaSceneOptions(BaseModel):
+    take_out_moving_cars: bool = True  # does nothing without the car detector
+
+
 class TeslaSceneViewOut(BaseModel):
     background: tuple[float, float, float] | None  # the sky's colour, 0 to 1
     pictures_without_moving_cars: int | None  # None if nobody looked for them
@@ -633,11 +640,17 @@ class TeslaSceneViewOut(BaseModel):
     response_model=TeslaSceneStarted,
     dependencies=[Depends(_from_this_app)],
 )
-def build_tesla_scene(session_id: int, digest: str, db: DBSession = Depends(get_db)):
+def build_tesla_scene(
+    session_id: int,
+    digest: str,
+    options: TeslaSceneOptions | None = None,
+    db: DBSession = Depends(get_db),
+):
     """Build a 3D scene from the drive's saved window. Cancel it like any other job."""
     _drive(db, session_id, digest)
     try:
-        scene_id, job_id = scene_job.start(db, session_id, digest)
+        chosen = (options or TeslaSceneOptions()).model_dump()
+        scene_id, job_id = scene_job.start(db, session_id, digest, **chosen)
     except scene_job.Refused as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
     return TeslaSceneStarted(scene_id=scene_id, job_id=job_id)

@@ -137,13 +137,14 @@ def window(local, roots, probe, tmp_path):
     return session_id, digest
 
 
-def begin(client, window, **headers):
+def begin(client, window, options=None, **headers):
     session_id, digest = window
-    return client.post(f"{base(session_id)}/drives/{digest}/scene", headers=headers)
+    url = f"{base(session_id)}/drives/{digest}/scene"
+    return client.post(url, json=options, headers=headers)
 
 
-def built(client, window) -> int:
-    started = begin(client, window)
+def built(client, window, options=None) -> int:
+    started = begin(client, window, options)
     assert started.status_code == 202, started.text
     run_job(started.json()["job_id"])
     return started.json()["scene_id"]
@@ -240,6 +241,15 @@ def test_moving_cars_are_taken_out_first_where_the_detector_is_installed(
     del about["pictures_without_moving_cars"]  # a scene built before cars could be taken out
     stored.write_text(json.dumps(about))
     assert local.get(url).json()["pictures_without_moving_cars"] is None
+
+
+@pytest.mark.parametrize("wanted", [True, False])
+def test_moving_cars_stay_when_asked_to(local, window, solver, monkeypatch, wanted):
+    monkeypatch.setattr(traffic, "load", lambda folder: "detector")
+    monkeypatch.setattr(traffic, "remove", lambda *args, **kwargs: 17)
+    built(local, window, {"take_out_moving_cars": wanted})
+    about = json.loads(next(solver.root.rglob("scene.json")).read_text())
+    assert about["pictures_without_moving_cars"] == (17 if wanted else None)
 
 
 def test_without_a_scale_or_a_bright_sky_nothing_is_cleared_and_the_background_is_black(
@@ -649,14 +659,21 @@ def test_only_a_finished_scene_of_its_own_session_opens(local, window, solver):
 
 
 def test_the_timing_says_whether_a_scene_can_be_built(local, window, solver):
+    def answer():
+        return local.get(f"/sessions/{window[0]}/tesla/drives/{window[1]}/timing").json()
+
     def blocker():
-        return local.get(f"/sessions/{window[0]}/tesla/drives/{window[1]}/timing").json()[
-            "scene_blocker"
-        ]
+        return answer()["scene_blocker"]
 
     assert blocker() is None
+    assert answer()["moving_cars_blocker"] == traffic.MISSING
+    models = solver.root.parent / "models"
+    models.mkdir()
+    (models / traffic.WEIGHTS).write_bytes(b"another file")
+    assert answer()["moving_cars_blocker"] == traffic.WRONG
     solver.space.free = 0
     assert blocker() == scene_job.NO_SPACE
+    assert answer()["moving_cars_blocker"] is None  # one reason is enough
     with TestSessionLocal() as db:
         db.query(TeslaDrive).update({"window_report": None, "window_digest": None})
         db.commit()

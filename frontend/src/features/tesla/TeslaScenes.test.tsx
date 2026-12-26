@@ -23,7 +23,7 @@ const DRIVE = {
 }
 const TIMING = {
   session_id: 4, digest: 'a', state: 'complete', error: null, job_id: 7, measurement: 'm1', duration_us: 60 * SECOND,
-  max_window_us: 120 * SECOND, total_minutes: 0, offset: 0, minutes: [], scene_blocker: null,
+  max_window_us: 120 * SECOND, total_minutes: 0, offset: 0, minutes: [], scene_blocker: null, moving_cars_blocker: null,
   window: {
     start_us: 10 * SECOND, end_us: 32 * SECOND, status: 'ready', reasons: [], holes: [],
     eligibility: [{ solver: 'visual_rig', eligible: true, reasons: [] }],
@@ -38,9 +38,10 @@ const pose = (seconds: number, x: number) => ({ t_us: seconds * SECOND, position
 const VIEW = { background: [0.5, 0.6, 0.7], pictures_without_moving_cars: null as number | null, cameras: [pose(10, 0), pose(20, 5), pose(32, 11)] }
 
 type Scene = ReturnType<typeof scene>
-function api(start: { scenes?: Scene[]; blocker?: string; refuse?: string; queue?: unknown[]; view?: unknown; cars?: number } = {}) {
+function api(start: { scenes?: Scene[]; blocker?: string; refuse?: string; queue?: unknown[]; view?: unknown; cars?: number; carsBlocker?: string } = {}) {
   const state = { scenes: start.scenes ?? [] }
   const posts: string[] = []
+  const asked: unknown[] = []
   mockApi((url, init) => {
     if (init.method === 'DELETE') {
       posts.push(`DELETE ${url}`)
@@ -51,6 +52,7 @@ function api(start: { scenes?: Scene[]; blocker?: string; refuse?: string; queue
     if (init.method === 'POST') {
       posts.push(url)
       if (url.endsWith('/scene')) {
+        asked.push(JSON.parse(String(init.body)))
         if (start.refuse) return jsonResponse({ detail: start.refuse }, 409)
         const next = scene(state.scenes.length + 1, { state: 'running', step: 'following the car', progress_pct: 5 })
         state.scenes = [next, ...state.scenes]
@@ -64,14 +66,16 @@ function api(start: { scenes?: Scene[]; blocker?: string; refuse?: string; queue
       inspection_state: 'complete', manifest_state: 'ready', digest: 'c', total_groups: 0, offset: 0, groups: [],
     })
     if (url === '/sessions/4/tesla/drives') return jsonResponse({ drives: [DRIVE] })
-    if (url.includes('/timing')) return jsonResponse({ ...TIMING, scene_blocker: start.blocker ?? null })
+    if (url.includes('/timing')) return jsonResponse({
+      ...TIMING, scene_blocker: start.blocker ?? null, moving_cars_blocker: start.carsBlocker ?? null,
+    })
     if (url === '/sessions/4/tesla/scenes') return jsonResponse({ scenes: state.scenes })
     if (url.endsWith('/view')) return start.view ? jsonResponse(start.view, 404) : jsonResponse({ ...VIEW, pictures_without_moving_cars: start.cars ?? null })
     if (url.startsWith('/jobs/queue?job_type=tesla_scene')) return jsonResponse(start.queue ?? [])
     if (url.startsWith('/jobs/')) return jsonResponse([])
     return jsonResponse(null)
   })
-  return { state, posts }
+  return { state, posts, asked }
 }
 
 beforeEach(() => { viewers.length = 0; useMapStore.setState({ selectedSessionId: 4, selectedProjectId: null }) })
@@ -122,6 +126,38 @@ it.each([
   expect(build.disabled).toBe(true)
   await userEvent.click(build)
   expect(posts).toEqual([])
+})
+
+it('takes moving cars out unless told not to, and remembers that for the next build', async () => {
+  const { asked } = api()
+  renderWithQuery(<ReconstructSection />)
+  const box = () => screen.findByRole<HTMLInputElement>('checkbox', { name: 'Take out moving cars' })
+  expect((await box()).checked).toBe(true)
+  await userEvent.click(await button('Build scene'))
+  await userEvent.click(await button('Cancel build'))
+  await userEvent.click(await box())
+  await userEvent.click(await button('Build scene'))
+  await userEvent.click(await button('Cancel build'))
+  expect((await box()).checked).toBe(false)
+  expect(asked).toEqual([{ take_out_moving_cars: true }, { take_out_moving_cars: false }])
+})
+
+it('says why moving cars cannot be taken out, and still builds', async () => {
+  const { asked } = api({ carsBlocker: 'The car detector is not installed.' })
+  renderWithQuery(<ReconstructSection />)
+  const box = await screen.findByRole<HTMLInputElement>('checkbox', {
+    name: 'Take out moving cars', description: 'The car detector is not installed.',
+  })
+  expect([box.checked, box.disabled]).toEqual([false, true])
+  await userEvent.click(await button('Build scene'))
+  expect(asked).toEqual([{ take_out_moving_cars: false }])
+})
+
+it('offers no choice about moving cars where no scene can be built', async () => {
+  api({ blocker: 'Scenes need a Mac.' })
+  renderWithQuery(<ReconstructSection />)
+  expect(await screen.findByText('Scenes need a Mac.')).toBeTruthy()
+  expect(screen.queryByRole('checkbox')).toBeNull()
 })
 
 it('shows a refusal in the server’s words', async () => {

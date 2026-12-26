@@ -6410,6 +6410,14 @@ export interface components {
             /** Usable */
             usable: boolean;
         };
+        /** TeslaSceneOptions */
+        TeslaSceneOptions: {
+            /**
+             * Take Out Moving Cars
+             * @default true
+             */
+            take_out_moving_cars?: boolean;
+        };
         /** TeslaSceneOut */
         TeslaSceneOut: {
             /**
@@ -6498,6 +6506,8 @@ export interface components {
             measurement: string | null;
             /** Minutes */
             minutes: components["schemas"]["TeslaMinuteOut"][];
+            /** Moving Cars Blocker */
+            moving_cars_blocker: string | null;
             /** Offset */
             offset: number;
             /** Scene Blocker */
@@ -11147,7 +11157,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TeslaSceneOptions"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             202: {
