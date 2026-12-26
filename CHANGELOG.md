@@ -105,6 +105,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- Training on a Mac no longer uses picture sizes that its trainer handles wrongly, which could leave
+  a blurred or damaged scene marked as complete. A strip at the right and bottom edge is left out, at
+  most 63 pixels of the original, and small pictures train at a higher resolution. Your photos are not
+  changed ([#1202](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1202)).
 - Geotagging no longer writes a wrong height for older DJI subtitles. The third number in
   `GPS(…)` is a satellite count and was used as the height; the height now comes from `H`,
   `BAROMETER` or `Hb`. When a recording stored no height, the frames get a position and no

@@ -118,6 +118,7 @@ Per view:
 
 What this does and does not show:
 
+- This run predates the crop of [#1202](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1202). Metal trained at 1224 × 918, a size msplat 1.1.4 handles wrongly, and now trains at 1216 × 912. The result does not describe the current trainer until both sides are run again on the same cropped pictures ([#850](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/850)).
 - Metal met the quality thresholds on this scene, these two devices and this short, quarter-resolution policy. It is one run per backend, so it does not measure run-to-run variation, and it says nothing about other scenes, presets or Apple chips.
 - The throughput ratio compares these two computers. It is not a general Metal-to-CUDA figure. The CUDA leg ran under WSL 2 on a laptop GPU, and wall time includes loading and export.
 - Absolute quality is modest on both sides because training stops at 1,250 iterations. Only the difference is under test.
