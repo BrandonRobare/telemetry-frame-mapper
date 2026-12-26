@@ -10872,6 +10872,10 @@
             ],
             "title": "Job Id"
           },
+          "max_scene_us": {
+            "title": "Max Scene Us",
+            "type": "integer"
+          },
           "max_window_us": {
             "title": "Max Window Us",
             "type": "integer"
@@ -10962,6 +10966,7 @@
           "measurement",
           "duration_us",
           "max_window_us",
+          "max_scene_us",
           "total_minutes",
           "offset",
           "minutes",

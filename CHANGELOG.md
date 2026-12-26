@@ -39,6 +39,7 @@ All notable changes to this project are documented here. The format follows [Kee
   that time, read from the recording and not kept. Nothing about the position
   is stored ([#1063](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1063)).
 - Under **Clips**, measure how the cameras of a Tesla drive line up and save a time window of it.
+  The first 30 seconds are suggested, the most a 3D scene uses.
   **Reconstruct** shows whether the window can be used
   ([#1055](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1055)).
 - Choose **Tesla Dashcam** in the Import dialog, pick a folder or files, and read under **Clips**

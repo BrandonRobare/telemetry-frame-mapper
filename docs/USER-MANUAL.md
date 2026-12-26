@@ -860,7 +860,8 @@ measuring, measured, failed, or window saved. Pick one if there are several.
    how far it starts from the front camera, lost frames, and whether telemetry and a position were
    found (never the position itself). **Details** lists what each method found. Parked minutes
    carry no telemetry and often cannot be lined up; that is normal.
-3. **Window.** Set the start and end with the sliders or type them as minutes:seconds, then press
+3. **Window.** The first 30 seconds are suggested, the most a 3D scene uses. Route can show a window
+   of up to 5 minutes. Set the start and end with the sliders or type them as minutes:seconds, then press
    **Save window**. The strip shows minutes, those not lined up, and gaps, and says the same in
    words. The answer is **Ready** or **Blocked** with the reasons, and says separately whether the
    window qualifies for a 3D scene. A window can be saved while the recordings are not connected.

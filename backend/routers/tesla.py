@@ -340,7 +340,8 @@ class TeslaTimingOut(BaseModel):
     job_id: int | None
     measurement: str | None  # send it back when saving a window
     duration_us: int | None
-    max_window_us: int
+    max_window_us: int  # the longest window that can be saved
+    max_scene_us: int  # the longest a scene can be built from
     total_minutes: int
     offset: int
     minutes: list[TeslaMinuteOut]
@@ -483,6 +484,7 @@ def get_tesla_timing(
         measurement=row.measurement if stored else None,
         duration_us=max((g[1] for g in spans), default=0) if stored else None,
         max_window_us=measure.MAX_SAVED_WINDOW_US,
+        max_scene_us=scene_job.MAX_WINDOW_US,
         total_minutes=len(clocks),
         offset=offset,
         minutes=minutes,
