@@ -84,6 +84,11 @@ splat-metal = [
   "msplat==1.1.4; sys_platform == 'darwin' and platform_machine == 'arm64' and python_version >= '3.12' and python_version < '3.14'",
 ]
 
+[tool.uv]
+# The Mac bundle builds OpenCV from source (packaging/macos/build.sh). Its build script needs
+# scikit-build before 1.0; this is the version the published wheel was made with.
+build-constraint-dependencies = ["scikit-build==0.18.1"]
+
 [project.scripts]
 drone-video-geotagger = "drone_video_geotagger.cli:main"
 dvg-pipeline = "drone_video_geotagger.pipeline_cli:main"

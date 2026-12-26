@@ -10,6 +10,21 @@ if [[ ! -x "$app" ]]; then
     exit 1
 fi
 
+bundle="$repo_root/dist/Telemetry Frame Mapper.app"
+video_libraries="$(find "$bundle" \( -name 'libx26[45]*' -o -name 'libav[cdfu]*' -o -name 'libsw[rs]*' \
+    -o -name 'libpostproc*' -o -name 'libvidstab*' -o -name 'librubberband*' \) -type f)"
+if [[ -n "$video_libraries" ]]; then
+    printf 'FAIL: the bundle contains FFmpeg or GPL video libraries:\n%s\n' "$video_libraries" >&2
+    exit 1
+fi
+# OpenCV is built on the machine that makes the bundle, so it could end up needing that macOS.
+needs="$(vtool -show-build "$(find "$bundle" -name 'cv2*.so' -type f | head -1)" | awk '/minos/ {print $2}')"
+if [[ -z "$needs" || "${needs%%.*}" -gt 14 ]]; then
+    printf 'FAIL: the bundled OpenCV needs macOS %s; the app supports 14 and later.\n' "$needs" >&2
+    printf 'If uv reused an older build, run: uv cache clean opencv-python-headless\n' >&2
+    exit 1
+fi
+
 smoke_root="$(mktemp -d "${TMPDIR:-/tmp}/tfm-macos-smoke.XXXXXX")"
 stdout="$smoke_root/stdout.log"
 stderr="$smoke_root/stderr.log"

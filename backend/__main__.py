@@ -85,7 +85,8 @@ def _check_reconstruction_capabilities() -> int:
     actually do: resolve an EPSG code through PROJ and round-trip a tiny
     GeoTIFF through a GDAL driver (as backend/services/orthomosaic_export.py
     does), then write a LAZ point cloud through the lazrs native backend (as
-    backend/services/reconstruction/pointcloud.py's LAZ export does).
+    backend/services/reconstruction/pointcloud.py's LAZ export does), and score
+    a JPEG for blur, because the Mac bundle carries its own build of OpenCV.
     """
     import io
 
@@ -133,10 +134,26 @@ def _check_reconstruction_capabilities() -> int:
     except Exception as exc:  # noqa: BLE001 - printed below
         failures.append(f"laspy (lazrs): {exc}")
 
+    try:
+        import tempfile
+
+        import cv2
+        import numpy as np
+
+        from backend.services.quality import read_grayscale, score_sharpness
+
+        with tempfile.TemporaryDirectory() as folder:
+            photo = os.path.join(folder, "photo.jpg")
+            cv2.imwrite(photo, np.eye(64, dtype=np.uint8) * 255)
+            if score_sharpness(read_grayscale(photo)) <= 0:
+                raise RuntimeError("a sharp picture scored 0")
+    except Exception as exc:  # noqa: BLE001 - printed below
+        failures.append(f"blur score (OpenCV): {exc}")
+
     if failures:
         print("reconstruction capability check failed:\n" + "\n".join(failures), file=sys.stderr)
         return 1
-    print("reconstruction capability check ok: rasterio (PROJ+GDAL), laspy (lazrs)")
+    print("reconstruction capability check ok: rasterio (PROJ+GDAL), laspy (lazrs), blur (OpenCV)")
     return 0
 
 

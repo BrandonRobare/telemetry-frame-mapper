@@ -15,6 +15,14 @@ if [[ ! -f "frontend/dist/index.html" ]]; then
     exit 1
 fi
 
+# The OpenCV wheel from PyPI brings in FFmpeg with libx264 and libx265, which are GPL. The app
+# reads no video through OpenCV, so the bundle gets a build without them. Homebrew is left out
+# of the search because the build would use whatever is installed there.
+ENABLE_HEADLESS=1 MACOSX_DEPLOYMENT_TARGET=14.0 \
+CMAKE_ARGS="-DWITH_FFMPEG=OFF -DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew" \
+    uv sync --frozen --inexact --group backend \
+    --no-binary-package opencv-python-headless --reinstall-package opencv-python-headless
+
 uv run --frozen --no-sync python -m PyInstaller --noconfirm --clean --onedir --windowed --name "Telemetry Frame Mapper" --specpath build \
     --runtime-hook "$repo_root/packaging/common/runtime_paths.py" \
     --add-data "$repo_root/config.yaml:." \
