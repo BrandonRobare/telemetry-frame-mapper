@@ -133,6 +133,13 @@ All notable changes to this project are documented here. The format follows [Kee
   scene ([#1175](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1175)).
 - Headings and messages use the current screen names, and long addresses stay inside their
   **System Health** card ([#1175](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1175)).
+- The install page now lists the ways to install that exist, what each cannot do and which warning to
+  expect. The commands start an app that finds its backend, and `./dev.sh` and `./run.sh` run after
+  a fresh clone
+  ([#1206](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1206)).
+- **Compute semantic labels** and the user manual now say that the default model's licence is for
+  research or evaluation only
+  ([#1206](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1206)).
 - Longitude exactly +180 no longer fails; a damaged stored geo-transform is refused with a plain
   message instead of failing later ([#1173](https://github.com/BrandonRobare/telemetry-frame-mapper/pull/1173)).
 - Storage cleanup reports a deleted file once when the database cannot be updated, carries on, and

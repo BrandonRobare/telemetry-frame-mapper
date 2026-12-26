@@ -133,14 +133,14 @@ describe('profile and volume', () => {
     heights_m: points.map(([x, , z]) => (Math.abs(x!) < 1 && Math.abs(z!) < 1 ? 12 : 10)),
   })
 
-  async function open(heights: Heights, geo: object | null = GEO, extra: Record<string, unknown> = {}) {
+  async function open(heights: Heights, geo: object | null = GEO, extra: Record<string, unknown> = {}, workflows: object[] = []) {
     useMapStore.setState({ selectedSessionId: 4 })
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ roundRect() {}, fill() {}, fillText() {} } as never)
     mockApi((url, init) => {
       if (url === '/jobs/') return jsonResponse([8, 9].map((id) => (
         { id, session_id: 4, status: 'complete', preset: 'quick', progress_pct: 100 }
       )))
-      if (url === '/system/resources') return jsonResponse({ workflows: [] })
+      if (url === '/system/resources') return jsonResponse({ workflows })
       if (url.endsWith('/geo-transform') && geo) return jsonResponse(geo)
       if (url.endsWith('/status') && !url.includes('flythrough') && !url.includes('semantic')) {
         return jsonResponse({ id: 8, status: 'complete', splat_path: 'splat.ply', frames_used: 3 })
@@ -386,6 +386,13 @@ describe('profile and volume', () => {
     await waitFor(() => expect(screen.queryByText('Reading surface heights…')).toBeNull())
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(screen.queryByText('Cut / Fill Volume')).toBeNull()
+  })
+
+  it('gives the terms of the semantic model before it can be downloaded', async () => {
+    await open(block, GEO, {}, [{ key: 'semantic_labeling', label: 'Semantic labeling', available: true, missing: [] }])
+    const button = await screen.findByRole('button', { name: 'Compute semantic labels' }) as HTMLButtonElement
+    await waitFor(() => expect(button.disabled).toBe(false))
+    expect(screen.getByText(/for research or evaluation only/)).toBeTruthy()
   })
 
   it('offers no measuring tool without a geo-transform', async () => {

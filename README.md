@@ -27,22 +27,16 @@ New here? Start with the [end-to-end workflow tutorial](docs/WORKFLOW.md).
 
 ## Quickstart
 
-The published Python wheel is CLI-only:
+There is a Mac app, a Windows app, a [Docker image](#docker) you build yourself, and the source.
+[docs/INSTALL.md](docs/INSTALL.md) has one table with what each can do and which warning to expect.
+From source, with `git` and [uv](https://docs.astral.sh/uv/):
 
 ```bash
-pip install drone-video-geotagger
+git clone https://github.com/BrandonRobare/telemetry-frame-mapper.git
+cd telemetry-frame-mapper
+uv tool install .                      # the command-line tools
+uv sync --group backend --group dev    # the web app
 ```
-
-For the web app, use a cloned source checkout, the [Docker image](#docker), the
-[Windows installer](docs/WINDOWS-INSTALLER.md), or an arm64 unsigned local [macOS bundle](docs/MACOS-BUNDLE.md).
-From a source checkout, install its source-only dependencies with:
-
-```bash
-uv sync --group backend --group dev
-```
-
-`backend` and `dev` are PEP 735 dependency groups for a source checkout, not pip-installable wheel
-extras.
 
 `ffmpeg` and `exiftool` must be on your `PATH` (or passed with `--ffmpeg` / `--exiftool`). COLMAP
 is needed only for reconstruction; splat training also needs a CUDA GPU or, experimentally, Apple Silicon. Full setup, including per-platform binaries and
@@ -60,12 +54,12 @@ That writes geotagged copies to `extracted_geotagged/`, ready to upload to WebOD
 To use the web app instead:
 
 ```bash
-./run.sh      # macOS / Linux
-run.bat       # Windows
+./dev.sh      # macOS / Linux
+dev.bat       # Windows
 ```
 
-Then open `http://localhost:5173`. (`dev.sh` / `dev.bat` do the same, but also create the virtualenv
-and install source-only dependencies on first run.)
+Then open `http://localhost:5173`. That installs what is missing and starts both parts; it needs
+Node 22 LTS. Afterwards, `./run.sh` or `run.bat` starts the app without installing.
 
 ## The CLI
 
@@ -148,8 +142,8 @@ docs/             Documentation
 | [WEBODM.md](docs/WEBODM.md) | WebODM round trip: upload, poll, download results |
 | [CESIUM-ION.md](docs/CESIUM-ION.md) | Cesium ion tileset upload |
 | [VENDOR-PROJECT-IMPORT.md](docs/VENDOR-PROJECT-IMPORT.md) | Importing Pix4D / DroneDeploy projects |
-| [WINDOWS-INSTALLER.md](docs/WINDOWS-INSTALLER.md) | Building the distributable Windows installer |
-| [MACOS-BUNDLE.md](docs/MACOS-BUNDLE.md) | Building and validating the local arm64 macOS `.app` bundle |
+| [WINDOWS-INSTALLER.md](docs/WINDOWS-INSTALLER.md) | Building the Windows app and installer |
+| [MACOS-BUNDLE.md](docs/MACOS-BUNDLE.md) | Building and validating the macOS app |
 | [Release roadmap](docs/releases/README.md) | Milestones, assignable tasks and release checks |
 | [Tesla Dashcam proposal](docs/tesla/README.md) | Planned local reconstruction, pipeline UI and [technology research](docs/tesla/RESEARCH.md) |
 | [CHANGELOG.md](CHANGELOG.md) | Release history |

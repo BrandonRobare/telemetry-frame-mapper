@@ -634,7 +634,7 @@ Click **+ Import** in the top bar. The default **Upload / cloud drive** mode let
 python -m backend                           # one API process; API at http://localhost:8000, docs at /docs
 
 # Frontend
-cd frontend && npm install && npm run dev   # http://localhost:5173
+cd frontend && npm install && VITE_API_URL=http://localhost:8000 npm run dev   # http://localhost:5173
 ```
 
 Then: drop a geotagged frame folder under `imports/`, import it from the app,
@@ -1011,6 +1011,10 @@ sidecar `semantic_labels.npz` without changing `splat.ply`. The workflow maps
 each gaussian to one of six operator classes: ground, vegetation, structure,
 vehicle, water, or other. The viewer can use the sidecar as a class overlay, and
 LAS exports use it to populate ASPRS classification codes when present.
+
+The first run downloads the default model, NVIDIA's SegFormer. NVIDIA's
+[licence](https://github.com/NVlabs/SegFormer/blob/master/LICENSE) allows it for research or
+evaluation only, not for commercial work.
 
 Quality expectations are intentionally conservative. The default SegFormer/ADE20K
 model is small enough for field hardware, but ADE20K is not an aerial-survey

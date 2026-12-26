@@ -50,7 +50,7 @@ From the repo root, in two terminals:
 
 ```bash
 uv run --no-sync python -m backend          # one API process on http://localhost:8000 (docs at /docs)
-cd frontend && npm run dev                 # UI on  http://localhost:5173
+cd frontend && VITE_API_URL=http://localhost:8000 npm run dev    # UI on http://localhost:5173
 ```
 
 The backend creates `data/drone_mapping.db` (SQLite) on first run. Start it from the repo root so `config.yaml` is found.
@@ -153,6 +153,6 @@ ffmpeg -i DJI_0081.MP4 -vf fps=2:round=up frames/frame_%05d.jpg
 drone-video-geotagger --video DJI_0081.MP4 --frames frames --takeoff-altitude 334.0
 mv frames_geotagged imports/tower-site
 uv run --no-sync python -m backend    # terminal 1: one API process
-cd frontend && npm run dev          # terminal 2
+cd frontend && VITE_API_URL=http://localhost:8000 npm run dev    # terminal 2
 # UI: import "tower-site" → Frames → Reconstruct (quick) → View → Export
 ```
