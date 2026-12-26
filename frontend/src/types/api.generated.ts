@@ -6464,6 +6464,8 @@ export interface components {
             error: string | null;
             /** Job Id */
             job_id: number | null;
+            /** Max Scene Us */
+            max_scene_us: number;
             /** Max Window Us */
             max_window_us: number;
             /** Measurement */

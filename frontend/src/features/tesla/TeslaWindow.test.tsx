@@ -52,7 +52,7 @@ const saved = (over: Record<string, unknown> = {}) => ({
 function timing(digest: string, over: Record<string, unknown> = {}) {
   return {
     session_id: 4, digest, state: 'complete', error: null, job_id: 7, measurement: 'm1', duration_us: 210 * SECOND,
-    max_window_us: 120 * SECOND, total_minutes: 3, offset: 0, minutes: MINUTES, window: null, ...over,
+    max_window_us: 120 * SECOND, max_scene_us: 20 * SECOND, total_minutes: 3, offset: 0, minutes: MINUTES, window: null, ...over,
   }
 }
 
@@ -190,9 +190,10 @@ it('chooses a window with the keyboard alone, saves it once and shows the answer
   renderWithQuery(<ClipsTab />)
   const from = (await screen.findByRole('slider', { name: 'Start' })) as HTMLInputElement
   const to = screen.getByRole('slider', { name: 'End' }) as HTMLInputElement
-  // The longest window the server saves, not the whole drive.
-  expect([field('Start time').value, field('End time').value]).toEqual(['00:00.0', '02:00.0'])
-  expect(to.getAttribute('aria-valuetext')).toBe('02:00.0')
+  // The longest window the server builds a scene from, not the longest it saves.
+  expect([field('Start time').value, field('End time').value]).toEqual(['00:00.0', '00:20.0'])
+  expect(to.getAttribute('aria-valuetext')).toBe('00:20.0')
+  expect(screen.getByText('A 3D scene uses up to 20 seconds. Route can show up to 2 minutes.')).toBeTruthy()
   expect([from.step, to.step, from.max]).toEqual(['1', '1', '210'])
 
   // Native inputs, so arrows move the slider in a browser; jsdom needs the change event.
@@ -274,7 +275,7 @@ it('reloads a changed measurement, keeps the typed range and lets it be saved ag
   expect(field('Start time').value).toBe('00:05.0')
   await userEvent.click(save())
   await waitFor(() => expect(saves.map((s) => s.measurement)).toEqual(['m1', 'm2']))
-  expect(await screen.findByText('Saved window: 00:05.0 to 02:00.0')).toBeTruthy()
+  expect(await screen.findByText('Saved window: 00:05.0 to 00:20.0')).toBeTruthy()
   expect(screen.queryByRole('alert')).toBeNull()
 })
 

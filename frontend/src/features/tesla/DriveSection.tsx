@@ -90,11 +90,11 @@ function WindowChoice({ sessionId, timing, draft, setDraft }: { sessionId: numbe
   const refresh = useRefresh(sessionId, timing.digest)
   const key = teslaTimingKey(sessionId, timing.digest)
   const [problem, setProblem] = useState<string | null>(null)
-  const { window: kept, max_window_us: longest } = timing
+  const { window: kept, max_window_us: longest, max_scene_us: scene } = timing
   const duration = timing.duration_us!
 
   const saved = kept && { start: formatTime(kept.start_us), end: formatTime(kept.end_us) }
-  const range = draft ?? saved ?? { start: formatTime(0), end: formatTime(Math.min(duration, longest)) }
+  const range = draft ?? saved ?? { start: formatTime(0), end: formatTime(Math.min(duration, scene)) }
   const start = parseTime(range.start)
   const end = parseTime(range.end)
   const invalid = problemWith(start, end, duration, longest)
@@ -129,6 +129,9 @@ function WindowChoice({ sessionId, timing, draft, setDraft }: { sessionId: numbe
   return (
     <section aria-label="Window" style={{ marginTop: 16 }}>
       <h3 className="text-sm font-semibold" style={{ margin: '0 0 6px' }}>Window</h3>
+      <p className="text-xs" style={{ ...muted, margin: '0 0 8px' }}>
+        {`A 3D scene uses up to ${scene / 1e6} seconds. Route can show up to ${longest / 60e6} minutes.`}
+      </p>
       <Strip minutes={timing.minutes} duration={duration} from={start} to={end} />
       <div className="flex flex-col gap-2" style={{ marginTop: 8 }}>
         <Bound name="Start" text={range.start} duration={duration} onChange={(text) => setDraft(() => ({ ...range, start: text }))} />

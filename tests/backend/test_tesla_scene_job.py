@@ -352,6 +352,12 @@ def test_a_window_that_cannot_be_used_is_refused_at_once(
     assert scenes(local, drive) == []
 
 
+def test_the_timing_says_how_long_a_scene_can_be(local, window, solver, monkeypatch):
+    monkeypatch.setattr(scene_job, "MAX_WINDOW_US", 12_000_000)
+    timing = local.get(f"{base(window[0])}/drives/{window[1]}/timing").json()
+    assert (timing["max_scene_us"], timing["max_window_us"]) == (12_000_000, 300_000_000)
+
+
 def test_the_longest_window_is_what_the_solver_takes():
     assert scene_job.MAX_WINDOW_US == 30_000_000
 
