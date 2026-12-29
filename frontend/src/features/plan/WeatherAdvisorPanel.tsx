@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { StatusBadge, type StateKind } from '../../shared/components/Badge'
 import { evaluateFlightWeather, fetchWeatherForecast, type WeatherVerdict } from './weatherAdvisor'
 
 interface Props {
@@ -7,16 +8,10 @@ interface Props {
   lon: number | null
 }
 
-const VERDICT_COLOR: Record<WeatherVerdict, string> = {
-  go: 'var(--success)',
-  caution: 'var(--warning)',
-  'no-go': 'var(--danger)',
-}
-
-const VERDICT_LABEL: Record<WeatherVerdict, string> = {
-  go: 'GO',
-  caution: 'CAUTION',
-  'no-go': 'NO-GO',
+const VERDICT: Record<WeatherVerdict, { label: string; kind: StateKind }> = {
+  go: { label: 'Good to fly', kind: 'done' },
+  caution: { label: 'Caution', kind: 'caution' },
+  'no-go': { label: 'Do not fly', kind: 'failed' },
 }
 
 export default function WeatherAdvisorPanel({ lat, lon }: Props) {
@@ -69,12 +64,7 @@ export default function WeatherAdvisorPanel({ lat, lon }: Props) {
         {hasCoords && assessment && (
           <>
             <div className="flex justify-between items-center" style={{ marginBottom: 8 }}>
-              <span
-                className="text-xs font-semibold"
-                style={{ color: VERDICT_COLOR[assessment.verdict], letterSpacing: '0.04em' }}
-              >
-                {VERDICT_LABEL[assessment.verdict]}
-              </span>
+              <StatusBadge {...VERDICT[assessment.verdict]} />
             </div>
             <div
               className="text-xs"
@@ -92,14 +82,7 @@ export default function WeatherAdvisorPanel({ lat, lon }: Props) {
                 style={{ marginBottom: 4 }}
               >
                 <span style={{ color: 'var(--text-muted)' }}>{factor.label}</span>
-                <span
-                  style={{
-                    color: VERDICT_COLOR[factor.verdict],
-                    fontVariantNumeric: 'tabular-nums',
-                  }}
-                >
-                  {factor.detail}
-                </span>
+                <StatusBadge kind={factor.verdict === 'go' ? 'plain' : VERDICT[factor.verdict].kind} label={factor.detail} />
               </div>
             ))}
           </>

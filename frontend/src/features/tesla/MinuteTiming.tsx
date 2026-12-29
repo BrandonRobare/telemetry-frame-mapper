@@ -1,5 +1,6 @@
 import { formatTime } from './time'
 import { ROLES, type TeslaTiming } from './useTeslaCapture'
+import { StatusBadge } from '../../shared/components/Badge'
 
 type Minute = TeslaTiming['minutes'][number]
 type Camera = Minute['cameras'][number]
@@ -73,13 +74,16 @@ export function Strip({ minutes, duration, from, to }: { minutes: Minute[]; dura
 }
 
 function CameraCell({ camera }: { camera: Camera | undefined }) {
-  if (!camera) return <span style={{ ...muted, whiteSpace: 'nowrap' }}>– No file</span>
+  if (!camera) return <StatusBadge kind="plain" label="No file" />
   const lined = camera.offset_us !== null
   const lost = camera.dropped_frames ?? 0
   return (
     <details>
-      <summary className="cursor-pointer" style={{ minHeight: 24, whiteSpace: 'nowrap', color: lost ? 'var(--warning)' : lined ? 'var(--success)' : 'var(--text-muted)' }}>
-        {`${lined ? '✓ Lined up' : '– Not lined up'}${lost ? ', lost frames' : ''}`}
+      <summary className="cursor-pointer" style={{ minHeight: 24, whiteSpace: 'nowrap' }}>
+        <StatusBadge
+          kind={lost ? 'caution' : lined ? 'done' : 'plain'}
+          label={`${lined ? 'Lined up' : 'Not lined up'}${lost ? ', lost frames' : ''}`}
+        />
       </summary>
       <div className="text-xs" style={{ ...muted, minWidth: 180 }}>
         <div>

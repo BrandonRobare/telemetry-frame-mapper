@@ -1,10 +1,9 @@
 import { useMapStore } from '../../shared/stores/mapStore'
 
-// Checkbox accent colors mirror the warm-light map layer colors.
 const LAYERS = [
-  { key: 'footprints' as const, label: 'Footprints', color: 'var(--accent)' },
-  { key: 'coverage' as const, label: 'Coverage', color: 'var(--sage)' },
-  { key: 'slope' as const, label: 'Slope', color: 'var(--danger-accent)' },
+  { key: 'footprints' as const, label: 'Footprints' },
+  { key: 'coverage' as const, label: 'Coverage' },
+  { key: 'slope' as const, label: 'Slope' },
 ]
 
 interface Props {
@@ -33,7 +32,7 @@ export default function LayerControls({ noCoverage, slopeError }: Props) {
       >
         Layers
       </div>
-      {LAYERS.map(({ key, label, color }) => (
+      {LAYERS.map(({ key, label }) => (
         <label
           key={key}
           className="flex items-center gap-2 text-xs cursor-pointer mb-1.5"
@@ -43,7 +42,7 @@ export default function LayerControls({ noCoverage, slopeError }: Props) {
             type="checkbox"
             checked={activeLayers[key]}
             onChange={() => toggleLayer(key)}
-            style={{ accentColor: color, width: 12, height: 12 }}
+            style={{ width: 12, height: 12 }}
           />
           {label}
         </label>

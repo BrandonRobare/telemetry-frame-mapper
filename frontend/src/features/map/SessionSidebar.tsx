@@ -138,9 +138,9 @@ export default function SessionSidebar({
       <div className="p-3" style={{ borderBottom: '1px solid var(--border)' }}>
         <div className="grid grid-cols-2 gap-1.5">
           <StatCard label="Mapped" value={frameCount} />
-          <StatCard label="Usable" value={session.usable_count} color="var(--success)" />
+          <StatCard label="Usable" value={session.usable_count} />
           <StatCard label="Frames" value={session.photo_count} />
-          <StatCard label="Coverage" value={covPct !== null ? `${covPct.toFixed(0)}%` : '—'} color="var(--success)" />
+          <StatCard label="Coverage" value={covPct !== null ? `${covPct.toFixed(0)}%` : '—'} />
         </div>
       </div>
 
@@ -149,12 +149,12 @@ export default function SessionSidebar({
         <div className="px-3 py-2" style={{ borderBottom: '1px solid var(--border)' }}>
           <div className="flex justify-between text-xs mb-1">
             <span style={{ color: 'var(--text-muted)' }}>Coverage</span>
-            <span style={{ color: 'var(--success)' }}>{covPct.toFixed(0)}%</span>
+            <span style={{ color: 'var(--text)' }}>{covPct.toFixed(0)}%</span>
           </div>
           <div className="rounded-full h-1" style={{ background: 'var(--surface-2)' }}>
             <div
               className="h-full rounded-full transition-all duration-700"
-              style={{ width: `${covPct}%`, background: 'var(--sage)' }}
+              style={{ width: `${covPct}%`, background: 'var(--accent)' }}
             />
           </div>
         </div>
@@ -170,11 +170,11 @@ export default function SessionSidebar({
         </div>
         <div className="space-y-1">
           <div className="flex justify-between text-xs">
-            <span style={{ color: 'var(--success)' }}>● Good</span>
+            <span style={{ color: 'var(--text-muted)' }}>Good</span>
             <span style={{ color: 'var(--text)' }}>{session.usable_count}</span>
           </div>
           <div className="flex justify-between text-xs">
-            <span style={{ color: 'var(--warning)' }}>● Blurry/Dark</span>
+            <span style={{ color: 'var(--text-muted)' }}>Blurry/Dark</span>
             <span style={{ color: 'var(--text)' }}>{Math.max(0, session.photo_count - session.usable_count)}</span>
           </div>
         </div>

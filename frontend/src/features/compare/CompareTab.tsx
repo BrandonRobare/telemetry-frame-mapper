@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { isLiveJobStatus } from '../../shared/jobs/status'
 import { apiUrl, del, get, post } from '../../shared/api/client'
+import { Caution } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import { useToast } from '../../shared/hooks/useToast'
@@ -63,7 +64,7 @@ function useProjectTrends(projectId: number | null) {
 }
 
 // Added and removed differ in shape as well as colour.
-const DIFF_COLOR = { new: 'var(--success)', removed: 'var(--danger)' }
+const DIFF_COLOR = { new: 'var(--data-new)', removed: 'var(--data-removed)' }
 
 function DiffMark({ type }: { type: 'new' | 'removed' }) {
   return type === 'new'
@@ -437,8 +438,8 @@ export default function CompareTab() {
           )}
 
           {diff && (
-            <div className="text-sm" style={{ borderLeft: '3px solid var(--warning-accent)', paddingLeft: 10 }}>
-              <p style={{ margin: 0 }}>{diff.warning}</p>
+            <div className="text-sm">
+              <Caution>{diff.warning}</Caution>
               <p style={{ margin: '4px 0 0', color: 'var(--text-muted)' }}>
                 Comparison #{comparisonId} · {formatComparisonDates(diff)}
               </p>

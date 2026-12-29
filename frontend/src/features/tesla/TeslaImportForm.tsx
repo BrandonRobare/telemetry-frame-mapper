@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ApiError, post } from '../../shared/api/client'
 import { addImportedSession } from '../../shared/api/mutations'
+import { Caution } from '../../shared/components/Badge'
 import Button from '../../shared/components/Button'
 import { projectIdForApi, useMapStore } from '../../shared/stores/mapStore'
 import type { Session } from '../../types/api'
@@ -109,10 +110,10 @@ export default function TeslaImportForm({ name, onNameChange, backendDown, onBus
       </label>
 
       {noRoots ? (
-        <p role="status" style={{ color: 'var(--warning)', margin: 0 }}>
+        <Caution role="status">
           No folder is allowed for dashcam recordings yet. Add tesla.media_roots to config.yaml, for
           example a list holding the folder that contains your TeslaCam folder.
-        </p>
+        </Caution>
       ) : (
         <>
           <label className="flex flex-col gap-1.5" style={{ color: 'var(--text-muted)' }}>

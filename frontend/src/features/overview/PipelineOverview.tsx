@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import { Icon } from '../../shared/components/Icon'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { availableScreen, type ScreenId } from '../../shared/navigation/screens'
-import { STAGES_BY_SOURCE, stageColor } from '../../shared/pipeline/stages'
+import { STAGES_BY_SOURCE, describeStage } from '../../shared/pipeline/stages'
 import type { CaptureSource, PipelineStage, StageKey, StageList, StageState } from '../../shared/pipeline/stages'
 
 interface Props {
@@ -17,13 +18,6 @@ const AUX_TOOLS: { label: string; tab: ScreenId }[] = [
   { label: 'GPS Sync', tab: 'gps-sync' },
   { label: 'Compare', tab: 'compare' },
 ]
-
-// COLMAP (the "align" stage) uses the warm amber while running, matching the
-// status-badge convention; everything else active is terracotta.
-function stepColor(key: StageKey, state: StageState): string {
-  if (state === 'active' && key === 'align') return '#C8902F'
-  return stageColor(state)
-}
 
 export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SOURCE.drone, source = 'drone', variant = 'full', onImport }: Props) {
   const setRequestedTab = useMapStore((s) => s.setRequestedTab)
@@ -46,11 +40,10 @@ export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SO
       <div className="flex items-start" style={{ gap: 0 }}>
         {stageList.map((stage, i) => {
           const state = stageStates[stage.key]
-          const color = stepColor(stage.key, state)
           const done = state === 'done'
           const failed = state === 'failed'
           const current = !done && state !== 'pending'
-          const filled = done || (current && state !== 'unknown')
+          const filled = current && !failed && state !== 'unknown'
           const next = stageList[i + 1]
           const nextDone = next !== undefined && stageStates[next.key] === 'done'
           const connOn = done || nextDone
@@ -64,9 +57,7 @@ export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SO
                     left: '50%',
                     width: '100%',
                     height: 3,
-                    background: connOn
-                      ? 'repeating-linear-gradient(90deg, var(--sage) 0 7px, transparent 7px 12px)'
-                      : 'var(--border)',
+                    background: connOn ? 'var(--text-muted)' : 'var(--border)',
                     transition: 'background var(--dur-slow) var(--ease)',
                     zIndex: 0,
                   }}
@@ -76,7 +67,7 @@ export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SO
                 onClick={() => openStage(stage)}
                 onMouseEnter={() => setFocus(i)}
                 onFocus={() => setFocus(i)}
-                aria-label={`${stage.name} — ${stage.description}`}
+                aria-label={`${stage.name}, ${describeStage(state)} — ${stage.description}`}
                 className="cursor-pointer border-none bg-transparent flex flex-col items-center"
                 style={{ zIndex: 1, padding: 0 }}
               >
@@ -91,14 +82,14 @@ export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SO
                     fontFamily: 'var(--font-mono)',
                     fontSize: compact ? 12 : 13,
                     fontWeight: 500,
-                    color: failed ? 'var(--on-stage-failed)' : filled ? 'var(--on-stage)' : 'var(--text-faint)',
-                    background: filled ? color : 'var(--surface)',
-                    border: `2px solid ${filled ? color : 'var(--border-strong)'}`,
+                    color: failed ? 'var(--danger)' : filled ? 'var(--on-accent)' : 'var(--text)',
+                    background: filled ? 'var(--accent-strong)' : 'var(--surface)',
+                    border: `2px solid ${failed ? 'var(--danger-accent)' : filled ? 'var(--accent-strong)' : 'var(--border-strong)'}`,
                     boxShadow: filled ? 'var(--shadow-1)' : 'none',
                     transition: 'all var(--dur-slow) var(--ease)',
                   }}
                 >
-                  {failed ? '!' : i + 1}
+                  {failed ? <Icon name="warn" size={16} /> : done ? <Icon name="check" size={16} /> : i + 1}
                 </span>
                 <span
                   className="mt-2"
@@ -110,6 +101,9 @@ export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SO
                   }}
                 >
                   {stage.name}
+                </span>
+                <span className="text-xs" style={{ color: failed ? 'var(--danger)' : 'var(--text-muted)' }}>
+                  {describeStage(state)}
                 </span>
               </button>
             </div>

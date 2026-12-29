@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { patch } from '../../shared/api/client'
+import { Icon } from '../../shared/components/Icon'
 import { useToast } from '../../shared/hooks/useToast'
 import type { Image } from '../../types/api'
 import { invalidateUsableCount } from './photo'
@@ -50,15 +51,17 @@ export function UsableButton({ img, sessionId, style }: { img: Image; sessionId:
       style={{
         padding: '3px 0', borderRadius: 'var(--radius-sm)',
         fontSize: 11, fontWeight: 600, border: 'none', cursor: 'pointer',
-        background: img.usable ? 'var(--success-soft)' : 'var(--danger-soft)',
-        color: img.usable ? 'var(--success)' : 'var(--danger)',
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5,
+        background: 'var(--surface-2)',
+        color: img.usable ? 'var(--text)' : 'var(--text-muted)',
         opacity: usableMutation.isPending ? 0.6 : 1, fontFamily: 'inherit',
         ...style,
       }}
       aria-pressed={img.usable ?? false}
       title={img.usable ? 'Mark as skip' : 'Mark as usable'}
     >
-      {img.usable ? '✓ Usable' : '✗ Skip'}
+      <Icon name={img.usable ? 'check' : 'close'} size={14} />
+      {img.usable ? 'Usable' : 'Skip'}
     </button>
   )
 }

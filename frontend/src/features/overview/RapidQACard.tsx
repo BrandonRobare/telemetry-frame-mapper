@@ -1,5 +1,6 @@
-import { preflightLabel } from '../../shared/pipeline/stages'
 import type { QuickReport } from '../../types/api'
+import { Caution, StatusBadge } from '../../shared/components/Badge'
+import { checkBadge } from '../../shared/jobs/status'
 
 interface Props {
   report: QuickReport
@@ -10,36 +11,7 @@ interface Props {
   overlap?: boolean
 }
 
-function statusBadge(safe: QuickReport['safe_to_reconstruct']): {
-  bg: string
-  fg: string
-  border: string
-} {
-  switch (safe) {
-    case 'yes':
-      return {
-        bg: 'var(--success-soft)',
-        fg: 'var(--success)',
-        border: 'var(--sage)',
-      }
-    case 'caution':
-      return {
-        bg: 'var(--warning-soft)',
-        fg: 'var(--warning)',
-        border: 'var(--warning-accent)',
-      }
-    case 'no':
-    default:
-      return {
-        bg: 'var(--danger-soft)',
-        fg: 'var(--danger)',
-        border: 'var(--danger-accent)',
-      }
-  }
-}
-
 export default function RapidQACard({ report, compact = false, nextStep, overlap = true }: Props) {
-  const badge = statusBadge(report.safe_to_reconstruct)
   const covStr =
     report.estimated_overlap_pct != null
       ? `${report.estimated_overlap_pct.toFixed(0)}%`
@@ -62,21 +34,7 @@ export default function RapidQACard({ report, compact = false, nextStep, overlap
         <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 13, color: 'var(--text)' }}>
           Post-landing QA
         </div>
-        <span
-          className="text-xs rounded font-semibold"
-          style={{
-            background: badge.bg,
-            color: badge.fg,
-            border: `1px solid ${badge.border}`,
-            padding: '1px 10px',
-            borderRadius: 'var(--radius-sm)',
-            fontFamily: 'var(--font-display)',
-            fontSize: 12,
-            lineHeight: '20px',
-          }}
-        >
-          {preflightLabel(report.safe_to_reconstruct)}
-        </span>
+        <StatusBadge {...checkBadge(report.safe_to_reconstruct)} />
       </div>
 
       {/* Metrics row */}
@@ -94,7 +52,7 @@ export default function RapidQACard({ report, compact = false, nextStep, overlap
           <Metric
             label="Lighting"
             value={report.lighting_inconsistent ? 'Variable' : 'Stable'}
-            danger={report.lighting_inconsistent}
+            caution={report.lighting_inconsistent}
           />
         )}
         {overlap && <Metric label="Overlap" value={covStr} />}
@@ -104,17 +62,7 @@ export default function RapidQACard({ report, compact = false, nextStep, overlap
       {report.warnings.length > 0 && (
         <div style={{ marginTop: compact ? 4 : 8 }}>
           {report.warnings.slice(0, compact ? 2 : undefined).map((w: string, i: number) => (
-            <div
-              key={i}
-              className="text-xs"
-              style={{
-                color: 'var(--text-muted)',
-                padding: '2px 0',
-                lineHeight: 1.45,
-              }}
-            >
-              ⚠ {w}
-            </div>
+            <Caution key={i} className="text-xs" style={{ padding: '2px 0' }}>{w}</Caution>
           ))}
           {compact && report.warnings.length > 2 && (
             <div
@@ -153,11 +101,11 @@ export default function RapidQACard({ report, compact = false, nextStep, overlap
 function Metric({
   label,
   value,
-  danger = false,
+  caution = false,
 }: {
   label: string
   value: string | number
-  danger?: boolean
+  caution?: boolean
 }) {
   return (
     <div
@@ -178,14 +126,14 @@ function Metric({
       </div>
       <div
         style={{
-          color: danger ? 'var(--danger)' : 'var(--accent-strong)',
+          color: 'var(--text)',
           fontFamily: 'var(--font-mono)',
           fontSize: 13,
           fontWeight: 600,
           lineHeight: '18px',
         }}
       >
-        {value}
+        {caution ? <StatusBadge kind="caution" label={String(value)} /> : value}
       </div>
     </div>
   )

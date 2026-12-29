@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { post } from '../../shared/api/client'
+import { Caution } from '../../shared/components/Badge'
 import Button from '../../shared/components/Button'
 import { Progress } from '../../shared/components/Progress'
 import { isLiveJobStatus } from '../../shared/jobs/status'
@@ -101,7 +102,7 @@ export default function SceneBuild({ sessionId, timing }: { sessionId: number; t
               {finished ? 'Build again' : 'Build scene'}
             </Button>
           </div>
-          {blocker && <p style={{ color: 'var(--warning)', margin: '6px 0 0' }}>{blocker}</p>}
+          {blocker && <Caution style={{ marginTop: 6 }}>{blocker}</Caution>}
         </>
       )}
       {run.error && <p role="alert" style={{ color: 'var(--danger)' }}>{run.error.message}</p>}

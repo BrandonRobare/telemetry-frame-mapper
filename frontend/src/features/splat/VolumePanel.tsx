@@ -89,20 +89,20 @@ export default function VolumePanel({ volume, warning, referenceElevation, onCle
         </thead>
         <tbody>
           <tr>
-            <td style={{ color: 'var(--success)', paddingBottom: 2 }}>Cut</td>
-            <td style={{ textAlign: 'right', color: 'var(--success)', fontVariantNumeric: 'tabular-nums' }}>
+            <td style={{ color: 'var(--text)', paddingBottom: 2 }}>Cut</td>
+            <td style={{ textAlign: 'right', color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
               {fmtVol(volume.cut_m3)}
             </td>
-            <td style={{ textAlign: 'right', color: 'var(--success)', fontVariantNumeric: 'tabular-nums' }}>
+            <td style={{ textAlign: 'right', color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
               {fmtVol(volume.cut_yd3)}
             </td>
           </tr>
           <tr>
-            <td style={{ color: 'var(--accent-strong)', paddingBottom: 2 }}>Fill</td>
-            <td style={{ textAlign: 'right', color: 'var(--accent-strong)', fontVariantNumeric: 'tabular-nums' }}>
+            <td style={{ color: 'var(--text)', paddingBottom: 2 }}>Fill</td>
+            <td style={{ textAlign: 'right', color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
               {fmtVol(volume.fill_m3)}
             </td>
-            <td style={{ textAlign: 'right', color: 'var(--accent-strong)', fontVariantNumeric: 'tabular-nums' }}>
+            <td style={{ textAlign: 'right', color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
               {fmtVol(volume.fill_yd3)}
             </td>
           </tr>

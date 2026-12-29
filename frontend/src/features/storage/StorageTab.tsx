@@ -4,6 +4,7 @@ import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { del, get, post } from '../../shared/api/client'
 import type { BackupScheduleStatus, StorageStats, StorageFileItem, StorageFileList, PolicyResult } from '../../types/api'
 import { formatBytes } from './formatBytes'
+import { Caution, StatusBadge } from '../../shared/components/Badge'
 import TabHeader from '../../shared/components/TabHeader'
 import { Button } from '../../shared/components/Button'
 import { useToast } from '../../shared/hooks/useToast'
@@ -377,7 +378,7 @@ function BackupSchedule() {
             {data.enabled ? `Daily at ${data.daily_at} (server local time).` : 'Disabled in config.yaml.'}
           </p>
         </div>
-        {data.running && <span className="text-xs" style={{ color: 'var(--warning)' }}>Running…</span>}
+        {data.running && <StatusBadge kind="plain" label="Running…" />}
       </div>
       {data.enabled && (
         <>
@@ -500,12 +501,12 @@ function FileBrowser() {
   )
 }
 
-// Categorical colors from the warm palette: terracotta / tan / sage / amber.
+// The greys only part the bar; the words under it say which part is which.
 const DIR_META: Record<string, { label: string; color: string; description: string }> = {
-  imports:   { label: 'Imports',   color: 'var(--accent)', description: 'Raw imported session folders' },
-  processed: { label: 'Processed', color: 'var(--tan)', description: 'Thumbnails and COLMAP workspaces' },
-  exports:   { label: 'Exports',   color: 'var(--sage)', description: 'WebODM CSV zips and GeoJSON files' },
-  data:      { label: 'Data',      color: 'var(--warning-accent)', description: 'Database, config files and run logs' },
+  imports:   { label: 'Imports',   color: 'var(--text)', description: 'Raw imported session folders' },
+  processed: { label: 'Processed', color: 'var(--text-faint)', description: 'Thumbnails and COLMAP workspaces' },
+  exports:   { label: 'Exports',   color: 'var(--text-muted)', description: 'WebODM CSV zips and GeoJSON files' },
+  data:      { label: 'Data',      color: 'var(--border-strong)', description: 'Database, config files and run logs' },
 }
 
 export default function StorageTab() {
@@ -557,8 +558,8 @@ export default function StorageTab() {
               {formatBytes(data.total_bytes)}
             </p>
             {data.errors.length > 0 && (
-              <div role="status" className="text-xs" style={{ color: 'var(--warning)' }}>
-                Some files could not be read, so these totals are too low:
+              <div role="status" className="text-xs">
+                <Caution>Some files could not be read, so these totals are too low:</Caution>
                 <ul style={{ margin: '4px 0 0', paddingLeft: 16 }}>
                   {data.errors.map(({ location, error }) => (
                     <li key={location}>{location}: {error}</li>
@@ -582,6 +583,13 @@ export default function StorageTab() {
                 )
               })}
             </div>
+            <p className="text-xs" style={{ color: 'var(--text-muted)', margin: 0 }}>
+              From left to right:{' '}
+              {entries
+                .filter(([key, bytes]) => DIR_META[key] && (bytes / total) * 100 >= 0.5)
+                .map(([key, bytes]) => `${DIR_META[key]!.label} ${((bytes / total) * 100).toFixed(0)}%`)
+                .join(', ') || 'nothing yet'}
+            </p>
           </section>
 
           {/* Per-directory breakdown */}
@@ -590,7 +598,7 @@ export default function StorageTab() {
             style={{ border: '1px solid var(--border)' }}
           >
             {entries.map(([key, bytes], i) => {
-              const meta = DIR_META[key] ?? { label: key, color: 'var(--text-faint)', description: '' }
+              const meta = DIR_META[key] ?? { label: key, description: '' }
               const pct = total > 0 ? (bytes / total) * 100 : 0
               return (
                 <div
@@ -604,12 +612,6 @@ export default function StorageTab() {
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span
-                        style={{
-                          width: 10, height: 10, borderRadius: '50%',
-                          background: meta.color, display: 'inline-block',
-                        }}
-                      />
                       <span className="text-sm font-medium" style={{ color: 'var(--text)' }}>{meta.label}</span>
                       {meta.description && (
                         <span className="text-xs" style={{ color: 'var(--text-muted)' }}>{meta.description}</span>
@@ -623,7 +625,7 @@ export default function StorageTab() {
                     <div
                       style={{
                         height: '100%', borderRadius: 2,
-                        background: meta.color, opacity: 0.7,
+                        background: 'var(--accent)',
                         width: `${pct}%`, transition: 'width 0.5s ease',
                       }}
                     />

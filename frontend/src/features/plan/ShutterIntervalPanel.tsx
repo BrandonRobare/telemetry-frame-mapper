@@ -4,6 +4,7 @@ import {
   DJI_MIN_INTERVAL_S,
   computeShutterInterval,
 } from './shutterInterval'
+import { Caution } from '../../shared/components/Badge'
 
 interface Props {
   /** Live flight settings from the plan panel, so results stay in sync. */
@@ -102,10 +103,10 @@ export default function ShutterIntervalPanel({ altitudeFt, forwardOverlapPct }: 
               </div>
             ))}
             {result.belowDjiMinInterval && (
-              <div className="text-xs" style={{ color: 'var(--warning)', marginTop: 4 }}>
+              <Caution className="text-xs" style={{ marginTop: 4 }}>
                 Below the ~{DJI_MIN_INTERVAL_S} s DJI timed-shot minimum — slow down, fly
                 higher, or reduce overlap.
-              </div>
+              </Caution>
             )}
           </>
         ) : (

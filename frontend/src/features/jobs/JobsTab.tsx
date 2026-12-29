@@ -85,12 +85,12 @@ function ResourceBar() {
           {' / '}{res.ram_total_gb.toFixed(0)} GB ({ramPct}%)
         </span>
         {res.gpu_pct != null && (
-          <span>GPU <strong style={{ color: 'var(--success)' }}>{res.gpu_pct.toFixed(0)}%</strong></span>
+          <span>GPU <strong style={{ color: 'var(--text)' }}>{res.gpu_pct.toFixed(0)}%</strong></span>
         )}
         {res.vram_used_gb != null && res.vram_total_gb != null && (
           <span>
             VRAM{' '}
-            <strong style={{ color: 'var(--success)' }}>{res.vram_used_gb.toFixed(1)}</strong>
+            <strong style={{ color: 'var(--text)' }}>{res.vram_used_gb.toFixed(1)}</strong>
             {' / '}{res.vram_total_gb.toFixed(0)} GB
           </span>
         )}
@@ -125,7 +125,7 @@ function ToolStatusCard({ tool }: { tool: SystemTool }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
         <span className="text-xs font-semibold" style={{ color: 'var(--text)' }}>{tool.label}</span>
         <span style={{ marginLeft: 'auto' }}>
-          <StatusBadge color={tool.available ? 'sage' : 'red'} label={tool.available ? 'Available' : 'Unavailable'} />
+          <StatusBadge kind={tool.available ? 'done' : 'failed'} label={tool.available ? 'Available' : 'Unavailable'} />
         </span>
       </div>
       <div style={{ color: 'var(--text-muted)', fontSize: 11, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
@@ -161,7 +161,7 @@ function WorkflowStatusPill({ workflow }: { workflow: WorkflowStatus }) {
   const state = workflow.available ? 'ready' : missing > 0 ? `${missing} missing` : 'unavailable'
   return (
     <StatusBadge
-      color={workflow.available ? 'sage' : 'muted'}
+      kind={workflow.available ? 'done' : 'plain'}
       label={`${workflow.label}: ${state}`}
       title={missing > 0 ? `Missing: ${workflow.missing.join(', ')}` : undefined}
     />
@@ -193,7 +193,7 @@ function SystemHealthDashboard({ resources }: { resources: SystemResources }) {
         </h2>
         <span
           className="text-xs"
-          style={{ color: resources.accelerator.splat_backend_available ? 'var(--success)' : 'var(--text-muted)' }}
+          style={{ color: 'var(--text-muted)' }}
         >
           {formatAcceleratorStatus(resources)}
         </span>

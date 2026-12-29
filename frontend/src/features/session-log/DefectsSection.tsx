@@ -4,9 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiUrl, del, get } from '../../shared/api/client'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import { useToast } from '../../shared/hooks/useToast'
-import type { Defect, Image } from '../../types/api'
-import { formatCategoryLabel, severityColorVar } from './defects'
-
+import type { Defect, DefectSeverity, Image } from '../../types/api'
+import { StatusBadge } from '../../shared/components/Badge'
+import { formatCategoryLabel, SEVERITY_LABELS } from './defects'
 
 /** Names the specific row a delete button acts on. */
 function defectLabel(defect: Defect): string {
@@ -87,9 +87,10 @@ export default function DefectsSection({ sessionId }: { sessionId: number }) {
                   </td>
                   <td style={{ padding: '8px 12px' }}>
                     {defect.severity ? (
-                      <span style={{ color: severityColorVar(defect.severity), fontWeight: 600 }}>
-                        {defect.severity}
-                      </span>
+                      <StatusBadge
+                        kind={defect.severity === 'high' ? 'caution' : 'plain'}
+                        label={SEVERITY_LABELS[defect.severity as DefectSeverity] ?? defect.severity}
+                      />
                     ) : (
                       <span style={{ color: 'var(--text-faint)' }}>—</span>
                     )}

@@ -12,6 +12,7 @@ import {
 import { projectIdForApi, useMapStore } from '../../shared/stores/mapStore'
 import { useQuickReport } from '../map/hooks/useQuickReport'
 import RapidQACard from '../overview/RapidQACard'
+import { Caution } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
 import { apiUrl } from '../../shared/api/client'
 import { validateImportPath } from './validateImportPath'
@@ -477,15 +478,11 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
                   : 'Choose a folder synced by OneDrive, Google Drive, Dropbox, or another desktop client. Files are uploaded in chunks; the app never receives cloud-provider credentials.'}
               </p>
               {skippedFiles.length > 0 && (
-                <p
-                  className="text-xs"
-                  style={{ color: 'var(--warning)', marginTop: 4 }}
-                  role="status"
-                >
+                <Caution className="text-xs" style={{ marginTop: 4 }} role="status">
                   {skippedFiles.length} non-JPEG file{skippedFiles.length === 1 ? '' : 's'} skipped:{' '}
                   {skippedFiles.slice(0, 3).join(', ')}
                   {skippedFiles.length > 3 ? ` (+${skippedFiles.length - 3} more)` : ''}
-                </p>
+                </Caution>
               )}
             </div>
           ) : (

@@ -1,6 +1,5 @@
-import type { ComponentProps } from 'react'
 import type { Job, LiveJobStatus } from '../../types/api'
-import type { Badge } from '../components/Badge'
+import type { StateKind } from '../components/Badge'
 
 // Keyed by the generated types, so a status added or removed in the backend fails the
 // type check here until it is handled.
@@ -11,18 +10,18 @@ export function isLiveJobStatus(status: string | null | undefined): boolean {
   return status != null && Object.hasOwn(LIVE_JOB_STATUSES, status)
 }
 
-type StatusBadge = { label: string; color: ComponentProps<typeof Badge>['color'] }
+type StatusBadge = { label: string; kind: StateKind }
 
 export const RECONSTRUCTION_STATUS_BADGES: Record<Job['status'], StatusBadge> = {
-  pending:        { label: 'Pending',    color: 'tan' },
-  running_colmap: { label: 'COLMAP',     color: 'amber' },
-  running_gsplat: { label: 'Gaussian',   color: 'terracotta' },
-  running_remote: { label: 'Remote',     color: 'terracotta' },
-  cancelling:     { label: 'Cancelling', color: 'amber' },
-  cancelled:      { label: 'Cancelled',  color: 'muted' },
-  complete:       { label: 'Complete',   color: 'sage' },
-  failed:         { label: 'Failed',     color: 'red' },
-  archived:       { label: 'Archived',   color: 'muted' },
+  pending:        { label: 'Pending',    kind: 'plain' },
+  running_colmap: { label: 'COLMAP',     kind: 'plain' },
+  running_gsplat: { label: 'Gaussian',   kind: 'plain' },
+  running_remote: { label: 'Remote',     kind: 'plain' },
+  cancelling:     { label: 'Cancelling', kind: 'plain' },
+  cancelled:      { label: 'Cancelled',  kind: 'plain' },
+  complete:       { label: 'Complete',   kind: 'done' },
+  failed:         { label: 'Failed',     kind: 'failed' },
+  archived:       { label: 'Archived',   kind: 'plain' },
 }
 
 /** The longer wording, for views that say what a job is doing. */
@@ -55,8 +54,15 @@ export function formatDuration(start: string, end: string | null): string {
   return `${Math.floor(sec / 60)}m ${sec % 60}s`
 }
 
+/** The words every screen uses for the check before a run. */
+export function checkBadge(safe: string | null | undefined): StatusBadge {
+  if (safe === 'yes') return { label: 'No problem found', kind: 'done' }
+  if (safe === 'caution') return { label: 'Check this', kind: 'caution' }
+  return { label: 'Problem found', kind: 'failed' }
+}
+
 /** Old rows can hold a status that is no longer in use; those show as they are. */
 export function reconstructionStatusBadge(status: string, sessionsLeftOut: readonly number[] = []): StatusBadge {
-  if (status === 'complete' && sessionsLeftOut.length > 0) return { label: 'Partly complete', color: 'amber' }
-  return RECONSTRUCTION_STATUS_BADGES[status as Job['status']] ?? { label: status, color: 'muted' }
+  if (status === 'complete' && sessionsLeftOut.length > 0) return { label: 'Partly complete', kind: 'caution' }
+  return RECONSTRUCTION_STATUS_BADGES[status as Job['status']] ?? { label: status, kind: 'plain' }
 }

@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, type CSSProperties, type KeyboardEvent as 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { get, patch, post } from '../../shared/api/client'
 import { useMapStore } from '../../shared/stores/mapStore'
+import { StatusBadge } from '../../shared/components/Badge'
 import TabHeader from '../../shared/components/TabHeader'
 import EmptyState from '../../shared/components/EmptyState'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
@@ -93,16 +94,16 @@ function StatsBar({ images, activeFlag, onFlagClick, visibleCount, selectedCount
   const countOf = (flag: string) => counts.get(flag) ?? 0
   const usableCount = images.filter((img) => img.usable).length
 
-  const items: { label: string; flag: Image['flag']; count: number; color: string }[] = [
-    { label: 'Good',   flag: 'good',   count: countOf('good'),   color: 'var(--success)' },
-    { label: 'Blurry', flag: 'blurry', count: countOf('blurry'), color: 'var(--warning)' },
-    { label: 'No GPS', flag: 'no_gps', count: countOf('no_gps'), color: 'var(--tan-text)' },
-    { label: 'Dark',   flag: 'dark',   count: countOf('dark'),   color: 'var(--text-faint)' },
-    { label: 'Bright', flag: 'bright', count: countOf('bright'), color: 'var(--text-faint)' },
+  const items: { label: string; flag: Image['flag']; count: number }[] = [
+    { label: 'Good',   flag: 'good',   count: countOf('good') },
+    { label: 'Blurry', flag: 'blurry', count: countOf('blurry') },
+    { label: 'No GPS', flag: 'no_gps', count: countOf('no_gps') },
+    { label: 'Dark',   flag: 'dark',   count: countOf('dark') },
+    { label: 'Bright', flag: 'bright', count: countOf('bright') },
   ]
   // Scoring failures are rare, so only offer that filter when there is something to show.
   if (countOf('unscored') > 0 || activeFlag === 'unscored') {
-    items.push({ label: 'Unscored', flag: 'unscored', count: countOf('unscored'), color: 'var(--danger)' })
+    items.push({ label: 'Unscored', flag: 'unscored', count: countOf('unscored') })
   }
 
   return (
@@ -114,7 +115,7 @@ function StatsBar({ images, activeFlag, onFlagClick, visibleCount, selectedCount
         <FrustumMark size={15} color="var(--accent)" />
         {activeFlag ? `${visibleCount} / ${images.length}` : `${images.length}`} frames
       </span>
-      {items.map(({ label, flag, count, color }) => {
+      {items.map(({ label, flag, count }) => {
         const active = activeFlag === flag
         return (
           <button
@@ -132,10 +133,6 @@ function StatsBar({ images, activeFlag, onFlagClick, visibleCount, selectedCount
               opacity: activeFlag && !active ? 0.45 : 1,
             }}
           >
-            <span
-              className="inline-block rounded-full shrink-0"
-              style={{ width: 8, height: 8, background: color }}
-            />
             <span style={{ color: 'var(--text)' }}>{count}</span>
             <span style={{ color: active ? 'var(--text)' : 'var(--text-muted)' }}>{label}</span>
           </button>
@@ -176,7 +173,7 @@ function StatsBar({ images, activeFlag, onFlagClick, visibleCount, selectedCount
             {selectedCount} selected for reconstruction
           </span>
         )}
-        <span style={{ color: 'var(--success)', fontWeight: 600 }}>{usableCount}</span>
+        <span style={{ color: 'var(--text)', fontWeight: 600 }}>{usableCount}</span>
         {' / '}{images.length}{' usable'}
       </span>
     </div>
@@ -225,16 +222,14 @@ function ImageCard({ img, sessionId, isSelected, onSelect, onOpen }: CardProps) 
     onError: (err: Error) => addToast(err.message, 'error'),
   })
 
-  const badge = FLAG_BADGE[img.flag ?? ''] ?? { bg: 'var(--surface-2)', text: 'var(--text-muted)', label: img.flag ?? 'Unknown' }
+  const badge = FLAG_BADGE[img.flag ?? ''] ?? { label: img.flag ?? 'Unknown', kind: 'plain' as const }
 
   return (
     <div
       className="flex flex-col overflow-hidden"
       style={{
         background: 'var(--surface)',
-        border: isSelected
-          ? '1px solid var(--accent)'
-          : img.usable ? '1px solid var(--border)' : '1px solid var(--danger-accent)',
+        border: `1px solid ${isSelected ? 'var(--accent)' : 'var(--border)'}`,
         position: 'relative',
         minHeight: 152,
       }}
@@ -300,11 +295,11 @@ function ImageCard({ img, sessionId, isSelected, onSelect, onOpen }: CardProps) 
           position: 'absolute', top: 6, right: 6,
           padding: '2px 7px', borderRadius: 4, fontSize: 11, fontWeight: 600,
           border: 'none', cursor: 'pointer',
-          background: badge.bg, color: badge.text,
+          background: 'var(--surface)',
           opacity: flagMutation.isPending ? 0.6 : 1, fontFamily: 'inherit',
         }}
       >
-        {badge.label}
+        <StatusBadge {...badge} />
       </button>
 
       {/* filename + scores */}
@@ -318,16 +313,7 @@ function ImageCard({ img, sessionId, isSelected, onSelect, onOpen }: CardProps) 
             <span title="Brightness (mean pixel 0-255)">☀ {img.brightness_score.toFixed(0)}</span>
           )}
           {img.colmap_error_px != null && (
-            <span
-              title="COLMAP mean reprojection error"
-              style={{
-                color: img.colmap_error_px < 1.0
-                  ? 'var(--success)'
-                  : img.colmap_error_px < 2.0
-                  ? 'var(--warning)'
-                  : 'var(--danger)',
-              }}
-            >
+            <span title="COLMAP mean reprojection error">
               ⊕ {img.colmap_error_px.toFixed(1)}px
             </span>
           )}

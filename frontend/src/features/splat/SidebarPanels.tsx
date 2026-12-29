@@ -4,7 +4,6 @@ import { useGeoTransform } from './queries'
 
 export function RunningCard({ job }: { job: Job }) {
   const label = RECONSTRUCTION_STEP_LABELS[job.status] ?? job.step
-  const barColor = job.status === 'pending' ? 'var(--tan)' : 'var(--accent)'
   return (
     <div
       style={{
@@ -22,7 +21,7 @@ export function RunningCard({ job }: { job: Job }) {
       <div style={{ height: 4, background: 'var(--surface-2)', borderRadius: 2, overflow: 'hidden' }}>
         <div
           style={{
-            height: '100%', background: barColor,
+            height: '100%', background: 'var(--accent)',
             width: `${job.progress_pct}%`, transition: 'width 0.6s ease',
           }}
         />
@@ -101,12 +100,12 @@ export function TrainingMetricsPanel({ metrics }: { metrics: TrainingMetricPoint
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 2 }}>
             <span style={{ color: 'var(--text-muted)', fontSize: 10 }}>PSNR</span>
-            <span style={{ color: 'var(--success)', fontSize: 10, fontWeight: 700 }}>
+            <span style={{ color: 'var(--text)', fontSize: 10, fontWeight: 700 }}>
               {finalPsnr.toFixed(1)} dB
             </span>
           </div>
           <svg viewBox="0 0 72 28" style={{ width: '100%', height: 28, display: 'block' }}>
-            {toPolyline(psnrVals, 'var(--success)')}
+            {toPolyline(psnrVals, 'var(--accent-strong)')}
           </svg>
           <div style={{ color: 'var(--text-muted)', fontSize: 10, textAlign: 'center' }}>pixel accuracy</div>
         </div>

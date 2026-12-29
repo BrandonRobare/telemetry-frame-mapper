@@ -229,7 +229,7 @@ export default function MobileQuickCheck() {
                     />
                   </>
                 )}
-                <StatChip label="Progress" value={`${status.progress}%`} tone="var(--success)" />
+                <StatChip label="Progress" value={`${status.progress}%`} />
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                 Stage {stageIndex}/{status.stageList.length} ·{' '}

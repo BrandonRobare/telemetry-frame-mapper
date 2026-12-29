@@ -46,6 +46,10 @@
   --danger-accent: #B5503C; /* danger accent / border */
   --danger-soft: #F1DBD3;
 
+  /* Colours that stand for data. They stay when the interface changes. */
+  --data-new: #4F6349;
+  --data-removed: #8A3A28;
+
   /* typography */
   --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-display: 'Space Grotesk Variable', var(--font-sans);  /* UI labels / nav / headings */
@@ -131,6 +135,9 @@
   --danger: #F0A18D;
   --danger-accent: #C96A55;
   --danger-soft: rgba(201, 106, 85, 0.18);
+
+  --data-new: #B8D1A9;
+  --data-removed: #F0A18D;
 
   --shadow-tint: 0 0 0;
   --shadow-1: 0 2px 6px -2px rgb(var(--shadow-tint) / 0.5);
@@ -461,6 +468,29 @@ select.fm-control {
 .fm-table td {
   padding: 8px 10px;
   color: var(--text-muted);
+}
+
+/* shared/components/Badge */
+.fm-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.fm-state[data-kind="plain"] {
+  color: var(--text-muted);
+}
+
+.fm-state[data-kind="failed"] {
+  color: var(--danger);
+}
+
+.fm-caution {
+  display: flex;
+  gap: 6px;
+  margin: 0;
 }
 
 /* shared/components/LogPanel */

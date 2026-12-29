@@ -115,11 +115,6 @@ const STAGE_COLORS: Record<StageState, string> = {
   unknown: '#C4A484',
 }
 
-/** The words every screen uses for the check before a run. */
-export function preflightLabel(safe: string): string {
-  return safe === 'yes' ? 'No problem found' : safe === 'caution' ? 'Check this' : 'Problem found'
-}
-
 export interface SessionInputs {
   source?: CaptureSource
   /** null: no session is selected. undefined: not loaded. */
@@ -278,6 +273,11 @@ const STATE_LABELS: Record<Exclude<SessionState, 'active'>, string> = {
 /** The words every screen uses for a session's state. */
 export function describeState({ stageList, stage, state }: Pick<SessionStatus, 'stageList' | 'stage' | 'state'>): string {
   return state === 'active' ? stageList.find((s) => s.key === stage)!.name : STATE_LABELS[state]
+}
+
+/** One step's state in a word. */
+export function describeStage(state: StageState): string {
+  return { ...STATE_LABELS, pending: 'Not started', active: 'Current', done: 'Done' }[state]
 }
 
 export function stageColor(state: StageState): string {

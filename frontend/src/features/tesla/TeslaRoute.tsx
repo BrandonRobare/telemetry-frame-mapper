@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { get } from '../../shared/api/client'
+import { Caution } from '../../shared/components/Badge'
 import Button from '../../shared/components/Button'
 import TabHeader from '../../shared/components/TabHeader'
 import { useMapStore } from '../../shared/stores/mapStore'
@@ -246,7 +247,7 @@ function DriveRoute({ sessionId, digest, visible }: { sessionId: number; digest:
   if (data.state !== 'ok') {
     return (
       <>
-        <p role="status" style={{ color: 'var(--warning)' }}>{data.message}</p>
+        <Caution role="status">{data.message}</Caution>
         {again}
       </>
     )

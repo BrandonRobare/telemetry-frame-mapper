@@ -1,5 +1,6 @@
 import { formatTime } from './time'
 import { ROLES, type TeslaTiming } from './useTeslaCapture'
+import { Caution, StatusBadge } from '../../shared/components/Badge'
 
 type Window = NonNullable<TeslaTiming['window']>
 
@@ -30,14 +31,12 @@ export default function WindowAnswer({ window }: { window: Window }) {
       <p style={{ margin: 0, fontWeight: 600 }}>
         {`Saved window: ${formatTime(window.start_us)} to ${formatTime(window.end_us)}`}
       </p>
-      <p style={{ margin: '2px 0', color: window.status === 'ready' ? 'var(--success)' : 'var(--warning)' }}>
-        {window.status === 'ready' ? 'Ready' : 'Blocked'}
+      <p style={{ margin: '2px 0' }}>
+        {window.status === 'ready' ? <StatusBadge kind="done" label="Ready" /> : <StatusBadge kind="caution" label="Blocked" />}
       </p>
       <Reasons reasons={window.reasons} />
       {!window.measurement_current && (
-        <p style={{ color: 'var(--warning)' }}>
-          This saved window is out of date. Save it again.
-        </p>
+        <Caution>This saved window is out of date. Save it again.</Caution>
       )}
       {solver && (
         <div style={{ marginTop: 6 }}>

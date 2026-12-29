@@ -11,7 +11,7 @@ afterEach(cleanup)
 it('shows the import stage and opens the import action', async () => {
   const onImport = vi.fn()
   render(<GlassHero3D onImport={onImport} />)
-  expect(screen.getByRole('button', { name: /^Import —/ })).toBeTruthy()
+  expect(screen.getByRole('button', { name: /^Import, Current —/ })).toBeTruthy()
   await userEvent.click(screen.getByRole('button', { name: 'Import a capture' }))
   expect(onImport).toHaveBeenCalledTimes(1)
   expect(screen.getByText('.jpg frames in a folder')).toBeTruthy()

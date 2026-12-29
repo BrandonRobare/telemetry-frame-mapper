@@ -5,6 +5,7 @@ import { isLiveJobStatus } from '../../shared/jobs/status'
 import { apiUrl, get, post, request, shareUrl } from '../../shared/api/client'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { useToast } from '../../shared/hooks/useToast'
+import { Caution } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
 import { Field } from '../../shared/components/Field'
 import { Progress } from '../../shared/components/Progress'
@@ -423,7 +424,7 @@ function ShareLinkRow({
           className="px-3 py-2 text-sm flex flex-col gap-0.5"
           style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}
         >
-          <span style={{ color: 'var(--success)', fontWeight: 600 }}>
+          <span style={{ fontWeight: 600 }}>
             Share link #{created.share_link_id} is ready. Copy it now. It appears only once.
           </span>
           <span
@@ -493,7 +494,7 @@ function ShareLinkRow({
 
 /** Why something on this screen cannot run yet. */
 function Reason({ children }: { children: ReactNode }) {
-  return <p className="text-xs" style={{ color: 'var(--warning)', margin: '4px 0 0' }}>{children}</p>
+  return <Caution className="text-xs" style={{ marginTop: 4 }}>{children}</Caution>
 }
 
 function NoPositions() {
@@ -834,7 +835,7 @@ export default function ExportTab() {
                 style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}
               >
                 <div className="flex flex-col gap-0.5">
-                  <span style={{ color: 'var(--success)', fontWeight: 600 }}>
+                  <span style={{ fontWeight: 600 }}>
                     Ready: {visibleWebodmResult.image_count} images
                   </span>
                   <span

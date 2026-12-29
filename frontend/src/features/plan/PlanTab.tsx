@@ -5,6 +5,7 @@ import { useMutation } from '@tanstack/react-query'
 import { apiUrl, post, get } from '../../shared/api/client'
 import { useToast } from '../../shared/hooks/useToast'
 import { Button } from '../../shared/components/Button'
+import { Caution, StatusBadge } from '../../shared/components/Badge'
 import TabHeader from '../../shared/components/TabHeader'
 import FlightSettingsPanel, { type FlightSettings } from './FlightSettingsPanel'
 import ShutterIntervalPanel from './ShutterIntervalPanel'
@@ -234,7 +235,7 @@ export default function PlanTab() {
           }}
         >
           {targetAreaId
-            ? '✓ Target area saved. Adjust settings and generate plan.'
+            ? 'Target area saved. Adjust settings and generate plan.'
             : 'Use the polygon tool (top-left of the map) to draw your target area.'}
         </div>
 
@@ -295,7 +296,7 @@ export default function PlanTab() {
           <div
             role="alert"
             className="text-xs"
-            style={{ marginTop: 12, padding: 8, border: '1px solid var(--warning)', color: 'var(--text)' }}
+            style={{ marginTop: 12, padding: 8, border: '1px solid var(--danger)', color: 'var(--danger)' }}
           >
             {planError}
           </div>
@@ -364,9 +365,9 @@ export default function PlanTab() {
               <div
                 role="alert"
                 className="text-xs"
-                style={{ padding: 8, marginBottom: 6, border: '1px solid var(--warning)', color: 'var(--text)' }}
+                style={{ padding: 8, marginBottom: 6, border: '1px solid var(--border-strong)', color: 'var(--text)' }}
               >
-                {plan.edge_warnings.map(warning => <p key={warning}>{warning}.</p>)}
+                {plan.edge_warnings.map(warning => <Caution key={warning}>{warning}.</Caution>)}
               </div>
             )}
 
@@ -374,12 +375,14 @@ export default function PlanTab() {
               <div
                 role="alert"
                 className="text-xs"
-                style={{ padding: 8, border: '1px solid var(--warning)', color: 'var(--text)' }}
+                style={{ padding: 8, border: '1px solid var(--border-strong)', color: 'var(--text)' }}
               >
-                <strong>
-                  Transit outside the survey area
-                  {plan.edge_distance_m > 0 && ` or its ${plan.edge_distance_m} m edge distance`}
-                </strong>
+                <Caution>
+                  <strong>
+                    Transit outside the survey area
+                    {plan.edge_distance_m > 0 && ` or its ${plan.edge_distance_m} m edge distance`}
+                  </strong>
+                </Caution>
                 <p>Review these lane crossings before flight or plan the areas separately.</p>
                 <p>{plan.outside_transits.map(i => `${i + 1} → ${i + 2}`).join(', ')}</p>
               </div>
@@ -441,7 +444,9 @@ export default function PlanTab() {
             }}
           >
             <h4 className="text-xs font-semibold" style={{ color: 'var(--text)', marginBottom: 10 }}>
-              {validation.valid ? 'Validation — Passed' : 'Validation — FAILED'}
+              {validation.valid
+                ? <StatusBadge kind="done" label="Validation: passed" />
+                : <StatusBadge kind="failed" label="Validation: failed" />}
             </h4>
             {validation.violations.length > 0 && (
               <div style={{ marginBottom: 8 }}>
@@ -457,9 +462,7 @@ export default function PlanTab() {
             )}
             {validation.warnings.length > 0 && (
               <div style={{ marginBottom: (validation.info ?? []).length > 0 ? 8 : 0 }}>
-                <span className="text-xs" style={{ color: 'var(--warning)', fontWeight: 600 }}>
-                  Warnings:
-                </span>
+                <StatusBadge kind="caution" label="Warnings" />
                 {validation.warnings.map((w, i) => (
                   <div key={i} className="text-xs" style={{ color: 'var(--text-muted)' }}>
                     • {w}

@@ -162,12 +162,12 @@ it('says per minute and camera what was measured, with the methods behind Detail
   const rows = within(table).getAllByRole('row').slice(1)
   const summaries = (row: HTMLElement) =>
     within(row).getAllByRole('cell').map((c) => c.querySelector('summary')?.textContent ?? c.textContent)
-  expect(summaries(rows[0]!)).toEqual(['✓ Lined up', '✓ Lined up, lost frames'])
-  expect(summaries(rows[1]!)).toEqual(['✓ Lined up', '– Not lined up'])
-  expect(summaries(rows[2]!)).toEqual(['✓ Lined up', '– No file'])
+  expect(summaries(rows[0]!)).toEqual(['Lined up', 'Lined up, lost frames'])
+  expect(summaries(rows[1]!)).toEqual(['Lined up', 'Not lined up'])
+  expect(summaries(rows[2]!)).toEqual(['Lined up', 'No file'])
 
   const back = within(rows[0]!).getAllByRole('cell')[1]!
-  await userEvent.click(within(back).getByText('✓ Lined up, lost frames'))
+  await userEvent.click(within(back).getByText('Lined up, lost frames'))
   expect(back.textContent).toContain('Starts 0.41 s after the front camera.')
   expect(back.textContent).toContain('3 frames lost.')
   expect(back.textContent).toContain('Telemetry: present. Position: present.')

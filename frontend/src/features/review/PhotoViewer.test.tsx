@@ -46,7 +46,7 @@ it('shows the photo with its details and whether a run uses it', async () => {
   expect(within(dialog).getByText('Good')).toBeTruthy()
   expect(within(dialog).getByText(/Sharpness 101/)).toBeTruthy()
   expect(within(dialog).getByText('A run will use this photo.')).toBeTruthy()
-  expect(within(dialog).getByRole('button', { name: '✓ Usable' })).toBeTruthy()
+  expect(within(dialog).getByRole('button', { name: 'Usable' })).toBeTruthy()
   expect(within(dialog).getByRole('checkbox', { name: 'For reconstruction' })).toBeTruthy()
   await userEvent.click(within(dialog).getByRole('button', { name: 'Next photo' }))
   expect(within(dialog).getByText('A run will not use this photo: it is marked Skip.')).toBeTruthy()

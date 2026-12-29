@@ -15,8 +15,8 @@ import { Field } from '../../shared/components/Field'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import TabHeader from '../../shared/components/TabHeader'
 import EmptyState from '../../shared/components/EmptyState'
-import { formatDuration, reconstructionStatusBadge } from '../../shared/jobs/status'
-import { hasScene, latestScene, preflightLabel } from '../../shared/pipeline/stages'
+import { checkBadge, formatDuration, reconstructionStatusBadge } from '../../shared/jobs/status'
+import { hasScene, latestScene } from '../../shared/pipeline/stages'
 import { RunDetails } from '../jobs/RunDetails'
 import { useSystemResources } from '../splat/queries'
 import { RunOutcomeNote } from './RunOutcomeNote'
@@ -279,12 +279,6 @@ function TargetAreaSelect({
   )
 }
 
-const PREFLIGHT_TONES: Record<string, { background: string; color: string }> = {
-  yes:     { background: 'var(--success-soft)', color: 'var(--success)' },
-  caution: { background: 'var(--warning-soft)', color: 'var(--warning)' },
-  no:      { background: 'var(--danger-soft)',  color: 'var(--danger)' },
-}
-
 // ---- main component ----
 
 export default function ReconstructTab() {
@@ -543,16 +537,8 @@ export default function ReconstructTab() {
                     {preflightReport.usable_frames}/{preflightReport.total_frames} usable frames · {preflightReport.recommended_action}
                   </p>
                 </div>
-                <span
-                  className="text-xs rounded"
-                  style={{
-                    alignSelf: 'flex-start',
-                    padding: '2px 8px',
-                    ...(PREFLIGHT_TONES[preflightReport.safe_to_reconstruct] ?? PREFLIGHT_TONES.no),
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {preflightLabel(preflightReport.safe_to_reconstruct)}
+                <span style={{ whiteSpace: 'nowrap' }}>
+                  <StatusBadge {...checkBadge(preflightReport.safe_to_reconstruct)} />
                 </span>
               </div>
 
@@ -572,7 +558,7 @@ export default function ReconstructTab() {
               </div>
 
               {preflightReport.warnings.length > 0 && (
-                <ul className="text-xs" style={{ color: 'var(--warning)', margin: 0, paddingLeft: 18 }}>
+                <ul className="text-xs" style={{ margin: 0, paddingLeft: 18 }}>
                   {preflightReport.warnings.slice(0, 4).map((warning) => (
                     <li key={warning}>{warning}</li>
                   ))}

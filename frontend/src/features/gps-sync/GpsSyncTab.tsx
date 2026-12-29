@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { useApplyFlightSync } from '../../shared/api/mutations'
 import { useToast } from '../../shared/hooks/useToast'
+import { Caution, StatusBadge } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
 import TabHeader from '../../shared/components/TabHeader'
 import EmptyState from '../../shared/components/EmptyState'
@@ -271,9 +272,7 @@ export default function GpsSyncTab() {
               onChange={(e) => { void handleFileChange(e) }}
             />
             {uploadSuccess && !uploadError && (
-              <span className="text-xs" style={{ color: 'var(--success)' }}>
-                Uploaded successfully
-              </span>
+              <StatusBadge kind="done" label="Uploaded successfully" />
             )}
             {uploadError && (
               <span className="text-xs" style={{ color: 'var(--danger)' }}>
@@ -296,11 +295,11 @@ export default function GpsSyncTab() {
               Offset Tuning
             </h3>
             {zoneUnknown > 0 && (
-              <p role="status" className="text-xs mb-3" style={{ color: 'var(--warning)' }}>
+              <Caution role="status" className="text-xs mb-3">
                 {zoneUnknown === 1 ? '1 photo does' : `${zoneUnknown} photos do`} not record a time zone, so
                 the camera&apos;s local time is used. If nothing matches, enter the difference to UTC as the
                 time offset: 14400 if the camera was set to UTC−4, or −7200 for UTC+2.
-              </p>
+              </Caution>
             )}
             <div className="grid gap-4 md:grid-cols-2">
               <label className="text-xs" style={{ color: 'var(--text-muted)' }}>

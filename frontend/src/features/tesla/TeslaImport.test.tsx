@@ -261,7 +261,7 @@ it('shows a cell per camera in words, with the reason behind a problem', async (
     .toEqual(['Time', 'Front', 'Back', 'Left repeater', 'Right repeater', 'Left pillar', 'Right pillar'])
   const row = within(table).getAllByRole('row')[1]!
   expect(within(row).getAllByRole('cell').map((c) => c.querySelector('summary')?.textContent ?? c.textContent))
-    .toEqual(['✓ Usable', '✕ Missing', '! Not readable', '– Not recorded', '– Not recorded', '– Not recorded'])
+    .toEqual(['Usable', 'Missing', 'Not readable', 'Not recorded', 'Not recorded', 'Not recorded'])
   // A native disclosure: Tab reaches it, and Enter or a tap opens it.
   const problem = within(row).getByText('Not readable', { exact: false })
   expect(problem.closest('summary')).toBeTruthy()
