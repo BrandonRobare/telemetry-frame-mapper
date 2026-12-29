@@ -129,7 +129,6 @@ def _quality_section(preflight: dict | None) -> dict:
 
     return {
         "available": True,
-        "score": preflight.get("score"),
         "safe_to_reconstruct": preflight.get("safe_to_reconstruct"),
         "recommended_action": preflight.get("recommended_action"),
         "warnings": preflight.get("warnings", []),
@@ -148,7 +147,6 @@ def _quality_section(preflight: dict | None) -> dict:
             "dark_pct": q.get("dark_pct", 0),
             "bright_pct": q.get("bright_pct", 0),
         },
-        "match_density": preflight.get("match_density"),
     }
 
 
@@ -243,19 +241,11 @@ def _render_html(
     recs_s = _reconstructions_section(reconstructions)
     anns_s = _annotations_section(annotations)
 
-    # Quality score badge colour
-    score = quality_s.get("score") if quality_s.get("available") else None
-    if score is not None:
-        if score >= 80:
-            score_color = "#2ea043"
-        elif score >= 60:
-            score_color = "#d29922"
-        else:
-            score_color = "#f85149"
-    else:
-        score_color = "#8b949e"
-
-    safe = quality_s.get("safe_to_reconstruct", "N/A")
+    verdict, verdict_color = {
+        "yes": ("No problem found", "#2ea043"),
+        "caution": ("Check this", "#d29922"),
+        "no": ("Problem found", "#f85149"),
+    }.get(quality_s.get("safe_to_reconstruct"), ("N/A", "#8b949e"))
 
     rec_rows = ""
     for rec in recs_s:
@@ -358,7 +348,7 @@ def _render_html(
   h1 {{ font-size:22px; margin:0 0 4px; color:#e6edf3; }}
   h2 {{ font-size:16px; margin:28px 0 12px; border-bottom:1px solid #30363d; padding-bottom:6px; color:#e6edf3; }}
   .meta {{ color:#8b949e; font-size:13px; margin-bottom:20px; }}
-  .score-badge {{ display:inline-block; padding:2px 10px; border-radius:12px; font-weight:600; font-size:14px; margin-left:8px; }}
+  .verdict-badge {{ display:inline-block; padding:2px 10px; border-radius:12px; font-weight:600; font-size:14px; margin-left:8px; }}
   table {{ border-collapse:collapse; width:100%; font-size:13px; }}
   th, td {{ padding:6px 10px; text-align:left; border-bottom:1px solid #21262d; }}
   th {{ color:#8b949e; font-weight:500; }}
@@ -378,8 +368,7 @@ def _render_html(
 <h2>Quality Assessment</h2>
 <div class="section">
   <div style="margin-bottom:12px;">
-    Score: <span class="score-badge" style="background:{score_color};color:#fff;">{score or "N/A"}</span>
-    Verdict: <strong>{esc(str(safe))}</strong>
+    Result: <span class="verdict-badge" style="background:{verdict_color};color:#fff;">{verdict}</span>
   </div>
   <div class="kv">
     <dt>Recommended action</dt>

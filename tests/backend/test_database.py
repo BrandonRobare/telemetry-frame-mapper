@@ -749,9 +749,9 @@ def test_fk_rule_migration_upgrades_a_v3_0_0_database_without_data_loss(isolated
 
     head = ScriptDirectory.from_config(database_module._alembic_config()).get_current_head()
     assert _revision(db_path) == head
-    # Every row of every table survives, byte for byte. 0020 adds an empty column to images,
-    # and 0021 a source to sessions and an empty table.
-    before["images"] = [(*row, None) for row in before["images"]]
+    # Every row of every table survives, byte for byte. 0020 and 0024 each add an empty
+    # column to images, and 0021 a source to sessions and an empty table.
+    before["images"] = [(*row, None, None) for row in before["images"]]
     before["sessions"] = [(*row, "drone") for row in before["sessions"]]
     before["tesla_captures"] = []
     before["tesla_drives"] = []
@@ -1065,13 +1065,13 @@ def test_photo_zone_migration_keeps_existing_times_and_replays_cleanly(isolated_
     before = _all_rows(db_path)["images"]
 
     database_module.init_db()
-    assert _all_rows(db_path)["images"] == [(*row, None) for row in before]
+    assert _all_rows(db_path)["images"] == [(*row, None, None) for row in before]
 
     # Replaying over a database that already has the column is a no-op.
     with isolated_engine.begin() as conn:
         conn.execute(sa.text("update alembic_version set version_num = '0019'"))
     database_module.init_db()
-    assert _all_rows(db_path)["images"] == [(*row, None) for row in before]
+    assert _all_rows(db_path)["images"] == [(*row, None, None) for row in before]
 
     command.downgrade(cfg, "0019")
     assert _all_rows(db_path)["images"] == before
@@ -1138,7 +1138,8 @@ def test_tesla_source_migration_keeps_every_column_and_downgrades(isolated_engin
     assert upgraded["sessions"] == [(*row, "drone") for row in before["sessions"]]
     assert upgraded["tesla_captures"] == upgraded["tesla_drives"] == []
     assert upgraded["tesla_scenes"] == []
-    for table in ("projects", "images", "reconstructions"):
+    assert upgraded["images"] == [(*row, None) for row in before["images"]]  # 0024
+    for table in ("projects", "reconstructions"):
         assert upgraded[table] == before[table], table
     with isolated_engine.connect() as conn:
         assert conn.exec_driver_sql("PRAGMA foreign_key_check").all() == []

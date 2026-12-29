@@ -16,7 +16,14 @@ export function formatComparisonSummary(diff: ComparisonDiff | null | undefined)
   if (!diff) return 'No diff loaded'
   const newCount = diff.summary.new_count
   const removedCount = diff.summary.removed_count
-  return `${newCount} new · ${removedCount} removed`
+  return `Possible change: ${newCount} new · ${removedCount} removed`
+}
+
+const SOURCES = { splat: 'splat centres of both dates', sparse: 'sparse points of both dates' }
+
+export function formatComparisonDates(diff: ComparisonDiff): string {
+  const source = diff.point_source ? `compares the ${SOURCES[diff.point_source]}` : 'source not recorded'
+  return `Captured ${diff.captured_a ?? 'on an unknown date'} → ${diff.captured_b ?? 'on an unknown date'} · ${source}`
 }
 
 export function normalizeCellsForOverlay(cells: ComparisonCell[]) {

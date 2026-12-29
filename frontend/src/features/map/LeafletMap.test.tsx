@@ -14,6 +14,7 @@ vi.mock('react-leaflet', () => ({
   TileLayer: () => null,
   ZoomControl: () => null,
   GeoJSON: () => <div data-testid="geojson" />,
+  CircleMarker: ({ center }: { center: [number, number] }) => <div data-testid="point">{center.join()}</div>,
   useMap: () => ({ fitBounds, panInside }),
 }))
 
@@ -159,4 +160,16 @@ describe('zooming to footprints', () => {
     const centre = panInside.mock.calls[0]?.[0] as { lat: number; lng: number }
     expect([centre.lat, centre.lng]).toEqual([(expected[0]![0]! + expected[1]![0]!) / 2, (expected[0]![1]! + expected[1]![1]!) / 2])
   })
+})
+
+it('draws and fits photos that have no footprint', () => {
+  useMapStore.setState({ selectedSessionId: 5 })
+  render(
+    <LeafletMapView
+      footprints={[]} points={[{ id: 1, latitude: 35, longitude: -80 }, { id: 2, latitude: 36, longitude: -79 }]}
+      coverage={null} slopeOverlay={null} isLoading={false} error={null}
+    />,
+  )
+  expect(screen.getAllByTestId('point').map((point) => point.textContent)).toEqual(['35,-80', '36,-79'])
+  expect(fitBounds.mock.calls[0]![0].toBBoxString()).toBe('-80,35,-79,36')
 })

@@ -1,14 +1,14 @@
 import ReadError from '../../shared/components/ReadError'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { MapContainer, TileLayer, GeoJSON, ImageOverlay, ZoomControl, useMap } from 'react-leaflet'
+import { CircleMarker, MapContainer, TileLayer, GeoJSON, ImageOverlay, ZoomControl, useMap } from 'react-leaflet'
 import type { Layer } from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { Footprint, CoverageResult } from '../../types/api'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { isRenderableGeoJSON, parseRenderableGeoJSON } from '../../shared/utils/geojson'
 import { prefersReducedMotion } from '../../shared/motion/reducedMotion'
-import { footprintBounds } from './footprintBounds'
+import { footprintBounds, type MapPoint } from './footprintBounds'
 import { FollowCamera, ShowSelected, TrackSize } from './mapBehaviour'
 
 const BASEMAPS = {
@@ -37,6 +37,8 @@ const COVERAGE_COLOR = '#A8BBA3'
 
 interface Props {
   footprints: Footprint[]
+  /** Photos with a position but no footprint. */
+  points?: MapPoint[]
   coverage: CoverageResult | null
   isLoading: boolean
   error: Error | null
@@ -47,7 +49,11 @@ interface Props {
   follow?: boolean
 }
 
-function FitBounds({ footprints, sessionId }: { footprints: Footprint[]; sessionId: number | null }) {
+const NO_POINTS: MapPoint[] = []
+
+function FitBounds({ footprints, points, sessionId }: {
+  footprints: Footprint[]; points: MapPoint[]; sessionId: number | null
+}) {
   const map = useMap()
   // Fit once per session, not once per array identity: a live import appends a
   // new footprints array roughly every 1.5s, and re-fitting on each of those
@@ -56,19 +62,19 @@ function FitBounds({ footprints, sessionId }: { footprints: Footprint[]; session
   const fittedSessionId = useRef<number | null | undefined>(undefined)
 
   useEffect(() => {
-    if (fittedSessionId.current === sessionId || footprints.length === 0) return
-    const bounds = footprintBounds(footprints)
+    if (fittedSessionId.current === sessionId || footprints.length + points.length === 0) return
+    const bounds = footprintBounds(footprints, points)
     if (bounds.isValid()) {
       map.fitBounds(bounds, { padding: [20, 20], animate: !prefersReducedMotion() })
       fittedSessionId.current = sessionId
     }
-  }, [footprints, map, sessionId])
+  }, [footprints, points, map, sessionId])
 
   return null
 }
 
 export default function LeafletMapView({
-  footprints, coverage, isLoading, error, slopeOverlay, selected = null, onSelect, follow = false,
+  footprints, points = NO_POINTS, coverage, isLoading, error, slopeOverlay, selected = null, onSelect, follow = false,
 }: Props) {
   // Not the whole store: the camera beside the map writes to it on every move (#664).
   const { activeLayers, basemapId, setBasemapId, slopeOpacity, selectedSessionId } = useMapStore(useShallow((s) => ({
@@ -219,6 +225,16 @@ export default function LeafletMapView({
           />
         )}
 
+        {activeLayers.footprints && points.map((point) => (
+          <CircleMarker
+            key={point.id}
+            center={[point.latitude, point.longitude]}
+            radius={4}
+            interactive={false}
+            pathOptions={{ color: FOOTPRINT_COLOR, fillColor: FOOTPRINT_COLOR, fillOpacity: 0.6, weight: 1.5 }}
+          />
+        ))}
+
         {activeLayers.coverage && gapGeoJSON && (
           <GeoJSON
             key={`cov-${coverage?.id}`}
@@ -236,7 +252,11 @@ export default function LeafletMapView({
           <ImageOverlay url={slopeOverlay.imageUrl} bounds={slopeOverlay.bounds} opacity={slopeOpacity} />
         )}
 
-        <FitBounds footprints={activeLayers.footprints ? footprints : []} sessionId={selectedSessionId} />
+        <FitBounds
+          footprints={activeLayers.footprints ? footprints : []}
+          points={activeLayers.footprints ? points : NO_POINTS}
+          sessionId={selectedSessionId}
+        />
       </MapContainer>
     </div>
   )

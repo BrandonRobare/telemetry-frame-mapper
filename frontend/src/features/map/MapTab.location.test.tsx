@@ -6,7 +6,7 @@ import MapTab from './MapTab'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import { useMapStore } from '../../shared/stores/mapStore'
 
-vi.mock('./LeafletMap', () => ({ default: ({ error, isLoading }: { error: Error | null; isLoading: boolean }) => <div data-testid="map">{error ? 'map failed' : isLoading ? 'loading' : 'map'}</div> }))
+vi.mock('./LeafletMap', () => ({ default: ({ error, isLoading, points }: { error: Error | null; isLoading: boolean; points: { id: number }[] }) => <div data-testid="map">{error ? 'map failed' : isLoading ? 'loading' : `map ${points.map((p) => p.id).join()}`}</div> }))
 vi.mock('./SessionSidebar', () => ({ default: () => <aside>sidebar</aside> }))
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); useMapStore.setState({ selectedSessionId: null, requestedTab: null }) })
 
@@ -73,6 +73,12 @@ it('shows an error, not a missing location, when the request fails', async () =>
 it('keeps the map for photos with GPS but no footprint, and says so', async () => {
   show({ images: GPS })
   expect(await screen.findByText(/1 photo has a location but no map footprint/)).toBeTruthy()
-  expect(screen.getByTestId('map')).toBeTruthy()
+  expect(screen.getByTestId('map').textContent).toBe('map 1')
   expect(screen.queryByText(NONE)).toBeNull()
+})
+
+it('draws points only for the photos without a footprint', async () => {
+  show({ images: [GPS[0], { id: 2, latitude: 10, longitude: 21 }], footprints: [{ id: 9, image_id: 1, geom_geojson: null }] })
+  expect(await screen.findByText(/1 photo has a location but no map footprint/)).toBeTruthy()
+  expect(screen.getByTestId('map').textContent).toBe('map 2')
 })

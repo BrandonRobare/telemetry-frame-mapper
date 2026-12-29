@@ -118,15 +118,15 @@ it.each(['browser', 'server-path'])('imports into the selected project and lists
 })
 
 it.each([
-  ['server', true, 'Caution (68)'],
-  ['browser', true, 'Caution (68)'],
-  ['browser', false, 'Fail (22)'],
+  ['server', true, 'Check this'],
+  ['browser', true, 'Check this'],
+  ['browser', false, 'Problem found'],
 ] as const)('updates Overview after a %s import (done on first poll: %s)', async (mode, immediate, verdict) => {
   let complete = false
   let release = () => {}
   const held = new Promise<void>((resolve) => { release = resolve })
   const session = { id: 7, name: 'Survey', photo_count: 0, usable_count: 0 }
-  const good = verdict === 'Caution (68)'
+  const good = verdict === 'Check this'
   const usable = good ? 71 : 0
   mockApi(async (url) => {
     if (url === '/health') return jsonResponse({ status: 'ok' })
@@ -140,7 +140,7 @@ it.each([
       return jsonResponse({ status: complete ? 'done' : 'running', processed: complete ? 75 : 0, total: 75 })
     }
     if (url === '/sessions/7/quick-report') return jsonResponse({
-      safe_to_reconstruct: complete && good ? 'caution' : 'no', score: complete ? (good ? 68 : 22) : 10,
+      safe_to_reconstruct: complete && good ? 'caution' : 'no',
       total_frames: complete ? 75 : 0, usable_frames: complete ? usable : 0, gps_completeness_pct: complete ? 100 : 0,
       timestamp_completeness_pct: 100, blur_pct: good ? 0 : 100, exposure_issue_pct: 0, warnings: [],
     })
@@ -163,12 +163,11 @@ it.each([
     await userEvent.type(screen.getByLabelText(/folder/i), 'card')
     await userEvent.click(screen.getByRole('button', { name: 'Import' }))
   }
-  await screen.findByText('Fail (10)')
+  await screen.findByText('Problem found')
   complete = true
   release()
   const cards = mode === 'server' ? 2 : 1
-  await waitFor(() => expect(screen.getAllByText(verdict)).toHaveLength(cards), { timeout: 4000 })
-  expect(screen.queryByText('Fail (10)')).toBeNull()
-  expect(screen.getAllByText('75')).toHaveLength(cards + 1)
+  await waitFor(() => expect(screen.getAllByText('75')).toHaveLength(cards + 1), { timeout: 4000 })
+  expect(screen.getAllByText(verdict)).toHaveLength(cards)
   if (good) expect(screen.getAllByText('71')).toHaveLength(cards + 1)
 }, 10000)

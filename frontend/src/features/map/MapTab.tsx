@@ -42,8 +42,13 @@ export default function MapTab({ onImport, secondary = false, follow = false }: 
   const { data: coverage, isLoadingError: coverageFailed } = useCoverageResult(selectedSessionId)
   const slopeOverlay = useSlopeOverlay(selectedSessionId, activeLayers.slope)
   const settled = !isLoading && !footprintsFailed && !progressLoading && !isImporting
-  const location = useMapLocation(selectedSessionId, settled && footprints.length === 0)
-  const noLocation = location.located === 0
+  const empty = footprints.length === 0
+  const location = useMapLocation(
+    selectedSessionId, settled && (empty || (session?.photo_count ?? 0) > footprints.length),
+  )
+  const outlined = new Set(footprints.map((footprint) => footprint.image_id))
+  const points = location.located?.filter((img) => !outlined.has(img.id)) ?? []
+  const noLocation = empty && location.located?.length === 0
 
   // Once the live import settles (done/error), refetch once more so the map
   // reflects the authoritative final footprint/session state, then drop back
@@ -112,10 +117,11 @@ export default function MapTab({ onImport, secondary = false, follow = false }: 
           <>
             <LeafletMapView
               footprints={footprints}
+              points={points}
               coverage={coverage ?? null}
               slopeOverlay={slopeOverlay.data ?? null}
-              isLoading={isLoading || location.loading}
-              error={footprintsFailed ? error : location.error}
+              isLoading={isLoading || (empty && location.loading)}
+              error={footprintsFailed ? error : empty ? location.error : null}
               selected={selected}
               onSelect={select}
               follow={follow}
@@ -124,7 +130,7 @@ export default function MapTab({ onImport, secondary = false, follow = false }: 
               noCoverage={coverage === null}
               slopeError={slopeOverlay.error instanceof Error ? slopeOverlay.error.message : undefined}
             />
-            {!!location.located && (
+            {points.length > 0 && (
               <p
                 className="absolute z-[1000] text-xs"
                 style={{
@@ -132,8 +138,10 @@ export default function MapTab({ onImport, secondary = false, follow = false }: 
                   background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)',
                 }}
               >
-                {location.located === 1 ? '1 photo has' : `${location.located} photos have`} a location but no
-                map footprint, so there is nothing to draw yet. A footprint also needs an altitude.
+                {points.length === 1
+                  ? '1 photo has a location but no map footprint, so it is drawn as a point.'
+                  : `${points.length} photos have a location but no map footprint, so they are drawn as points.`}{' '}
+                A footprint needs the height above take-off, which a flight log can add under GPS Sync.
               </p>
             )}
           </>

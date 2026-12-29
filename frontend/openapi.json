@@ -789,6 +789,28 @@
       },
       "ComparisonDiff": {
         "properties": {
+          "captured_a": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Captured A"
+          },
+          "captured_b": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Captured B"
+          },
           "comparison": {
             "$ref": "#/components/schemas/ComparisonDiffComparison"
           },
@@ -798,6 +820,21 @@
             },
             "title": "New",
             "type": "array"
+          },
+          "point_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "splat",
+                  "sparse"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Point Source"
           },
           "removed": {
             "items": {
@@ -823,9 +860,17 @@
           "voxel_size_m": {
             "title": "Voxel Size M",
             "type": "number"
+          },
+          "warning": {
+            "title": "Warning",
+            "type": "string"
           }
         },
         "required": [
+          "warning",
+          "captured_a",
+          "captured_b",
+          "point_source",
           "comparison",
           "voxel_size_m",
           "utm_zone",
@@ -4997,18 +5042,6 @@
           "gps": {
             "$ref": "#/components/schemas/PreflightCompletenessOut"
           },
-          "match_density": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Match Density"
-          },
           "quality": {
             "$ref": "#/components/schemas/PreflightImageQualityContract"
           },
@@ -5019,10 +5052,6 @@
           "safe_to_reconstruct": {
             "title": "Safe To Reconstruct",
             "type": "string"
-          },
-          "score": {
-            "title": "Score",
-            "type": "integer"
           },
           "session_id": {
             "title": "Session Id",
@@ -5057,7 +5086,6 @@
           "coverage",
           "warnings",
           "safe_to_reconstruct",
-          "score",
           "recommended_action"
         ],
         "title": "PreflightReportContract",
@@ -5071,18 +5099,6 @@
           "gps": {
             "$ref": "#/components/schemas/PreflightCompletenessOut"
           },
-          "match_density": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Match Density"
-          },
           "quality": {
             "$ref": "#/components/schemas/PreflightImageQualityOut"
           },
@@ -5093,10 +5109,6 @@
           "safe_to_reconstruct": {
             "title": "Safe To Reconstruct",
             "type": "string"
-          },
-          "score": {
-            "title": "Score",
-            "type": "integer"
           },
           "session_id": {
             "title": "Session Id",
@@ -5131,7 +5143,6 @@
           "coverage",
           "warnings",
           "safe_to_reconstruct",
-          "score",
           "recommended_action"
         ],
         "title": "PreflightReportOut",
@@ -5766,28 +5777,6 @@
             ],
             "title": "Lighting P10 P90 Spread"
           },
-          "match_density_avg_matches": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Match Density Avg Matches"
-          },
-          "match_density_weak_ratio": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Match Density Weak Ratio"
-          },
           "recommended_action": {
             "title": "Recommended Action",
             "type": "string"
@@ -5795,10 +5784,6 @@
           "safe_to_reconstruct": {
             "title": "Safe To Reconstruct",
             "type": "string"
-          },
-          "score": {
-            "title": "Score",
-            "type": "integer"
           },
           "session_id": {
             "title": "Session Id",
@@ -5828,7 +5813,6 @@
           "session_id",
           "total_frames",
           "usable_frames",
-          "score",
           "safe_to_reconstruct",
           "recommended_action",
           "warnings",
@@ -9009,18 +8993,6 @@
           "gps": {
             "$ref": "#/components/schemas/SurveyReportGps"
           },
-          "match_density": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Match Density"
-          },
           "optical_quality": {
             "$ref": "#/components/schemas/SurveyReportOpticalQuality"
           },
@@ -9049,17 +9021,6 @@
               }
             ],
             "title": "Safe To Reconstruct"
-          },
-          "score": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Score"
           },
           "timestamps": {
             "$ref": "#/components/schemas/SurveyReportTimestamps"

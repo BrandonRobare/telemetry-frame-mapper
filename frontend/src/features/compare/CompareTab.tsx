@@ -15,7 +15,7 @@ import type {
   SessionComparison,
   SiteTrend,
 } from '../../types/api'
-import { formatComparisonSummary, normalizeCellsForOverlay, visibleComparisonCells } from './formatDiff'
+import { formatComparisonDates, formatComparisonSummary, normalizeCellsForOverlay, visibleComparisonCells } from './formatDiff'
 import { formatTrendDate, formatTrendPercent, formatTrendValue } from './formatTrends'
 import { comparisonGridJobs } from './comparisonGrid'
 import CompareMapPane from './CompareMapPane'
@@ -216,7 +216,7 @@ export default function CompareTab() {
     <div className="flex flex-col flex-1 overflow-hidden">
       <TabHeader
         title="Compare"
-        description="Diff two completed reconstructions to see what changed."
+        description="Diff two completed reconstructions to see what may have changed."
       />
       <div className="flex-1 overflow-y-auto p-6" style={{ color: 'var(--text)' }}>
       <div className="mx-auto flex flex-col gap-6" style={{ maxWidth: 980 }}>
@@ -436,6 +436,15 @@ export default function CompareTab() {
             </p>
           )}
 
+          {diff && (
+            <div className="text-sm" style={{ borderLeft: '3px solid var(--warning-accent)', paddingLeft: 10 }}>
+              <p style={{ margin: 0 }}>{diff.warning}</p>
+              <p style={{ margin: '4px 0 0', color: 'var(--text-muted)' }}>
+                Comparison #{comparisonId} · {formatComparisonDates(diff)}
+              </p>
+            </div>
+          )}
+
           {comparisonFailed || diffFailed ? <ReadError /> : <DiffOverlay cells={visibleCells} />}
         </section>
 
@@ -457,15 +466,27 @@ export default function CompareTab() {
                 #{row.id} · {sessionsById.get(row.session_a_id) ?? `Session ${row.session_a_id}`} #{row.reconstruction_a_id}
                 {' → '}{sessionsById.get(row.session_b_id) ?? `Session ${row.session_b_id}`} #{row.reconstruction_b_id} · {row.status}
               </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label={`Delete comparison ${row.id}`}
-                disabled={isLiveJobStatus(row.status)}
-                onClick={() => setToDelete(row)}
-              >
-                Delete
-              </Button>
+              <span className="flex gap-2">
+                {row.status === 'complete' && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Open comparison ${row.id}`}
+                    onClick={() => setComparisonId(row.id)}
+                  >
+                    Open
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`Delete comparison ${row.id}`}
+                  disabled={isLiveJobStatus(row.status)}
+                  onClick={() => setToDelete(row)}
+                >
+                  Delete
+                </Button>
+              </span>
             </div>
           ))}
         </section>

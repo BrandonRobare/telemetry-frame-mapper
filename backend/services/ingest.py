@@ -193,11 +193,12 @@ def extract_exif(filepath: str) -> dict:
     """Extract metadata from a JPEG file.
 
     Returns dict with: filename, filepath, timestamp, latitude, longitude,
-    altitude_m, gps_source, yaw, gimbal_pitch, width, height, focal_length_mm,
+    altitude_m, altitude_is_msl, gps_source, yaw, gimbal_pitch, width, height, focal_length_mm,
     camera_make, camera_model, lens_model, focal_length_35mm, digital_zoom_ratio.
 
     ``timestamp`` is timezone-aware UTC when the zone is known, and naive local time
-    when it is not.
+    when it is not. ``altitude_is_msl`` is True when the height comes only from the
+    standard GPS tag, so it says nothing about the height above the ground.
 
     Raises UnreadableImageError when the file cannot be opened as an image.
     A readable image whose EXIF block or capture date cannot be parsed is
@@ -211,6 +212,7 @@ def extract_exif(filepath: str) -> dict:
         "latitude": None,
         "longitude": None,
         "altitude_m": None,
+        "altitude_is_msl": None,
         "gps_source": "none",
         "yaw": None,
         "gimbal_pitch": None,
@@ -241,7 +243,10 @@ def extract_exif(filepath: str) -> dict:
     result.update(_gps_position(gps))
     result.update(_gps_altitude(gps))
     # DJI's XMP values are more precise than the EXIF ones, so they win.
-    result.update(_extract_xmp_dji(filepath))
+    dji = _extract_xmp_dji(filepath)
+    result.update(dji)
+    if result["altitude_m"] is not None:
+        result["altitude_is_msl"] = "altitude_m" not in dji
 
     return result
 

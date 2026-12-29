@@ -323,14 +323,12 @@ class SurveyReportOpticalQuality(BaseModel):
 class SurveyReportQualityAssessment(BaseModel):
     available: bool
     reason: str = None
-    score: float | None = None
     safe_to_reconstruct: str | None = None
     recommended_action: str | None = None
     warnings: list[str] = None
     gps: SurveyReportGps = None
     timestamps: SurveyReportTimestamps = None
     optical_quality: SurveyReportOpticalQuality = None
-    match_density: dict[str, Any] | None = None
 
 
 class SurveyReportCoverage(BaseModel):
@@ -408,6 +406,10 @@ class ComparisonDiffSummary(BaseModel):
 
 
 class ComparisonDiff(BaseModel):
+    warning: str
+    captured_a: str | None
+    captured_b: str | None
+    point_source: Literal["splat", "sparse"] | None
     comparison: ComparisonDiffComparison
     voxel_size_m: float
     utm_zone: str | None

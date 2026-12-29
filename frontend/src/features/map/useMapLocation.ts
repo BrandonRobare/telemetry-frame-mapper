@@ -1,7 +1,7 @@
 import { useImages } from '../review/useImages'
-import { locatedCount } from './hooks/useLocatedPhotos'
+import { hasPosition } from './hooks/useLocatedPhotos'
 
-/** What a map without footprints has to say. Asked only once footprints and the import
+/** The photos a map has to place without a footprint. Asked only once footprints and the import
     have both settled, so nothing is decided from half an answer. */
 export function useMapLocation(sessionId: number | null, ask: boolean) {
   const images = useImages(ask ? sessionId : null)
@@ -10,6 +10,6 @@ export function useMapLocation(sessionId: number | null, ask: boolean) {
     loading: ask && images.isFetching,
     error: ask && images.isLoadingError ? images.error : null,
     photos: list?.length,
-    located: list && locatedCount(list),
+    located: list?.filter(hasPosition),
   }
 }

@@ -30,7 +30,11 @@ def capture(directory, located=True):
             {"GPS": gps if located else {}, "Exif": {piexif.ExifIFD.DateTimeOriginal: timestamp}}
         )
         pixels = rng.integers(32, 224, size=(180, 240, 3), dtype=np.uint8)
-        Image.fromarray(pixels).save(directory / f"frame_{i}.jpg", exif=exif)
+        photo = directory / f"frame_{i}.jpg"
+        Image.fromarray(pixels).save(photo, exif=exif)
+        if located:  # the height above take-off, without which there is no footprint
+            with photo.open("ab") as f:
+                f.write(b'<x drone-dji:RelativeAltitude="+100.00"/>')
 
 
 class FixtureTrainer:

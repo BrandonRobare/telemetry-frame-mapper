@@ -656,6 +656,26 @@ def test_geo_transform_uses_the_same_largest_fragmented_submodel_as_splat_traini
     assert captured == [bigger]
 
 
+@pytest.mark.parametrize(
+    ("msl", "warned"), [([True, False, False], True), ([True] * 3, False), ([None, False], False)]
+)
+def test_map_fit_warns_before_mixing_two_kinds_of_height(tmp_path, monkeypatch, msl, warned):
+    from backend.db.models import Image
+    from backend.services.reconstruction import georef
+
+    messages: list[str] = []
+    monkeypatch.setattr(georef, "_log_rec", lambda _id, message: messages.append(message))
+    _write_fake_images_txt(tmp_path, 2)
+    images = [
+        Image(latitude=35.0, longitude=-80.0, altitude_m=50.0, photo_altitude_is_msl=kind)
+        for kind in msl
+    ]
+
+    georef._compute_geo_transform(1, tmp_path, images)
+
+    assert messages[0].startswith("Georeferencing warning: 1 of 3 photos") is warned
+
+
 def test_run_colmap_zero_registered_images_raises(tmp_path):
     """COLMAP completing but registering zero images is still a failure."""
     import threading
@@ -2849,10 +2869,39 @@ def test_compute_voxel_diff_writes_new_and_removed_cells(tmp_path, monkeypatch):
     diff = _compute_voxel_diff(rec_a, rec_b, diff_path, voxel_size_m=1.0)
 
     assert diff_path.exists()
+    assert diff["point_source"] == "splat"
     assert diff["summary"]["new_count"] == 1
     assert diff["summary"]["removed_count"] == 1
     assert diff["new"][0]["type"] == "new"
     assert diff["removed"][0]["type"] == "removed"
+
+
+def test_a_comparison_never_mixes_sparse_points_with_splat_centres(tmp_path):
+    from backend.services.reconstruction.comparisons import _shared_point_source
+
+    def run(name, *, splat=False, las=False, model=False):
+        folder = tmp_path / name
+        (folder / "sparse" / "0").mkdir(parents=True)
+        files = {
+            "splat": folder / "a.ply", "las": folder / "a.las",
+            "model": folder / "sparse" / "0" / "points3D.txt",
+        }
+        for kind, wanted in (("splat", splat), ("las", las), ("model", model)):
+            if wanted:
+                files[kind].write_text("")
+        return SimpleNamespace(
+            splat_path=str(files["splat"]), pointcloud_path=str(files["las"]),
+            colmap_dir=str(folder),
+        )
+
+    whole = run("whole", splat=True, las=True, model=True)
+    trained = run("trained", splat=True, model=True)
+    aligned = run("aligned", model=True)
+    assert _shared_point_source(whole, trained) == "splat"
+    assert _shared_point_source(whole, aligned) == "sparse"
+    assert _shared_point_source(aligned, trained) == "sparse"
+    with pytest.raises(RuntimeError, match="same kind"):
+        _shared_point_source(run("splat-only", splat=True), aligned)
 
 
 def _set_voxel_diff(points_a, points_b, size):
@@ -2917,8 +2966,9 @@ def test_compute_voxel_diff_matches_set_reference(case, tmp_path, monkeypatch):
     monkeypatch.setattr(
         service,
         "_load_reconstruction_points_utm",
-        lambda rec, target_geo=None: (points_a if rec.id == 1 else points_b, {}),
+        lambda rec, _source, target_geo=None: (points_a if rec.id == 1 else points_b, {}),
     )
+    monkeypatch.setattr(service, "_shared_point_source", lambda _a, _b: "sparse")
 
     diff = service._compute_voxel_diff(
         SimpleNamespace(id=1, session_id=1),

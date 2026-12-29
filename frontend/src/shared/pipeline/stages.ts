@@ -115,6 +115,11 @@ const STAGE_COLORS: Record<StageState, string> = {
   unknown: '#C4A484',
 }
 
+/** The words every screen uses for the check before a run. */
+export function preflightLabel(safe: string): string {
+  return safe === 'yes' ? 'No problem found' : safe === 'caution' ? 'Check this' : 'Problem found'
+}
+
 export interface SessionInputs {
   source?: CaptureSource
   /** null: no session is selected. undefined: not loaded. */

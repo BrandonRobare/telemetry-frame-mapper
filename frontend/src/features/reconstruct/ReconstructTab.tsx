@@ -16,7 +16,7 @@ import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import TabHeader from '../../shared/components/TabHeader'
 import EmptyState from '../../shared/components/EmptyState'
 import { formatDuration, jobEta, reconstructionStatusBadge } from '../../shared/jobs/status'
-import { hasScene, latestScene } from '../../shared/pipeline/stages'
+import { hasScene, latestScene, preflightLabel } from '../../shared/pipeline/stages'
 import type {
   Job,
   PreflightQualityReport,
@@ -524,7 +524,7 @@ export default function ReconstructTab() {
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  {preflightReport.score}/100 · {preflightReport.safe_to_reconstruct.toUpperCase()}
+                  {preflightLabel(preflightReport.safe_to_reconstruct)}
                 </span>
               </div>
 

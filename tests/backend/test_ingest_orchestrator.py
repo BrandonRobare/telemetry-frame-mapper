@@ -78,6 +78,7 @@ def _make_gps_jpg(
     lat: float = 35.0,
     lon: float = -80.0,
     alt_m: float = 60.96,
+    relative_alt: float | None = None,
 ) -> Path:
     """Create a minimal JPEG with GPS EXIF at given coords."""
     p = folder / name
@@ -100,6 +101,9 @@ def _make_gps_jpg(
     exif_dict = {"GPS": gps_ifd}
     exif_bytes = piexif.dump(exif_dict)
     img.save(str(p), "JPEG", exif=exif_bytes)
+    if relative_alt is not None:  # the tag a DJI camera and this app's command line write
+        with p.open("ab") as f:
+            f.write(b'<x drone-dji:RelativeAltitude="%+.2f"/>' % relative_alt)
     return p
 
 
@@ -464,7 +468,7 @@ def test_run_creates_footprint_when_longitude_is_zero(tmp_path, setup_test_db):
     db.commit()
     db.refresh(session)
 
-    _make_gps_jpg(tmp_path, "zero_lon.jpg", lat=35.0, lon=0.0, alt_m=60.96)
+    _make_gps_jpg(tmp_path, "zero_lon.jpg", lat=35.0, lon=0.0, relative_alt=60.96)
 
     ingest_cfg = {
         "accepted_extensions": [".jpg", ".jpeg"],
@@ -505,7 +509,7 @@ def test_run_creates_footprint_when_altitude_is_zero(tmp_path, setup_test_db):
     db.commit()
     db.refresh(session)
 
-    _make_gps_jpg(tmp_path, "zero_alt.jpg", lat=35.0, lon=-80.0, alt_m=0.0)
+    _make_gps_jpg(tmp_path, "zero_alt.jpg", lat=35.0, lon=-80.0, alt_m=0.0, relative_alt=0.0)
 
     ingest_cfg = {
         "accepted_extensions": [".jpg", ".jpeg"],
@@ -659,7 +663,7 @@ def test_run_logs_footprint_failure(tmp_path, setup_test_db):
     db.commit()
     db.refresh(session)
 
-    _make_gps_jpg(tmp_path, "boom.jpg", lat=39.74, lon=-104.99)
+    _make_gps_jpg(tmp_path, "boom.jpg", lat=39.74, lon=-104.99, relative_alt=60.96)
 
     ingest_cfg = {
         "accepted_extensions": [".jpg", ".jpeg"],
@@ -1016,3 +1020,24 @@ def test_run_for_a_deleted_session_finishes_without_a_summary(tmp_path, setup_te
 
     assert ingest_orchestrator.get_progress(4242)["status"] == "done"
     assert _log_entries(app.state.test_db_session, 4242, "import_complete") == []
+
+
+def test_a_sea_level_height_gives_no_footprint_until_a_log_adds_the_flying_height(tmp_path):
+    from backend.core.config import load_config
+    from backend.services.ingest import extract_exif
+    from backend.services.ingest_orchestrator import _image_row, build_footprint
+
+    def row(name, **kwargs):
+        path = _make_gps_jpg(tmp_path, name, alt_m=200.0, **kwargs)
+        return _image_row(1, path, name, extract_exif(str(path)))
+
+    phone, drone = row("phone.jpg"), row("drone.jpg", relative_alt=60.0)
+    cfg = load_config()
+    assert (phone.altitude_m, phone.altitude_is_msl) == (200.0, True)
+    assert build_footprint(phone, cfg) is None
+    assert (drone.altitude_m, drone.altitude_is_msl) == (60.0, False)
+    assert build_footprint(drone, cfg).ground_width_m > 0
+
+    phone.altitude_m = phone.synced_altitude_m = 60.0
+    assert phone.altitude_is_msl is False
+    assert build_footprint(phone, cfg).ground_width_m > 0

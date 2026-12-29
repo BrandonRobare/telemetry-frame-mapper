@@ -68,22 +68,53 @@ def _reproject_utm_points(points, source_geo: dict, target_geo: dict):
     return np.column_stack([x, y, points[:, 2]]).astype(np.float64)
 
 
-def _load_reconstruction_points_utm(rec: Reconstruction, target_geo: dict | None = None) -> tuple:
+# Shown with every comparison. The stored fit error cannot detect a shift shared by a
+# whole flight, so a small error is no reason to leave this out.
+ALIGNMENT_WARNING = (
+    "Each date was placed by its own GPS, so a site that did not change can still look "
+    "different. Treat every difference as a possible change."
+)
+
+
+def _splat_file(rec: Reconstruction) -> Path | None:
+    path = Path(rec.splat_path) if rec.splat_path else None
+    return path if path and path.exists() else None
+
+
+def _sparse_file(rec: Reconstruction) -> Path | None:
+    """COLMAP's sparse points: this app's LAS export of them, or the model itself."""
+    if rec.pointcloud_path and Path(rec.pointcloud_path).exists():
+        return Path(rec.pointcloud_path)
+    if rec.colmap_dir:
+        path = _pick_best_submodel(Path(rec.colmap_dir) / "sparse") / "points3D.txt"
+        return path if path.exists() else None
+    return None
+
+
+def _shared_point_source(rec_a: Reconstruction, rec_b: Reconstruction) -> str:
+    """The kind of points both runs have. The two kinds differ even for one unchanged site."""
+    if _splat_file(rec_a) and _splat_file(rec_b):
+        return "splat"
+    if _sparse_file(rec_a) and _sparse_file(rec_b):
+        return "sparse"
+    raise RuntimeError("These runs have no points of the same kind left to compare")
+
+
+def _load_reconstruction_points_utm(
+    rec: Reconstruction, source: str, target_geo: dict | None = None
+) -> tuple:
     # A voxel diff is only meaningful in a shared map frame: two non-georeferenced
     # reconstructions sit in unrelated COLMAP frames, so refuse rather than diff them.
     geo = _require_geo_transform(rec.geo_transform, "Change detection", rec.id)
-    if rec.pointcloud_path and Path(rec.pointcloud_path).exists():
-        points = _load_las_positions(Path(rec.pointcloud_path))
-    elif rec.splat_path and Path(rec.splat_path).exists():
-        points, _rgb = _load_ply_positions_and_colors(Path(rec.splat_path))
-        points = _world_points_to_utm(points, geo)
-    elif rec.colmap_dir:
-        points, _rgb = _read_colmap_points3d(
-            _pick_best_submodel(Path(rec.colmap_dir) / "sparse") / "points3D.txt"
-        )
-        points = _world_points_to_utm(points, geo)
+    path = _splat_file(rec) if source == "splat" else _sparse_file(rec)
+    if path is None:
+        raise RuntimeError(f"Reconstruction {rec.id} has no {source} points")
+    if source == "splat":
+        points = _world_points_to_utm(_load_ply_positions_and_colors(path)[0], geo)
+    elif path.name == "points3D.txt":
+        points = _world_points_to_utm(_read_colmap_points3d(path)[0], geo)
     else:
-        raise RuntimeError(f"Reconstruction {rec.id} has no point source")
+        points = _load_las_positions(path)
 
     if target_geo is not None:
         points = _reproject_utm_points(points, geo, target_geo)
@@ -151,8 +182,9 @@ def _compute_voxel_diff(
 ) -> dict:
     cfg = get_config()
     output_path = confine_path(output_path, Path(cfg.exports_dir))
-    points_a, geo_a = _load_reconstruction_points_utm(rec_a)
-    points_b, _ = _load_reconstruction_points_utm(rec_b, target_geo=geo_a)
+    source = _shared_point_source(rec_a, rec_b)
+    points_a, geo_a = _load_reconstruction_points_utm(rec_a, source)
+    points_b, _ = _load_reconstruction_points_utm(rec_b, source, target_geo=geo_a)
     voxels_a = _voxelize_points(points_a, voxel_size_m)
     voxels_b = _voxelize_points(points_b, voxel_size_m)
 
@@ -165,6 +197,7 @@ def _compute_voxel_diff(
             "reconstruction_b_id": rec_b.id,
         },
         "voxel_size_m": voxel_size_m,
+        "point_source": source,
         "utm_zone": geo_a.get("utm_zone"),
         "summary": {
             "a_cells": len(voxels_a),
@@ -217,6 +250,10 @@ def diff_to_geojson(diff: dict) -> dict:
         "properties": {
             "summary": diff.get("summary", {}),
             "comparison": diff.get("comparison", {}),
+            "warning": diff.get("warning"),
+            "captured_a": diff.get("captured_a"),
+            "captured_b": diff.get("captured_b"),
+            "point_source": diff.get("point_source"),
         },
     }
 

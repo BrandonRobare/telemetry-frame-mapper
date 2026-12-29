@@ -11,13 +11,17 @@ from sqlalchemy.orm import Session as DBSession
 
 from ..core.config import get_config
 from ..db.database import get_db
-from ..db.models import JobQueueEntry, SessionComparison
+from ..db.models import Image, JobQueueEntry, SessionComparison
 from ..response_schemas import ComparisonDiff
 from ..services.artifact_cleanup import remove_artifacts
 from ..services.delete_guard import commit_delete
 from ..services.errors import NotFoundError
 from ..services.job_queue import LIVE_JOB_STATUSES, SESSION_COMPARISON
-from ..services.reconstruction.comparisons import diff_to_geojson, start_session_comparison
+from ..services.reconstruction.comparisons import (
+    ALIGNMENT_WARNING,
+    diff_to_geojson,
+    start_session_comparison,
+)
 
 router = APIRouter(prefix="/comparisons", tags=["comparisons"])
 
@@ -52,7 +56,18 @@ def _comparison_or_404(comparison_id: int, db: DBSession) -> SessionComparison:
     return comparison
 
 
-def _load_complete_diff(comparison: SessionComparison) -> dict:
+def _capture_date(session_id: int, db: DBSession) -> str | None:
+    """The day of the session's first photo, on the camera's clock if its zone is unknown."""
+    first = (
+        db.query(Image)
+        .filter(Image.session_id == session_id, Image.timestamp.isnot(None))
+        .order_by(Image.timestamp)
+        .first()
+    )
+    return first.timestamp_iso[:10] if first else None
+
+
+def _load_complete_diff(comparison: SessionComparison, db: DBSession) -> dict:
     if comparison.status != "complete":
         raise HTTPException(status_code=202, detail="Comparison still in progress")
     if not comparison.diff_path:
@@ -60,7 +75,14 @@ def _load_complete_diff(comparison: SessionComparison) -> dict:
     path = Path(comparison.diff_path)
     if not path.exists():
         raise HTTPException(status_code=404, detail="Comparison diff file not found on disk")
-    return json.loads(path.read_text(encoding="utf-8"))
+    # Added on reading, so that comparisons saved before these existed have them too.
+    return {
+        "point_source": None,
+        **json.loads(path.read_text(encoding="utf-8")),
+        "warning": ALIGNMENT_WARNING,
+        "captured_a": _capture_date(comparison.session_a_id, db),
+        "captured_b": _capture_date(comparison.session_b_id, db),
+    }
 
 
 @router.post("", response_model=ComparisonOut, status_code=201)
@@ -119,13 +141,13 @@ def delete_comparison(comparison_id: int, db: DBSession = Depends(get_db)):
 @router.get("/{comparison_id}/diff", responses={200: {"model": ComparisonDiff}})
 def get_diff(comparison_id: int, db: DBSession = Depends(get_db)):
     comparison = _comparison_or_404(comparison_id, db)
-    return _load_complete_diff(comparison)
+    return _load_complete_diff(comparison, db)
 
 
 @router.get("/{comparison_id}/diff.geojson")
 def get_diff_geojson(comparison_id: int, db: DBSession = Depends(get_db)):
     comparison = _comparison_or_404(comparison_id, db)
-    geojson = diff_to_geojson(_load_complete_diff(comparison))
+    geojson = diff_to_geojson(_load_complete_diff(comparison, db))
     return JSONResponse(
         geojson,
         media_type="application/geo+json",
@@ -159,4 +181,4 @@ def _diff_metrics(diff: dict) -> dict:
 @router.get("/{comparison_id}/metrics")
 def get_comparison_metrics(comparison_id: int, db: DBSession = Depends(get_db)):
     comparison = _comparison_or_404(comparison_id, db)
-    return _diff_metrics(_load_complete_diff(comparison))
+    return _diff_metrics(_load_complete_diff(comparison, db))
