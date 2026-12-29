@@ -165,7 +165,7 @@ async def lifespan(app: FastAPI):
 
 
 # Tesla sessions are inspect-only: every route that reaches one is refused unless listed.
-app = FastAPI(title="Telemetry Frame Mapper API", version="3.5.0", lifespan=lifespan,
+app = FastAPI(title="Telemetry Frame Mapper API", version="4.0.0", lifespan=lifespan,
               dependencies=[Depends(refuse_tesla_requests)])  # fmt: skip
 
 

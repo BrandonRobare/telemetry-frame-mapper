@@ -405,7 +405,7 @@ wheels = [
 
 [[package]]
 name = "drone-video-geotagger"
-version = "3.5.0"
+version = "4.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "pyyaml" },
