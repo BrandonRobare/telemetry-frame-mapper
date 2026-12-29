@@ -7,7 +7,7 @@ import { useSession } from '../map/hooks/useSession'
 import { useQuickReport } from '../map/hooks/useQuickReport'
 import { usePipelineStatus } from '../../shared/pipeline/usePipelineStatus'
 import { get } from '../../shared/api/client'
-import { RECONSTRUCTION_ACTIVITY_LABELS, jobEta } from '../../shared/jobs/status'
+import { RECONSTRUCTION_ACTIVITY_LABELS } from '../../shared/jobs/status'
 import { SessionStateLine } from '../../shared/pipeline/SessionStateLine'
 import type { Job } from '../../types/api'
 import LogoMark from '../../shared/components/LogoMark'
@@ -68,7 +68,6 @@ function StatChip({ label, value, tone }: { label: string; value: string | numbe
 }
 
 function JobRow({ job }: { job: Job }) {
-  const eta = jobEta(job)
   const label = RECONSTRUCTION_ACTIVITY_LABELS[job.status] ?? job.status
   const failed = job.status === 'failed'
   return (
@@ -109,7 +108,6 @@ function JobRow({ job }: { job: Job }) {
       </div>
       <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: '6px 0 0' }}>
         {job.progress_pct.toFixed(0)}% · {job.step || 'Initializing…'}
-        {eta && ` · ${eta}`}
       </p>
     </div>
   )

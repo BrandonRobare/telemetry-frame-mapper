@@ -25,6 +25,7 @@ function applyReconstructionStatus(job: Job, status: Reconstruction): Job {
     progress_pct: status.progress_pct,
     step: status.step,
     frames_used: status.frames_used,
+    started_at: status.started_at ?? null,
     error_msg: status.error_msg,
   }
 }

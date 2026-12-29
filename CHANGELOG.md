@@ -18,6 +18,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- A run's time now starts when work on it begins, not when it is queued, and five hours read as "5h 0m".
+  The invented time left is gone. The page title shows the progress, and a tab in the background says
+  when the run has ended ([#1213](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1213)).
 - A scene flown in one straight pass is now marked as possibly tilted. If the photos spread less than
   3 m to the side, GPS noise decides how far the scene leans. The run log and the Scene page say so,
   and measurement files, GeoPackages, GeoTIFFs, point clouds, share bundles and 3D Tiles carry the

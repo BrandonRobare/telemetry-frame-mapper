@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 
 from pydantic import BaseModel, field_validator
 
@@ -20,6 +21,7 @@ class ReconstructionOut(BaseModel):
     progress_pct: float
     step: str
     frames_used: int
+    started_at: datetime | None = None
     frames_registered: int | None
     gaussian_count: int | None
     psnr: float | None

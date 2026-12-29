@@ -98,6 +98,8 @@ def _run_remote_pipeline(
                     status="running_remote",
                     step=str(status.get("step", "remote worker"))[:200],
                     progress_pct=float(status.get("progress_pct", 0.0)),
+                    # The worker has a queue of its own.
+                    **({"started_at": None} if state == "queued" else {}),
                 )
                 cancel.wait(config["poll_interval_seconds"])
                 continue

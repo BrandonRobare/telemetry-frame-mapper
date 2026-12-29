@@ -90,6 +90,26 @@ def test_list_jobs_orders_by_started_at_desc(client):
     assert ids == sorted(ids, reverse=True)
 
 
+def test_list_jobs_puts_queued_runs_first_and_a_cancelled_one_in_its_place(client):
+    db = _get_db(client)
+    base = datetime.now(UTC)
+    rows = {
+        "old": {"status": "complete", "started_at": base},
+        "never started": {"status": "cancelled", "completed_at": base + timedelta(hours=1)},
+        "new": {"status": "running_colmap", "started_at": base + timedelta(hours=2)},
+        "queued": {"status": "pending"},
+    }
+    names = {}
+    for name, row in rows.items():
+        rec = Reconstruction(session_id=_make_session(db).id, preset="quick", frames_used=1, **row)
+        db.add(rec)
+        db.commit()
+        names[rec.id] = name
+
+    listed = [names[job["id"]] for job in client.get("/jobs/").json() if job["id"] in names]
+    assert listed == ["queued", "new", "never started", "old"]
+
+
 def test_list_jobs_supports_skip_limit_and_status_filter(client):
     db = _get_db(client)
     s = _make_session(db)

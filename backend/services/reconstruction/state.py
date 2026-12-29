@@ -6,6 +6,7 @@ import logging
 import threading
 from datetime import UTC, datetime
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session as DBSession
 
 from backend.core.config import get_config
@@ -92,6 +93,9 @@ def current_reconstruction_status_version(rec_id: int) -> int:
 
 
 def _update_rec(db: DBSession, rec_id: int, **kwargs) -> None:
+    if str(kwargs.get("status")).startswith("running_") and "started_at" not in kwargs:
+        # The first running status starts the clock; the time in the queue does not count.
+        kwargs["started_at"] = func.coalesce(Reconstruction.started_at, datetime.now(UTC))
     if "completed_at" in kwargs and "duration_s" not in kwargs:
         started_at = (
             db.query(Reconstruction.started_at)
