@@ -153,10 +153,13 @@ def test_a_start_without_a_leftover_is_quiet(record, text):
     assert not record.exists()
 
 
-def test_a_script_outside_the_app_leaves_no_note(record, tmp_path):
+def test_a_script_outside_the_app_leaves_its_note_alone(record, tmp_path):
     argv = [sys.executable, "--version"]
-    colmap_process.run_step("feature extraction", argv, tmp_path / "logs", record.exists)
-    assert not record.exists()
+    for note in (None, "the app's own"):
+        if note:
+            record.write_text(note)
+        colmap_process.run_step("feature extraction", argv, tmp_path / "logs", lambda: None)
+        assert (record.read_text() if record.exists() else None) == note
 
 
 def test_a_full_disk_ends_the_step_and_keeps_its_log(tmp_path, children, monkeypatch):

@@ -48,7 +48,7 @@ def run_step(name: str, argv: list[str], logs: Path, check: Callable[[], None]) 
     # Apart, because older versions print progress to stdout, which would bury the reason.
     with log.open("ab") as err, (logs / f"{argv[1]}.stdout.log").open("ab") as out:
         idle.clear()
-        process = None
+        process = note = None
         try:
             started = time.monotonic()
             try:
@@ -58,7 +58,7 @@ def run_step(name: str, argv: list[str], logs: Path, check: Callable[[], None]) 
                     "COLMAP executable not found: colmap. Install COLMAP and ensure it is on PATH "
                     "before starting reconstruction."
                 ) from exc
-            _remember(process.pid)
+            note = _remember(process.pid)
             while process.poll() is None:
                 check()
                 if time.monotonic() - started > limit:
@@ -70,7 +70,8 @@ def run_step(name: str, argv: list[str], logs: Path, check: Callable[[], None]) 
         finally:
             if process is not None:
                 _end(process)
-                _record().unlink(missing_ok=True)
+            if note is not None:
+                note.unlink(missing_ok=True)
             idle.set()
     check()
     if process.returncode:
@@ -107,15 +108,17 @@ def _record() -> Path:
     return job_queue._lock_path().with_name("colmap-process.json")
 
 
-def _remember(pid: int) -> None:
+def _remember(pid: int) -> Path | None:
     # Only the app's worker: a script's own COLMAP is not the app's to end.
     if job_queue._lock_fh is None:
-        return
+        return None
     try:
         started = psutil.Process(pid).create_time()
     except psutil.Error:  # it has already finished
-        return
-    _record().write_text(json.dumps({"pid": pid, "started": started}), encoding="utf-8")
+        return None
+    note = _record()
+    note.write_text(json.dumps({"pid": pid, "started": started}), encoding="utf-8")
+    return note
 
 
 def end_leftover() -> None:
