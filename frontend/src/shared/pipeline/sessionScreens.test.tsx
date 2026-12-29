@@ -11,7 +11,6 @@ import { useMapStore } from '../stores/mapStore'
 import { mockApi, renderWithQuery } from '../../test/api'
 import { SESSION_CASES, sessionApi, type SessionCase } from '../../test/sessionStates'
 
-vi.mock('../../features/hero/ReconstructionLogo3D', () => ({ default: () => null }))
 vi.mock('../api/reconstructionStatusEvents', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/reconstructionStatusEvents')>()),
   useReconstructionStatusEvents: () => undefined,

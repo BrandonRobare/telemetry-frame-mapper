@@ -9,7 +9,6 @@ import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { useSettingsStore } from '../settings/settingsStore'
 
-vi.mock('../hero/ReconstructionLogo3D', () => ({ default: () => null }))
 vi.mock('../review/ReviewTab', () => ({ default: () => <h1>Review</h1> }))
 
 afterEach(() => {

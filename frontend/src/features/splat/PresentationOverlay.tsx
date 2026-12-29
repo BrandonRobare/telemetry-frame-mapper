@@ -1,5 +1,3 @@
-import { AnimatePresence, motion } from 'framer-motion'
-import { easeOut } from '../../shared/motion'
 
 export interface PresentationCallout {
   id: number
@@ -85,35 +83,28 @@ export default function PresentationOverlay({
           ✕ Exit
         </button>
       </div>
-      <AnimatePresence>
-        {callout && (
-          <motion.div
-            key={callout.id}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 12 }}
-            transition={{ duration: 0.25, ease: easeOut }}
-            style={{
-              position: 'absolute',
-              left: '50%',
-              bottom: 28,
-              transform: 'translateX(-50%)',
-              zIndex: 20,
-              maxWidth: 420,
-              padding: '10px 18px',
-              borderRadius: 'var(--radius-md)',
-              background: 'var(--surface)',
-              border: `1px solid ${callout.color}`,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-            }}
-          >
-            <span style={{ width: 10, height: 10, borderRadius: 2, background: callout.color, flexShrink: 0 }} />
-            <span style={{ color: 'var(--text)', fontSize: 13, fontWeight: 600 }}>{callout.label}</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {callout && (
+        <div
+          style={{
+            position: 'absolute',
+            left: '50%',
+            bottom: 28,
+            transform: 'translateX(-50%)',
+            zIndex: 20,
+            maxWidth: 420,
+            padding: '10px 18px',
+            borderRadius: 'var(--radius-md)',
+            background: 'var(--surface)',
+            border: `1px solid ${callout.color}`,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          <span style={{ width: 10, height: 10, borderRadius: 2, background: callout.color, flexShrink: 0 }} />
+          <span style={{ color: 'var(--text)', fontSize: 13, fontWeight: 600 }}>{callout.label}</span>
+        </div>
+      )}
     </>
   )
 }

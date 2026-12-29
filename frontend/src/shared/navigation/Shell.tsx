@@ -1,11 +1,9 @@
 import ReadError from '../components/ReadError'
 import { useCallback, useEffect, useState, lazy, Suspense } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
 import { ErrorBoundary } from '../../ErrorBoundary'
 import ImportModal from '../../features/import/ImportModal'
 import { useSettingsStore } from '../../features/settings/settingsStore'
 import { ToastStack } from '../components/ToastStack'
-import { fade, tabTransition } from '../motion'
 import type { CaptureSource } from '../pipeline/stages'
 import { usePipelineStatus } from '../pipeline/usePipelineStatus'
 import { useSessionSource } from '../pipeline/useSessionSource'
@@ -130,40 +128,30 @@ export default function Shell() {
 
   return (
     <div className="fm-app flex flex-col" style={{ height: '100vh', background: 'var(--bg)' }}>
-      <TopBar screen={shown} sessionScreen={sessionScreen} status={status} onSelect={select} onImport={openImport} />
+      <TopBar screen={shown} sessionScreen={sessionScreen} onSelect={select} onImport={openImport} />
       {isSessionScreen(shown) && (
         <SessionHeader findingSession={findingSession} screen={shown} status={status} onSelect={select} onImport={openImport} />
       )}
 
       <main id="main" tabIndex={-1} className="flex flex-col flex-1 min-h-0 overflow-hidden">
         <PanelSwitch screen={shown} source={status.source} onSelect={select} />
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={frame}
-            className="flex flex-1 min-h-0 overflow-hidden"
-            variants={fade}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            transition={tabTransition}
-          >
-            {/*
-              Per-screen boundary (#649): a throw in one screen degrades to an inline
-              panel instead of blanking the app. Keyed by screen, so switching away
-              discards a caught error. Not by session: that would remount every
-              screen on every session change, dropping scroll, form and panel state.
-            */}
-            <ErrorBoundary key={frame} inline>
-              {/* Inside the keyed boundary (#594), so a chunk-load failure stays in it. */}
-              <Suspense fallback={<ScreenLoading />}>
-                {/* A session screen waits for the source, so it asks only for what that has. */}
-                {readFailed ? <ReadError /> : findingSession || (source === undefined && isSessionScreen(shown))
-                  ? <ScreenLoading />
-                  : renderScreen(shown, source, openImport)}
-              </Suspense>
-            </ErrorBoundary>
-          </motion.div>
-        </AnimatePresence>
+        <div className="flex flex-1 min-h-0 overflow-hidden">
+          {/*
+            Per-screen boundary (#649): a throw in one screen degrades to an inline
+            panel instead of blanking the app. Keyed by screen, so switching away
+            discards a caught error. Not by session: that would remount every
+            screen on every session change, dropping scroll, form and panel state.
+          */}
+          <ErrorBoundary key={frame} inline>
+            {/* Inside the keyed boundary (#594), so a chunk-load failure stays in it. */}
+            <Suspense fallback={<ScreenLoading />}>
+              {/* A session screen waits for the source, so it asks only for what that has. */}
+              {readFailed ? <ReadError /> : findingSession || (source === undefined && isSessionScreen(shown))
+                ? <ScreenLoading />
+                : renderScreen(shown, source, openImport)}
+            </Suspense>
+          </ErrorBoundary>
+        </div>
       </main>
       <ToastStack />
       <ImportModal open={showImport} onClose={() => setShowImport(false)} />

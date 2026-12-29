@@ -9,7 +9,6 @@ interface Props {
   stageStates: Record<StageKey, StageState>
   stageList?: StageList
   source?: CaptureSource
-  variant?: 'full' | 'compact'
   onImport?: () => void
 }
 
@@ -19,19 +18,18 @@ const AUX_TOOLS: { label: string; tab: ScreenId }[] = [
   { label: 'Compare', tab: 'compare' },
 ]
 
-export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SOURCE.drone, source = 'drone', variant = 'full', onImport }: Props) {
+export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SOURCE.drone, source = 'drone', onImport }: Props) {
   const setRequestedTab = useMapStore((s) => s.setRequestedTab)
   const activeIdx = stageList.findIndex(
     (s) => stageStates[s.key] !== 'done' && stageStates[s.key] !== 'pending',
   )
   const [focus, setFocus] = useState(activeIdx >= 0 ? activeIdx : 0)
   const focusStage = stageList[focus] ?? stageList[0]
-  const compact = variant === 'compact'
   const openStage = (stage: PipelineStage) => {
     if (stage.key === 'import' && onImport) onImport()
     else setRequestedTab(stage.tab)
   }
-  const dot = compact ? 26 : 32
+  const dot = 32
   // Planning flights belongs to drone sessions, though Plan itself stays in the main navigation.
   const tools = AUX_TOOLS.filter((t) => availableScreen(t.tab, source) === t.tab && (source === 'drone' || t.tab !== 'plan'))
 
@@ -58,7 +56,6 @@ export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SO
                     width: '100%',
                     height: 3,
                     background: connOn ? 'var(--text-muted)' : 'var(--border)',
-                    transition: 'background var(--dur-slow) var(--ease)',
                     zIndex: 0,
                   }}
                 />
@@ -80,13 +77,12 @@ export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SO
                     alignItems: 'center',
                     justifyContent: 'center',
                     fontFamily: 'var(--font-mono)',
-                    fontSize: compact ? 12 : 13,
+                    fontSize: 13,
                     fontWeight: 500,
                     color: failed ? 'var(--danger)' : filled ? 'var(--on-accent)' : 'var(--text)',
                     background: filled ? 'var(--accent-strong)' : 'var(--surface)',
                     border: `2px solid ${failed ? 'var(--danger-accent)' : filled ? 'var(--accent-strong)' : 'var(--border-strong)'}`,
                     boxShadow: filled ? 'var(--shadow-1)' : 'none',
-                    transition: 'all var(--dur-slow) var(--ease)',
                   }}
                 >
                   {failed ? <Icon name="warn" size={16} /> : done ? <Icon name="check" size={16} /> : i + 1}
@@ -95,7 +91,7 @@ export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SO
                   className="mt-2"
                   style={{
                     fontFamily: 'var(--font-display)',
-                    fontSize: compact ? 11 : 12,
+                    fontSize: 12,
                     color: i === focus ? 'var(--text)' : 'var(--text-muted)',
                     fontWeight: current || i === focus ? 500 : 400,
                   }}
@@ -119,7 +115,7 @@ export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SO
           border: '1px solid var(--border)',
           borderLeft: '3px solid var(--accent)',
           borderRadius: '0 var(--radius-md) var(--radius-md) 0',
-          padding: compact ? '9px 13px' : '11px 15px',
+          padding: '11px 15px',
         }}
       >
         <div className="flex items-baseline justify-between gap-3">
@@ -139,33 +135,31 @@ export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SO
         </p>
       </div>
 
-      {!compact && (
-        <div className="mt-4 flex items-center gap-2 flex-wrap">
-          <span style={{ fontSize: 11, color: 'var(--text-faint)', fontFamily: 'var(--font-display)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-            Tools
-          </span>
-          {tools.map((t) => (
-            <button
-              key={t.tab}
-              onClick={() => setRequestedTab(t.tab)}
-              className="cursor-pointer transition-all duration-150"
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontSize: 12,
-                color: 'var(--text-muted)',
-                background: 'var(--surface-2)',
-                border: '1px solid var(--border)',
-                borderRadius: '999px',
-                padding: '4px 12px',
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.borderColor = 'var(--border-strong)')}
-              onMouseLeave={(e) => (e.currentTarget.style.borderColor = 'var(--border)')}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="mt-4 flex items-center gap-2 flex-wrap">
+        <span style={{ fontSize: 11, color: 'var(--text-faint)', fontFamily: 'var(--font-display)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+          Tools
+        </span>
+        {tools.map((t) => (
+          <button
+            key={t.tab}
+            onClick={() => setRequestedTab(t.tab)}
+            className="cursor-pointer transition-all duration-150"
+            style={{
+              fontFamily: 'var(--font-display)',
+              fontSize: 12,
+              color: 'var(--text-muted)',
+              background: 'var(--surface-2)',
+              border: '1px solid var(--border)',
+              borderRadius: '999px',
+              padding: '4px 12px',
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.borderColor = 'var(--border-strong)')}
+            onMouseLeave={(e) => (e.currentTarget.style.borderColor = 'var(--border)')}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }

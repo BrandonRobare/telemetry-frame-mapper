@@ -8,8 +8,7 @@ import TabHeader from '../../shared/components/TabHeader'
 import EmptyState from '../../shared/components/EmptyState'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import InfoHint from '../../shared/components/InfoHint'
-import { FrustumCard, FrustumMark } from '../../shared/components/FrustumCard'
-import { ReconstructLoader } from '../../shared/components/Skeleton'
+import { ScreenLoading } from '../../shared/navigation/ScreenLoading'
 import { useToast } from '../../shared/hooks/useToast'
 import { getUrlParam, setUrlParam } from '../../shared/hooks/useUrlState'
 import { CATEGORY_LABELS, SEVERITY_LABELS } from '../session-log/defects'
@@ -111,8 +110,7 @@ function StatsBar({ images, activeFlag, onFlagClick, visibleCount, selectedCount
       className="fm-review-stats flex gap-6 items-center shrink-0 px-5 py-3 text-sm"
       style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}
     >
-      <span className="flex items-center gap-2" style={{ color: 'var(--text-muted)', fontWeight: 500 }}>
-        <FrustumMark size={15} color="var(--accent)" />
+      <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>
         {activeFlag ? `${visibleCount} / ${images.length}` : `${images.length}`} frames
       </span>
       {items.map(({ label, flag, count }) => {
@@ -234,8 +232,6 @@ function ImageCard({ img, sessionId, isSelected, onSelect, onOpen }: CardProps) 
         minHeight: 152,
       }}
     >
-      {/* thumbnail — framed as a camera frustum (the near image plane) */}
-      <FrustumCard opacity={img.usable ? 0.5 : 0.28}>
       <button
         type="button"
         aria-label={`Enlarge ${img.filename}`}
@@ -270,7 +266,6 @@ function ImageCard({ img, sessionId, isSelected, onSelect, onOpen }: CardProps) 
           </span>
         )}
       </button>
-      </FrustumCard>
 
       {/* flag badge — top-right, clickable */}
       <button
@@ -572,9 +567,7 @@ export default function ReviewTab() {
 
   if (isLoading) {
     return (
-      <div className="flex-1 flex items-center justify-center p-6" style={{ background: 'var(--bg)' }}>
-        <ReconstructLoader label="Loading frames…" height={200} style={{ width: 'min(440px, 80%)' }} />
-      </div>
+      <ScreenLoading />
     )
   }
 

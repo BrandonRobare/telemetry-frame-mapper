@@ -1,6 +1,7 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useQueryClient } from '@tanstack/react-query'
+import EmptyState from '../../shared/components/EmptyState'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { useSession } from './hooks/useSession'
 import { useFootprints } from './hooks/useFootprints'
@@ -12,9 +13,6 @@ import LayerControls from './LayerControls'
 import SessionSidebar from './SessionSidebar'
 import NoLocation from './NoLocation'
 import { useMapLocation } from './useMapLocation'
-
-// Code-split: three.js only ships when the no-session hero is shown.
-const GlassHero3D = lazy(() => import('../hero/GlassHero3D'))
 
 interface Props {
   onImport?: () => void
@@ -65,15 +63,18 @@ export default function MapTab({ onImport, secondary = false, follow = false }: 
 
   const sidebarWidth = sidebarOpen ? 200 : 20
 
-  // No session yet → the 3D landing hero instead of an empty map.
   const heading = !secondary && <h1 className="sr-only">Map</h1>
   if (!selectedSessionId) {
     return (
       <>
         {heading}
-        <Suspense fallback={<div className="tg-topo-backdrop flex-1" />}>
-          <GlassHero3D onImport={onImport} />
-        </Suspense>
+        <EmptyState
+          heading="h2"
+          title="No session selected"
+          description="Pick a session above to see its photos on the map, or import a capture."
+          actionLabel="Import a capture"
+          onAction={onImport}
+        />
       </>
     )
   }
@@ -96,15 +97,7 @@ export default function MapTab({ onImport, secondary = false, follow = false }: 
               color: 'var(--text)',
             }}
           >
-            <span
-              aria-hidden
-              style={{
-                width: 7, height: 7, borderRadius: '50%',
-                background: 'var(--accent)',
-                display: 'inline-block',
-                animation: 'fm-pulse 1.2s var(--ease) infinite',
-              }}
-            />
+            <span className="tg-button-spinner" aria-hidden="true" />
             Importing…{' '}
             {importProgress && importProgress.total > 0
               ? `${importProgress.processed}/${importProgress.total} frames mapped`

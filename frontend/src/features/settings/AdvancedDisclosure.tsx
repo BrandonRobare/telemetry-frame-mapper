@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
 
 interface AdvancedDisclosureProps {
   children: React.ReactNode
@@ -49,22 +48,11 @@ export function AdvancedDisclosure({ children, label = 'Advanced' }: AdvancedDis
         {label}
       </button>
 
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            key="advanced-content"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-            style={{ overflow: 'hidden' }}
-          >
-            <div style={{ paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 16 }}>
-              {children}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {open && (
+        <div style={{ paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {children}
+        </div>
+      )}
     </div>
   )
 }

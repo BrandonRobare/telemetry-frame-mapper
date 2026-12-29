@@ -11,7 +11,6 @@ import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import { useMapStore } from '../stores/mapStore'
 import { useSettingsStore } from '../../features/settings/settingsStore'
 
-vi.mock('../../features/hero/ReconstructionLogo3D', () => ({ default: () => null }))
 vi.mock('../../features/tesla/ClipsTab', () => ({ default: () => <h1>Clips</h1> }))
 vi.mock('../../features/tesla/TeslaRoute', () => ({ default: () => <h1>Route</h1> }))
 vi.mock('../../features/splat/SplatViewerTab', () => ({ default: () => <h1>Scene</h1> }))

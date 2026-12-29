@@ -5,9 +5,7 @@ import { usePipelineStatus } from '../../shared/pipeline/usePipelineStatus'
 import BestResultCard from './BestResultCard'
 import PipelineOverview from './PipelineOverview'
 import RapidQACard from './RapidQACard'
-import ReconstructionLogo3D from '../hero/ReconstructionLogo3D'
 import LogoMark from '../../shared/components/LogoMark'
-import CornerTicks from '../../shared/components/CornerTicks'
 import Button from '../../shared/components/Button'
 import { RECONSTRUCTION_ACTIVITY_LABELS } from '../../shared/jobs/status'
 
@@ -54,20 +52,11 @@ export default function OverviewTab({ onImport }: Props) {
         {(status.readFailed || reportFailed) && <ReadError />}
         {/* The banner introduces the app; with a session open, its result comes first. */}
         {selectedSessionId === null && (
-          <div
-            className="fm-overview-hero tg-topo-backdrop relative overflow-hidden mb-5"
-            style={{ height: 250, border: '1px solid var(--border-strong)' }}
-          >
-            <CornerTicks size={10} inset={5} label="no session" />
-            <ReconstructionLogo3D stageStates={states} className="absolute inset-0 w-full h-full" />
-            <div className="fm-overview-copy absolute" style={{ left: 26, top: 26, maxWidth: 360 }}>
-              <div className="flex items-center gap-2">
-                <LogoMark size={26} />
-                <span style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 20, color: 'var(--text)' }}>
-                  Telemetry Frame Mapper
-                </span>
-              </div>
-              <p className="mt-2" style={{ fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.55 }}>
+          <div className="flex items-center gap-4 mb-5">
+            <LogoMark size={56} />
+            <div>
+              <p style={{ fontWeight: 600, fontSize: 'var(--text-xl)', lineHeight: 1.2, margin: 0 }}>Telemetry Frame Mapper</p>
+              <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '4px 0 0' }}>
                 A capture becomes a measurable, explorable 3D site. One pipeline, end to end.
               </p>
             </div>
@@ -99,7 +88,7 @@ export default function OverviewTab({ onImport }: Props) {
             </span>
           </div>
           {/* Keyed so the described stage follows the session and its progress. */}
-          <PipelineOverview key={`${selectedSessionId}-${status.stage}`} stageStates={states} stageList={status.stageList} source={status.source} variant="full" onImport={onImport} />
+          <PipelineOverview key={`${selectedSessionId}-${status.stage}`} stageStates={states} stageList={status.stageList} source={status.source} onImport={onImport} />
         </div>
 
         {/* Session summary or import CTA */}

@@ -58,7 +58,7 @@ FEATURES = {
     "ingest-import": "import sessions review tesla",
     "flight-log-gps": "gps-sync session-log",
     "coverage-planning": "map plan compare mobile",
-    "reconstruction-splat": "reconstruct splat jobs hero",
+    "reconstruction-splat": "reconstruct splat jobs",
     "export-share": "export share",
     "platform-ops": "settings storage overview checklist",
 }

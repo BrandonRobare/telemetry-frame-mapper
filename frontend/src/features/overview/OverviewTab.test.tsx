@@ -6,7 +6,6 @@ import OverviewTab from './OverviewTab'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import { useMapStore } from '../../shared/stores/mapStore'
 
-vi.mock('../hero/ReconstructionLogo3D', () => ({ default: () => null }))
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); useMapStore.setState({ selectedSessionId: null }) })
 
 it('offers an import action when no session is selected', async () => {

@@ -167,7 +167,7 @@ export default function MobileQuickCheck() {
           zIndex: 5,
         }}
       >
-        <LogoMark size={22} stageStates={selectedSessionId !== null ? status.states : undefined} />
+        <LogoMark />
         <h1 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 14, margin: 0 }}>
           Quick Check
         </h1>

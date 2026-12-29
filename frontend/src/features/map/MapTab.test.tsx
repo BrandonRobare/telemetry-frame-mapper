@@ -7,15 +7,14 @@ import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import { useMapStore } from '../../shared/stores/mapStore'
 
 // Canvas/Leaflet rendering needs a browser layout; keep the tab's queries and state real.
-vi.mock('../hero/GlassHero3D', () => ({ default: ({ onImport }: { onImport: () => void }) => <button onClick={onImport}>Import flight</button> }))
 vi.mock('./LeafletMap', () => ({ default: ({ footprints, error }: { footprints: unknown[]; error: Error | null }) => <div role="status">{error ? error.message : `${footprints.length} mapped frames`}</div> }))
 vi.mock('./SessionSidebar', () => ({ default: ({ session }: { session?: { name: string } }) => <aside>{session?.name}</aside> }))
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); useMapStore.setState({ selectedSessionId: null, sidebarOpen: true }) })
 
-it('opens import from the landing hero', async () => {
+it('offers the import when no session is open', async () => {
   const onImport = vi.fn()
   renderWithQuery(<MapTab onImport={onImport} />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Import flight' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Import a capture' }))
   expect(onImport).toHaveBeenCalledTimes(1)
 })
 

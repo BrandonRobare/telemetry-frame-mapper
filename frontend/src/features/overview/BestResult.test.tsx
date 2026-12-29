@@ -7,7 +7,6 @@ import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import { SESSION_CASES, sessionApi } from '../../test/sessionStates'
 import { useMapStore } from '../../shared/stores/mapStore'
 
-vi.mock('../hero/ReconstructionLogo3D', () => ({ default: () => <div data-testid="hero" /> }))
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); useMapStore.setState({ selectedSessionId: null, requestedTab: null }) })
 
 function show(name: string) {
@@ -62,7 +61,7 @@ it('shows the banner and nothing to open with no session', () => {
   show('no session')
   expect(within(best()).getByText('Nothing yet')).toBeTruthy()
   expect(within(best()).queryByRole('button')).toBeNull()
-  expect(screen.getByTestId('hero')).toBeTruthy()
+  expect(screen.getByText('Telemetry Frame Mapper')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Import a capture' })).toBeTruthy()
   expect(screen.getByText(/A capture becomes/)).toBeTruthy()
 })

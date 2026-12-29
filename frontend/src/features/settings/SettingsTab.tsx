@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
 import { Panel } from '../../shared/components/Panel'
 import GeneralSettings from './GeneralSettings'
 import IngestSettings from './IngestSettings'
@@ -167,40 +166,30 @@ export default function SettingsTab() {
         {/* ---- Right content panel ---- */}
         <div className="fm-settings-content flex flex-1 overflow-y-auto" style={{ padding: 32, background: 'var(--bg)' }}>
           <div style={{ maxWidth: 700, width: '100%' }}>
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={active}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            {/* Section header */}
+            <div style={{ marginBottom: 24 }}>
+              <h2
+                className="text-lg font-semibold"
+                style={{ color: 'var(--text)', margin: '0 0 4px' }}
               >
-                {/* Section header */}
-                <div style={{ marginBottom: 24 }}>
-                  <h2
-                    className="text-lg font-semibold"
-                    style={{ color: 'var(--text)', margin: '0 0 4px' }}
-                  >
-                    {SECTIONS.find((s) => s.id === active)?.label}
-                  </h2>
-                  <p className="text-sm" style={{ color: 'var(--text-muted)', margin: 0 }}>
-                    {SECTIONS.find((s) => s.id === active)?.description}
-                  </p>
-                </div>
+                {SECTIONS.find((s) => s.id === active)?.label}
+              </h2>
+              <p className="text-sm" style={{ color: 'var(--text-muted)', margin: 0 }}>
+                {SECTIONS.find((s) => s.id === active)?.description}
+              </p>
+            </div>
 
-                <Panel>
-                  <div style={{ padding: 20 }}>
-                    {isError && <ReadError />}
-                    {!settings && !isError && <p role="status">Loading settings…</p>}
-                    {settings && (
-                      <fieldset disabled={isError} className="min-w-0 border-none p-0">
-                        {renderSection(active, settings)}
-                      </fieldset>
-                    )}
-                  </div>
-                </Panel>
-              </motion.div>
-            </AnimatePresence>
+            <Panel>
+              <div style={{ padding: 20 }}>
+                {isError && <ReadError />}
+                {!settings && !isError && <p role="status">Loading settings…</p>}
+                {settings && (
+                  <fieldset disabled={isError} className="min-w-0 border-none p-0">
+                    {renderSection(active, settings)}
+                  </fieldset>
+                )}
+              </div>
+            </Panel>
           </div>
         </div>
       </div>

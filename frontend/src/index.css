@@ -66,8 +66,6 @@
   --shadow-2: 0 14px 34px -16px rgb(var(--shadow-tint) / 0.5), 0 2px 6px -2px rgb(var(--shadow-tint) / 0.32);
   --shadow-3: 0 22px 48px -18px rgb(var(--shadow-tint) / 0.58), 0 4px 10px -4px rgb(var(--shadow-tint) / 0.4);
 
-  --grid: rgba(110, 100, 84, 0.16);
-
   /* Marks on pictures, the same in both themes, always with a dark line around them.
      shared/marks.ts holds the same values for maps and scenes. */
   --mark: #FFD23F;
@@ -557,16 +555,9 @@ select.fm-control {
   filter: invert(1);
 }
 
-/* Skeleton loading — calm opacity pulse (no shimmer sweep) */
-@keyframes fm-pulse {
-  0%, 100% { opacity: 0.55; }
-  50% { opacity: 0.9; }
-}
-
 .fm-skeleton {
   background: var(--surface-2);
   border-radius: var(--radius-sm);
-  animation: fm-pulse 1.6s var(--ease) infinite;
 }
 
 /* Button loading state. */
@@ -599,57 +590,6 @@ select.fm-control {
   animation: tg-indeterminate 1.3s var(--ease) infinite;
 }
 
-/* Faint survey grid backdrop for hero / empty surfaces. */
-.tg-topo-backdrop {
-  background-color: var(--bg);
-  background-image:
-    repeating-linear-gradient(0deg, transparent 0 79px, var(--grid) 79px 80px),
-    repeating-linear-gradient(90deg, transparent 0 119px, var(--grid) 119px 120px);
-}
-
-/* Fine engineering grid for blueprint-accent surfaces (overview / empty / framed). */
-.tg-grid {
-  background-color: var(--bg);
-  background-image:
-    linear-gradient(var(--grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size: 24px 24px;
-}
-
-/* ---------------------------------------------------------------------------
-   Domain materials — the visual language is derived from the data this tool
-   produces: point clouds, gaussian splats, camera frustums.
---------------------------------------------------------------------------- */
-
-/* Point-cloud field — a sparse dot layer that reads as a sparse reconstruction.
-   Sits as an absolute background behind hero / empty / loader surfaces. */
-.fm-pointfield circle {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-/* ambient parallax twinkle for resting fields (hero backdrops) */
-@keyframes fm-pf-drift {
-  0%, 100% { transform: translate3d(0, 0.6%, 0); }
-  50% { transform: translate3d(0, -0.9%, 0); }
-}
-.fm-pointfield--drift {
-  animation: fm-pf-drift 16s ease-in-out infinite;
-}
-
-/* sparse → dense: points bloom in, staggered, then settle — the reconstruction
-   metaphor as a loading state. Per-point animation-delay is set inline. */
-@keyframes fm-pf-build {
-  0% { opacity: 0; transform: scale(0.2); }
-  55% { opacity: 1; transform: scale(1); }
-  92% { opacity: 1; transform: scale(1); }
-  100% { opacity: 0.85; transform: scale(1); }
-}
-.fm-pointfield--reconstruct circle {
-  opacity: 0;
-  animation: fm-pf-build 2s var(--ease) infinite;
-}
-
 /* In-app "Reduced motion" toggle (settingsStore) — mirrors the media query below
    so the setting governs CSS motion app-wide. */
 [data-reduced-motion='true'] *,
@@ -668,24 +608,6 @@ select.fm-control {
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
-}
-
-/* Splat-trio nav mark: gentle pulse while a stage is active. The global
-   reduced-motion rules above (the wildcard animation-duration overrides) disable
-   this automatically — no extra gating needed here. */
-@keyframes fm-trio-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.05);
-  }
-}
-.fm-trio-pulse {
-  transform-box: view-box;
-  transform-origin: center;
-  animation: fm-trio-pulse 1.6s ease-in-out infinite;
 }
 
 /* These rows scroll; without this their buttons shrink until the labels overlap. */
@@ -821,17 +743,6 @@ select.fm-control {
 
   .fm-overview-shell {
     padding: 12px 10px 28px !important;
-  }
-
-  .fm-overview-hero {
-    height: 200px !important;
-  }
-
-  .fm-overview-copy {
-    left: 14px !important;
-    top: 14px !important;
-    right: 14px;
-    max-width: none !important;
   }
 
   .fm-overview-cta {
