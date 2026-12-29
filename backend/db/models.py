@@ -342,7 +342,7 @@ class Reconstruction(Base):
     semantic_labels_path = Column(String)
     geo_transform = Column(Text)
     error_msg = Column(String)
-    started_at = Column(UtcDateTime, default=lambda: datetime.now(UTC))
+    started_at = Column(UtcDateTime)  # when work began; NULL while queued
     completed_at = Column(UtcDateTime)
     duration_s = Column(Float)
     training_metrics = Column(Text)       # JSON: [{iter, psnr, ssim}, ...]

@@ -15,7 +15,7 @@ import { Field } from '../../shared/components/Field'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import TabHeader from '../../shared/components/TabHeader'
 import EmptyState from '../../shared/components/EmptyState'
-import { formatDuration, jobEta, reconstructionStatusBadge } from '../../shared/jobs/status'
+import { formatDuration, reconstructionStatusBadge } from '../../shared/jobs/status'
 import { hasScene, latestScene, preflightLabel } from '../../shared/pipeline/stages'
 import { PhotoSizeNote, PlacedPhotos } from './RunPhotos'
 import type {
@@ -324,7 +324,6 @@ export default function ReconstructTab() {
   const newestCompleteId = sessionJobs.find((j) => j.status === 'complete')?.id
   const activeJob = sessionJobs.find((j) => isLiveReconstructionStatus(j.status))
   const selectedCount = frameSelection?.image_ids.length ?? 0
-  const activeEta = activeJob ? jobEta(activeJob) : null
   // "View result" opens the selected session's scene, so there has to be one.
   const hasResult = latestScene((allJobs ?? []).filter((j) => j.session_id === selectedSessionId)) !== null
 
@@ -665,7 +664,6 @@ export default function ReconstructTab() {
               {activeJob.progress_pct.toFixed(1)}%
               {' · '}{activeJob.frames_used} frames
               {activeJob.started_at && ` · elapsed ${formatDuration(activeJob.started_at, null)}`}
-              {activeEta && ` · ${activeEta}`}
             </p>
           </section>
         )}

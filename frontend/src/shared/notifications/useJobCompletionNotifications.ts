@@ -7,10 +7,17 @@ import type { Job } from '../../types/api'
 import {
   detectJobTransitions,
   formatJobNotification,
+  liveRunTitle,
   nextStatusMap,
   shouldShowDesktopNotification,
   type JobNotificationContent,
 } from './jobNotifications'
+
+const APP_TITLE = 'Telemetry Frame Mapper'
+
+function setPageTitle(news: string | null) {
+  document.title = news ? `${news} · ${APP_TITLE}` : APP_TITLE
+}
 
 function desktopNotify(content: JobNotificationContent) {
   // Degrade silently: no Notification API, no permission, or a construction
@@ -41,12 +48,14 @@ function requestPermissionForLiveJobs(jobs: Job[], alreadyAsked: { current: bool
  * fresh by usePipelineStatus polling and the reconstruction SSE stream — and
  * fires an in-app toast plus, when the tab is hidden and permission is
  * granted, a browser desktop notification whenever a job transitions from a
- * live status to complete/failed/cancelled.
+ * live status to complete/failed/cancelled. The page title shows the progress, and
+ * how a run ended until the tab is looked at.
  */
 export function useJobCompletionNotifications() {
   const addToast = useToast((s) => s.addToast)
   const previousStatuses = useRef<Map<number, Job['status']> | null>(null)
   const permissionAsked = useRef(false)
+  const unseenEnd = useRef<string | null>(null)
 
   // Same key + fetch as usePipelineStatus; react-query dedupes the observers,
   // so this adds no extra polling while jobs run.
@@ -57,10 +66,25 @@ export function useJobCompletionNotifications() {
       const js = (q.state.data ?? []) as Job[]
       return js.some((j) => isLiveReconstructionStatus(j.status)) ? 3000 : false
     },
+    // Nobody else polls a hidden tab, and its title must still change when the run ends.
+    refetchIntervalInBackground: true,
   })
 
   useEffect(() => {
+    const seen = () => {
+      if (document.hidden || !unseenEnd.current) return
+      unseenEnd.current = null
+      setPageTitle(null)
+    }
+    document.addEventListener('visibilitychange', seen)
+    return () => document.removeEventListener('visibilitychange', seen)
+  }, [])
+
+  useEffect(() => {
     if (!jobs) return
+    const live = liveRunTitle(jobs)
+    if (live) unseenEnd.current = null
+    setPageTitle(live ?? unseenEnd.current)
     const previous = previousStatuses.current
     previousStatuses.current = nextStatusMap(jobs)
     // First snapshot (page load / refresh): record statuses, never notify.
@@ -72,6 +96,10 @@ export function useJobCompletionNotifications() {
       const content = formatJobNotification(job, outcome)
       addToast(`${content.title} — ${content.body}`, content.toastType, content.action)
       desktopNotify(content)
+      if (document.hidden && !live) {
+        unseenEnd.current = content.title
+        setPageTitle(content.title)
+      }
     }
   }, [jobs, addToast])
 }

@@ -3,6 +3,7 @@ import { ALIGNMENT_ONLY_MESSAGE, hasScene } from '../pipeline/stages'
 import { useMapStore } from '../stores/mapStore'
 import type { ToastAction, ToastType } from '../hooks/useToast'
 import { isLiveReconstructionStatus } from '../api/reconstructionStatusEvents'
+import { RECONSTRUCTION_ACTIVITY_LABELS } from '../jobs/status'
 
 export type JobOutcome = 'succeeded' | 'failed' | 'cancelled'
 
@@ -48,6 +49,15 @@ export function detectJobTransitions(
     if (outcome) transitions.push({ job, outcome })
   }
   return transitions
+}
+
+/** What the page title says of the run being worked on, or else of a queued one. */
+export function liveRunTitle(jobs: readonly Job[]): string | null {
+  const live = jobs.filter((job) => isLiveReconstructionStatus(job.status))
+  const job = live.find((j) => j.status !== 'pending') ?? live[0]
+  if (!job) return null
+  const label = RECONSTRUCTION_ACTIVITY_LABELS[job.status]
+  return job.status === 'pending' ? label : `${Math.floor(job.progress_pct)}% ${label}`
 }
 
 /**

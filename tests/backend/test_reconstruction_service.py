@@ -181,7 +181,7 @@ def test_reconstruction_model_fields(setup_test_db):
     assert rec.preset == "quick"
     assert rec.frames_used == 10
     assert rec.progress_pct == 0.0
-    assert rec.started_at is not None
+    assert rec.started_at is None  # still queued
     assert rec.completed_at is None
     assert rec.duration_s is None
     assert rec.error_msg is None
@@ -256,6 +256,35 @@ def test_update_rec_sets_duration_when_completed_at_is_written(setup_test_db):
 
     db.refresh(rec)
     assert rec.duration_s == pytest.approx(2.25)
+
+
+def test_the_clock_starts_with_the_work_and_only_once(setup_test_db):
+    """#1213: ten minutes in the queue used to count as run time."""
+    from datetime import datetime, timedelta
+
+    from backend.main import app
+    from backend.services.reconstruction.state import _update_rec
+
+    db = app.state.test_db_session
+    s = _make_session(db)
+    rec = Reconstruction(session_id=s.id, preset="quick", status="pending", frames_used=1)
+    db.add(rec)
+    db.commit()
+    _update_rec(db, rec.id, step="waiting")
+    db.refresh(rec)
+    assert rec.started_at is None
+
+    before = datetime.now(UTC)
+    _update_rec(db, rec.id, status="running_colmap")
+    db.refresh(rec)
+    started = rec.started_at
+    assert before <= started <= datetime.now(UTC)
+
+    _update_rec(db, rec.id, status="running_gsplat")
+    _update_rec(db, rec.id, status="complete", completed_at=started + timedelta(hours=5))
+    db.refresh(rec)
+    assert rec.started_at == started
+    assert rec.duration_s == 5 * 3600
 
 
 def test_update_rec_clamps_negative_duration_to_zero(setup_test_db):

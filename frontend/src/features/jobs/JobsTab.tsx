@@ -9,7 +9,7 @@ import {
   isLiveReconstructionStatus,
   useReconstructionStatusEvents,
 } from '../../shared/api/reconstructionStatusEvents'
-import { RECONSTRUCTION_STATUS_BADGES, formatDuration, jobEta, reconstructionStatusBadge } from '../../shared/jobs/status'
+import { RECONSTRUCTION_STATUS_BADGES, formatDuration, reconstructionStatusBadge } from '../../shared/jobs/status'
 import type { Job, SystemResources, SystemTool, WorkflowStatus } from '../../types/api'
 import { SkeletonRow } from '../../shared/components/Skeleton'
 import TabHeader from '../../shared/components/TabHeader'
@@ -327,7 +327,6 @@ export default function JobsTab() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {running.map((job) => {
                 const s = reconstructionStatusBadge(job.status)
-                const eta = jobEta(job)
                 return (
                   <div
                     key={job.id}
@@ -358,7 +357,6 @@ export default function JobsTab() {
                     <Progress label={`Job #${job.id} progress`} value={job.progress_pct} />
                     <p className="text-xs" style={{ color: 'var(--text-muted)', marginTop: 6, marginBottom: 0 }}>
                       {job.progress_pct.toFixed(1)}% · {job.step || 'Initializing…'}
-                      {eta && ` · ${eta}`}
                     </p>
                     <ReconstructionLog recId={job.id} />
                   </div>

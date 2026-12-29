@@ -5079,6 +5079,8 @@ export interface components {
             splat_path: string | null;
             /** Ssim */
             ssim: number | null;
+            /** Started At */
+            started_at?: string | null;
             /** Status */
             status: components["schemas"]["LiveReconstructionStatus"] | components["schemas"]["FinishedReconstructionStatus"];
             /** Step */
@@ -5209,6 +5211,8 @@ export interface components {
             splat_path: string | null;
             /** Ssim */
             ssim: number | null;
+            /** Started At */
+            started_at?: string | null;
             /** Status */
             status: string;
             /** Step */

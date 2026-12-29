@@ -3,6 +3,7 @@ from __future__ import annotations
 import json as _json
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func
 from sqlalchemy.orm import Session as DBSession
 
 from backend.db.database import get_db
@@ -27,8 +28,10 @@ def list_jobs(
     if status is not None:
         query = query.filter(Reconstruction.status == status)
 
+    # Queued runs first, then the newest. One cancelled in the queue never started.
+    when = func.coalesce(Reconstruction.started_at, Reconstruction.completed_at)
     reconstructions = (
-        query.order_by(Reconstruction.started_at.desc())
+        query.order_by(when.is_(None).desc(), when.desc(), Reconstruction.id.desc())
         .offset(skip)
         .limit(limit)
         .all()

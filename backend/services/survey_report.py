@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from html import escape as esc
 
 from sqlalchemy.orm import Session as DBSession
@@ -253,7 +253,7 @@ def _render_html(
         psnr_str = f'{rec["psnr"]:.2f}' if rec["psnr"] is not None else "—"
         ssim_str = f'{rec["ssim"]:.4f}' if rec["ssim"] is not None else "—"
         dur = rec.get("duration_s")
-        dur_str = f"{dur:.0f}s" if dur is not None else "—"
+        dur_str = str(timedelta(seconds=round(dur))) if dur is not None else "—"
         rec_rows += f"""
         <tr>
           <td>{rec["id"]}</td>
