@@ -526,7 +526,7 @@ def test_a_running_solver_is_ended_when_the_app_stops_or_the_disk_fills(
         run_dir.mkdir()
         argv = [sys.executable, "-c", "import time; time.sleep(60)"]
         with monkeypatch.context() as m:
-            m.setattr(visual_rig.subprocess, "Popen", remember)
+            m.setattr(subprocess, "Popen", remember)
             visual_rig._step("bundle adjustment", argv, run_dir, cancel)
 
     monkeypatch.setattr(visual_rig, "solve", solve)

@@ -63,6 +63,8 @@ reconstruction:
   sift_max_features: 8192
   matcher: exhaustive
   camera_model: PINHOLE
+  # One COLMAP command, or the video encoding of a fly-through, is stopped after this long.
+  colmap_step_timeout_hours: 24
   # An explicit dense rerun uses these deterministic post-COLMAP thresholds.
   # It never starts by itself; request the reconstruction's dense-rerun endpoint.
   dense_rerun:

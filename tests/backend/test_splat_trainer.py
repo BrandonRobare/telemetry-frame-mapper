@@ -4,6 +4,7 @@ import json
 import subprocess
 import sys
 import threading
+import time
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -469,6 +470,27 @@ def test_render_flythrough_reaps_ffmpeg_when_a_frame_fails(tmp_path: Path):
     # The lock has to be free for the next GPU job, whatever happened here.
     assert splat_trainer._GPU_LOCK.acquire(timeout=0)
     splat_trainer._GPU_LOCK.release()
+
+
+def test_render_flythrough_ends_an_ffmpeg_that_takes_no_more_frames(tmp_path: Path):
+    """#1209: the write would block for ever, so a timer kills ffmpeg, which breaks the pipe."""
+    spawned: list[_FakeFfmpeg] = []
+
+    def stalled(*_args, **_kwargs):
+        deadline = time.monotonic() + 5
+        while not spawned[0].killed and time.monotonic() < deadline:
+            time.sleep(0.01)
+        raise BrokenPipeError
+
+    with (
+        _fake_render_stack(spawned, rasterize=stalled),
+        patch("backend.services.splat_backends.cuda_gsplat.get_step_limit_s", return_value=0.05),
+        pytest.raises(RuntimeError, match="took too long"),
+    ):
+        _render_flythrough(tmp_path)
+
+    assert spawned[0].killed
+    assert not (tmp_path / "flythrough.mp4").exists()
 
 
 @pytest.mark.parametrize("message", [b"No space left on device\n", b""])

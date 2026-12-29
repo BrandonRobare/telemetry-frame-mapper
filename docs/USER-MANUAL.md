@@ -391,6 +391,12 @@ real surveys therefore never use the `matcher` value at all; drop
 `spatial_matcher_min_images` below the frame count to see it take effect, or
 raise it above to force the configured matcher.
 
+**When COLMAP stops early.** Closing the app ends COLMAP, and the run says so; if the app was killed,
+its next start ends the COLMAP it left. A run on a remote worker goes on without the app. A run also
+stops when less than 2 GB of disk space is left, or when one COLMAP step takes longer than
+`reconstruction.colmap_step_timeout_hours` in `config.yaml` (24). What COLMAP printed is in
+`<data_dir>/colmap/<run>/logs`.
+
 Per-frame reprojection errors from COLMAP are stored and surfaced as badges in
 **Frames > Review**. If torch/gsplat are not installed, the job completes gracefully
 as **`colmap_only`** — you still get the sparse cloud, LAS export, and coverage

@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session as DBSession
 from backend.core.config import get_config
 from backend.core.paths import confine_path
 from backend.db.models import JobQueueEntry, TeslaCapture, TeslaDrive, TeslaScene
+from backend.services import colmap_process
 from backend.services.colmap_io import qvec_to_rotmat, read_images_bin
 from backend.services.job_queue import (
     LIVE_JOB_STATUSES,
@@ -54,7 +55,8 @@ logger = logging.getLogger(__name__)
 
 MAX_WINDOW_US = int(visual_rig.MAX_MOMENTS * 1e6 / scene_input.PICTURE_RATE_HZ)
 MIN_FREE_BYTES = 10 * 1024**3
-MIN_FREE_WHILE_BUILDING = 2 * 1024**3  # lower: the build itself takes some of what it started with
+# Lower: the build itself takes some of what it started with.
+MIN_FREE_WHILE_BUILDING = colmap_process.MIN_FREE_BYTES
 MIN_MEMORY_BYTES = 16 * 10**9
 TRAINING = TrainerConfig(
     iterations=20_000,

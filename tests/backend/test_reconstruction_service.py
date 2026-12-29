@@ -454,12 +454,20 @@ def test_two_sessions_with_the_same_filename_stage_two_distinct_images(setup_tes
     }
 
 
-def _fake_colmap_popen(returncode=0, stderr=""):
-    """subprocess.Popen stand-in for a COLMAP step: communicate() then returncode."""
-    proc = MagicMock()
-    proc.communicate.return_value = ("", stderr)
-    proc.returncode = returncode
+def _fake_colmap_popen(returncode=0):
+    """subprocess.Popen stand-in for a COLMAP step that has already ended."""
+    proc = MagicMock(returncode=returncode)
+    proc.poll.return_value = returncode
     return proc
+
+
+def _colmap_that_fails(returncode, stderr):
+    def popen(_cmd, **kwargs):
+        kwargs["stderr"].write(stderr.encode())
+        kwargs["stderr"].flush()
+        return _fake_colmap_popen(returncode)
+
+    return popen
 
 
 def test_run_colmap_missing_binary_reports_install_guidance(tmp_path):
@@ -469,7 +477,7 @@ def test_run_colmap_missing_binary_reports_install_guidance(tmp_path):
     from backend.services.reconstruction.colmap import _run_colmap
 
     with patch(
-             "backend.services.reconstruction.colmap.subprocess.Popen",
+             "backend.services.colmap_process.subprocess.Popen",
              side_effect=FileNotFoundError
          ):
         with pytest.raises(RuntimeError, match="COLMAP executable not found"):
@@ -500,8 +508,8 @@ def test_run_colmap_keeps_the_end_of_a_long_error(tmp_path):
     from backend.services.reconstruction.state import _ERROR_MSG_MAX_CHARS
 
     stderr = "settings line\n" * 1000 + "Check failed: no good initial pair\n"
-    with patch("backend.services.reconstruction.colmap.subprocess.Popen",
-               return_value=_fake_colmap_popen(returncode=1, stderr=stderr)):
+    with patch("backend.services.colmap_process.subprocess.Popen",
+               side_effect=_colmap_that_fails(1, stderr)):
         with pytest.raises(RuntimeError, match="^COLMAP .* failed: ") as caught:
             _run_colmap(tmp_path / "colmap", lambda *_args: None, threading.Event())
 
@@ -520,7 +528,7 @@ def test_run_colmap_returns_registered_image_count(tmp_path):
     colmap_dir.mkdir()
     _write_fake_images_txt(colmap_dir, 3)
 
-    with patch("backend.services.reconstruction.colmap.subprocess.Popen",
+    with patch("backend.services.colmap_process.subprocess.Popen",
                return_value=_fake_colmap_popen()):
         result = _run_colmap(colmap_dir, lambda *_args: None, threading.Event())
 
@@ -543,7 +551,7 @@ def test_run_colmap_spatial_matcher_omits_removed_colmap_4_gps_flag(tmp_path):
         return _fake_colmap_popen()
 
     with (
-        patch("backend.services.reconstruction.colmap.subprocess.Popen", side_effect=capture),
+        patch("backend.services.colmap_process.subprocess.Popen", side_effect=capture),
         patch(
             "backend.services.colmap_capabilities.get_capabilities",
             return_value={"features": {"spatial_matcher": True}},
@@ -586,7 +594,7 @@ def test_run_colmap_converts_the_submodel_not_the_sparse_root(tmp_path):
         captured.append(cmd)
         return _fake_colmap_popen()
 
-    with patch("backend.services.reconstruction.colmap.subprocess.Popen", side_effect=capture):
+    with patch("backend.services.colmap_process.subprocess.Popen", side_effect=capture):
         _run_colmap(colmap_dir, lambda *_args: None, threading.Event())
 
     converter = next(c for c in captured if "model_converter" in c)
@@ -618,7 +626,7 @@ def test_run_colmap_converts_the_largest_submodel_when_fragmented(tmp_path):
         captured.append(cmd)
         return _fake_colmap_popen()
 
-    with patch("backend.services.reconstruction.colmap.subprocess.Popen", side_effect=capture):
+    with patch("backend.services.colmap_process.subprocess.Popen", side_effect=capture):
         _run_colmap(colmap_dir, lambda *_args: None, threading.Event())
 
     converter = next(c for c in captured if "model_converter" in c)
@@ -687,7 +695,7 @@ def test_run_colmap_zero_registered_images_raises(tmp_path):
     colmap_dir.mkdir()
     _write_fake_images_txt(colmap_dir, 0)
 
-    with patch("backend.services.reconstruction.colmap.subprocess.Popen",
+    with patch("backend.services.colmap_process.subprocess.Popen",
                return_value=_fake_colmap_popen()):
         with pytest.raises(RuntimeError, match="Not enough feature matches"):
             _run_colmap(colmap_dir, lambda *_args: None, threading.Event())
@@ -706,7 +714,7 @@ def test_run_colmap_passes_cpu_options_to_extraction_and_matching(tmp_path):
 
     with patch("backend.services.colmap_capabilities.cpu_options",
                side_effect=lambda subcommand: [f"--{subcommand}.use_gpu", "0"]), \
-         patch("backend.services.reconstruction.colmap.subprocess.Popen",
+         patch("backend.services.colmap_process.subprocess.Popen",
                return_value=_fake_colmap_popen()) as run:
         _run_colmap(colmap_dir, lambda *_args: None, threading.Event())
 
@@ -729,7 +737,7 @@ def test_run_colmap_limits_extraction_threads(tmp_path):
 
     with patch("backend.services.colmap_capabilities.extraction_thread_options",
                return_value=["--X.num_threads", "2"]) as options, \
-         patch("backend.services.reconstruction.colmap.subprocess.Popen",
+         patch("backend.services.colmap_process.subprocess.Popen",
                return_value=_fake_colmap_popen()) as run:
         _run_colmap(colmap_dir, lambda *_args: None, threading.Event())
 
@@ -745,8 +753,8 @@ def test_run_colmap_says_when_the_system_killed_it(tmp_path):
 
     from backend.services.reconstruction.colmap import _run_colmap
 
-    with patch("backend.services.reconstruction.colmap.subprocess.Popen",
-               return_value=_fake_colmap_popen(returncode=-9, stderr="Feature extraction\n")):
+    with patch("backend.services.colmap_process.subprocess.Popen",
+               side_effect=_colmap_that_fails(-9, "Feature extraction\n")):
         with pytest.raises(RuntimeError, match="feature extraction.*ran out of memory") as caught:
             _run_colmap(tmp_path, lambda *_args: None, threading.Event())
 
@@ -778,7 +786,7 @@ def test_run_colmap_supports_guided_matcher(tmp_path):
              "backend.services.reconstruction.colmap.get_reconstruction_config", return_value=cfg
          ), \
          patch("backend.services.colmap_capabilities.get_capabilities", return_value=legacy_caps), \
-         patch("backend.services.reconstruction.colmap.subprocess.Popen",
+         patch("backend.services.colmap_process.subprocess.Popen",
                return_value=_fake_colmap_popen()) as run:
         _run_colmap(colmap_dir, lambda *_args: None, threading.Event())
 
@@ -814,7 +822,7 @@ def test_run_colmap_uses_v4_guided_namespace(tmp_path):
              "backend.services.reconstruction.colmap.get_reconstruction_config", return_value=cfg
          ), \
          patch("backend.services.colmap_capabilities.get_capabilities", return_value=v4_caps), \
-         patch("backend.services.reconstruction.colmap.subprocess.Popen",
+         patch("backend.services.colmap_process.subprocess.Popen",
                return_value=_fake_colmap_popen()) as run:
         _run_colmap(colmap_dir, lambda *_args: None, threading.Event())
 
@@ -851,7 +859,7 @@ def test_run_colmap_global_mapper_uses_global_thread_namespace(tmp_path):
              "backend.services.reconstruction.colmap.get_reconstruction_config", return_value=cfg
          ), \
          patch("backend.services.colmap_capabilities.get_capabilities", return_value=v4_caps), \
-         patch("backend.services.reconstruction.colmap.subprocess.Popen",
+         patch("backend.services.colmap_process.subprocess.Popen",
                return_value=_fake_colmap_popen()) as run:
         _run_colmap(colmap_dir, lambda *_args: None, threading.Event())
 
@@ -887,7 +895,7 @@ def test_run_colmap_incremental_mapper_keeps_incremental_thread_namespace(tmp_pa
              "backend.services.reconstruction.colmap.get_reconstruction_config", return_value=cfg
          ), \
          patch("backend.services.colmap_capabilities.get_capabilities", return_value=v4_caps), \
-         patch("backend.services.reconstruction.colmap.subprocess.Popen",
+         patch("backend.services.colmap_process.subprocess.Popen",
                return_value=_fake_colmap_popen()) as run:
         _run_colmap(colmap_dir, lambda *_args: None, threading.Event())
 
@@ -917,7 +925,7 @@ def test_run_colmap_can_opt_into_per_camera_estimates(tmp_path):
     with patch(
              "backend.services.reconstruction.colmap.get_reconstruction_config", return_value=cfg
          ), \
-         patch("backend.services.reconstruction.colmap.subprocess.Popen",
+         patch("backend.services.colmap_process.subprocess.Popen",
                return_value=_fake_colmap_popen()) as run:
         _run_colmap(colmap_dir, lambda *_args: None, threading.Event())
 
@@ -944,7 +952,7 @@ def test_run_colmap_progress_callback_sequence_rebalanced(tmp_path):
     )
 
     progress_cb = MagicMock()
-    with patch("backend.services.reconstruction.colmap.subprocess.Popen",
+    with patch("backend.services.colmap_process.subprocess.Popen",
                return_value=_fake_colmap_popen()):
         _run_colmap(colmap_dir, progress_cb, threading.Event())
 
@@ -966,27 +974,28 @@ def test_cancel_during_colmap_terminates_subprocess_and_marks_cancelled(setup_te
     from unittest.mock import MagicMock, patch
 
     from backend.main import app
-    from backend.services.reconstruction import colmap as recon
-    from backend.services.reconstruction.colmap import _kill_running_subprocess, _running_subprocess
+    from backend.services import colmap_process
 
     db = app.state.test_db_session
     with tempfile.TemporaryDirectory() as tmp:
         rec, img, colmap_dir = _pipeline_fixture(db, tmp)
         cancel = threading.Event()
 
-        real_popen = recon.subprocess.Popen
+        real_popen = colmap_process.subprocess.Popen
+        children = []
 
         def fake_popen(_cmd, **kwargs):
             # Ignore the COLMAP command; launch a real, killable long sleep.
-            return real_popen(
+            children.append(real_popen(
                 [sys.executable, "-c", "import time; time.sleep(60)"], **kwargs
-            )
+            ))
+            return children[-1]
 
         with patch(
                  "backend.services.reconstruction.pipeline._write_colmap_workspace", MagicMock()
              ), \
              patch(
-                 "backend.services.reconstruction.colmap.subprocess.Popen", side_effect=fake_popen
+                 "backend.services.colmap_process.subprocess.Popen", side_effect=fake_popen
              ), \
              patch_reconstruction_config() as mock_cfg:
             mock_cfg.return_value.data_dir = tmp
@@ -1000,14 +1009,11 @@ def test_cancel_during_colmap_terminates_subprocess_and_marks_cancelled(setup_te
 
             # Wait until the COLMAP subprocess is actually running.
             deadline = time.monotonic() + 5
-            while rec.id not in _running_subprocess and time.monotonic() < deadline:
+            while not children and time.monotonic() < deadline:
                 time.sleep(0.02)
-            proc = _running_subprocess.get(rec.id)
-            assert proc is not None, "COLMAP subprocess was never registered"
-
-            # Mirror cancel_reconstruction: set the cancel event, then kill.
+            (proc,) = children
             cancel.set()
-            _kill_running_subprocess(rec.id)
+            assert colmap_process.idle.wait(timeout=6)
 
             t.join(timeout=10)
             assert not t.is_alive(), "pipeline thread did not exit after cancel"

@@ -6,37 +6,20 @@ import logging
 import math
 import os
 import shutil
-import subprocess
 import threading
 from pathlib import Path
 
 from backend.core.config import get_config, get_reconstruction_config, get_remote_worker_config
 from backend.db.models import Image
+from backend.services import colmap_process
 from backend.services.camera_calibration import calibration_profile_for_images
 from backend.services.colmap_io import _pick_best_submodel, workspace_image_name
-from backend.services.reconstruction.state import _ERROR_MSG_MAX_CHARS
 
 logger = logging.getLogger(__name__)
 
-# Tracks the running COLMAP subprocess per reconstruction so cancel can
-# terminate it immediately instead of waiting for the current step to finish.
-_running_subprocess: dict[int, subprocess.Popen] = {}
-_running_subprocess_lock = threading.Lock()
 
-
-def _kill_running_subprocess(reconstruction_id: int) -> None:
-    """Terminate the running COLMAP subprocess for the reconstruction, if any."""
-    with _running_subprocess_lock:
-        proc = _running_subprocess.pop(reconstruction_id, None)
-    if proc is None:
-        return
-    try:
-        proc.terminate()  # TerminateProcess on Windows — sufficient for COLMAP
-        proc.wait(timeout=5)
-    except subprocess.TimeoutExpired:
-        proc.kill()
-    except Exception:
-        logger.exception("Could not stop COLMAP for reconstruction %s", reconstruction_id)
+class _Cancelled(Exception):
+    pass
 
 
 def _write_colmap_workspace(colmap_dir: Path, images: list) -> None:
@@ -151,25 +134,11 @@ def _colmap_matcher_command(matcher_key: str) -> tuple[str, bool]:
     return COLMAP_MATCHERS.get(matcher_key, COLMAP_MATCHERS["exhaustive"])
 
 
-def _step_failure(step_name: str, returncode: int, stderr: str) -> str:
-    if returncode == -9:
-        # SIGKILL: Linux sends it when memory runs out, and COLMAP cannot say so itself.
-        return (
-            f"The system stopped COLMAP {step_name}, most likely because the computer ran "
-            "out of memory. Close other programs or lower COLMAP threads in Settings, "
-            "then try again."
-        )
-    # COLMAP prints its settings first and the reason it stopped last.
-    message = f"COLMAP {step_name} failed: "
-    return message + stderr[len(message) - _ERROR_MSG_MAX_CHARS:]
-
-
 def _run_colmap(
     colmap_dir: Path,
     progress_cb,
     cancel: threading.Event,
     *,
-    reconstruction_id: int | None = None,
     images_have_gps: bool = False,
     image_count: int = 0,
 ) -> int | None:
@@ -288,36 +257,20 @@ def _run_colmap(
         (model_converter_cmd, "model conversion", 40.0),
     ]
 
-    for cmd, step_name, pct in steps:
+    def check() -> None:
         if cancel.is_set():
-            return None
-        if callable(cmd):
-            cmd = cmd()
-        progress_cb(step_name, pct)
-        try:
-            proc = subprocess.Popen(
-                cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
-            )
-        except FileNotFoundError as exc:
-            raise RuntimeError(
-                "COLMAP executable not found: colmap. Install COLMAP and ensure it is on PATH "
-                "before starting reconstruction."
-            ) from exc
-        if reconstruction_id is not None:
-            with _running_subprocess_lock:
-                _running_subprocess[reconstruction_id] = proc
-        try:
-            _, stderr = proc.communicate()
-        finally:
-            if reconstruction_id is not None:
-                with _running_subprocess_lock:
-                    _running_subprocess.pop(reconstruction_id, None)
-        # A killed step surfaces as cancellation, not failure: cancel is set
-        # before the process is terminated (see cancel_reconstruction).
-        if cancel.is_set():
-            return None
-        if proc.returncode != 0:
-            raise RuntimeError(_step_failure(step_name, proc.returncode, stderr))
+            raise _Cancelled
+        colmap_process.check_space(colmap_dir)
+
+    colmap_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        for cmd, step_name, pct in steps:
+            check()
+            progress_cb(step_name, pct)
+            argv = cmd() if callable(cmd) else cmd
+            colmap_process.run_step(step_name, argv, colmap_dir / "logs", check)
+    except _Cancelled:
+        return None
 
     best_submodel = _pick_best_submodel(output_dir)
     images_txt = best_submodel / "images.txt"

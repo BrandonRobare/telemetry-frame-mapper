@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shutil
 import threading
 from pathlib import Path
 from types import SimpleNamespace
@@ -131,7 +132,14 @@ def test_reconstruction_delegates_the_complete_training_boundary(monkeypatch, tm
     assert args[:2] == (colmap_dir, output_path)
     assert args[2].iterations == 1000
     assert args[2].max_gaussians == 1234
-    assert args[3:] == (progress, cancel)
+    assert args[4] is cancel
+    args[3]("training", 50.0)
+    progress.assert_called_once_with("training", 50.0)
+
+    # #1209: training writes to the disk too
+    monkeypatch.setattr(shutil, "disk_usage", lambda _: SimpleNamespace(free=0))
+    with pytest.raises(RuntimeError, match="less than 2 GB"):
+        args[3]("training", 51.0)
 
 
 def test_reconstruction_rejects_unusable_backend_before_progress_or_training(

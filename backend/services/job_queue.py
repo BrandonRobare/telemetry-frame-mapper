@@ -43,9 +43,6 @@ GPU_JOB_TYPES = frozenset(
     {RECONSTRUCTION, MESH_EXPORT, FLYTHROUGH_RENDER, SEMANTIC_LABELING, TESLA_SCENE}
 )
 
-# Stopped and waited for when the app stops: they run child processes, which would outlive it.
-STOPS_WITH_APP = frozenset({TESLA_SCENE})
-
 _RUNNING_JOBS: set[int] = set()
 _RUNNING_LOCK = threading.Lock()
 
@@ -114,7 +111,9 @@ _OUTPUT_COLUMN_PREFIXES = {
 }
 
 # Recorded on a local job that was running when the app stopped.
-ORPHANED_BY_RESTART = "Worker restart — job was orphaned by previous shutdown"
+ORPHANED_BY_RESTART = "The app closed while this was running. Start it again."
+# The same, as versions before 4.5 saved it.
+INTERRUPTED = (ORPHANED_BY_RESTART, "Worker restart — job was orphaned by previous shutdown")
 # Recorded when a handler returns while its entry still reads 'running'.
 HANDLER_RETURNED_WITHOUT_TERMINAL_STATE = (
     "Job handler returned without reaching a terminal state"
@@ -355,6 +354,9 @@ def start_worker() -> bool:
             "worker here (jobs run in the lock-holding process)."
         )
         return False
+    from backend.services.colmap_process import end_leftover
+
+    end_leftover()
     reaped = claim_stale_jobs()
     if reaped:
         logger.info("JobQueue: recovered %d orphaned running jobs on startup", reaped)
@@ -374,7 +376,7 @@ def shutdown_worker(timeout: float = 5.0) -> None:
 
 
 def _stop_jobs_with_app(timeout: float) -> None:
-    """Set the cancel event of each running ``STOPS_WITH_APP`` job and wait for its handler.
+    """Set the cancel event of each job that runs COLMAP here and wait for its handler.
 
     The row stays 'running', which is how the handler tells this from a user's cancel.
     """
@@ -383,7 +385,7 @@ def _stop_jobs_with_app(timeout: float) -> None:
         return
     db = _make_session()
     try:
-        ids = {i for i in running if _job_type_for_id(i, db) in STOPS_WITH_APP}
+        ids = {i for i in running if _runs_colmap_here(i, db)}
     finally:
         db.close()
     for job_id in ids:
@@ -392,6 +394,19 @@ def _stop_jobs_with_app(timeout: float) -> None:
     deadline = time.monotonic() + timeout
     while ids & executing_job_ids() and time.monotonic() < deadline:
         time.sleep(0.05)
+
+
+def _runs_colmap_here(job_id: int, db) -> bool:
+    """A child process outlives the app. A remote run is meant to: it never has these statuses."""
+    from backend.db.models import Reconstruction
+
+    entry = db.query(JobQueueEntry).filter(JobQueueEntry.id == job_id).first()
+    if entry is None or entry.job_type != RECONSTRUCTION:
+        return entry is not None and entry.job_type == TESLA_SCENE
+    status = db.query(Reconstruction.status).filter(Reconstruction.id == entry.target_id).scalar()
+    return status in (
+        LiveReconstructionStatus.RUNNING_COLMAP, LiveReconstructionStatus.RUNNING_GSPLAT
+    )
 
 
 def claim_stale_jobs() -> int:
