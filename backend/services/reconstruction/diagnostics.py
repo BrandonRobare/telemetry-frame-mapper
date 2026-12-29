@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import math
 from pathlib import Path
 
@@ -29,10 +28,8 @@ def _longest_gap(images: list[Image], placed_ids: set[int]) -> dict | None:
     return {"count": len(best), "first": best[0].filename, "last": best[-1].filename}
 
 
-def _placed_by_session(
-    db: DBSession, rec: Reconstruction, images: list[Image], placed_ids: set[int]
-) -> list[dict]:
-    session_ids = json.loads(rec.source_session_ids or "null") or [rec.session_id]
+def _placed_by_session(db: DBSession, images: list[Image], placed_ids: set[int]) -> list[dict]:
+    session_ids = sorted({img.session_id for img in images})
     names = dict(
         db.query(SessionModel.id, SessionModel.name).filter(SessionModel.id.in_(session_ids)).all()
     )
@@ -53,27 +50,30 @@ def sessions_left_out(db: DBSession, recs: list[Reconstruction]) -> dict[int, li
     """For each finished merge, the sessions without a single placed photo.
 
     Read from the stored per-photo errors, so a list of runs needs no COLMAP files. A run
-    without any (from a remote worker, or an old one) says nothing.
+    without any (from a remote worker, or an old one) says nothing. The sessions come from
+    the run's photos: source_session_ids can name one that is deleted, or that has another
+    id since it was restored from an archive.
     """
-    merges = {
-        rec.id: json.loads(rec.source_session_ids)
-        for rec in recs
-        if rec.source_session_ids and rec.status == "complete"
-    }
+    merges = [rec.id for rec in recs if rec.source_session_ids and rec.status == "complete"]
     if not merges:
         return {}
-    placed: dict[int, set[int]] = {}
-    for rec_id, session_id in (
-        db.query(ReconstructionFrame.reconstruction_id, Image.session_id)
+    placed: dict[int, dict[int, bool]] = {}
+    for rec_id, session_id, count in (
+        db.query(
+            ReconstructionFrame.reconstruction_id,
+            Image.session_id,
+            func.count(ReconstructionFrame.colmap_error_px),
+        )
         .join(Image, Image.id == ReconstructionFrame.image_id)
         .filter(ReconstructionFrame.reconstruction_id.in_(merges))
         .group_by(ReconstructionFrame.reconstruction_id, Image.session_id)
-        .having(func.count(ReconstructionFrame.colmap_error_px) > 0)
+        .order_by(Image.session_id)
     ):
-        placed.setdefault(rec_id, set()).add(session_id)
+        placed.setdefault(rec_id, {})[session_id] = count > 0
     return {
-        rec_id: [sid for sid in merges[rec_id] if sid not in found]
-        for rec_id, found in placed.items()
+        rec_id: [sid for sid, found in sessions.items() if not found]
+        for rec_id, sessions in placed.items()
+        if any(sessions.values())
     }
 
 
@@ -231,7 +231,7 @@ def build_reconstruction_diagnostics(db: DBSession, rec: Reconstruction) -> dict
             "matcher": get_reconstruction_config().get("matcher", "exhaustive"),
         },
         "model_found": True,
-        "sessions": _placed_by_session(db, rec, images, registered_ids),
+        "sessions": _placed_by_session(db, images, registered_ids),
         "registered_images": registered,
         "unregistered_images": unregistered,
         "timeline_heatmap": timeline,
@@ -375,8 +375,7 @@ def _store_reprojection_errors(db: DBSession, reconstruction_id: int, colmap_dir
         if not header:
             i += 1
             continue
-        parts = header.split()
-        name = parts[9]
+        name = header.split(maxsplit=9)[9]  # a file name can have spaces
         i += 1
         points_line = raw_lines[i].strip() if i < len(raw_lines) else ""
         i += 1

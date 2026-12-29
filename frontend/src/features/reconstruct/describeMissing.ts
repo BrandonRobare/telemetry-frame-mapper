@@ -5,7 +5,6 @@ type PlacedSession = components['schemas']['PlacedPhotosSession']
 /** A block of missing photos leaves a hole in the scene; the same number spread out hardly shows. */
 export function describeMissing({ total, placed, longest_gap: gap }: PlacedSession): string {
   const missing = total - placed
-  if (total === 0) return 'no photos in this run'
   if (!gap) return `all ${total} photos placed`
   if (placed === 0) return `none of ${total} photos placed`
   const start = `${placed} of ${total} photos placed`

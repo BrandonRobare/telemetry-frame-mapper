@@ -362,7 +362,7 @@ def _registered_image_names(colmap_dir: Path) -> set[str]:
     for line in images_txt.read_text(encoding="utf-8", errors="replace").splitlines():
         if not line or line.startswith("#") or line.startswith(" "):
             continue
-        parts = line.split()
+        parts = line.split(maxsplit=9)  # a file name can have spaces
         if len(parts) >= 10:
-            names.add(parts[9])
+            names.add(parts[9].strip())
     return names

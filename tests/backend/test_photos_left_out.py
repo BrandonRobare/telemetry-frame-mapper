@@ -154,3 +154,35 @@ def test_a_deleted_colmap_folder_is_not_zero_placed(client, db, tmp_path, record
     counts = client.get(f"/reconstruction/{rec.id}/quality-scorecard").json()["frame_counts"]
     assert counts["frames_registered"] == recorded
     assert build_reconstruction_diagnostics(db, rec)["summary"]["frames_used"] == 3
+
+
+def test_a_file_name_with_a_space_counts_as_placed(client, db, tmp_path):
+    from backend.services.colmap_io import read_images_txt
+    from backend.services.reconstruction.diagnostics import _store_reprojection_errors
+
+    june, a = _session(db, "June", [(4000, 3000)] * 2)
+    a[0].filename = "IMG_0001 2.jpg"
+    rec = _run(db, [june], a, tmp_path, a)
+    sparse = tmp_path / "sparse" / "0"
+    (sparse / "points3D.txt").write_text("7 0 0 0 9 9 9 0.25 1 0\n")
+    name = f"{june.id}_IMG_0001 2.jpg"
+    (sparse / "images.txt").write_text(f"1 1 0 0 0 0 0 0 1 {name}\n10 20 7\n")
+
+    _store_reprojection_errors(db, rec.id, tmp_path)
+
+    result = client.get(f"/reconstruction/{rec.id}/diagnostics").json()
+    assert [img["filename"] for img in result["registered_images"]] == ["IMG_0001 2.jpg"]
+    assert result["registered_images"][0]["colmap_error_px"] == 0.25
+    assert [img.name for img in read_images_txt(sparse / "images.txt")] == [name]
+
+
+def test_a_whole_merge_stays_complete_when_its_session_ids_no_longer_match(client, db, tmp_path):
+    """A source session was deleted, or the run was restored under a new session id."""
+    june, a = _session(db, "June", [(4000, 3000)] * 2)
+    rec = _run(db, [june], a, tmp_path, a)
+    rec.source_session_ids = json.dumps([june.id + 50, june.id + 51])
+    db.commit()
+
+    assert client.get("/jobs/").json()[0]["sessions_left_out"] == []
+    sessions = client.get(f"/reconstruction/{rec.id}/diagnostics").json()["sessions"]
+    assert [(s["name"], s["placed"]) for s in sessions] == [("June", 2)]
