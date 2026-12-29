@@ -8,7 +8,7 @@ export function useMapLocation(sessionId: number | null, ask: boolean) {
   const list = ask && !images.isFetching && Array.isArray(images.data) ? images.data : undefined
   return {
     loading: ask && images.isFetching,
-    error: ask ? images.error : null,
+    error: ask && images.isLoadingError ? images.error : null,
     photos: list?.length,
     located: list && locatedCount(list),
   }

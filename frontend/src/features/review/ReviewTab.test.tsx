@@ -192,3 +192,23 @@ describe('ReviewTab flag badge', () => {
     ))
   })
 })
+
+it('retries both failed reads and retains visible frames when a later refresh fails', async () => {
+  let down = true
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (down) return new Response('unavailable', { status: 503 })
+    return jsonResponse(url.startsWith('/images?') ? [image] : { image_ids: [1] })
+  }))
+  useMapStore.setState({ selectedSessionId: 42 })
+  const client = renderReviewTab()
+  const retry = await screen.findByRole('button', { name: 'Try again' })
+  expect(screen.queryByText('0 frames')).toBeNull()
+  down = false
+  await userEvent.click(retry)
+  await screen.findByText('1 selected for reconstruction')
+  down = true
+  await client.invalidateQueries()
+  await waitFor(() => expect(client.getQueryState(['images', 42])?.status).toBe('error'))
+  expect(screen.getByText('1 selected for reconstruction')).toBeTruthy()
+  expect(screen.queryByText('0 frames')).toBeNull()
+})

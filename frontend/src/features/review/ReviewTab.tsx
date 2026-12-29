@@ -1,3 +1,4 @@
+import ReadError from '../../shared/components/ReadError'
 import { useState, useEffect, useRef, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { get, patch, post } from '../../shared/api/client'
@@ -516,8 +517,8 @@ function BatchToolbar({
 // ---- main export ----
 export default function ReviewTab() {
   const { selectedSessionId, setRequestedTab } = useMapStore()
-  const { data: images, isLoading } = useImages(selectedSessionId)
-  const { data: selectionData } = useFrameSelection(selectedSessionId)
+  const { data: images, isLoading, isLoadingError: imagesFailed } = useImages(selectedSessionId)
+  const { data: selectionData, isLoadingError: selectionFailed } = useFrameSelection(selectedSessionId)
   const setSelectionMutation = useSetFrameSelection(selectedSessionId)
   const bulkMutation = useBulkPatch(selectedSessionId)
   const [activeFlag, setActiveFlag] = useState<Image['flag'] | null>(() => {
@@ -551,6 +552,8 @@ export default function ReviewTab() {
       />
     )
   }
+
+  if (imagesFailed || selectionFailed) return <ReadError />
 
   if (isLoading) {
     return (

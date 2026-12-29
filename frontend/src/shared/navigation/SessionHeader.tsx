@@ -6,6 +6,7 @@ import { useMapStore } from '../stores/mapStore'
 import { PLACES, SCREENS, SOURCES, openingScreen, placeLabel, type Place, type ScreenId } from './screens'
 
 interface Props {
+  findingSession?: boolean
   screen: ScreenId
   status: PipelineStatus
   onSelect: (screen: ScreenId) => void
@@ -15,7 +16,7 @@ interface Props {
 const SECTIONS = (Object.keys(PLACES) as Place[]).filter((place) => PLACES[place].session)
 
 /** The selected session above its five sections: which one, its state, and what to do next. */
-export function SessionHeader({ screen, status, onSelect, onImport }: Props) {
+export function SessionHeader({ findingSession, screen, status, onSelect, onImport }: Props) {
   const projectId = useMapStore((s) => s.selectedProjectId)
   const sessionId = useMapStore((s) => s.selectedSessionId)
   const setSession = useMapStore((s) => s.setSession)
@@ -24,7 +25,7 @@ export function SessionHeader({ screen, status, onSelect, onImport }: Props) {
 
   return (
     <div className="shrink-0" style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
-      <div className="fm-session-header flex flex-wrap items-center">
+      {!findingSession && <div className="fm-session-header flex flex-wrap items-center">
         <select
           aria-label="Session"
           title="Select active session"
@@ -52,7 +53,7 @@ export function SessionHeader({ screen, status, onSelect, onImport }: Props) {
             {nextAction.label}
           </Button>
         )}
-      </div>
+      </div>}
       <nav aria-label="Session" className="fm-section-nav flex flex-wrap">
         {SECTIONS.map((place) => (
           <button

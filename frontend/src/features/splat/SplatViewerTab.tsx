@@ -1,3 +1,4 @@
+import ReadError from '../../shared/components/ReadError'
 import { useCallback, useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ApiError, post } from '../../shared/api/client'
@@ -37,7 +38,7 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
   const targetReconstructionId = useMapStore((s) => s.targetReconstructionId)
   const setTargetReconstructionId = useMapStore((s) => s.setTargetReconstructionId)
   const setRequestedTab = useMapStore((s) => s.setRequestedTab)
-  const { data: allJobs, isLoading } = useAllJobsForSession(selectedSessionId)
+  const { data: allJobs, isLoading, isLoadingError } = useAllJobsForSession(selectedSessionId)
   const [selectedJobId, setSelectedJobId] = useState<number | null>(null)
   const [showCoverageGaps, setShowCoverageGaps] = useState(false)
   const [showSemanticOverlay, setShowSemanticOverlay] = useState(false)
@@ -140,6 +141,8 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
       />
     )
   }
+
+  if (isLoadingError) return <ReadError />
 
   if (isLoading) {
     return (

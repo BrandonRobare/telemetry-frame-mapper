@@ -1,3 +1,4 @@
+import ReadError from '../../shared/components/ReadError'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { del, get, post } from '../../shared/api/client'
@@ -35,7 +36,7 @@ function useFlightEntries(sessionId: number) {
 export default function FlightEntriesSection({ sessionId }: { sessionId: number }) {
   const queryClient = useQueryClient()
   const { addToast } = useToast()
-  const { data: entries = [] } = useFlightEntries(sessionId)
+  const { data: entries = [], isLoadingError } = useFlightEntries(sessionId)
   const [form, setForm] = useState(EMPTY_FORM)
   const [formError, setFormError] = useState<string | null>(null)
   const [entryToDelete, setEntryToDelete] = useState<FlightEntry | null>(null)
@@ -121,6 +122,7 @@ export default function FlightEntriesSection({ sessionId }: { sessionId: number 
         Duration is filled from the flight log automatically when left blank.
       </div>
 
+      {isLoadingError && <ReadError />}
       {/* Entries list */}
       {/* Scrolls in its own box: the 24px target floor (#606) keeps the action
             column from shrinking, and the app shell is overflow-hidden, so at 320px

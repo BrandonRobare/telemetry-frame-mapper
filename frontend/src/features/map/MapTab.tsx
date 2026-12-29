@@ -33,15 +33,15 @@ export default function MapTab({ onImport, secondary = false, follow = false }: 
   const select = (id: number) => setPicked({ sessionId: selectedSessionId, id })
   const queryClient = useQueryClient()
 
-  const { data: session } = useSession(selectedSessionId)
+  const { data: session, isLoading: sessionLoading, isLoadingError: sessionFailed } = useSession(selectedSessionId)
   const { data: importProgress, isLoading: progressLoading } = useSessionProgress(selectedSessionId)
   const isImporting = isLiveImportStatus(importProgress?.status)
-  const { data: footprints = [], isLoading, error } = useFootprints(selectedSessionId, {
+  const { data: footprints = [], isLoading, isLoadingError: footprintsFailed, error } = useFootprints(selectedSessionId, {
     live: isImporting,
   })
-  const { data: coverage } = useCoverageResult(selectedSessionId)
+  const { data: coverage, isLoadingError: coverageFailed } = useCoverageResult(selectedSessionId)
   const slopeOverlay = useSlopeOverlay(selectedSessionId, activeLayers.slope)
-  const settled = !isLoading && !error && !progressLoading && !isImporting
+  const settled = !isLoading && !footprintsFailed && !progressLoading && !isImporting
   const location = useMapLocation(selectedSessionId, settled && footprints.length === 0)
   const noLocation = location.located === 0
 
@@ -115,7 +115,7 @@ export default function MapTab({ onImport, secondary = false, follow = false }: 
               coverage={coverage ?? null}
               slopeOverlay={slopeOverlay.data ?? null}
               isLoading={isLoading || location.loading}
-              error={error ?? location.error}
+              error={footprintsFailed ? error : location.error}
               selected={selected}
               onSelect={select}
               follow={follow}
@@ -162,7 +162,8 @@ export default function MapTab({ onImport, secondary = false, follow = false }: 
         session={session}
         coverage={coverage}
         frameCount={footprints.length}
-        isLoading={isLoading}
+        isLoading={isLoading || sessionLoading}
+        readFailed={sessionFailed || footprintsFailed || coverageFailed}
         footprints={footprints}
         selected={selected}
         onSelect={select}

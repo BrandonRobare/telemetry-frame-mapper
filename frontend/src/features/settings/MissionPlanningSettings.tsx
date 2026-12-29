@@ -1,34 +1,17 @@
 import { useState } from 'react'
 import { Button } from '../../shared/components/Button'
 import { Field } from '../../shared/components/Field'
-import { useSettings, useUpdateSettings } from './api'
+import { useUpdateSettings, type AppSettings } from './api'
 import type { MissionSettings } from './api'
 import { hasValidationErrors, validateMissionSettings } from './settingsValidation'
 
-const DEFAULT: MissionSettings = {
-  altitude_ft: 200,
-  fov_horizontal_deg: 83,
-  fov_vertical_deg: 53,
-  image_width_px: 4000,
-  image_height_px: 3000,
-  desired_side_overlap: 0.70,
-  desired_forward_overlap: 0.80,
-  lane_spacing_ft: 105,
-  default_video_fps: 2.0,
-  battery_range_m: 3000,
-  mission_buffer_pct: 0.10,
-  flight_log_match_tolerance_sec: 2.0,
-}
-
-export default function MissionPlanningSettings() {
-  const { data: settings } = useSettings()
+export default function MissionPlanningSettings({ settings }: { settings: AppSettings }) {
   const updateMutation = useUpdateSettings()
 
   const [edits, setEdits] = useState<Partial<MissionSettings>>({})
   const dirty = Object.keys(edits).length > 0
 
-  const server = settings?.mission ?? DEFAULT
-  const form: MissionSettings = { ...server, ...edits }
+  const form: MissionSettings = { ...settings.mission, ...edits }
   const validationErrors = validateMissionSettings(form)
   const hasErrors = hasValidationErrors(validationErrors)
 
@@ -39,7 +22,7 @@ export default function MissionPlanningSettings() {
   function handleSave() {
     if (hasErrors) return
     updateMutation.mutate(
-      { mission: form },
+      { mission: edits },
       { onSuccess: () => setEdits({}) }
     )
   }

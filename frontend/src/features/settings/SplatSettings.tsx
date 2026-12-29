@@ -2,26 +2,20 @@ import { useState } from 'react'
 import { Button } from '../../shared/components/Button'
 import { Field } from '../../shared/components/Field'
 import { AdvancedDisclosure } from './AdvancedDisclosure'
-import { useSettings, useUpdateSettings } from './api'
+import { useUpdateSettings, type AppSettings } from './api'
 import type { PresetConfig } from './api'
 import { hasValidationErrors, validatePresetConfig } from './settingsValidation'
 
-const DEFAULT_PRESETS: Record<string, PresetConfig> = {
-  quick: { iterations: 1000, max_gaussians: 350000, sh_degree: 1, downscale_factor: 4 },
-  full:  { iterations: 30000, max_gaussians: 1000000, sh_degree: 2, downscale_factor: 2 },
-}
-
 // Splat Training edits the `presets` sub-object inside reconstruction settings.
 // We track a local overrides map keyed by preset name.
-export default function SplatSettings() {
-  const { data: settings } = useSettings()
+export default function SplatSettings({ settings }: { settings: AppSettings }) {
   const updateMutation = useUpdateSettings()
 
   // presetEdits[name] holds partial overrides per preset
   const [presetEdits, setPresetEdits] = useState<Record<string, Partial<PresetConfig>>>({})
   const dirty = Object.values(presetEdits).some((edit) => Object.keys(edit).length > 0)
 
-  const serverPresets = settings?.reconstruction?.presets ?? DEFAULT_PRESETS
+  const serverPresets = settings.reconstruction.presets
   // Merge edits into server data for display
   const displayPresets: Record<string, PresetConfig> = Object.fromEntries(
     Object.entries(serverPresets).map(([name, cfg]) => [

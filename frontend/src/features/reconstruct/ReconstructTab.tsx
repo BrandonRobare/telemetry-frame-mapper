@@ -1,3 +1,4 @@
+import ReadError from '../../shared/components/ReadError'
 import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { get, post } from '../../shared/api/client'
@@ -289,11 +290,11 @@ export default function ReconstructTab() {
   const [confirmCancelId, setConfirmCancelId] = useState<number | null>(null)
   const [selectedSessionIds, setSelectedSessionIds] = useState<ReadonlySet<number>>(new Set())
 
-  const { data: sessions } = useSessions(selectedProjectId)
-  const { data: allJobs } = useJobs(sseConnectedIds)
+  const { data: sessions, isLoadingError: sessionsFailed } = useSessions(selectedProjectId)
+  const { data: allJobs, isLoadingError: jobsFailed, isLoading: jobsLoading } = useJobs(sseConnectedIds)
   const { data: targetAreas } = useTargetAreas()
-  const { data: frameSelection } = useFrameSelection(selectedSessionId)
-  const { data: preflightReport, isLoading: preflightLoading } = usePreflightReport(selectedSessionId)
+  const { data: frameSelection, isLoadingError: selectionFailed } = useFrameSelection(selectedSessionId)
+  const { data: preflightReport, isLoading: preflightLoading, isLoadingError: preflightFailed } = usePreflightReport(selectedSessionId)
   useReconstructionStatusEvents(allJobs, setSseConnectedIds)
 
   // Collect sessions for display name resolution
@@ -366,6 +367,9 @@ export default function ReconstructTab() {
       />
     )
   }
+
+  if (jobsFailed || sessionsFailed || selectionFailed) return <ReadError />
+  if (jobsLoading) return <p role="status">Loading runs…</p>
 
   const toggleSession = (sid: number) => {
     setSelectedSessionIds((prev) => {
@@ -491,6 +495,7 @@ export default function ReconstructTab() {
             </p>
           )}
 
+          {preflightFailed && <ReadError />}
           {preflightReport && (
             <div
               className="flex flex-col gap-3"

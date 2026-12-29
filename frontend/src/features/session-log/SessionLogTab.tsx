@@ -1,3 +1,4 @@
+import ReadError from '../../shared/components/ReadError'
 import type { LogEntryOut as SessionLogEntry } from '../../types/api'
 import { useQuery } from '@tanstack/react-query'
 import { get } from '../../shared/api/client'
@@ -42,7 +43,7 @@ function EventBadge({ type }: { type: string }) {
 
 export default function SessionLogTab() {
   const { selectedSessionId, setRequestedTab } = useMapStore()
-  const { data: entries, isLoading, error } = useSessionLog(selectedSessionId)
+  const { data: entries, isLoading, isLoadingError } = useSessionLog(selectedSessionId)
   const tesla = useSessionSource() === 'tesla'
 
   const sorted = (entries ?? [])
@@ -66,12 +67,8 @@ export default function SessionLogTab() {
         <p>Loading log…</p>
       </div>
     )
-  } else if (error) {
-    body = (
-      <div className="flex-1 flex items-center justify-center" style={{ color: 'var(--danger)' }}>
-        <p>Failed to load session log.</p>
-      </div>
-    )
+  } else if (isLoadingError) {
+    body = <ReadError />
   } else if (sorted.length === 0) {
     body = (
       <div className="flex-1 flex items-center justify-center" style={{ color: 'var(--text-muted)' }}>

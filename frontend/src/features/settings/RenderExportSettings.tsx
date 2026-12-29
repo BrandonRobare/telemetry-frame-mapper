@@ -2,29 +2,17 @@ import { useState } from 'react'
 import { Button } from '../../shared/components/Button'
 import { Field } from '../../shared/components/Field'
 import { AdvancedDisclosure } from './AdvancedDisclosure'
-import { useSettings, useUpdateSettings } from './api'
+import { useUpdateSettings, type AppSettings } from './api'
 import type { RenderSettings } from './api'
 import { hasValidationErrors, validateRenderSettings } from './settingsValidation'
 
-const DEFAULT: RenderSettings = {
-  flythrough_fps: 30,
-  flythrough_width: 1920,
-  flythrough_height: 1080,
-  thumbnail_size_px: 512,
-  thumbnail_quality: 85,
-  lod_preview_ratio: 0.10,
-  lod_medium_ratio: 0.50,
-}
-
-export default function RenderExportSettings() {
-  const { data: settings } = useSettings()
+export default function RenderExportSettings({ settings }: { settings: AppSettings }) {
   const updateMutation = useUpdateSettings()
 
   const [edits, setEdits] = useState<Partial<RenderSettings>>({})
   const dirty = Object.keys(edits).length > 0
 
-  const server = settings?.render ?? DEFAULT
-  const form: RenderSettings = { ...server, ...edits }
+  const form: RenderSettings = { ...settings.render, ...edits }
   const validationErrors = validateRenderSettings(form)
   const hasErrors = hasValidationErrors(validationErrors)
 
@@ -35,7 +23,7 @@ export default function RenderExportSettings() {
   function handleSave() {
     if (hasErrors) return
     updateMutation.mutate(
-      { render: form },
+      { render: edits },
       { onSuccess: () => setEdits({}) }
     )
   }
