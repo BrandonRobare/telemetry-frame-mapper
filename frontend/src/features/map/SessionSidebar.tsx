@@ -174,7 +174,7 @@ export default function SessionSidebar({
         <div className="text-xs mb-2" style={{ color: 'var(--text-muted)' }}>
           Downloads
         </div>
-        <div className="grid gap-1.5" style={{ gridTemplateColumns: 'max-content 1fr 1fr' }}>
+        <div className="flex flex-wrap gap-1.5">
           {(['geojson', 'kml', 'kmz'] as const).map((format) => (
             <Button
               variant="ghost"
