@@ -9,6 +9,7 @@ import EmptyState from '../../shared/components/EmptyState'
 import { useToast } from '../../shared/hooks/useToast'
 import type { SemanticStatus } from '../../types/api'
 import { gpsToWorld, metresPerSceneUnit } from './useViewerCoords'
+import { ALIGNMENT_ONLY_MESSAGE, hasScene } from '../../shared/pipeline/stages'
 import { resolveActiveJobId } from './activeJob'
 import {
   useAllJobsForSession, useAnnotations, useCoverageGaps, useGeoTransform, useReconstructionDetails,
@@ -49,16 +50,16 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
 
   const jobs = allJobs ?? []
   const running = jobs.filter((j) => isLiveReconstructionStatus(j.status))
-  const completed = jobs.filter((j) => j.status === 'complete')
+  const completed = jobs.filter(hasScene)
   const activeId = resolveActiveJobId(selectedJobId, jobs, selectedSessionId)
   const { data: reconstructionDetails, isPending: detailsPending } = useReconstructionDetails(activeId)
   const {
     data: geoTransform, isPending: geoPending, error: geoError, refetch: refetchGeo,
   } = useGeoTransform(activeId)
-  const selectedJobComplete = completed.some((j) => j.id === activeId)
+  const selectedJobComplete = activeId !== null
   const { data: coverageGaps, isFetching: gapsFetching } = useCoverageGaps(
     activeId,
-    selectedJobComplete ?? false,
+    selectedJobComplete,
   )
   const { data: annotations = [] } = useAnnotations(activeId)
   const { data: systemResources } = useSystemResources()
@@ -80,7 +81,7 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
   // 404 is the API's "this run has no geo-transform"; anything else is a failed request.
   const geoFailed = !!geoError && !(geoError instanceof ApiError && geoError.status === 404)
   const notice = activeId === null || geoPending || geoAvailable ? null : geoFailed ? 'failed' : 'missing'
-  const hold = useTrainingHold(selectedJobComplete ? activeId : null)
+  const hold = useTrainingHold(activeId)
   const {
     activeTool, setActiveTool, measurePoints, measureMode, profileSamples, volumeResult, drawing,
     unsaved, onPlane, setSavedDrawing, announcement, focus, setFocus, surfaceGate, surfaceStatus, locateClick,
@@ -93,7 +94,7 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
     const match = (allJobs ?? []).find((job) => job.id === targetReconstructionId)
     if (match) {
       queueMicrotask(() => {
-        setSelectedJobId(match.id)
+        if (hasScene(match)) setSelectedJobId(match.id)
         setTargetReconstructionId(null)
       })
     }
@@ -101,7 +102,7 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
 
   useEffect(() => {
     if (targetSessionId == null) return
-    const completedJobs = (allJobs ?? []).filter((j) => j.status === 'complete')
+    const completedJobs = (allJobs ?? []).filter(hasScene)
     // A run already chosen stays: asking for its session must not load another scene.
     const match = completedJobs.find((j) => j.id === selectedJobId && j.session_id === targetSessionId) ??
       [...completedJobs].sort((a, b) => b.id - a.id).find((j) => j.session_id === targetSessionId)
@@ -154,15 +155,16 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
   }
 
   if (running.length === 0 && completed.length === 0) {
+    const aligned = jobs.some((job) => job.status === 'complete')
     return (
       <>
         <h1 className="sr-only">Scene</h1>
         <EmptyState
           heading="h2"
           title="No 3D scene yet"
-          description="No reconstructions for this session. Start one in Reconstruct."
-          actionLabel="Open Reconstruct"
-          onAction={() => setRequestedTab('reconstruct')}
+          description={aligned ? ALIGNMENT_ONLY_MESSAGE : 'No reconstructions for this session. Start one in Reconstruct.'}
+          actionLabel={aligned ? 'Open Activity' : 'Open Reconstruct'}
+          onAction={() => setRequestedTab(aligned ? 'jobs' : 'reconstruct')}
         />
       </>
     )
@@ -185,7 +187,7 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
           onShowAnnotation={geoTransform && geoAvailable && !hold.held
             ? (a) => setFocus(gpsToWorld({ lat: a.lat, lon: a.lon, alt: a.alt_m }, geoTransform))
             : undefined}
-          measurements={activeId !== null && selectedJobComplete && (
+          measurements={activeId !== null && (
             <SavedMeasurements
               key={activeId}
               reconstructionId={activeId}

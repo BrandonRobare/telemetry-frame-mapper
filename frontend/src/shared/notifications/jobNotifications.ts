@@ -1,5 +1,7 @@
 import type { Job } from '../../types/api'
-import type { ToastType } from '../hooks/useToast'
+import { ALIGNMENT_ONLY_MESSAGE, hasScene } from '../pipeline/stages'
+import { useMapStore } from '../stores/mapStore'
+import type { ToastAction, ToastType } from '../hooks/useToast'
 import { isLiveReconstructionStatus } from '../api/reconstructionStatusEvents'
 
 export type JobOutcome = 'succeeded' | 'failed' | 'cancelled'
@@ -13,6 +15,7 @@ export interface JobNotificationContent {
   title: string
   body: string
   toastType: ToastType
+  action?: ToastAction
 }
 
 /** Snapshot job id → status, for diffing against the next poll/SSE update. */
@@ -64,6 +67,14 @@ export function formatJobNotification(job: Job, outcome: JobOutcome): JobNotific
   const label = `Reconstruction #${job.id}`
   const context = `Session ${job.session_id} · ${job.preset} · ${job.frames_used} frames`
   if (outcome === 'succeeded') {
+    if (!hasScene(job)) {
+      return {
+        title: label,
+        body: ALIGNMENT_ONLY_MESSAGE,
+        toastType: 'info',
+        action: { label: 'Open Activity', onClick: () => useMapStore.getState().setRequestedTab('jobs') },
+      }
+    }
     return { title: `${label} complete`, body: context, toastType: 'success' }
   }
   if (outcome === 'failed') {

@@ -226,7 +226,10 @@ export function mountPlyViewer(rootElement: HTMLElement, url: string, options: P
     releaseWindowKeys(instance)
     respectReducedMotion(instance)
     drawOverlaysOnTop(instance)
-    await instance.addSplatScene(url, { streamView: true, format: SceneFormat.Ply })
+    // AbortablePromise.then ignores the rejection callback supplied by await.
+    await new Promise<void>((resolve, reject) => {
+      instance.addSplatScene(url, { streamView: true, format: SceneFormat.Ply }).then(resolve).catch(reject)
+    })
     if (cancelled) return
     instance.start()
     rememberFirstView(instance)
