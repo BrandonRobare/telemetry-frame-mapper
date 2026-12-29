@@ -38,7 +38,7 @@ export default function BulkSessionOperations({ sessions }: Props) {
   const qc = useQueryClient()
   const { addToast } = useToast()
   const { data: projects } = useProjects()
-  const { selectedProjectId, selectedSessionId, setSession, setRequestedTab } = useMapStore()
+  const { selectedProjectId, selectedSessionId, setProject, setSession, setRequestedTab } = useMapStore()
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [projectId, setProjectId] = useState('')
   const [tagInput, setTagInput] = useState('')
@@ -67,7 +67,12 @@ export default function BulkSessionOperations({ sessions }: Props) {
           }
           return list?.filter((s) => !gone.includes(s.id))
         })
-        if (selectedSessionId !== null && gone.includes(selectedSessionId)) setSession(null)
+        // An emptied No project would look like an app without sessions. Follow a move, else use the default project.
+        const emptied = selectedProjectId === 'none' && gone.length > 0
+          && !qc.getQueryData<Session[]>(['sessions', project])?.some((s) => s.project_id == null)
+        if (emptied) setProject(body.project_id ?? null)
+        const followed = emptied && body.project_id !== undefined
+        if (!followed && selectedSessionId !== null && gone.includes(selectedSessionId)) setSession(null)
       }
       setSelectedIds((ids) => ids.filter((id) => !data.outcomes.some(
         (outcome) => outcome.session_id === id && outcome.ok,

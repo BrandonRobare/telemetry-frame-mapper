@@ -193,26 +193,56 @@ it('links an empty first project to earlier imports and keeps All projects selec
   expect(picker.value).toBe('all')
 })
 
-it('keeps a newly assigned session in All projects and out of No project', async () => {
-  const flight = { ...session(8, 'First flight', []), project_id: null as number | null }
-  mockApi((url) => {
+/** No project holds the given flights; project 1 holds Bridge and Quarry. */
+async function bulkOnUnassigned(...ids: number[]) {
+  let all = [...ids.map((id) => ({ ...session(id, `Flight ${id}`, []), project_id: null as number | null })), ...SESSIONS]
+  mockApi((url, init) => {
     if (url === '/projects') return jsonResponse([{ id: 1, name: 'North' }])
-    if (url === '/sessions') return jsonResponse([flight, ...SESSIONS])
+    if (url === '/sessions') return jsonResponse(all)
+    if (url === '/projects/1/sessions') return jsonResponse(all.filter((s) => s.project_id === 1))
     if (url === '/sessions/bulk') {
-      flight.project_id = 1
-      return jsonResponse({ operation: 'assign_project', outcomes: [{ session_id: 8, ok: true }] })
+      const body = JSON.parse(String(init.body)) as { operation: string; session_ids: number[] }
+      all = body.operation === 'delete'
+        ? all.filter((s) => !body.session_ids.includes(s.id))
+        : all.map((s) => (body.session_ids.includes(s.id) ? { ...s, project_id: 1 } : s))
+      return jsonResponse({ operation: body.operation, outcomes: body.session_ids.map((id) => ({ session_id: id, ok: true })) })
     }
-    throw new Error(`Unexpected request: ${url}`)
+    const one = all.find((s) => url === `/sessions/${s.id}`)
+    return one ? jsonResponse(one) : jsonResponse({ detail: 'Session not found' }, 404)
   })
   useMapStore.setState({ selectedProjectId: 'none', selectedSessionId: 8 })
   renderWithQuery(<SelectingPage />)
   await userEvent.click(await screen.findByText('Bulk'))
-  await userEvent.click(screen.getByRole('button', { name: 'All' }))
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Flight 8 · No project' }))
+}
+
+async function assignToNorth() {
   await userEvent.selectOptions(screen.getByLabelText('Assign selected sessions to project'), '1')
   await userEvent.click(screen.getByRole('button', { name: 'Assign' }))
-  await screen.findByRole('button', { name: 'Import a session →' })
-  expect(useMapStore.getState()).toMatchObject({ selectedProjectId: 'none', selectedSessionId: null })
+}
+
+it('follows the last unassigned session into its project', async () => {
+  await bulkOnUnassigned(8)
+  await assignToNorth()
+  await screen.findByRole('button', { name: /^Flight 8.*North/ })
+  expect(useMapStore.getState()).toMatchObject({ selectedProjectId: 1, selectedSessionId: 8 })
   await userEvent.selectOptions(screen.getByTitle('Select project'), 'all')
-  await screen.findByRole('button', { name: /First flight.*North/ })
+  await screen.findByRole('button', { name: /^Flight 8.*North/ })
   expect(screen.getByRole('button', { name: /^Bridge.*North/ })).toBeTruthy()
+})
+
+it('stays in No project while it still has sessions', async () => {
+  await bulkOnUnassigned(8, 7)
+  await assignToNorth()
+  await waitFor(() => expect(useMapStore.getState().selectedSessionId).toBe(7))
+  expect(useMapStore.getState().selectedProjectId).toBe('none')
+  expect(screen.queryByRole('button', { name: /^Flight 8/ })).toBeNull()
+})
+
+it('returns to a project after the last unassigned session is deleted', async () => {
+  await bulkOnUnassigned(8)
+  await userEvent.type(screen.getByRole('textbox', { name: 'Confirm bulk delete' }), 'DELETE')
+  await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Delete sessions' }))
+  await waitFor(() => expect(useMapStore.getState()).toMatchObject({ selectedProjectId: 1, selectedSessionId: 4 }))
 })
