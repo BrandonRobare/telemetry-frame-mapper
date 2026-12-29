@@ -286,6 +286,11 @@ textarea {
   }
 }
 
+/* Safari gives a list a minimum height of its own, 23 px. */
+select {
+  height: var(--control);
+}
+
 ::placeholder {
   color: var(--text-faint);
   opacity: 1;

@@ -41,7 +41,8 @@ function faults() {
     for (const parent of parents(el)) {
       if (rgba(styles(parent).backgroundColor).alpha === 1) return false
       for (const picture of parent.parentElement?.querySelectorAll('img, canvas, video') ?? []) {
-        const box = picture.getBoundingClientRect()
+        // A map's tiles reach past its edge, where it cuts them off.
+        const box = (picture.closest('.leaflet-container') ?? picture).getBoundingClientRect()
         if (box.left < text.right && box.right > text.left && box.top < text.bottom && box.bottom > text.top) return true
       }
     }
