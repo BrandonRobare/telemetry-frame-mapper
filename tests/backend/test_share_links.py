@@ -107,12 +107,13 @@ class TestPublicViewerPayload:
             self.gaussian_count = 50000
             self.psnr = 32.5
             self.ssim = 0.95
+            self.pointcloud_path = "/path/to/cloud.las"
             self.mesh_glb_path = "/path/to/mesh.glb"
             self.mesh_obj_path = None
 
     def test_build_payload(self):
         rec = self.FakeReconstruction()
-        payload = build_public_viewer_payload(rec)
+        payload = build_public_viewer_payload(rec, available=bool)
         assert payload["reconstruction_id"] == 10
         assert payload["session_id"] == 20
         assert payload["artifacts"]["mesh_glb"] == "/share/10/mesh?format=glb"
@@ -343,6 +344,69 @@ class TestPersistedShareLinks:
         response = client.post(f"/export/reconstructions/{rec.id}/share-link", json=body)
         assert response.status_code == 201
         return response.json()
+
+    @pytest.mark.parametrize("state", ["new", "cached", "failed"])
+    def test_only_link_creation_can_export_las(self, client, tmp_path, monkeypatch, state):
+        from backend.core.config import get_config
+        from backend.routers.reconstruction import downloads
+
+        monkeypatch.setattr(get_config(), "exports_dir", str(tmp_path))
+        rec = self._completed_reconstruction(client)
+        folder = tmp_path / str(rec.id)
+        folder.mkdir()
+        splat = folder / "splat.ply"
+        splat.write_bytes(b"ply")
+        rec.splat_path = str(splat)
+        rec.colmap_dir = str(tmp_path / "colmap")
+        _db(client).commit()
+        canonical = folder / "pointcloud.las"
+        if state == "cached":
+            canonical.write_bytes(b"LAS")
+        calls = []
+
+        def export(workspace, source, dest, *, laz_backend):
+            calls.append((source, dest, laz_backend))
+            if state == "failed":
+                raise OSError("disk full")
+            dest.write_bytes(b"LAS")
+
+        monkeypatch.setattr(downloads, "_export_point_cloud", export)
+        token = self._create(client, rec)["share_token"]
+        expected = [] if state == "cached" else [(splat.resolve(), canonical.resolve(), False)]
+        assert calls == expected
+        metadata = client.get(f"/share/token/{token}").json()
+        url = f"/share/{rec.id}/pointcloud"
+        if state != "failed":
+            assert metadata["artifacts"]["pointcloud"] == url
+            assert client.get(url).content == b"LAS"
+            canonical.unlink()
+        else:
+            assert metadata["artifacts"]["pointcloud"] is None
+
+        assert client.get(f"/share/token/{token}").json()["artifacts"]["pointcloud"] is None
+        assert client.get(url).status_code == 404
+        legacy = create_share_token(rec.id)
+        assert client.get(f"/share/token/{legacy}").json()["artifacts"]["pointcloud"] is None
+        assert client.get(f"{url}?token={legacy}").status_code == 404
+        assert calls == expected
+
+    def test_viewer_omits_unsafe_or_unavailable_files(self, client, tmp_path, monkeypatch):
+        from backend.core.config import get_config
+
+        root = tmp_path / "exports"
+        root.mkdir()
+        monkeypatch.setattr(get_config(), "exports_dir", str(root))
+        outside = tmp_path / "outside.las"
+        outside.write_bytes(b"outside")
+        rec = self._completed_reconstruction(client, pointcloud_path=outside)
+        rec.mesh_glb_path = str(root / "missing.glb")
+        rec.mesh_obj_path = str(root / "empty.obj")
+        (root / "empty.obj").touch()
+        _db(client).commit()
+        for token in (self._create(client, rec)["share_token"], create_share_token(rec.id)):
+            metadata = client.get(f"/share/token/{token}").json()
+            assert metadata["artifacts"] == {"pointcloud": None, "mesh_glb": None, "mesh_obj": None}
+        assert client.get(f"/share/{rec.id}/pointcloud").status_code == 403
 
     @pytest.mark.parametrize(
         ("url", "column"),

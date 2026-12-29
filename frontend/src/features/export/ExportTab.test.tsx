@@ -142,6 +142,55 @@ afterEach(() => {
 })
 
 describe('ExportTab share links', () => {
+  it.each(['localhost', '127.0.0.1', '192.0.2.1'])('copies the full URL on %s using the keyboard', async (host) => {
+    const origin = `http://${host}:8000`
+    vi.stubGlobal('location', new URL(origin))
+    const user = userEvent.setup()
+    stubApi(({ method }) => method === 'POST'
+      ? jsonResponse({ share_token: 'tfm_new-token', share_link_id: 21 }, 201)
+      : undefined)
+    renderExportTab()
+    await user.click(await screen.findByRole('button', { name: 'Generate Share Link' }))
+    const copy = await screen.findByRole('button', { name: 'Copy link' })
+    expect(Boolean(screen.queryByText(/opens only on this computer/))).toBe(host !== '192.0.2.1')
+    copy.focus()
+    await user.keyboard('{Enter}')
+    expect(await navigator.clipboard.readText()).toBe(`${origin}/view/share/tfm_new-token`)
+    expect(useToast.getState().toasts.at(-1)?.message).toBe('Link copied')
+  })
+
+  it('selects the whole address to copy on HTTP without the Clipboard API', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal('navigator', { ...navigator, clipboard: undefined })
+    const copy = vi.fn(() => true)
+    Object.defineProperty(document, 'execCommand', { configurable: true, value: copy })
+    try {
+      stubApi(({ method }) => method === 'POST'
+        ? jsonResponse({ share_token: 'tfm_new-token', share_link_id: 21 }, 201)
+        : undefined)
+      renderExportTab()
+      await user.click(await screen.findByRole('button', { name: 'Generate Share Link' }))
+      await user.click(await screen.findByRole('button', { name: 'Copy link' }))
+      expect(copy).toHaveBeenCalledWith('copy')
+      expect(window.getSelection()?.toString()).toBe(`${location.origin}/view/share/tfm_new-token`)
+    } finally {
+      Reflect.deleteProperty(document, 'execCommand')
+    }
+  })
+
+  it('reports a denied clipboard write without hiding the address', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('Denied'))
+    stubApi(({ method }) => method === 'POST'
+      ? jsonResponse({ share_token: 'tfm_new-token', share_link_id: 21 }, 201)
+      : undefined)
+    renderExportTab()
+    await user.click(await screen.findByRole('button', { name: 'Generate Share Link' }))
+    await user.click(await screen.findByRole('button', { name: 'Copy link' }))
+    expect(useToast.getState().toasts.at(-1)?.message).toContain('Could not copy')
+    expect(screen.getByText(/tfm_new-token$/)).toBeTruthy()
+  })
+
   it('sends one POST when Generate Share Link is clicked twice', async () => {
     let links: ShareLinkRow[] = []
     let finishCreate: () => void = () => {}

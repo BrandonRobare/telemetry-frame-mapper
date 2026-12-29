@@ -621,7 +621,7 @@ class SessionProgress(BaseModel):
 
 
 class ShareViewerArtifacts(BaseModel):
-    pointcloud: str
+    pointcloud: str | None
     mesh_glb: str | None
     mesh_obj: str | None
 

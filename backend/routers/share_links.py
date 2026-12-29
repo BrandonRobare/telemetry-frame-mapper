@@ -169,6 +169,16 @@ def _safe_artifact_access(path_str: str) -> Path:
     raise HTTPException(status_code=403, detail="Artifact access denied")
 
 
+def _artifact_available(path: str | None) -> bool:
+    if not path:
+        return False
+    try:
+        safe = _safe_artifact_access(path)
+        return safe.is_file() and safe.stat().st_size > 0
+    except (HTTPException, OSError, ValueError):
+        return False
+
+
 @router.post("/token/{token}/unlock", status_code=204)
 def unlock_share_link(
     token: str,
@@ -223,7 +233,7 @@ def public_viewer_metadata(
                 "code": SHARE_PASSWORD_REQUIRED_CODE,
             },
         )
-    return build_public_viewer_payload(rec, legacy=legacy)
+    return build_public_viewer_payload(rec, available=_artifact_available, legacy=legacy)
 
 
 @router.get("/{reconstruction_id}/pointcloud")
@@ -238,7 +248,7 @@ def public_pointcloud(
     if not rec.pointcloud_path:
         raise HTTPException(status_code=404, detail="Point cloud not available")
     safe_path = _safe_artifact_access(rec.pointcloud_path)
-    if not safe_path.exists():
+    if not safe_path.is_file():
         raise HTTPException(status_code=404, detail="Point cloud file not found on disk")
     return FileResponse(
         safe_path,
@@ -266,7 +276,7 @@ def public_splat(
     if not splat_path:
         raise HTTPException(status_code=404, detail=f"Splat ({lod}) not available")
     safe_path = _safe_artifact_access(splat_path)
-    if not safe_path.exists():
+    if not safe_path.is_file():
         raise HTTPException(status_code=404, detail=f"Splat file ({lod}) not found on disk")
     return FileResponse(
         safe_path,
@@ -293,7 +303,7 @@ def public_mesh(
     if not mesh_path:
         raise HTTPException(status_code=404, detail=f"Mesh file ({format}) not available")
     safe_path = _safe_artifact_access(mesh_path)
-    if not safe_path.exists():
+    if not safe_path.is_file():
         raise HTTPException(status_code=404, detail=f"Mesh file ({format}) not found on disk")
     return FileResponse(
         safe_path,

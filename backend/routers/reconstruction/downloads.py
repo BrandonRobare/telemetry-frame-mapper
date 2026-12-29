@@ -69,6 +69,30 @@ def download_splat(
     )
 
 
+def ensure_pointcloud(rec: Reconstruction, ext: str) -> Path:
+    """Only owner actions may start a point-cloud export."""
+    canonical = _reconstruction_artifact_path(rec.id, f"pointcloud.{ext}")
+
+    if not canonical.is_file():
+        if not rec.colmap_dir:
+            raise HTTPException(status_code=404, detail="COLMAP workspace not found")
+        if not rec.splat_path or not Path(rec.splat_path).exists():
+            raise HTTPException(status_code=404, detail="Splat file not found on disk")
+        splat = _safe_owned_http_path(Path(rec.splat_path), allow_processed=True)
+        try:
+            _export_point_cloud(
+                Path(rec.colmap_dir),
+                splat,
+                canonical,
+                laz_backend=(ext == "laz"),
+            )
+        except DamagedGeoTransformError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except Exception as exc:
+            raise unexpected_error(422, "Failed to export point cloud") from exc
+    return canonical
+
+
 @router.get("/{reconstruction_id}/pointcloud")
 def download_pointcloud(
     reconstruction_id: int,
@@ -80,28 +104,9 @@ def download_pointcloud(
         raise HTTPException(status_code=202, detail="Reconstruction still in progress")
 
     ext = "laz" if format == "laz" else "las"
-    canonical = _reconstruction_artifact_path(rec.id, f"pointcloud.{ext}")
-
-    if not canonical.exists():
-        if not rec.colmap_dir:
-            raise HTTPException(status_code=404, detail="COLMAP workspace not found")
-        if not rec.splat_path or not Path(rec.splat_path).exists():
-            raise HTTPException(status_code=404, detail="Splat file not found on disk")
-        try:
-            _export_point_cloud(
-                Path(rec.colmap_dir),
-                Path(rec.splat_path),
-                canonical,
-                laz_backend=(format == "laz"),
-            )
-        except DamagedGeoTransformError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
-        except Exception as exc:
-            raise unexpected_error(422, "Failed to export point cloud") from exc
-        # Cache the pointcloud path: track both so the reconstruct-out model
-        # can surface which formats are available.
-        if ext == "las":
-            rec.pointcloud_path = str(canonical)
+    canonical = ensure_pointcloud(rec, ext)
+    if ext == "las" and rec.pointcloud_path != str(canonical):
+        rec.pointcloud_path = str(canonical)
         db.commit()
 
     media_type = "application/vnd.las" if ext == "las" else "application/octet-stream"
