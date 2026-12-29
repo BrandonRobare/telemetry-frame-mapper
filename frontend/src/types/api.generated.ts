@@ -4111,6 +4111,10 @@ export interface components {
         };
         /** GeoTransform */
         GeoTransform: {
+            /** Height Moves M */
+            height_moves_m?: {
+                [key: string]: number;
+            };
             /** Rmse M */
             rmse_m?: number;
             /** Rotation */
@@ -4148,6 +4152,8 @@ export interface components {
             ];
             /** Utm Zone */
             utm_zone: string;
+            /** Warning */
+            warning?: string;
         };
         /** HistogramBin */
         HistogramBin: {

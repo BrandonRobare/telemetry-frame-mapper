@@ -14,6 +14,8 @@ The resulting ``geo_transform.json`` matches the schema
 Altitude note: DJI frames store *relative* altitude (above take-off), so the
 solved Z origin is take-off level rather than MSL. Umeyama absorbs that constant
 offset into the translation; horizontal placement and metric scale are correct.
+A run that merges flights has one such offset per flight, which would tilt the fit,
+so the heights are first brought to the take-off level of one of them (#1207).
 """
 
 from __future__ import annotations
@@ -37,6 +39,13 @@ logger = logging.getLogger(__name__)
 _MIN_COLLINEARITY_RATIO = 1e-3
 _MIN_CORRESPONDENCES = 3
 _TRIM_SIGMA = 3.0
+# How far a photo's GPS can be off. Cameras spread less than this to the side of the flight
+# line say nothing about roll: noise would choose it.
+GPS_ERROR_M = 3.0
+NOT_LEVELLED = (
+    "No session of this merge is wide enough to compare the take-off heights, so the scene may be "
+    "tilted. Heights and volumes may be wrong."
+)
 
 
 def umeyama(src: np.ndarray, dst: np.ndarray) -> tuple[float, np.ndarray, np.ndarray] | None:
@@ -98,16 +107,49 @@ def _solve_with_trim(
     return retried, int((~keep).sum())
 
 
+def _sideways_spread_m(centres: np.ndarray, scale: float) -> float:
+    """How far the cameras spread (standard deviation) across the direction they spread most."""
+    singular = np.linalg.svd(centres - centres.mean(axis=0), compute_uv=False)
+    return float(scale * singular[1] / np.sqrt(len(centres)))
+
+
+def _level_heights(centres: np.ndarray, dst: np.ndarray, sessions: np.ndarray) -> dict[int, float]:
+    """Move the heights in ``dst`` to the level of one session; return each session's move.
+
+    Every flight counts from its own take-off. The largest session that is wide enough to say
+    how high the others are sets the level, and its move is 0. Without one, nothing is moved.
+    """
+    ids, counts = np.unique(sessions, return_counts=True)
+    for level in ids[np.argsort(-counts, kind="stable")]:
+        own = sessions == level
+        solved = _solve_with_trim(centres[own], dst[own])
+        if solved is None:
+            continue
+        (scale, rotation, translation), _ = solved
+        if _sideways_spread_m(centres[own], scale) < GPS_ERROR_M:
+            continue
+        height = scale * (centres @ rotation[2]) + translation[2]
+        moves = {int(level): 0.0}
+        for sid in ids[ids != level]:
+            photos = sessions == sid
+            moves[int(sid)] = float(np.median(height[photos] - dst[photos, 2]))
+            dst[photos, 2] += moves[int(sid)]
+        return moves
+    return {}
+
+
 def _utm_zone_str(lon: float, lat: float) -> tuple[str, pyproj.Transformer]:
     """Return the UTM zone label (e.g. "17N") and a WGS84->UTM transformer."""
     crs = utm_crs_for(lon, lat)
     return crs.utm_zone, pyproj.Transformer.from_crs("EPSG:4326", crs, always_xy=True)
 
 
-def _correspondences(sparse_dir: Path, images: list) -> tuple[np.ndarray, np.ndarray] | None:
-    """Build (camera_centres, gps_lonlatalt) for registered, GPS-tagged frames."""
+def _correspondences(
+    sparse_dir: Path, images: list
+) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+    """Build (camera_centres, gps_lonlatalt, session_ids) for registered, GPS-tagged frames."""
     gps = {
-        name: (img.longitude, img.latitude, img.altitude_m)
+        name: ((img.longitude, img.latitude, img.altitude_m), img.session_id)
         for name, img in colmap_io.images_by_workspace_name(images).items()
         if img.latitude is not None and img.longitude is not None and img.altitude_m is not None
     }
@@ -121,15 +163,21 @@ def _correspondences(sparse_dir: Path, images: list) -> tuple[np.ndarray, np.nda
 
     centres: list[np.ndarray] = []
     lonlatalt: list[tuple[float, float, float]] = []
+    sessions: list[int] = []
     for image in model.images:
-        coords = gps.get(image.name)
-        if coords is None:
+        if image.name not in gps:
             continue
+        coords, session_id = gps[image.name]
         centres.append(colmap_io.camera_center(image))
         lonlatalt.append(coords)
+        sessions.append(session_id)
     if len(centres) < _MIN_CORRESPONDENCES:
         return None
-    return np.array(centres, dtype=np.float64), np.array(lonlatalt, dtype=np.float64)
+    return (
+        np.array(centres, dtype=np.float64),
+        np.array(lonlatalt, dtype=np.float64),
+        np.array(sessions),
+    )
 
 
 def compute_geo_transform(colmap_dir: Path, sparse_dir: Path, images: list) -> dict | None:
@@ -148,7 +196,7 @@ def compute_geo_transform(colmap_dir: Path, sparse_dir: Path, images: list) -> d
             _MIN_CORRESPONDENCES,
         )
         return None
-    centres, lonlatalt = built
+    centres, lonlatalt, sessions = built
 
     mean_lon = float(lonlatalt[:, 0].mean())
     mean_lat = float(lonlatalt[:, 1].mean())
@@ -158,6 +206,8 @@ def compute_geo_transform(colmap_dir: Path, sparse_dir: Path, images: list) -> d
     origin_n = float(np.mean(northing))
     dst = np.column_stack([easting - origin_e, northing - origin_n, lonlatalt[:, 2]])
 
+    merged = len(set(sessions.tolist())) > 1
+    moves = _level_heights(centres, dst, sessions) if merged else {}
     solved = _solve_with_trim(centres, dst)
     if solved is None:
         logger.warning("Georeferencing failed: degenerate camera-centre geometry")
@@ -176,5 +226,9 @@ def compute_geo_transform(colmap_dir: Path, sparse_dir: Path, images: list) -> d
         "rmse_m": rmse_m,
         "trimmed_point_count": trimmed_point_count,
     }
+    if moves:
+        geo["height_moves_m"] = moves
+    elif merged:
+        geo["warning"] = NOT_LEVELLED
     (colmap_dir / "geo_transform.json").write_text(json.dumps(geo, indent=2), encoding="utf-8")
     return geo
