@@ -38,35 +38,27 @@ function useSetFrameSelection(sessionId: number | null) {
   })
 }
 
-// Bulk flag/usable edit over many images in a single request (backend /images/bulk).
-function useBulkPatch(sessionId: number | null) {
+type BulkPatch = { image_ids: number[] } & Partial<Pick<Image, 'flag' | 'usable'>>
+
+function useBulkPatch(sessionId: number) {
   const qc = useQueryClient()
+  const queryKey = ['images', sessionId]
   return useMutation({
-    mutationFn: (body: { image_ids: number[]; flag?: string; usable?: boolean }) =>
-      patch<{ updated: number }>('/images/bulk', body),
-    onMutate: async (body) => {
-      await qc.cancelQueries({ queryKey: ['images', sessionId] })
-      const previous = qc.getQueryData<Image[]>(['images', sessionId])
-      const ids = new Set(body.image_ids)
-      qc.setQueryData<Image[]>(['images', sessionId], (old) =>
-        old?.map((im) =>
-          ids.has(im.id)
-            ? {
-                ...im,
-                ...(body.flag != null ? { flag: body.flag as Image['flag'] } : {}),
-                ...(body.usable != null ? { usable: body.usable } : {}),
-              }
-            : im,
-        ),
-      )
-      return { previous }
+    mutationFn: async (edits: BulkPatch[]) => {
+      await qc.cancelQueries({ queryKey })
+      for (const edit of edits) {
+        const { updated } = await patch<{ updated: number }>('/images/bulk', edit)
+        const { image_ids, ...mark } = edit
+        if (updated !== image_ids.length) throw new Error(`Only ${updated} of ${image_ids.length} photos were updated.`)
+        const ids = new Set(image_ids)
+        qc.setQueryData<Image[]>(queryKey, (old) =>
+          old?.map((im) => ids.has(im.id) ? { ...im, ...mark } : im),
+        )
+      }
     },
-    onError: (_e, _v, ctx) => {
-      if (ctx?.previous) qc.setQueryData(['images', sessionId], ctx.previous)
-    },
-    onSettled: (_d, _e, body) => {
-      void qc.invalidateQueries({ queryKey: ['images', sessionId] })
-      if (body.usable != null) invalidateUsableCount(qc, sessionId)
+    onSettled: (_d, _e, edits) => {
+      if (edits.some((edit) => 'usable' in edit)) invalidateUsableCount(qc, sessionId)
+      return qc.invalidateQueries({ queryKey })
     },
   })
 }
@@ -460,26 +452,45 @@ function DefectQuickForm({ isSubmitting, onCancel, onSubmit }: DefectQuickFormPr
 
 // ---- batch selection toolbar ----
 function BatchToolbar({
-  shownCount,
+  sessionId,
+  shown,
   usableCount,
   selectedCount,
   onSelectAllShown,
   onSelectUsable,
   onClear,
-  onMarkUsable,
-  onMarkSkip,
-  onSetFlag,
 }: {
-  shownCount: number
+  sessionId: number
+  shown: Image[]
   usableCount: number
   selectedCount: number
   onSelectAllShown: () => void
   onSelectUsable: () => void
   onClear: () => void
-  onMarkUsable: () => void
-  onMarkSkip: () => void
-  onSetFlag: (flag: Image['flag']) => void
 }) {
+  const bulk = useBulkPatch(sessionId)
+  const [undo, setUndo] = useState<{ message: string; edits: BulkPatch[] } | null>(null)
+  const shownCount = shown.length
+  const disabled = bulk.isPending || shownCount === 0
+
+  function editShown(field: 'usable' | 'flag', value: boolean | string, label: string) {
+    const groups = new Map<boolean | string | null, number[]>()
+    for (const photo of shown) {
+      const previous = photo[field]
+      const ids = groups.get(previous) ?? []
+      ids.push(photo.id)
+      groups.set(previous, ids)
+    }
+    const edits = Array.from(groups, ([previous, image_ids]) => ({ image_ids, [field]: previous }))
+    setUndo(null)
+    bulk.mutate([{ image_ids: shown.map((photo) => photo.id), [field]: value }], {
+      onSuccess: () => setUndo({
+        message: `Marked ${shownCount} ${shownCount === 1 ? 'photo' : 'photos'} as ${label}.`,
+        edits,
+      }),
+    })
+  }
+
   const btn: CSSProperties = {
     background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)',
     padding: '3px 9px', cursor: 'pointer', color: 'var(--text)', fontFamily: 'var(--font-display)', fontSize: 12,
@@ -489,8 +500,9 @@ function BatchToolbar({
   }
   const divider = <span aria-hidden="true" style={{ width: 1, height: 14, background: 'var(--border)', margin: '0 2px', flexShrink: 0 }} />
   return (
+    <>
     <div
-      className="fm-review-batch flex items-center gap-2 px-5 py-1.5 shrink-0 overflow-x-auto tg-noscrollbar"
+      className="fm-review-batch flex flex-wrap items-center gap-2 px-5 py-1.5 shrink-0"
       style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}
     >
       <span style={groupLabel}>Select</span>
@@ -500,17 +512,35 @@ function BatchToolbar({
         Clear
       </button>
       {divider}
-      <span style={groupLabel}>Edit {shownCount} shown</span>
-      <button style={btn} onClick={onMarkUsable}>✓ Usable</button>
-      <button style={btn} onClick={onMarkSkip}>✗ Skip</button>
-      <span style={{ ...groupLabel, textTransform: 'none' }}>flag →</span>
-      <button style={btn} onClick={() => onSetFlag('good')}>Good</button>
-      <button style={btn} onClick={() => onSetFlag('blurry')}>Blurry</button>
-      <button style={btn} onClick={() => onSetFlag('no_gps')}>No GPS</button>
+      <button style={btn} disabled={disabled} onClick={() => editShown('usable', true, 'Usable')}>Mark all {shownCount} shown usable</button>
+      <button style={btn} disabled={disabled} onClick={() => editShown('usable', false, 'Skip')}>Skip all {shownCount} shown</button>
+      {FLAG_CYCLE.map((flag) => {
+        const label = FLAG_BADGE[flag]?.label ?? flag
+        return (
+          <button key={flag} style={btn} disabled={disabled} onClick={() => editShown('flag', flag, label)}>
+            Flag all {shownCount} shown as {label}
+          </button>
+        )
+      })}
       <span style={{ marginLeft: 'auto', paddingLeft: 12, fontSize: 11, color: 'var(--text-faint)', fontFamily: 'var(--font-mono)' }}>
         {selectedCount} selected · a · u · esc
       </span>
     </div>
+    {!bulk.isPending && (undo || bulk.isError) && (
+      <div className="shrink-0 px-5 py-1.5 text-sm" role={bulk.isError ? 'alert' : 'status'}>
+        {bulk.isError ? `Could not save all edits. ${bulk.error.message}` : undo?.message}
+        {undo && (
+          <button
+            autoFocus
+            style={{ ...btn, marginLeft: 8 }}
+            onClick={() => bulk.mutate(undo.edits, { onSuccess: () => setUndo(null) })}
+          >
+            Undo
+          </button>
+        )}
+      </div>
+    )}
+    </>
   )
 }
 
@@ -520,7 +550,6 @@ export default function ReviewTab() {
   const { data: images, isLoading, isLoadingError: imagesFailed } = useImages(selectedSessionId)
   const { data: selectionData, isLoadingError: selectionFailed } = useFrameSelection(selectedSessionId)
   const setSelectionMutation = useSetFrameSelection(selectedSessionId)
-  const bulkMutation = useBulkPatch(selectedSessionId)
   const [activeFlag, setActiveFlag] = useState<Image['flag'] | null>(() => {
     const f = getUrlParam('flag')
     return f ? (f as Image['flag']) : null
@@ -606,17 +635,6 @@ export default function ReviewTab() {
     }
   }
 
-  const shownIds = filtered.map((img) => img.id)
-  function markShownUsable() {
-    bulkMutation.mutate({ image_ids: shownIds, usable: true })
-  }
-  function markShownSkip() {
-    bulkMutation.mutate({ image_ids: shownIds, usable: false })
-  }
-  function setShownFlag(flag: Image['flag']) {
-    bulkMutation.mutate({ image_ids: shownIds, flag: flag ?? undefined })
-  }
-
   function handleSelect(id: number, checked: boolean) {
     const newIds = checked
       ? [...selectedSet, id]
@@ -647,15 +665,14 @@ export default function ReviewTab() {
         onSortChange={setSortBy}
       />
       <BatchToolbar
-        shownCount={filtered.length}
+        key={selectedSessionId}
+        sessionId={selectedSessionId}
+        shown={filtered}
         usableCount={usableIds.length}
         selectedCount={selectedSet.size}
         onSelectAllShown={selectAllShown}
         onSelectUsable={selectUsable}
         onClear={requestClearSelection}
-        onMarkUsable={markShownUsable}
-        onMarkSkip={markShownSkip}
-        onSetFlag={setShownFlag}
       />
       {selectionData && (
         <p className="shrink-0 px-5 py-1.5 text-xs" style={{ color: 'var(--text-muted)', margin: 0, borderBottom: '1px solid var(--border)' }}>
