@@ -86,8 +86,6 @@ export default function ProfilePanel({ samples, warning, onClear }: ProfilePanel
     const svgEl = document.getElementById('elevation-profile-svg')
     if (!svgEl) return
     const clone = svgEl.cloneNode(true) as SVGSVGElement
-    // Inline styles so the exported SVG looks right standalone
-    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
     if (warning) {
       // Two lines below the chart, and the whole text as the drawing's description.
       const add = (tag: string, text: string) => {
@@ -240,7 +238,8 @@ function inlineCssVariables(svgString: string, source: Element): string {
   const computed = getComputedStyle(source)
   return svgString.replace(/var\((--[\w-]+)\)/g, (fullMatch, name: string) => {
     const value = computed.getPropertyValue(name).trim()
-    return value || fullMatch
+    // A font name stands in quotation marks, which would end the attribute it goes into.
+    return value.replaceAll('"', '&quot;') || fullMatch
   })
 }
 
