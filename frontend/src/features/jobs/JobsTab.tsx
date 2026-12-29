@@ -440,7 +440,7 @@ export default function JobsTab() {
                       </Button>
                     ) : job.id}
                   </td>
-                  <td><StatusBadge {...reconstructionStatusBadge(job.status)} /></td>
+                  <td><StatusBadge {...reconstructionStatusBadge(job.status, job.sessions_left_out)} /></td>
                   <td>{job.session_id}</td>
                   <td>
                     <div>{job.preset}</div>

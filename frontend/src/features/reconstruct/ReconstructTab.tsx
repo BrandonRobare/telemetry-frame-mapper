@@ -17,6 +17,7 @@ import TabHeader from '../../shared/components/TabHeader'
 import EmptyState from '../../shared/components/EmptyState'
 import { formatDuration, jobEta, reconstructionStatusBadge } from '../../shared/jobs/status'
 import { hasScene, latestScene, preflightLabel } from '../../shared/pipeline/stages'
+import { PhotoSizeNote, PlacedPhotos } from './RunPhotos'
 import type {
   Job,
   PreflightQualityReport,
@@ -105,7 +106,11 @@ function QualityReportInline({ jobId }: { jobId: number }) {
           {data && (
             <>
               <div className="grid grid-cols-2 gap-x-4 gap-y-1">
-                <span>Frames: {data.frame_counts.frames_registered}/{data.frame_counts.frames_used} ({data.frame_counts.registration_completeness_pct}% registered)</span>
+                <span>
+                  Frames: {data.frame_counts.frames_registered === null
+                    ? `${data.frame_counts.frames_used} used, registered count not recorded`
+                    : `${data.frame_counts.frames_registered}/${data.frame_counts.frames_used} (${data.frame_counts.registration_completeness_pct}% registered)`}
+                </span>
                 <span>Gaussians: {data.density.gaussian_count?.toLocaleString() ?? 'n/a'}</span>
                 {data.reprojection_error.mean_px != null && (
                   <span>Reprojection: {data.reprojection_error.mean_px.toFixed(3)} px (σ={data.reprojection_error.std_px?.toFixed(3) ?? 'n/a'})</span>
@@ -316,6 +321,7 @@ export default function ReconstructTab() {
     : []
 
   const sessionJobs = (allJobs ?? []).filter((j) => activeSessionIds.includes(j.session_id))
+  const newestCompleteId = sessionJobs.find((j) => j.status === 'complete')?.id
   const activeJob = sessionJobs.find((j) => isLiveReconstructionStatus(j.status))
   const selectedCount = frameSelection?.image_ids.length ?? 0
   const activeEta = activeJob ? jobEta(activeJob) : null
@@ -382,6 +388,10 @@ export default function ReconstructTab() {
       return next
     })
   }
+
+  const runSessionIds = !multiSessionMode
+    ? [selectedSessionId!]
+    : selectedSessionIds.size >= 2 ? Array.from(selectedSessionIds) : []
 
   const canStart = multiSessionMode
     ? selectedSessionIds.size >= 2
@@ -558,6 +568,7 @@ export default function ReconstructTab() {
 
           <PresetPicker name="preset" value={preset} onChange={setPreset} />
           <TargetAreaSelect areas={targetAreas ?? []} value={targetAreaId} onChange={setTargetAreaId} />
+          <PhotoSizeNote sessionIds={runSessionIds} targetAreaId={targetAreaId} />
 
           <Button
             variant="primary"
@@ -592,6 +603,7 @@ export default function ReconstructTab() {
 
           <PresetPicker name="preset-merge" value={preset} onChange={setPreset} />
           <TargetAreaSelect areas={targetAreas ?? []} value={targetAreaId} onChange={setTargetAreaId} />
+          <PhotoSizeNote sessionIds={runSessionIds} targetAreaId={targetAreaId} />
 
           <Button
             variant="primary"
@@ -680,7 +692,7 @@ export default function ReconstructTab() {
                     <span className="text-xs" style={{ color: 'var(--text-muted)', minWidth: 28 }}>
                       #{job.id}
                     </span>
-                    <StatusBadge {...reconstructionStatusBadge(job.status)} />
+                    <StatusBadge {...reconstructionStatusBadge(job.status, job.sessions_left_out)} />
                     <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
                       {job.preset} · {job.frames_used} frames
                       {job.source_session_ids && job.source_session_ids.length > 1 && (
@@ -714,6 +726,7 @@ export default function ReconstructTab() {
                   </div>
                   {job.status === 'complete' && (
                     <div style={{ padding: '0 2px 8px' }}>
+                      <PlacedPhotos jobId={job.id} open={job.id === newestCompleteId} />
                       <QualityReportInline jobId={job.id} />
                       <GcpAccuracyInline sessionId={job.session_id} />
                     </div>

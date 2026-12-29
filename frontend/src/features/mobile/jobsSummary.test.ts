@@ -8,7 +8,7 @@ function makeJob(overrides: Partial<Job>): Job {
     type: 'reconstruction',
     effective_splat_settings: null,
     session_id: 1,
-    source_session_ids: null,
+    source_session_ids: null, sessions_left_out: [],
     status: 'pending',
     preset: 'quick',
     progress_pct: 0,

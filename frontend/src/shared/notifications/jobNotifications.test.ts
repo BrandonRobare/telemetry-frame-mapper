@@ -14,7 +14,7 @@ function makeJob(overrides: Partial<Job> = {}): Job {
     type: 'reconstruction',
     effective_splat_settings: null,
     session_id: 7,
-    source_session_ids: null,
+    source_session_ids: null, sessions_left_out: [],
     status: 'running_colmap',
     preset: 'balanced',
     progress_pct: 50,
@@ -155,4 +155,12 @@ it('keeps camera alignment successful and points to Activity for a missing train
   content.action?.onClick()
   expect(useMapStore.getState().requestedTab).toBe('jobs')
   useMapStore.setState({ requestedTab: null })
+})
+
+it('does not announce plain success for a merge that lost a session', () => {
+  const content = formatJobNotification(
+    makeJob({ id: 9, status: 'complete', step: 'done', source_session_ids: [1, 2], sessions_left_out: [2] }), 'succeeded',
+  )
+  expect(content.title).toBe('Reconstruction #9 partly complete')
+  expect(content.toastType).toBe('info')
 })

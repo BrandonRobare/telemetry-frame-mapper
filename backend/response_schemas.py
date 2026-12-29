@@ -81,6 +81,7 @@ class Job(BaseModel):
     type: Literal["reconstruction"]
     session_id: int
     source_session_ids: list[int] | None
+    sessions_left_out: list[int]
     status: LiveReconstructionStatus | FinishedReconstructionStatus
     preset: str
     progress_pct: float
@@ -420,8 +421,8 @@ class ComparisonDiff(BaseModel):
 
 class QualityScorecardFrameCounts(BaseModel):
     frames_used: int
-    frames_registered: int
-    registration_completeness_pct: float
+    frames_registered: int | None
+    registration_completeness_pct: float | None
 
 
 class QualityScorecardDensity(BaseModel):

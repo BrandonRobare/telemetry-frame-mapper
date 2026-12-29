@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session as DBSession
 
 from backend.db.models import Footprint, Image, Session
 from backend.services.quality import BRIGHT_THRESHOLD, DARK_THRESHOLD, _ingest_thresholds
+from backend.services.reconstruction.colmap import photos_of_another_size
 from backend.services.reconstruction.georef import mixed_heights_warning
 from drone_video_geotagger.gps_quality import GpsSample, assess_gps_lock
 
@@ -18,6 +19,7 @@ _DUPLICATE_TIMESTAMP_EPSILON_S = 0.001
 _COVERAGE_MIN_FOOTPRINTS = 3
 _COVERAGE_MIN_OVERLAP_RATIO = 0.15
 _LOW_OVERLAP = "Low estimated overlap; add more overlapping flight lines or reduce frame spacing"
+_MIXED_SIZES = "Photos have different sizes; a run uses only one of them"
 _TIMESTAMP_GAP_MULTIPLIER = 3.0
 _TIMESTAMP_GAP_MIN_SECONDS = 2.0
 _LIGHTING_MIN_SAMPLES = 5
@@ -302,6 +304,7 @@ def build_preflight_quality_report(session_id: int, db: DBSession) -> dict:
     findings = sorted(
         _location_findings(len(usable_images), gps, gps_lock)
         + ([("caution", mixed)] if (mixed := mixed_heights_warning(usable_images)) else [])
+        + ([("caution", _MIXED_SIZES)] if photos_of_another_size(usable_images)[0] else [])
         + _timestamp_findings(timestamps)
         + _image_findings(quality, coverage),
         key=lambda finding: _VERDICTS.index(finding[0]),

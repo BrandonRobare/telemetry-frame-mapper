@@ -440,3 +440,36 @@ def test_remote_pipeline_user_cancel_sends_remote_cancel(setup_test_db):
         db.refresh(rec)
         assert rec.status == "cancelled"
         cancel_remote.assert_called_once_with(_config(), "w-usercancel")
+
+
+@pytest.mark.parametrize(("point_id", "stored"), [("1", 0.8), ("broken", None)])
+def test_remote_completion_stores_photo_errors_when_the_model_is_readable(
+    setup_test_db, shared_storage, tmp_path, point_id, stored
+):
+    from backend.db.models import Image, ReconstructionFrame
+    from tests.conftest import TestSessionLocal
+
+    sparse = tmp_path / "model" / "sparse" / "0"
+    sparse.mkdir(parents=True)
+    (sparse / "points3D.txt").write_text(f"{point_id} 0 0 0 9 9 9 0.8 1 0\n")
+    (sparse / "images.txt").write_text("1 1 0 0 0 0 0 0 1 a.jpg\n10 20 1\n")
+    with TestSessionLocal() as db:
+        rec, entry = _remote_entry(db, remote_job_id="w-errors")
+        _write_worker_splat(shared_storage, rec.id)
+        image = Image(session_id=rec.session_id, filename="a.jpg", filepath="/a.jpg")
+        db.add(image)
+        db.flush()
+        frame = ReconstructionFrame(reconstruction_id=rec.id, image_id=image.id)
+        db.add(frame)
+        db.commit()
+        payload = {**json.loads(entry.payload_json), "colmap_dir": str(tmp_path / "model")}
+
+        with patch(
+            "backend.services.reconstruction.remote.get_reconstruction_status",
+            return_value=_WORKER_COMPLETE,
+        ):
+            _run_remote_pipeline(entry, db, threading.Event(), payload, _config())
+
+        db.refresh(rec)
+        db.refresh(frame)
+        assert (rec.status, frame.colmap_error_px) == ("complete", stored)

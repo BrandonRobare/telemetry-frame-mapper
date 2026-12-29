@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session as DBSession
 
@@ -15,7 +15,8 @@ from ...db.models import Image, TargetArea
 from ...db.models import Session as SessionModel
 from ...response_schemas import PreflightLighting
 from ...services.preflight_quality import build_preflight_quality_report
-from ...services.reconstruction.pipeline import start_reconstruction
+from ...services.reconstruction.colmap import photos_of_another_size
+from ...services.reconstruction.pipeline import images_for_run, start_reconstruction
 from ...services.webodm import WebODMError, create_project, create_task, validate_connection_config
 from ._common import _raise_start_error, subrouter
 from .schemas import ReconstructionOut
@@ -239,6 +240,43 @@ def get_preflight_report(session_id: int, db: DBSession = Depends(get_db)):
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
+def _target_area_geojson(target_area_id: int | None, db: DBSession) -> str | None:
+    if target_area_id is None:
+        return None
+    ta = db.query(TargetArea).filter(TargetArea.id == target_area_id).first()
+    if not ta:
+        raise HTTPException(status_code=404, detail="Target area not found")
+    if not ta.geom_geojson:
+        raise HTTPException(status_code=422, detail="Target area has no geometry defined")
+    return ta.geom_geojson
+
+
+class PhotoSizesOut(BaseModel):
+    total: int
+    left_out: int
+    kept_filename: str | None
+    kept_width: int | None
+    kept_height: int | None
+
+
+@router.get("/photo-sizes", response_model=PhotoSizesOut)
+def get_photo_sizes(
+    session_ids: list[int] = Query(min_length=1),
+    target_area_id: int | None = None,
+    db: DBSession = Depends(get_db),
+):
+    """How many photos a run started now would leave out because of their size."""
+    images = images_for_run(db, session_ids, _target_area_geojson(target_area_id, db))
+    left_out, kept = photos_of_another_size(images)
+    return PhotoSizesOut(
+        total=len(images),
+        left_out=left_out,
+        kept_filename=kept and kept.filename,
+        kept_width=kept and kept.width,
+        kept_height=kept and kept.height,
+    )
+
+
 @router.post("/start", response_model=ReconstructionOut | WebODMReconstructionOut, status_code=201)
 def start(body: StartIn, db: DBSession = Depends(get_db)):
     if body.backend == "webodm":
@@ -254,16 +292,7 @@ def start(body: StartIn, db: DBSession = Depends(get_db)):
             validate_sessions_for_merge(body.session_ids, db)
         except SessionMergeError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
-        target_area_geojson: str | None = None
-        if body.target_area_id is not None:
-            ta = db.query(TargetArea).filter(TargetArea.id == body.target_area_id).first()
-            if not ta:
-                raise HTTPException(status_code=404, detail="Target area not found")
-            if not ta.geom_geojson:
-                raise HTTPException(
-                    status_code=422, detail="Target area has no geometry defined"
-                )
-            target_area_geojson = ta.geom_geojson
+        target_area_geojson = _target_area_geojson(body.target_area_id, db)
 
         try:
             rec = start_reconstruction(
@@ -285,14 +314,7 @@ def start(body: StartIn, db: DBSession = Depends(get_db)):
             detail="Either session_id or session_ids must be provided",
         )
 
-    target_area_geojson: str | None = None
-    if body.target_area_id is not None:
-        ta = db.query(TargetArea).filter(TargetArea.id == body.target_area_id).first()
-        if not ta:
-            raise HTTPException(status_code=404, detail="Target area not found")
-        if not ta.geom_geojson:
-            raise HTTPException(status_code=422, detail="Target area has no geometry defined")
-        target_area_geojson = ta.geom_geojson
+    target_area_geojson = _target_area_geojson(body.target_area_id, db)
     try:
         rec = start_reconstruction(
             body.session_id, body.preset, db,

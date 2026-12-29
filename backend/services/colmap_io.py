@@ -253,7 +253,7 @@ def read_images_txt(path: Path) -> list[ColmapImage]:
         i += 1
         if not header:
             continue
-        parts = header.split()
+        parts = header.split(maxsplit=9)  # a file name can have spaces
         images.append(
             ColmapImage(
                 image_id=int(parts[0]),

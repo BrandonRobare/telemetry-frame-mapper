@@ -224,6 +224,13 @@ reconstruction**, it uses only the ticked ones that are also usable. The quality
 Blurry, No GPS) sets **Usable** at import and does not decide anything after that. A target area
 chosen in Reconstruct narrows the photos further.
 
+**Photos left out of a run.** COLMAP uses one camera for the whole run, with the size of the first
+photo by file name, and skips photos of any other size, such as portrait shots or another camera.
+Reconstruct says before Start how many that is. Set them aside under Frames, or run them on their own.
+After a run, **Placed photos** in the history shows how many photos were placed in each session. A
+long gap in a row means that a part may be missing from the scene; the same number spread out
+hardly matters. "Partly complete" means that a merge placed no photo from one of its sessions.
+
 **Sessions without GPS.** When no photo in a session has a location, **View > Map** explains this
 instead of showing an empty map and links to GPS Sync, Frames and the 3D scene.
 

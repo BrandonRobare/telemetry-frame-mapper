@@ -86,9 +86,33 @@ class ReconstructionSuggestion(BaseModel):
     setting: dict | None = None
 
 
+class ReconstructionDiagnosticsSummary(BaseModel):
+    frames_used: int
+    registered_count: int | None
+    unregistered_count: int | None
+    registration_pct: float | None
+    matcher: str
+
+
+class PlacedPhotosGap(BaseModel):
+    count: int
+    first: str
+    last: str
+
+
+class PlacedPhotosSession(BaseModel):
+    session_id: int
+    name: str | None
+    total: int
+    placed: int
+    longest_gap: PlacedPhotosGap | None
+
+
 class ReconstructionDiagnosticsOut(BaseModel):
     reconstruction_id: int
-    summary: dict
+    summary: ReconstructionDiagnosticsSummary
+    model_found: bool
+    sessions: list[PlacedPhotosSession]
     registered_images: list[ReconstructionImageDiagnostic]
     unregistered_images: list[ReconstructionImageDiagnostic]
     timeline_heatmap: list[ReconstructionTimelineBucket]

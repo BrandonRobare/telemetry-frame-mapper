@@ -75,6 +75,14 @@ export function formatJobNotification(job: Job, outcome: JobOutcome): JobNotific
         action: { label: 'Open Activity', onClick: () => useMapStore.getState().setRequestedTab('jobs') },
       }
     }
+    const leftOut = job.sessions_left_out?.length ?? 0
+    if (leftOut > 0) {
+      return {
+        title: `${label} partly complete`,
+        body: `No photo from ${leftOut === 1 ? '1 of the sessions' : `${leftOut} of the sessions`} was placed. See Reconstruct.`,
+        toastType: 'info',
+      }
+    }
     return { title: `${label} complete`, body: context, toastType: 'success' }
   }
   if (outcome === 'failed') {

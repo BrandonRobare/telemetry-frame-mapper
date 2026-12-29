@@ -42,6 +42,7 @@ from backend.services.reconstruction.colmap import (
     _kill_running_subprocess,
     _run_colmap,
     _write_colmap_workspace,
+    photos_of_another_size,
 )
 from backend.services.reconstruction.diagnostics import _store_reprojection_errors
 from backend.services.reconstruction.georef import _compute_geo_transform
@@ -103,6 +104,29 @@ def _run_gsplat(
     return backend.train(colmap_dir, output_path, config, progress_cb, cancel)
 
 
+def images_for_run(
+    db: DBSession, session_ids: list[int], target_area_geojson: str | None = None
+) -> list[Image]:
+    """The usable photos a new run of these sessions takes."""
+    images = []
+    for sid in session_ids:
+        usable = db.query(Image).filter(
+            Image.session_id == sid,
+            Image.usable == True,  # noqa: E712
+        ).all()
+        # A manual frame selection overrides the session's usable pool.
+        selected = {
+            row.image_id
+            for row in db.query(SessionFrameSelection).filter(
+                SessionFrameSelection.session_id == sid
+            )
+        }
+        images += [img for img in usable if not selected or img.id in selected]
+    if target_area_geojson:
+        images = _filter_images_to_target_area(images, target_area_geojson)
+    return images
+
+
 def start_reconstruction(
     session_id: int,
     preset: str,
@@ -136,46 +160,8 @@ def start_reconstruction(
             raise ValueError("Selection includes unavailable or unusable images")
         if target_area_geojson:
             images = _filter_images_to_target_area(images, target_area_geojson)
-    elif source_session_ids is not None:
-        # Multi-session merge: collect images from all sessions
-        images = []
-        for sid in source_session_ids:
-            session_images = db.query(Image).filter(
-                Image.session_id == sid,
-                Image.usable == True,  # noqa: E712
-            ).all()
-
-            # Manual frame selection per session
-            selected_rows = db.query(SessionFrameSelection).filter(
-                SessionFrameSelection.session_id == sid
-            ).all()
-            if selected_rows:
-                selected_ids_set = {row.image_id for row in selected_rows}
-                session_images = [
-                    img for img in session_images if img.id in selected_ids_set
-                ]
-
-            images.extend(session_images)
-
-        if target_area_geojson:
-            images = _filter_images_to_target_area(images, target_area_geojson)
     else:
-        images = db.query(Image).filter(
-            Image.session_id == session_id,
-            Image.usable == True,  # noqa: E712
-        ).all()
-
-        # Manual frame selection overrides the usable pool for ordinary runs.
-        selected_rows = db.query(SessionFrameSelection).filter(
-            SessionFrameSelection.session_id == session_id
-        ).all()
-        if selected_rows:
-            selected_ids = {row.image_id for row in selected_rows}
-            images = [img for img in images if img.id in selected_ids]
-
-        # Target area crop filters the pool
-        if target_area_geojson:
-            images = _filter_images_to_target_area(images, target_area_geojson)
+        images = images_for_run(db, source_session_ids or [session_id], target_area_geojson)
 
     if not images:
         raise ValueError("No usable images in session")
@@ -326,6 +312,13 @@ def _run_pipeline(entry, db, cancel: threading.Event) -> None:
         )
         _log_rec(reconstruction_id, "COLMAP: starting")
         _log_camera_calibration(reconstruction_id, images, recon_cfg)
+        left_out, kept = photos_of_another_size(images)
+        if left_out:
+            _log_rec(
+                reconstruction_id,
+                f"COLMAP warning: {left_out} of {len(images)} photos have another size than "
+                f"{kept.filename} and will be left out.",
+            )
         _write_colmap_workspace(colmap_dir, images)
 
         if cancel.is_set():

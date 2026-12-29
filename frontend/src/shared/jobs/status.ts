@@ -63,6 +63,7 @@ export function jobEta(job: Pick<Job, 'status' | 'started_at' | 'progress_pct'>)
 }
 
 /** Old rows can hold a status that is no longer in use; those show as they are. */
-export function reconstructionStatusBadge(status: string): StatusBadge {
+export function reconstructionStatusBadge(status: string, sessionsLeftOut: readonly number[] = []): StatusBadge {
+  if (status === 'complete' && sessionsLeftOut.length > 0) return { label: 'Partly complete', color: 'amber' }
   return RECONSTRUCTION_STATUS_BADGES[status as Job['status']] ?? { label: status, color: 'muted' }
 }

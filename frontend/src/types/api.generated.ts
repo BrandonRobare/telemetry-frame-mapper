@@ -2060,6 +2060,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reconstruction/photo-sizes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Photo Sizes
+         * @description How many photos a run started now would leave out because of their size.
+         */
+        get: operations["get_photo_sizes_reconstruction_photo_sizes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reconstruction/preflight/{session_id}": {
         parameters: {
             query?: never;
@@ -4276,6 +4296,8 @@ export interface components {
             progress_pct: number;
             /** Session Id */
             session_id: number;
+            /** Sessions Left Out */
+            sessions_left_out: number[];
             /** Source Session Ids */
             source_session_ids: number[] | null;
             /** Started At */
@@ -4466,6 +4488,40 @@ export interface components {
             ortho_path: string | null;
             /** Ortho Status */
             ortho_status: components["schemas"]["LiveJobStatus"] | ("complete" | "failed") | null;
+        };
+        /** PhotoSizesOut */
+        PhotoSizesOut: {
+            /** Kept Filename */
+            kept_filename: string | null;
+            /** Kept Height */
+            kept_height: number | null;
+            /** Kept Width */
+            kept_width: number | null;
+            /** Left Out */
+            left_out: number;
+            /** Total */
+            total: number;
+        };
+        /** PlacedPhotosGap */
+        PlacedPhotosGap: {
+            /** Count */
+            count: number;
+            /** First */
+            first: string;
+            /** Last */
+            last: string;
+        };
+        /** PlacedPhotosSession */
+        PlacedPhotosSession: {
+            longest_gap: components["schemas"]["PlacedPhotosGap"] | null;
+            /** Name */
+            name: string | null;
+            /** Placed */
+            placed: number;
+            /** Session Id */
+            session_id: number;
+            /** Total */
+            total: number;
         };
         /** PlanGenerateFromGapsIn */
         PlanGenerateFromGapsIn: {
@@ -4870,11 +4926,11 @@ export interface components {
         /** QualityScorecardFrameCounts */
         QualityScorecardFrameCounts: {
             /** Frames Registered */
-            frames_registered: number;
+            frames_registered: number | null;
             /** Frames Used */
             frames_used: number;
             /** Registration Completeness Pct */
-            registration_completeness_pct: number;
+            registration_completeness_pct: number | null;
         };
         /** QualityScorecardQuality */
         QualityScorecardQuality: {
@@ -5028,20 +5084,34 @@ export interface components {
         ReconstructionDiagnosticsOut: {
             /** Map Heatmap */
             map_heatmap: components["schemas"]["ReconstructionMapHeatPoint"][];
+            /** Model Found */
+            model_found: boolean;
             /** Reconstruction Id */
             reconstruction_id: number;
             /** Registered Images */
             registered_images: components["schemas"]["ReconstructionImageDiagnostic"][];
+            /** Sessions */
+            sessions: components["schemas"]["PlacedPhotosSession"][];
             /** Suggestions */
             suggestions: components["schemas"]["ReconstructionSuggestion"][];
-            /** Summary */
-            summary: {
-                [key: string]: unknown;
-            };
+            summary: components["schemas"]["ReconstructionDiagnosticsSummary"];
             /** Timeline Heatmap */
             timeline_heatmap: components["schemas"]["ReconstructionTimelineBucket"][];
             /** Unregistered Images */
             unregistered_images: components["schemas"]["ReconstructionImageDiagnostic"][];
+        };
+        /** ReconstructionDiagnosticsSummary */
+        ReconstructionDiagnosticsSummary: {
+            /** Frames Used */
+            frames_used: number;
+            /** Matcher */
+            matcher: string;
+            /** Registered Count */
+            registered_count: number | null;
+            /** Registration Pct */
+            registration_pct: number | null;
+            /** Unregistered Count */
+            unregistered_count: number | null;
         };
         /** ReconstructionImageDiagnostic */
         ReconstructionImageDiagnostic: {
@@ -10387,6 +10457,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_photo_sizes_reconstruction_photo_sizes_get: {
+        parameters: {
+            query: {
+                session_ids: number[];
+                target_area_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoSizesOut"];
+                };
             };
             /** @description Validation Error */
             422: {

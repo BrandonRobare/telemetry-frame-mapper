@@ -10,7 +10,8 @@ import subprocess
 import threading
 from pathlib import Path
 
-from backend.core.config import get_config, get_reconstruction_config
+from backend.core.config import get_config, get_reconstruction_config, get_remote_worker_config
+from backend.db.models import Image
 from backend.services.camera_calibration import calibration_profile_for_images
 from backend.services.colmap_io import _pick_best_submodel, workspace_image_name
 from backend.services.reconstruction.state import _ERROR_MSG_MAX_CHARS
@@ -111,6 +112,29 @@ def _write_colmap_workspace(colmap_dir: Path, images: list) -> None:
             f"(for example {missing[0]}). Reconnect the drive or card they were imported "
             "from, or import them again."
         )
+
+
+def photos_of_another_size(images: list[Image]) -> tuple[int, Image | None]:
+    """How many photos COLMAP will leave out for their size, and the photo it goes by.
+
+    With one shared camera, COLMAP keeps the size of the first photo by file name, even if
+    most have another one. It skips the rest and still exits with 0 (checked with 4.2.1).
+    A remote worker has its own settings, so nothing is claimed about it.
+    """
+    if (
+        not get_reconstruction_config().get("single_camera", True)
+        or get_remote_worker_config()["enabled"]
+    ):
+        return 0, None
+    sized = [
+        img for img in images
+        if img.width and img.height and workspace_image_name(img.session_id, img.filename)
+    ]
+    if not sized:
+        return 0, None
+    first = min(sized, key=lambda img: workspace_image_name(img.session_id, img.filename))
+    size = (first.width, first.height)
+    return sum((img.width, img.height) != size for img in sized), first
 
 
 # The matchers the settings accept: (COLMAP subcommand, guided matching enabled).
@@ -338,7 +362,7 @@ def _registered_image_names(colmap_dir: Path) -> set[str]:
     for line in images_txt.read_text(encoding="utf-8", errors="replace").splitlines():
         if not line or line.startswith("#") or line.startswith(" "):
             continue
-        parts = line.split()
+        parts = line.split(maxsplit=9)  # a file name can have spaces
         if len(parts) >= 10:
-            names.add(parts[9])
+            names.add(parts[9].strip())
     return names

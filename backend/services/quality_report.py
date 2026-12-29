@@ -94,10 +94,11 @@ def build_quality_scorecard(
     coverage_gaps:
         Coverage-gap cell list, or *None*.
     """
-    registered = rec.frames_registered or 0
+    registered = rec.frames_registered  # None: never recorded, which is not zero
     total_frames = rec.frames_used or 0
     registration_completeness_pct = (
-        round(registered / total_frames * 100, 1) if total_frames > 0 else 0.0
+        round(registered / total_frames * 100, 1)
+        if registered is not None and total_frames > 0 else None
     )
 
     # Reprojection error (from COLMAP, stored per-frame)
