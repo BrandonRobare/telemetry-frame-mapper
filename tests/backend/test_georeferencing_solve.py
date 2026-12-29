@@ -11,16 +11,19 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
+import pyproj
 import pytest
 
 from backend.services import colmap_io
 from backend.services.geometry import utm_crs_for
 from backend.services.georeferencing_solve import (
+    _correspondences,
     _solve_with_trim,
     _utm_zone_str,
     compute_geo_transform,
     umeyama,
 )
+from backend.services.reconstruction.georef import mixed_heights_warning
 
 # ---------------------------------------------------------------------------
 # umeyama
@@ -300,6 +303,87 @@ def test_compute_geo_transform_missing_model_returns_none(tmp_path):
     sparse_dir = colmap_dir / "sparse" / "0"  # never created
     images = [_image("a.jpg", -80.84, 35.22, 210.0)]
     assert compute_geo_transform(colmap_dir, sparse_dir, images) is None
+
+
+def _flights(tmp_path, *blocks):
+    """(folders, rows) of flights seen from above; each block is (session, metres, take-off)."""
+    zone, _ = _utm_zone_str(-80.84, 35.22)
+    to_gps = pyproj.Transformer.from_crs(utm_crs_for(-80.84, 35.22), "EPSG:4326", always_xy=True)
+    centres, images = {}, []
+    for session_id, metres, take_off in blocks:
+        for i, (east, north, up) in enumerate(metres):
+            name = f"DJI_{i:04d}.JPG"
+            centres[colmap_io.workspace_image_name(session_id, name)] = np.array([east, north, up])
+            lon, lat = to_gps.transform(514_000 + east, 3_897_000 + north)
+            images.append(_image(name, lon, lat, up - take_off, session_id=session_id))
+    assert zone == "17N"
+    sparse_dir = tmp_path / "sparse" / "0"
+    _write_sparse_model(sparse_dir, centres)
+    return tmp_path, sparse_dir, images
+
+
+def _grid(east, lanes=4, photos=10):
+    noise = np.random.default_rng(int(east)).normal(0, 0.3, (lanes * photos, 3))
+    lane, along = np.divmod(np.arange(lanes * photos), photos)
+    return np.column_stack([east + lane * 15, along * 8, np.full(len(lane), 60.0)]) + noise
+
+
+def _tilt_deg(geo):
+    return np.degrees(np.arccos(min(1.0, geo["rotation"][2][2])))
+
+
+def test_neighbouring_flights_with_other_take_off_heights_stay_level(tmp_path):
+    """#1207: the 10 m between the take-offs used to tilt the whole scene by 7 degrees."""
+    geo = compute_geo_transform(
+        *_flights(tmp_path, (4, _grid(60, photos=8), 10.0), (9, _grid(0), 0.0))
+    )
+
+    assert _tilt_deg(geo) < 0.2
+    assert geo["height_moves_m"] == {4: pytest.approx(10.0, abs=0.1)}  # 9 is the larger one
+    assert geo["rmse_m"] < 0.1
+
+
+def test_one_flight_keeps_its_heights(tmp_path):
+    folder, sparse_dir, images = _flights(tmp_path, (1, _grid(0), 0.0))
+    geo = compute_geo_transform(folder, sparse_dir, images)
+    centres, _, _ = _correspondences(sparse_dir, images)
+    before = json.loads((folder / "geo_transform.json").read_text())
+
+    assert "height_moves_m" not in geo
+    dst = np.column_stack([_utm(images) - geo["utm_origin"], [i.altitude_m for i in images]])
+    (scale, rotation, translation), _ = _solve_with_trim(centres, dst)
+    assert (before["scale"], before["rotation"], before["translation"]) == (
+        scale, rotation.tolist(), translation.tolist(),
+    )
+
+
+def test_a_straight_largest_flight_moves_nothing(tmp_path):
+    """Its roll is a guess, so it cannot say how high its neighbour is."""
+    geo = compute_geo_transform(
+        *_flights(tmp_path, (1, _grid(0, lanes=1, photos=40), 0.0), (2, _grid(30, 2, 5), 10.0))
+    )
+    assert "height_moves_m" not in geo
+
+
+def _utm(images):
+    transformer = _utm_zone_str(-80.84, 35.22)[1]
+    return np.column_stack(
+        transformer.transform([i.longitude for i in images], [i.latitude for i in images])
+    )
+
+
+@pytest.mark.parametrize(
+    ("kinds", "warned"),
+    [("sss", None), ("rrs", "1 of 3 photos"), ("rr|ss", None), ("rs|rr", "1 of 2 photos")],
+)
+def test_only_heights_mixed_within_a_session_are_warned_about(kinds, warned):
+    images = [
+        SimpleNamespace(session_id=sid, latitude=1.0, altitude_m=5.0, altitude_is_msl=kind == "s")
+        for sid, own in enumerate(kinds.split("|"))
+        for kind in own
+    ]
+    warning = mixed_heights_warning(images)
+    assert warning is None if warned is None else warned in warning
 
 
 def test_camera_center_recovers_position():

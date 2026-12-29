@@ -568,7 +568,8 @@ feature matching included, run identically under both (see §2b).
   that matches the browser preview exactly) needs the full GPU stack.
 - **Profile and Volume** under **View > Scene** read heights from the trained splat, so they need a
   georeferenced reconstruction with a splat. Heights are metres on the photos' altitude scale
-  (for DJI, above take-off), not sea level.
+  (for DJI, above take-off), not sea level. In a merge that is the take-off of the session with the
+  most placed photos; the run log says how far the other sessions were moved.
   - A height is the median of up to 16 solid Gaussians within 1 m that agree on a layer and
     surround the point. The highest such layer is used, so a roof hides the floor under it.
     Anywhere else the height is unknown: it is never estimated or set to 0.

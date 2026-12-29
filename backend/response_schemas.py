@@ -220,6 +220,7 @@ class GeoTransform(BaseModel):
     utm_origin: tuple[float, float]
     rmse_m: float = None
     trimmed_point_count: int = None
+    height_moves_m: dict[int, float] = None
 
 
 class StorageFileItem(BaseModel):

@@ -41,12 +41,17 @@ def _extract_geo_transform(colmap_dir: Path) -> dict | None:
 
 def mixed_heights_warning(images: list[Image]) -> str | None:
     """What to say before fitting photos whose heights start from different levels."""
-    placed = [img for img in images if img.latitude is not None and img.altitude_m is not None]
-    above_sea = sum(img.altitude_is_msl for img in placed)
-    if not 0 < above_sea < len(placed):
+    kinds: dict[int, list[bool]] = {}
+    for img in images:
+        if img.latitude is not None and img.altitude_m is not None:
+            kinds.setdefault(img.session_id, []).append(img.altitude_is_msl)
+    # Between sessions the fit evens out the levels itself.
+    mixed = [msl for own in kinds.values() if 0 < sum(own) < len(own) for msl in own]
+    if not mixed:
         return None
+    above_sea = sum(mixed)
     return (
-        f"{above_sea} of {len(placed)} photos only have a height above sea level, and the rest "
+        f"{above_sea} of {len(mixed)} photos only have a height above sea level, and the rest "
         "a height above take-off. Heights and tilt will be wrong."
     )
 
@@ -76,6 +81,12 @@ def _compute_geo_transform(reconstruction_id: int, colmap_dir: Path, images: lis
             reconstruction_id,
             f"Georeferencing: aligned to UTM {geo['utm_zone']} (scale {geo['scale']:.4g})",
         )
+        for session_id, move in geo.get("height_moves_m", {}).items():
+            _log_rec(
+                reconstruction_id,
+                f"Georeferencing: heights of session {session_id} moved by {move:+.1f} m to the "
+                "take-off level of the largest session",
+            )
     return geo
 
 
