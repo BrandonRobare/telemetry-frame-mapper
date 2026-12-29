@@ -84,6 +84,14 @@ it('keeps the marks on maps and scenes equal to the variables', () => {
   expect(FAILED_MARK).toBe(light['--danger'])
 })
 
+it('gives the phone the colours of the dark theme', () => {
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+  const manifest = JSON.parse(readFileSync(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8'))
+  expect(page).toContain(`name="theme-color" content="${themes.dark['--surface']}"`)
+  expect(manifest.theme_color).toBe(themes.dark['--surface'])
+  expect(manifest.background_color).toBe(themes.dark['--bg'])
+})
+
 it('writes a label in the colour that can be read on it', () => {
   expect(inkOn(MARK)).toBe(MARK_LINE)
   expect(inkOn('#ff6b35')).toBe(MARK_LINE)
