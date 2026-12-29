@@ -184,9 +184,11 @@ def probe_colmap() -> dict[str, object]:
 
 
 def get_capabilities() -> dict[str, object]:
-    """Return the cached COLMAP capability probe (probes on first call)."""
+    """Return the COLMAP capability probe, cached once COLMAP has been found."""
     global _CAPABILITIES
-    if _CAPABILITIES is None:
+    # It can be installed while the app runs, and Start is then enabled without a restart.
+    if _CAPABILITIES is None or not _CAPABILITIES["available"]:
+        probe_colmap.cache_clear()
         _CAPABILITIES = probe_colmap()
     return _CAPABILITIES
 

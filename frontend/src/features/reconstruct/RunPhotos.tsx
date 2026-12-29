@@ -36,8 +36,9 @@ export function PhotoSizeNote({ sessionIds, targetAreaId, preset }: {
       )}
       {data.memory_short && (
         <p role="status" className="text-sm" style={NOTE}>
-          The pictures will not fit in memory. Training needs about {Math.round(data.memory_short.needed_gb)} GB for
-          them, and this computer has {Math.round(data.memory_short.total_gb)} GB. It may become very slow or stop.
+          Too little memory for these pictures. Training needs about {Math.round(data.memory_short.needed_gb)} GB for
+          them alone, and this computer has {Math.round(data.memory_short.total_gb)} GB for everything. It may become very
+          slow or stop.
           Select fewer photos under Frames{preset === 'full' ? ', or use the Quick preset' : ''}.
         </p>
       )}

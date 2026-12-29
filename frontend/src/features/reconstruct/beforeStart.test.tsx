@@ -72,12 +72,12 @@ describe('what Start will give', () => {
     await waitFor(() => expect(posts).toEqual(['/reconstruction/start']))
   })
 
-  it('warns when the pictures of the chosen preset will not fit in memory', async () => {
+  it('warns when the pictures of the chosen preset leave too little memory', async () => {
     show({ short: { needed_gb: 28.4, total_gb: 16 } })
     await start()
-    expect(screen.queryByText(/will not fit in memory/)).toBeNull()
+    expect(screen.queryByText(/Too little memory for these pictures/)).toBeNull()
     await userEvent.click(screen.getByRole('radio', { name: /Full/ }))
-    expect((await screen.findByText(/will not fit in memory/)).textContent).toMatch(/28 GB .* 16 GB.*Quick preset/)
+    expect((await screen.findByText(/Too little memory for these pictures/)).textContent).toMatch(/28 GB for them alone.* 16 GB for everything.*Quick preset/)
   })
 })
 

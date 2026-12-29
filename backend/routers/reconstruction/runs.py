@@ -272,7 +272,7 @@ class PhotoSizesOut(BaseModel):
     kept_filename: str | None
     kept_width: int | None
     kept_height: int | None
-    memory_short: MemoryShortOut | None  # set only if the pictures will not fit
+    memory_short: MemoryShortOut | None  # set only if there is too little
 
 
 @router.get("/photo-sizes", response_model=PhotoSizesOut)
