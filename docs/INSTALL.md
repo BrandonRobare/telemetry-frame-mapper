@@ -116,7 +116,7 @@ colmap -h
 
 #### Supported macOS floor
 
-The v3.5 macOS bundle runs on **Apple Silicon (arm64) Macs running
+The v4.0 macOS bundle runs on **Apple Silicon (arm64) Macs running
 macOS 14 or later**, and building it needs **Python 3.12 or 3.13** (#818). This is the single authoritative statement;
 `docs/MACOS-BUNDLE.md` references it instead of restating a version.
 

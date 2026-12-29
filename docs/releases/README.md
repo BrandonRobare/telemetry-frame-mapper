@@ -9,7 +9,7 @@
 
 **Status on 2026-12-26** · [GitHub milestones](https://github.com/BrandonRobare/telemetry-frame-mapper/milestones) · [Release checklist](PLAYBOOK.md) · [Tesla design](../tesla/README.md) · [Research](../tesla/RESEARCH.md)
 
-[**v3.5.0**](https://github.com/BrandonRobare/telemetry-frame-mapper/releases/tag/v3.5.0) is the latest published release. It covers v3.5 and the v3.4 work that was not in v3.2.0. See the [upgrade guide](../../release-notes/v3.5.0.md) and the [release evidence](v3.5.md). Before the next release, update Pillow once a fix is published, because the accepted advisory covers only the `v3.5.0` tag, and confirm the physical M5 runner is available.
+[**v3.5.0**](https://github.com/BrandonRobare/telemetry-frame-mapper/releases/tag/v3.5.0) is the latest published release. It covers v3.5 and the v3.4 work that was not in v3.2.0. See the [upgrade guide](../../release-notes/v3.5.0.md) and the [release evidence](v3.5.md). The accepted Pillow advisory now covers only the `v4.0.0` tag, so update Pillow before v4.0.1. Before the next release, confirm the physical M5 runner is available.
 
 Not yet in a published release: TeslaCam import, timing, windows, route, and building and viewing a 3D scene on an Apple silicon Mac ([what works](../PLATFORM-MATRIX.md#tesla-dashcam)). The [developer preview](../tesla/INSPECT.md) takes an existing Dashsplat scene.
 
@@ -20,7 +20,7 @@ Tesla milestones, whose finished work ships in v4.0. See the linked GitHub issue
 
 | Order | Milestone | Starts when | Done when |
 |---|---|---|---|
-| 1 | [v4.0: one app for drone and Tesla captures](https://github.com/BrandonRobare/telemetry-frame-mapper/milestone/33) ([guide](v4.0.md)) | Now | v4.0.0 is published and [#1138](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1138) is closed. It waits for the Pillow update ([#1104](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1104)), the Mac picture-size fix ([#1202](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1202)) and an upgrade check. |
+| 1 | [v4.0: one app for drone and Tesla captures](https://github.com/BrandonRobare/telemetry-frame-mapper/milestone/33) ([guide](v4.0.md)) | Now | v4.0.0 is published and [#1138](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1138) is closed. It waits for the Mac picture-size fix ([#1202](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1202)) and an upgrade check. |
 | 2 | [v4.0.1: no lost work, no false messages](https://github.com/BrandonRobare/telemetry-frame-mapper/milestone/37) | v4.0.0 is out | Every issue is closed and v4.0.1 is published. The two Storage fixes ([#1238](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1238), [#1239](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1239)) go first, because both problems can destroy data for good. |
 | 3 | [v4.5: results you can trust](https://github.com/BrandonRobare/telemetry-frame-mapper/milestone/34) | v4.0.0 is out | Every issue is closed, and the Mac and NVIDIA comparison has been repeated ([#850](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/850)). |
 | 4 | [v4.6: Tesla scenes, finish and qualify](https://github.com/BrandonRobare/telemetry-frame-mapper/milestone/32) | [#1202](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1202) is merged and there is an evening for real runs | The support table names what was tested, including one failed case ([#1066](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1066)). |

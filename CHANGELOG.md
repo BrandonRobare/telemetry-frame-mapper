@@ -2,7 +2,14 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## [4.0.0] — Unreleased
+
+### Upgrade actions
+
+- Geotag frames again if an older DJI subtitle supplied their height, and upload and sync DJI `.txt`
+  flight logs again. Existing results do not change by themselves. See **Fixed** below.
+- Behind a proxy that uses another name over plain HTTP, add the address you type to
+  `deployment.cors_origins`. Otherwise changes made in the browser are refused.
 
 ### Security
 
@@ -105,6 +112,19 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- **Storage** no longer offers the app's own database for deletion. A clean-up starts with nothing
+  selected, names the sessions that lose original photos, and says which files move and which are
+  deleted for good. In the API, `/storage/files` refuses `directory=data` with `422`, and
+  `apply-policy` accepts and returns a `preview_id` ([#1238](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1238), [#1239](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1239)).
+- **Projects** has **All projects** and **No project**, so sessions without a project can be found. A bulk
+  delete lists the sessions and projects it removes before it runs. **Replace** can no longer clear all
+  tags when the field is empty ([#1240](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1240), [#1241](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1241)).
+- A server that has stopped no longer looks like an empty project or a missing scene: the screen says
+  that loading failed and offers a retry. **Settings** cannot save values that did not load, and a
+  local run starts when the browser is offline ([#1245](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1245)).
+- **Export** says when a share link opens only on this computer, and has **Copy link**. Creating a link
+  prepares the point cloud, so the shared page offers only downloads that work. This can take
+  longer on a large scene. In the API, a shared scene's `pointcloud` can be null ([#1242](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1242)).
 - Training on a Mac no longer uses picture sizes that its trainer handles wrongly, which could leave
   a blurred or damaged scene marked as complete. A strip at the right and bottom edge is left out, at
   most 63 pixels of the original, and small pictures train at a higher resolution. Your photos are not

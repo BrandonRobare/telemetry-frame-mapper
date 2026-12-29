@@ -1,4 +1,4 @@
-# Platform feature matrix (v3.5)
+# Platform feature matrix (v4.0)
 
 One-table capabilities across distribution and hardware boundaries, per #791/#818.
 
@@ -35,7 +35,7 @@ One-table capabilities across distribution and hardware boundaries, per #791/#81
 
 ## Tesla Dashcam
 
-Added after v3.5.0. Only source installs have been tried. How to use it is in the
+New in v4.0.0, and early. Only source installs have been tried. How to use it is in the
 [user manual](USER-MANUAL.md#tesla-dashcam-clips).
 
 | Capability | Where it works |
