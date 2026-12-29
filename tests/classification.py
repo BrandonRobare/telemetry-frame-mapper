@@ -45,6 +45,7 @@ AREA_FILES = {
         backend/test_benchmark_metal_presets.py backend/test_camera_calibration.py
         backend/test_cesium_tiles.py backend/test_colmap_capabilities.py
         backend/test_colmap_io.py backend/test_colmap_parser_compat.py
+        backend/test_colmap_process.py
         backend/test_comparisons_metrics.py backend/test_comparisons_router.py
         backend/test_damaged_geo_transform.py
         backend/test_dense_rerun.py backend/test_failed_jobs.py backend/test_photos_left_out.py

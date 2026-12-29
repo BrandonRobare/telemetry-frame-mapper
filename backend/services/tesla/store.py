@@ -25,8 +25,8 @@ from backend.core.paths import confine_path
 from backend.db.models import JobQueueEntry, TeslaCapture, TeslaDrive
 from backend.services.delete_guard import DeleteBlocked
 from backend.services.job_queue import (
+    INTERRUPTED,
     LIVE_JOB_STATUSES,
-    ORPHANED_BY_RESTART,
     TESLA_INSPECT,
     TESLA_MEASURE,
     TESLA_SCENE,
@@ -248,7 +248,7 @@ def job_state(job: JobQueueEntry | None, what: str, none: str) -> tuple[str, str
         return none, None
     if job.status == "completed":
         return "complete", None
-    if job.status == "failed" and job.error_msg == ORPHANED_BY_RESTART:
+    if job.status == "failed" and job.error_msg in INTERRUPTED:
         return "interrupted", f"The app stopped during the {what}. Start it again."
     return job.status, job.error_msg
 

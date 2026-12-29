@@ -18,6 +18,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- Closing the app during a drone run also ends COLMAP, and the run says that the app closed. If the app
+  is killed, its next start ends the COLMAP it left running. A run on a remote worker goes on. A drone
+  run stops with a clear message when less than 2 GB of disk space is left, each COLMAP step keeps a
+  log in the run's `logs` folder, and `reconstruction.colmap_step_timeout_hours` (24) limits how long
+  one step may take ([#1209](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1209)).
 - **Reconstruct** says before Start how many photos COLMAP will leave out because they have another
   size, and after a run how many were placed in each session, where the longest gap is and which
   photos are missing. A merge that placed no photo from one of its sessions says "Partly complete".

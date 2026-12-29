@@ -26,20 +26,20 @@ from backend.db.models import (
     ReconstructionFrame,
     SessionFrameSelection,
 )
-from backend.services import accelerator
+from backend.services import accelerator, colmap_process
 from backend.services.camera_calibration import calibration_profile_for_images
 from backend.services.colmap_io import SUPPORTED_CAMERA_MODEL_NAMES
 from backend.services.errors import AlreadyRunningError
 from backend.services.job_queue import (
     LIVE_JOB_STATUSES,
     LIVE_RECONSTRUCTION_STATUSES,
+    ORPHANED_BY_RESTART,
     RECONSTRUCTION,
     JobNonRetryableError,
     enqueue,
     mark_complete,
 )
 from backend.services.reconstruction.colmap import (
-    _kill_running_subprocess,
     _run_colmap,
     _write_colmap_workspace,
     photos_of_another_size,
@@ -101,7 +101,12 @@ def _run_gsplat(
         if isinstance(preset_cfg, TrainerConfig)
         else TrainerConfig.from_preset(preset_cfg)
     )
-    return backend.train(colmap_dir, output_path, config, progress_cb, cancel)
+
+    def on_step(step: str, pct: float) -> None:
+        colmap_process.check_space(output_path.parent)
+        progress_cb(step, pct)
+
+    return backend.train(colmap_dir, output_path, config, on_step, cancel)
 
 
 def images_for_run(
@@ -216,13 +221,9 @@ def cancel_reconstruction(reconstruction_id: int) -> None:
     """Signal the reconstruction to stop and terminate its running COLMAP subprocess.
 
     Cancelling the job queue entry sets the cancel Event the pipeline polls; that
-    stops Gaussian Splatting between iterations. COLMAP shells out to a blocking
-    subprocess, so it is killed directly instead of waiting for the current step
-    to finish (which can take 30+ minutes). The event is set *before* the kill so
-    the killed COLMAP step surfaces as cancellation rather than a failure.
+    stops Gaussian Splatting between iterations and ends a COLMAP step. The caller may
+    delete the run's files next, so this waits for COLMAP to be gone.
     """
-    # Cancel the job queue entry first so the pipeline's cancel Event is set
-    # before the COLMAP subprocess is terminated.
     from backend.services.job_queue import cancel_job as _cancel_job
     db = SessionLocal()
     try:
@@ -235,11 +236,36 @@ def cancel_reconstruction(reconstruction_id: int) -> None:
             )
             .first()
         )
+        running = entry is not None and entry.status == "running"
         if entry is not None:
             _cancel_job(entry.id)
     finally:
         db.close()
-    _kill_running_subprocess(reconstruction_id)
+    if running:
+        colmap_process.idle.wait(timeout=6)
+
+
+def _settle_stopped(db: DBSession, entry, checkpoint: Path | None = None) -> None:
+    """Record why a run stopped: the user cancelled it, or else the app is closing."""
+    db.rollback()  # to read what the canceller has just written
+    status = db.query(JobQueueEntry.status).filter(JobQueueEntry.id == entry.id).scalar()
+    saved = {"splat_path": str(checkpoint)} if checkpoint else {}
+    if status == "running":  # a user's cancel marks the entry first
+        if saved:
+            _update_rec(db, entry.target_id, **saved)
+        _log_rec(entry.target_id, ORPHANED_BY_RESTART)
+        raise JobNonRetryableError(ORPHANED_BY_RESTART)
+    _update_rec(
+        db, entry.target_id,
+        status="cancelled",
+        step="cancelled_checkpoint" if checkpoint else "cancelled",
+        error_msg=(
+            f"Cancelled by user; checkpoint saved to {checkpoint}"
+            if checkpoint else "Cancelled by user"
+        ),
+        completed_at=datetime.now(UTC),
+        **saved,
+    )
 
 
 def _log_camera_calibration(reconstruction_id: int, images: list, recon_cfg: dict) -> None:
@@ -322,13 +348,7 @@ def _run_pipeline(entry, db, cancel: threading.Event) -> None:
         _write_colmap_workspace(colmap_dir, images)
 
         if cancel.is_set():
-            _update_rec(
-                db, reconstruction_id,
-                status="cancelled",
-                step="cancelled",
-                error_msg="Cancelled by user",
-                completed_at=datetime.now(UTC),
-            )
+            _settle_stopped(db, entry)
             return
 
         def progress_cb(step: str, pct: float) -> None:
@@ -343,22 +363,14 @@ def _run_pipeline(entry, db, cancel: threading.Event) -> None:
             colmap_dir,
             progress_cb,
             cancel,
-            reconstruction_id=reconstruction_id,
             images_have_gps=len(gps_images) == len(images) and len(images) > 0,
             image_count=len(images),
         )
+        if cancel.is_set():
+            _settle_stopped(db, entry)
+            return
         _log_rec(reconstruction_id, "COLMAP: complete")
         _store_reprojection_errors(db, reconstruction_id, colmap_dir)
-
-        if cancel.is_set():
-            _update_rec(
-                db, reconstruction_id,
-                status="cancelled",
-                step="cancelled",
-                error_msg="Cancelled by user",
-                completed_at=datetime.now(UTC),
-            )
-            return
 
         geo = _compute_geo_transform(reconstruction_id, colmap_dir, images)
         _update_rec(
@@ -414,17 +426,7 @@ def _run_pipeline(entry, db, cancel: threading.Event) -> None:
                     reconstruction_id,
                     f"Gaussian Splatting: cancellation checkpoint saved to {splat_path}",
                 )
-            _update_rec(
-                db, reconstruction_id,
-                status="cancelled",
-                step="cancelled_checkpoint" if checkpoint_saved else "cancelled",
-                splat_path=str(splat_path) if checkpoint_saved else None,
-                error_msg=(
-                    f"Cancelled by user; checkpoint saved to {splat_path}"
-                    if checkpoint_saved else "Cancelled by user"
-                ),
-                completed_at=datetime.now(UTC),
-            )
+            _settle_stopped(db, entry, splat_path if checkpoint_saved else None)
         except TrainerUnavailableError as exc:
             # Nothing can train here, so the COLMAP result is the finished product.
             _log_rec(reconstruction_id, f"Gaussian Splatting skipped: {exc}")

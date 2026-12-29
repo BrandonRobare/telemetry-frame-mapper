@@ -50,6 +50,7 @@ from pathlib import Path
 
 import numpy as np
 
+from backend.core.config import get_step_limit_s
 from backend.services import accelerator, colmap_io, ply_io
 from backend.services.splat_backends.base import (
     _GPU_LOCK,
@@ -913,6 +914,10 @@ def render_flythrough(
                 stdout=subprocess.DEVNULL,
                 stderr=stderr_file,
             )
+            # A write to an ffmpeg that has stalled blocks for ever; killing it breaks the pipe.
+            limit = threading.Timer(get_step_limit_s(), process.kill)
+            limit.daemon = True
+            limit.start()
             finished = False
             try:
                 with torch.no_grad():
@@ -976,6 +981,8 @@ def render_flythrough(
                 with contextlib.suppress(OSError):
                     process.stdin.close()
                 returncode = process.wait(timeout=10)
+                if limit.finished.is_set():
+                    raise RuntimeError("Encoding the fly-through took too long") from exc
                 raise RuntimeError(_ffmpeg_failure(returncode, stderr_file)) from exc
             except subprocess.TimeoutExpired as exc:
                 raise RuntimeError("ffmpeg did not finish encoding the fly-through") from exc
@@ -983,6 +990,7 @@ def render_flythrough(
                 # Reap unconditionally: a raise mid-loop must not leave an ffmpeg
                 # holding the GPU while this thread walks away. kill() is a no-op
                 # once wait() above has already collected the process.
+                limit.cancel()
                 if process.stdin is not None:
                     with contextlib.suppress(OSError):  # it flushes, and ffmpeg may be gone
                         process.stdin.close()

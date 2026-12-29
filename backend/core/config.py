@@ -6,6 +6,7 @@ import locale
 import logging
 import math
 import os
+import threading
 from dataclasses import dataclass, field
 from functools import cache, lru_cache
 from pathlib import Path
@@ -292,6 +293,7 @@ def _reconstruction_config_from_data(data: dict) -> dict:
         "spatial_matcher_min_images": 150,
         "camera_model": "PINHOLE",
         "single_camera": True,
+        "colmap_step_timeout_hours": 24,
         "dense_rerun": {
             "min_weak_run_frames": 2,
             "high_reprojection_error_px": 2.0,
@@ -316,6 +318,8 @@ def _reconstruction_config_from_data(data: dict) -> dict:
     pop_retired_keys(data)  # an upgraded config.yaml may still carry them (#804)
     recon = _section(data, "reconstruction")
     merged = {**defaults, **_checked(defaults, recon, "reconstruction.")}
+    if not merged["colmap_step_timeout_hours"] > 0:
+        raise ConfigError("reconstruction.colmap_step_timeout_hours must be more than 0")
     # Deep-merge presets: file overrides per-preset keys, defaults fill the rest.
     # Extra presets defined only in the file are included as they are.
     merged["presets"] = {
@@ -372,6 +376,12 @@ def resolve_reconstruction_preset(
     }
     resolved.update(_configured_preset(data, preset, base))
     return resolved
+
+
+def get_step_limit_s() -> float:
+    """The longest one COLMAP command, or the video encoding of a fly-through, may take."""
+    hours = get_reconstruction_config()["colmap_step_timeout_hours"]
+    return min(hours * 3600.0, threading.TIMEOUT_MAX)
 
 
 def get_remote_worker_config(path: str = "config.yaml") -> dict:

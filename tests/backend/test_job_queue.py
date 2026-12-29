@@ -296,7 +296,7 @@ def test_claim_stale_jobs_marks_running_as_failed(setup_test_db):
     assert claimed >= 1
     db.refresh(entry)
     assert entry.status == "failed"
-    assert "orphaned" in (entry.error_msg or "")
+    assert "app closed" in (entry.error_msg or "")
 
 
 def test_claim_stale_reconstruction_marks_target_failed(setup_test_db):
@@ -325,7 +325,7 @@ def test_claim_stale_reconstruction_marks_target_failed(setup_test_db):
     db.refresh(rec)
     assert rec.status == "failed"
     assert rec.step == "failed"
-    assert "orphaned" in (rec.error_msg or "")
+    assert "app closed" in (rec.error_msg or "")
     assert rec.completed_at is not None
 
 

@@ -15,9 +15,7 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import tempfile
-import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from itertools import pairwise
@@ -26,9 +24,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from backend.services import colmap_process
 from backend.services.colmap_capabilities import _run_colmap_help, cpu_options
 from backend.services.colmap_io import qvec_to_rotmat as rotation
-from backend.services.reconstruction.colmap import _step_failure
 from backend.services.tesla import inventory
 from backend.services.tesla.inventory import ROLES, Cancel, CaptureManifest, Clip
 from backend.services.tesla.sync import Evidence, Reason, SyncReport
@@ -824,30 +822,7 @@ def require_colmap(*commands: str) -> None:
 
 def _step(name: str, argv: list[str], logs: Path, cancel: Cancel) -> None:
     """One COLMAP command with its output in a log file, stopped as soon as ``cancel`` says so."""
-    inventory._check(cancel)
-    log = logs / f"{argv[1]}.log"
-    with log.open("ab") as out:
-        process = subprocess.Popen(
-            argv, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT
-        )
-        try:
-            while process.poll() is None:
-                inventory._check(cancel)
-                time.sleep(0.05)
-        finally:
-            if process.poll() is None:
-                process.terminate()
-                try:
-                    process.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                    process.wait()
-    inventory._check(cancel)
-    if process.returncode:
-        with log.open("rb") as stream:
-            stream.seek(max(0, log.stat().st_size - 4096))
-            tail = stream.read().decode(errors="replace")
-        raise RuntimeError(_step_failure(name, process.returncode, tail))
+    colmap_process.run_step(name, argv, logs, lambda: inventory._check(cancel))
 
 
 def _options(**given) -> list[str]:
