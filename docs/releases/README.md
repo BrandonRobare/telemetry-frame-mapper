@@ -41,7 +41,7 @@ Work that waits for a real file, a user or a free slot is in one list, [#1215](h
 | [v3.5 · Performance](v3.5.md) | Released as v3.5.0. |
 | [v4.1](v4.1.md), [v4.2](v4.2.md), [v4.3](v4.3.md) and [v4.4](v4.4.md) · Tesla | Mostly merged, by another design than the guides describe. What is left moved to v4.6. |
 
-[v3.2](v3.2.md) and [v3.6](v3.6.md) were closed earlier. Both are in v4.0.0.
+[v3.2](v3.2.md) and [v3.6](v3.6.md) were closed earlier. v3.6 shipped in v4.0.0.
 
 ## Scheduling decisions
 
