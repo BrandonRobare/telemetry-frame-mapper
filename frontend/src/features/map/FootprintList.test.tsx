@@ -76,4 +76,6 @@ it('draws one page of a large survey at a time', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Next footprints' }))
   expect(await rows()).toHaveLength(25)
   expect(within(await list()).getByRole('button', { name: 'frame_26.jpg' })).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: 'Previous footprints' }))
+  expect(within(await list()).getByRole('button', { name: 'frame_1.jpg' })).toBeTruthy()
 }, 30_000)

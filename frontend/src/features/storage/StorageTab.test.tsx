@@ -88,6 +88,19 @@ describe('StorageTab lifecycle policy', () => {
   })
 })
 
+it('adds a lifecycle rule, changes what it is for and removes it', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => (
+    jsonResponse(url === '/storage/summary' ? storageSummary : url.startsWith('/storage/files') ? { directory: 'imports', files: [] } : { enabled: false })
+  )))
+  renderStorageTab()
+  await userEvent.click(await screen.findByRole('button', { name: '+ Add Rule' }))
+  const rules = () => screen.getAllByRole<HTMLSelectElement>('combobox').filter((select) => select.querySelector('[value="raw_frames"]'))
+  expect(rules()).toHaveLength(2)
+  await userEvent.selectOptions(rules()[1]!, 'colmap_intermediates')
+  await userEvent.click(screen.getAllByRole('button', { name: 'Remove' })[0]!)
+  expect(rules().map((select) => select.value)).toEqual(['colmap_intermediates'])
+})
+
 describe('StorageTab unreadable folders', () => {
   function stubSummary(errors: { location: string; error: string }[]) {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {

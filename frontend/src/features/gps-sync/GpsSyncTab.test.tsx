@@ -32,6 +32,15 @@ afterEach(() => {
 })
 
 describe('GpsSyncTab flight-log upload', () => {
+  it('opens the file chooser', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('[]', { status: 200 })))
+    useMapStore.setState({ selectedSessionId: 42 })
+    const { container } = renderGpsSyncTab()
+    const chosen = vi.spyOn(container.querySelector<HTMLInputElement>('input[type="file"]')!, 'click')
+    await userEvent.click(screen.getByRole('button', { name: 'Upload Flight Log (CSV)' }))
+    expect(chosen).toHaveBeenCalledOnce()
+  })
+
   it('posts the file and session_id together as multipart form data', async () => {
     const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
       async () => new Response('{}', { status: 200 }),

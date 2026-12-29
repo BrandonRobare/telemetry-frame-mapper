@@ -175,6 +175,15 @@ describe('ReconstructTab result links', () => {
     expect(screen.queryByRole('link', { name: /Download/ })).toBeNull()
   })
 
+  it('opens the quality report and works out the accuracy of control points', async () => {
+    await renderWith({ status: 'complete', step: 'done' })
+    await userEvent.click(screen.getByRole('button', { name: /Quality report/ }))
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/reconstruction/900/quality-scorecard', expect.anything()))
+    await userEvent.click(screen.getByRole('button', { name: /GCP accuracy/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Compute GCP RMSE' }))
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/georeferencing/sessions/42/accuracy-report', expect.objectContaining({ method: 'POST' })))
+  })
+
   it('offers the result of a run that left a scene', async () => {
     await renderWith({ status: 'complete', step: 'done' })
     expect(screen.getByRole('button', { name: /View result/ })).toBeTruthy()
