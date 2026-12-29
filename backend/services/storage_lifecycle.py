@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -14,6 +15,7 @@ from backend.core.config import AppConfig
 from backend.core.paths import confine_path
 from backend.db.models import Image, Reconstruction, ReconstructionFrame, SessionLogEntry
 from backend.db.models import Session as SessionModel
+from backend.services.artifact_backup import BackupError, sqlite_database_path
 from backend.services.artifact_cleanup import owned_upload_dir, upload_is_referenced
 from backend.services.job_queue import LIVE_RECONSTRUCTION_STATUSES
 
@@ -62,6 +64,29 @@ class PolicyRule:
 
 
 # ---- Candidate discovery ----------------------------------------------------
+
+
+def database_files() -> set[Path]:
+    """The live SQLite file and its sidecars, even outside data_dir."""
+    try:
+        database = sqlite_database_path()
+    except BackupError:  # In-memory SQLite has no files to protect.
+        return set()
+    return {Path(f"{database}{suffix}") for suffix in ("", "-journal", "-wal", "-shm")}
+
+
+def protects_database(path: Path, protected: set[Path]) -> bool:
+    """Check resolved files and whole folders before offering them for cleanup."""
+    for file in protected:
+        if file.is_relative_to(path):
+            return True
+        # Also catch hard links and case aliases on case-insensitive filesystems.
+        try:
+            if file.samefile(path):
+                return True
+        except FileNotFoundError:
+            continue
+    return False
 
 
 def _configured_roots(cfg: AppConfig) -> tuple[Path, ...]:
@@ -179,6 +204,7 @@ def _raw_frame_candidates(
                 "action": rule.action,
                 "directory": True,
                 "session_id": session.id,
+                "session_name": session.name,
             }
         )
     return candidates
@@ -535,7 +561,8 @@ def _collect_candidates(rules: list[PolicyRule], cfg: AppConfig, db: DBSession) 
             # every age filter below short-circuits, so all items qualify.
 
         candidates.extend(_discover_candidates(rule, cfg, db))
-    return candidates
+    protected = database_files()
+    return [c for c in candidates if not protects_database(Path(c["path"]), protected)]
 
 
 def _archive_candidate(
@@ -598,6 +625,9 @@ def _sweep_candidate(
     if not _is_relative_to_any(resolved, roots):
         failed.append({"path": str(resolved), "reason": "outside storage roots"})
         return
+    if protects_database(resolved, database_files()):
+        failed.append({"path": str(resolved), "reason": "protected application database"})
+        return
     try:
         if cand.get("action") == "archive":
             executed["archived"].append(_archive_candidate(cand, p, resolved, cfg, db))
@@ -630,6 +660,7 @@ def apply_policy(
     rules: list[dict],
     *,
     execute: bool = False,
+    preview_id: str | None = None,
     cfg: AppConfig | None = None,
     db: DBSession | None = None,
 ) -> dict:
@@ -654,12 +685,17 @@ def apply_policy(
         return {"error": "db session required for execute mode"}
     candidates = [] if db is None else _collect_candidates(parsed_rules, cfg, db)
 
+    current_id = hashlib.sha256(json.dumps(candidates, sort_keys=True).encode()).hexdigest()
+    if execute and preview_id is not None and preview_id != current_id:
+        return {"error": "Cleanup candidates changed. Run a new dry run before confirming."}
+
     actions: dict[str, int] = {}
     for c in candidates:
         actions[c["action"]] = actions.get(c["action"], 0) + 1
 
     result: dict = {
         "mode": "execute" if execute else "dry-run",
+        "preview_id": current_id,
         "candidates": candidates,
         "summary": {
             "total_items": len(candidates),

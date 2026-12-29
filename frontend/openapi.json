@@ -126,6 +126,17 @@
             "title": "Execute",
             "type": "boolean"
           },
+          "preview_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Id"
+          },
           "rules": {
             "items": {
               "$ref": "#/components/schemas/PolicyRuleInput"
@@ -4458,6 +4469,24 @@
         "title": "PlanOut",
         "type": "object"
       },
+      "PolicyArchiveEntry": {
+        "properties": {
+          "archive_path": {
+            "title": "Archive Path",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "archive_path"
+        ],
+        "title": "PolicyArchiveEntry",
+        "type": "object"
+      },
       "PolicyCandidate": {
         "properties": {
           "action": {
@@ -4479,6 +4508,28 @@
           "reason": {
             "title": "Reason",
             "type": "string"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "session_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Name"
           }
         },
         "required": [
@@ -4511,11 +4562,16 @@
             "title": "Mode",
             "type": "string"
           },
+          "preview_id": {
+            "title": "Preview Id",
+            "type": "string"
+          },
           "summary": {
             "$ref": "#/components/schemas/PolicySummary"
           }
         },
         "required": [
+          "preview_id",
           "mode",
           "candidates",
           "summary"
@@ -4525,6 +4581,13 @@
       },
       "PolicyResultExecuted": {
         "properties": {
+          "archived": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyArchiveEntry"
+            },
+            "title": "Archived",
+            "type": "array"
+          },
           "failed": {
             "items": {
               "$ref": "#/components/schemas/PolicyResultExecutedFailed"
@@ -4549,6 +4612,7 @@
         },
         "required": [
           "removed",
+          "archived",
           "failed",
           "unrecorded"
         ],
@@ -19134,7 +19198,7 @@
     },
     "/storage/apply-policy": {
       "post": {
-        "description": "Preview or execute storage lifecycle rules.\n\n**Dry-run** (default, ``execute=false``): returns a side-effect-free\nlisting of every candidate file/directory with ``path``, ``bytes``,\n``reason``, and ``action``.\n\n**Execute** (``execute=true``): performs the actions. Only paths inside\nthe configured storage roots (imports_dir, processed_dir, exports_dir,\ndata_dir) are ever touched. Prefers delete for COLMAP intermediates,\narchive for raw frames and reconstruction artifacts when age-based.",
+        "description": "Preview or execute storage lifecycle rules.\n\n**Dry-run** (default, ``execute=false``): returns a side-effect-free\nlisting of every candidate file/directory with ``path``, ``bytes``,\n``reason``, and ``action``.\n\n**Execute** (``execute=true``): pass the dry run\u2019s ``preview_id`` to reject changes\nto the candidates before performing the actions. Only paths inside\nthe configured storage roots (imports_dir, processed_dir, exports_dir,\ndata_dir) are ever touched. Prefers delete for COLMAP intermediates,\narchive for raw frames and reconstruction artifacts when age-based.",
         "operationId": "apply_storage_policy_storage_apply_policy_post",
         "requestBody": {
           "content": {

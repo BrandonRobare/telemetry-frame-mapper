@@ -239,6 +239,8 @@ class PolicyCandidate(BaseModel):
     reason: str
     action: str
     directory: bool
+    session_id: int | None = None
+    session_name: str | None = None
 
 
 class PolicySummary(BaseModel):
@@ -254,13 +256,20 @@ class PolicyResultExecutedFailed(BaseModel):
     reason: str
 
 
+class PolicyArchiveEntry(BaseModel):
+    path: str
+    archive_path: str
+
+
 class PolicyResultExecuted(BaseModel):
     removed: list[str]
+    archived: list[PolicyArchiveEntry]
     failed: list[PolicyResultExecutedFailed]
     unrecorded: list[str]
 
 
 class PolicyResult(BaseModel):
+    preview_id: str
     mode: Literal["dry-run", "execute"]
     candidates: list[PolicyCandidate]
     summary: PolicySummary

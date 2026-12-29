@@ -33,8 +33,16 @@ const storageSummary = {
 
 const dryRunResult = {
   mode: 'dry-run' as const,
-  candidates: [],
+  preview_id: 'reviewed',
+  candidates: ['West', 'East', 'North'].map((name, i) => ({
+    path: name, session_id: i + 1, session_name: name, action: 'delete', bytes: 400_000_000,
+  })),
   summary: { total_items: 3, total_bytes: 1_200_000_000, actions: { delete: 3 } },
+}
+
+async function choosePhotos(rule = 'Disk %') {
+  await userEvent.selectOptions(screen.getByRole('combobox'), 'Original photos')
+  await userEvent.click(screen.getByRole('radio', { name: rule }))
 }
 
 afterEach(() => {
@@ -56,6 +64,17 @@ describe('StorageTab lifecycle policy', () => {
     renderStorageTab()
     await screen.findByText('Lifecycle Policy')
 
+    const dry = screen.getByRole<HTMLButtonElement>('button', { name: 'Dry Run' })
+    expect(screen.getByRole<HTMLSelectElement>('combobox').value).toBe('')
+    expect(screen.getAllByRole<HTMLInputElement>('radio').every((r) => !r.checked)).toBe(true)
+    expect(dry.disabled).toBe(true)
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Execute' }).disabled).toBe(true)
+    expect(screen.getByText('Data')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'data' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: '+ Add Rule' }))
+    expect(screen.getAllByRole<HTMLSelectElement>('combobox')[1]?.value).toBe('')
+    await userEvent.click(screen.getAllByRole('button', { name: 'Remove' })[1]!)
+    await choosePhotos('Age (days)')
     await userEvent.click(screen.getByRole('button', { name: 'Dry Run' }))
     const execute = screen.getByRole('button', { name: 'Execute' }) as HTMLButtonElement
     await waitFor(() => expect(execute.disabled).toBe(false))
@@ -103,7 +122,9 @@ describe('StorageTab executing a policy', () => {
       if (url === '/storage/files?directory=imports') return jsonResponse({ directory: 'imports', files: [] })
       if (url === '/storage/apply-policy') {
         const { execute } = JSON.parse(String(init?.body)) as { execute: boolean }
-        return jsonResponse({ ...dryRunResult, mode: execute ? 'execute' : 'dry-run' })
+        return jsonResponse(execute ? {
+          ...dryRunResult, mode: 'execute', executed: { removed: ['a'], archived: [], failed: [], unrecorded: [] },
+        } : dryRunResult)
       }
       throw new Error(`Unexpected request: ${url}`)
     })
@@ -112,13 +133,57 @@ describe('StorageTab executing a policy', () => {
 
     renderStorageTab()
     await screen.findByText('Lifecycle Policy')
+    await choosePhotos()
     await userEvent.click(screen.getByRole('button', { name: 'Dry Run' }))
     const execute = screen.getByRole<HTMLButtonElement>('button', { name: 'Execute' })
     await waitFor(() => expect(execute.disabled).toBe(false))
     await userEvent.click(execute)
+    const dialog = screen.getByRole('alertdialog').textContent
+    expect(dialog).toContain('Delete the original photos of 3 sessions?')
+    expect(dialog).toContain('West (#1)')
+    expect(dialog).toContain('North (#3)')
+    expect(dialog).toContain('cannot be undone')
     await userEvent.click(screen.getByRole('button', { name: 'Execute policy' }))
 
     await waitFor(() => expect(reads()).toBe(2))
+    expect(execute.disabled).toBe(true)
+    const request = fetchMock.mock.calls.filter(([url]) => url === '/storage/apply-policy')[1]?.[1]
+    expect(JSON.parse(String(request?.body))).toMatchObject({ execute: true, preview_id: 'reviewed' })
+  })
+
+  it('names sessions, warns about same-disk moves and shows the actual destination', async () => {
+    const archive_path = '/custom/exports/storage_archive/20261229/imports/West'
+    const preview = {
+      ...dryRunResult,
+      candidates: [{ ...dryRunResult.candidates[0], action: 'archive' }],
+      summary: { total_items: 1, total_bytes: 10, actions: { archive: 1 } },
+    }
+    const executed = { removed: [], archived: [{ path: 'West', archive_path }], failed: [], unrecorded: [] }
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/storage/summary') return jsonResponse(storageSummary)
+      if (url === '/storage/backup-schedule') return jsonResponse({ enabled: false })
+      if (url === '/storage/files?directory=imports') return jsonResponse({ directory: 'imports', files: [] })
+      if (url === '/storage/apply-policy') {
+        return jsonResponse(JSON.parse(String(init?.body)).execute ? { ...preview, mode: 'execute', executed } : preview)
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    }))
+
+    renderStorageTab()
+    await screen.findByText('Lifecycle Policy')
+    await choosePhotos('Age (days)')
+    await userEvent.click(screen.getByRole('button', { name: 'Dry Run' }))
+    await screen.findByText('Dry Run Result')
+    await userEvent.click(screen.getByRole('button', { name: 'Execute' }))
+    const dialog = screen.getByRole('alertdialog').textContent
+    expect(dialog).toContain('Move the original photos of 1 session?')
+    expect(dialog).toContain('West (#1)')
+    expect(dialog).toContain('same disk')
+    expect(dialog).not.toContain('cannot be undone')
+    await userEvent.click(screen.getByRole('button', { name: 'Execute policy' }))
+    expect(await screen.findByText('Moved: 1')).toBeTruthy()
+    expect(screen.getByText(archive_path)).toBeTruthy()
+    expect(useToast.getState().toasts[0]?.message).toContain('1 moved')
   })
 })
 
@@ -158,6 +223,7 @@ describe('StorageTab deleting a file', () => {
 
     renderStorageTab()
     await screen.findByText('Lifecycle Policy')
+    await choosePhotos()
     await userEvent.click(screen.getByRole('button', { name: 'Dry Run' }))
     const execute = screen.getByRole<HTMLButtonElement>('button', { name: 'Execute' })
     await waitFor(() => expect(execute.disabled).toBe(false))
