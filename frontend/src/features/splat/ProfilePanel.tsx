@@ -85,6 +85,21 @@ export default function ProfilePanel({ samples, warning, onClear }: ProfilePanel
     const clone = svgEl.cloneNode(true) as SVGSVGElement
     // Inline styles so the exported SVG looks right standalone
     clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
+    if (warning) {
+      // One line below the chart, and the whole text as the drawing's description.
+      const add = (tag: string, text: string) => {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', tag)
+        el.textContent = text
+        clone.append(el)
+        return el
+      }
+      add('desc', warning)
+      const line = add('text', 'Heights may be wrong: the scene may be tilted.')
+      for (const [name, value] of Object.entries({ x: 4, y: svgHeight + 11, 'font-size': 9, fill: 'var(--text-muted)' })) {
+        line.setAttribute(name, String(value))
+      }
+      clone.setAttribute('viewBox', `0 0 ${svgWidth} ${svgHeight + 16}`)
+    }
     const serializer = new XMLSerializer()
     // The gridlines/axes/path all reference var(--border|text-muted|accent-strong|bg)
     // so the on-screen chart tracks theme changes live. CSS custom properties only

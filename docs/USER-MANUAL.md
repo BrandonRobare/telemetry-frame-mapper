@@ -574,7 +574,7 @@ feature matching included, run identically under both (see §2b).
   of the flight line, or that no session of a merge is wide enough to compare the take-off heights.
   GPS can be off by that much, so nothing says how far the scene leans. Measuring still works, but
   heights, volumes and positions beside the line may be wrong. Exports carry the same text as
-  `placement_warning`, as the image description of a GeoTIFF, or as a "Placement warning" record in a
+  `placement_warning`, as the description of a GeoTIFF or a profile chart, or as a "Placement warning" record in a
   LAS file. To avoid it, fly at least two lanes 10 m apart.
   - A height is the median of up to 16 solid Gaussians within 1 m that agree on a layer and
     surround the point. The highest such layer is used, so a roof hides the floor under it.

@@ -12,7 +12,7 @@
     "footprints": ["filename", "footprint_id", "ground_height_m", "ground_width_m", "heading_estimated", "image_id", "name"],
     "coverage_gap": ["coverage_pct", "coverage_run_id", "covered_area_m2", "kind", "name", "session_ids", "target_area_id"],
     "coverage_overlap": ["coverage_pct", "coverage_run_id", "covered_area_m2", "kind", "name", "session_ids", "target_area_id"],
-    "annotations": ["color", "created_at", "id", "label"],
+    "annotations": ["color", "created_at", "id", "label", "placement_warning"],
     "measurements": ["created_at", "id", "label", "name", "placement_warning", "unit", "value"],
     "comparison_new": ["size", "type"],
     "comparison_removed": ["size", "type"],

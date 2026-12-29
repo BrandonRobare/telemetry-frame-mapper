@@ -5,7 +5,7 @@ import json
 import numpy as np
 import pytest
 
-from backend.db.models import Measurement, Reconstruction, SessionComparison
+from backend.db.models import Annotation, Measurement, Reconstruction, SessionComparison
 from backend.db.models import Session as SessionModel
 from backend.services.cesium_tiles import build_tileset
 from backend.services.elevation_export import export_elevation_geotiff
@@ -66,6 +66,11 @@ def test_measurement_files_and_geopackage_carry_the_warning(
     assert client.get(f"{base}/measurements.csv").text.rstrip().endswith(WARNING)
     feature = client.get(f"{base}/measurements.geojson").json()["features"][0]
     assert feature["properties"]["placement_warning"] == WARNING
+
+    db_session.add(Annotation(reconstruction_id=rec.id, label="Post", lat=35, lon=-80, alt_m=9))
+    db_session.commit()
+    marks = client.get(f"/reconstruction/{rec.id}/annotations.geojson").json()["features"]
+    assert [mark["properties"]["placement_warning"] for mark in marks] == [WARNING]
 
     diff = tmp_path / "diff.json"
     diff.write_text("{}")

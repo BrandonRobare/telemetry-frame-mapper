@@ -61,6 +61,14 @@ describe('ProfilePanel SVG export', () => {
     expect(svgString).toMatch(/<polyline[^>]*stroke="#9A5E32"/)
   })
 
+  it('says in the file that the scene may be tilted', async () => {
+    render(<ProfilePanel samples={samples} warning="Too narrow." onClear={() => {}} />)
+    const svg = decodeURIComponent((await clickSvgDownloadAndCaptureAnchor()).href)
+    expect(svg).toContain('<desc>Too narrow.</desc>')
+    expect(svg).toContain('Heights may be wrong')
+    expect(svg).toContain('viewBox="0 0 240 156"')
+  })
+
   it('leaves the on-screen chart theme-reactive (still using CSS variables)', () => {
     render(<ProfilePanel samples={samples} onClear={() => {}} />)
 
