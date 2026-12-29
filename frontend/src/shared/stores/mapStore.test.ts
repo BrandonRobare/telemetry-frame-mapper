@@ -41,7 +41,7 @@ describe('mapStore theme preference', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: computer === 'light', addEventListener() {} }))
 
     const page = readFileSync(new URL('../../../index.html', import.meta.url), 'utf8')
-    new Function(page.match(/<script>([^]*?)<\/script>/)![1]!)()
+    new Function(page.split('<script>')[1]!.split('</script>')[0]!)()
     expect(documentMock.documentElement.dataset.theme).toBe(shown)
 
     documentMock.documentElement.dataset = {}

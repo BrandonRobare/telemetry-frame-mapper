@@ -64,6 +64,7 @@ export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SO
               <button
                 type="button"
                 onClick={() => openStage(stage)}
+                onMouseEnter={() => setFocus(i)}
                 onFocus={() => setFocus(i)}
                 aria-label={`${stage.name}, ${describeStage(state)} — ${stage.description}`}
                 className="fm-option flex flex-col items-center"

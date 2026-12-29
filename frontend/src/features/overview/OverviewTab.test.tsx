@@ -66,3 +66,10 @@ it('says the state of every step in a word', async () => {
   expect(screen.getByRole('button', { name: /^Import, Done —/ })).toBeTruthy()
   expect(screen.getByRole('button', { name: /^Export, Not started —/ })).toBeTruthy()
 })
+
+it('describes the step under the pointer', async () => {
+  mockApi(() => jsonResponse([]))
+  renderWithQuery(<OverviewTab />)
+  await userEvent.hover(screen.getByRole('button', { name: /^Export,/ }))
+  expect(screen.getByRole('button', { name: 'Go to Export' })).toBeTruthy()
+})
