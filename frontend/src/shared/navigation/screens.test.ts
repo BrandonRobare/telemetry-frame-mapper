@@ -87,7 +87,7 @@ describe('the next step', () => {
   })
 
   it.each(['splat', 'map', 'side-by-side'] as const)('goes on to the export from %s once there is a scene', (screen) => {
-    expect(nextStepOn(screen, finished)).toEqual({ label: 'Export results', short: 'Export', tab: 'export' })
+    expect(nextStepOn(screen, finished)).toEqual({ label: 'Export results', short: 'Export results', tab: 'export' })
   })
 
   it('leads to the scene from every other place, Export included', () => {

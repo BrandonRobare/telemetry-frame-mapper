@@ -251,7 +251,6 @@ const SHORT_STEPS: Record<string, string> = {
   'Check frame quality': 'Check frames',
   'Check the failed build': 'Check build',
   'Check the failed run': 'Check run',
-  'Export results': 'Export',
   'Inspect the clips': 'Inspect clips',
   'Inspect the clips again': 'Inspect again',
   'Install a splat trainer': 'Install trainer',
