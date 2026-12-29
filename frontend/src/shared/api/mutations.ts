@@ -3,7 +3,8 @@ import { useState, useEffect } from 'react'
 import { get, post, patch } from './client'
 import { importProgressRefetchInterval } from './importProgress'
 import { useToast } from '../hooks/useToast'
-import type { Session, Image } from '../../types/api'
+import { refreshPhotos } from './useSessionProgress'
+import type { FlightSyncResult, Session, Image } from '../../types/api'
 
 export function useRunCoverage() {
   const qc = useQueryClient()
@@ -24,12 +25,10 @@ export function useApplyFlightSync() {
   const { addToast } = useToast()
   return useMutation({
     mutationFn: ({ sessionId, offsetS, toleranceS }: { sessionId: number; offsetS: number; toleranceS: number }) =>
-      post(`/flight-logs/apply?session_id=${sessionId}&offset_s=${offsetS}&tolerance_s=${toleranceS}`),
-    onSuccess: (_, { sessionId }) => {
-      void qc.invalidateQueries({ queryKey: ['session', sessionId] })
-      void qc.invalidateQueries({ queryKey: ['footprints', sessionId] })
-      void qc.invalidateQueries({ queryKey: ['images', sessionId] })
-      addToast('GPS sync applied', 'success')
+      post<FlightSyncResult>(`/flight-logs/apply?session_id=${sessionId}&offset_s=${offsetS}&tolerance_s=${toleranceS}`),
+    onSuccess: ({ applied, newly_usable }, { sessionId }) => {
+      refreshPhotos(qc, sessionId)
+      addToast(`${applied} photo${applied === 1 ? '' : 's'} placed, ${newly_usable} now usable`, 'success')
     },
     onError: (e: Error) => addToast(e.message, 'error'),
   })
@@ -92,10 +91,9 @@ export function useImportSession() {
 
   useEffect(() => {
     const status = progressQuery.data?.status
-    if (!status) return
+    if (!status || importingSessionId === null) return
     if (status === 'done') {
-      void queryClient.invalidateQueries({ queryKey: ['sessions'] })
-      void queryClient.invalidateQueries({ queryKey: ['session', importingSessionId] })
+      refreshPhotos(queryClient, importingSessionId)
       addToast('Session imported successfully', 'success')
       // #860: retain the tracked session id so the modal's post-import
       // Quick QA card can still observe the terminal progress. isImporting

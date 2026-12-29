@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { type QueryClient, QueryObserver, queryOptions, useQuery } from '@tanstack/react-query'
 import { get } from './client'
 
 import type { SessionProgress } from '../../types/api'
@@ -26,13 +26,34 @@ export function sessionProgressRefetchInterval(
   return isLiveImportStatus(status) ? 1500 : false
 }
 
-/** Tracks import progress for the given session so callers (e.g. the map view)
- * can tell whether footprints are still being written and should be polled live. */
-export function useSessionProgress(sessionId: number | null) {
-  return useQuery<SessionProgress>({
+function progressOptions(sessionId: number | null) {
+  return queryOptions({
     queryKey: ['session-progress', sessionId],
     queryFn: () => get<SessionProgress>(`/sessions/${sessionId}/progress`),
     enabled: sessionId !== null,
     refetchInterval: (query) => sessionProgressRefetchInterval(query.state.data?.status),
+  })
+}
+
+export function useSessionProgress(sessionId: number | null) {
+  return useQuery(progressOptions(sessionId))
+}
+
+export function refreshPhotos(client: QueryClient, sessionId: number) {
+  // A first request still in flight could otherwise satisfy the refetch with pre-import data.
+  void client.cancelQueries({ queryKey: ['session', sessionId] })
+  void client.invalidateQueries({ queryKey: ['session', sessionId] })
+  void client.invalidateQueries({ queryKey: ['sessions'] })
+  void client.invalidateQueries({ queryKey: ['images', sessionId] })
+  void client.invalidateQueries({ queryKey: ['footprints', sessionId] })
+}
+
+// Uploads outlive the dialog, and a second one can start while the first is still importing.
+export function watchBrowserImport(client: QueryClient, sessionId: number) {
+  const observer = new QueryObserver(client, progressOptions(sessionId))
+  observer.subscribe(({ data, isError, isFetching }) => {
+    if (isFetching || (!isError && (!data || isLiveImportStatus(data.status)))) return
+    observer.destroy()
+    refreshPhotos(client, sessionId)
   })
 }

@@ -2040,6 +2040,24 @@
         "title": "FlightEntryOut",
         "type": "object"
       },
+      "FlightSyncResult": {
+        "properties": {
+          "applied": {
+            "title": "Applied",
+            "type": "integer"
+          },
+          "newly_usable": {
+            "title": "Newly Usable",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "applied",
+          "newly_usable"
+        ],
+        "title": "FlightSyncResult",
+        "type": "object"
+      },
       "FlythroughKeyframe": {
         "properties": {
           "duration_s": {
@@ -12993,7 +13011,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/FlightSyncResult"
+                }
               }
             },
             "description": "Successful Response"

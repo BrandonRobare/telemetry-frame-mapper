@@ -1,5 +1,6 @@
 import { useState, useEffect, useEffectEvent, useRef, useCallback } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { watchBrowserImport } from '../../shared/api/useSessionProgress'
 import { addImportedSession, useImportSession } from '../../shared/api/mutations'
 import {
   browserUploadDisplayPath,
@@ -236,6 +237,7 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
       // pick up the live coverage-gap overlay while frames are still being
       // processed (#361).
       addImportedSession(queryClient, result.session)
+      watchBrowserImport(queryClient, result.session.id)
       setSession(result.session.id)
       setIsBrowserUploading(false)
       handleClose()
