@@ -17,6 +17,10 @@ import TabHeader from '../../shared/components/TabHeader'
 import EmptyState from '../../shared/components/EmptyState'
 import { formatDuration, reconstructionStatusBadge } from '../../shared/jobs/status'
 import { hasScene, latestScene, preflightLabel } from '../../shared/pipeline/stages'
+import { RunDetails } from '../jobs/RunDetails'
+import { useSystemResources } from '../splat/queries'
+import { RunOutcomeNote } from './RunOutcomeNote'
+import { runOutcome } from './runOutcome'
 import { PhotoSizeNote, PlacedPhotos } from './RunPhotos'
 import type {
   Job,
@@ -300,6 +304,8 @@ export default function ReconstructTab() {
   const { data: targetAreas } = useTargetAreas()
   const { data: frameSelection, isLoadingError: selectionFailed } = useFrameSelection(selectedSessionId)
   const { data: preflightReport, isLoading: preflightLoading, isLoadingError: preflightFailed } = usePreflightReport(selectedSessionId)
+  const { data: tools } = useSystemResources()
+  const blocked = runOutcome(tools)?.blocked
   useReconstructionStatusEvents(allJobs, setSseConnectedIds)
 
   // Collect sessions for display name resolution
@@ -323,6 +329,7 @@ export default function ReconstructTab() {
   const sessionJobs = (allJobs ?? []).filter((j) => activeSessionIds.includes(j.session_id))
   const newestCompleteId = sessionJobs.find((j) => j.status === 'complete')?.id
   const activeJob = sessionJobs.find((j) => isLiveReconstructionStatus(j.status))
+  const newest = [...sessionJobs].sort((a, b) => b.id - a.id)[0]
   const selectedCount = frameSelection?.image_ids.length ?? 0
   // "View result" opens the selected session's scene, so there has to be one.
   const hasResult = latestScene((allJobs ?? []).filter((j) => j.session_id === selectedSessionId)) !== null
@@ -414,6 +421,18 @@ export default function ReconstructTab() {
       />
       <div className="flex-1 overflow-y-auto p-6" style={{ color: 'var(--text)' }}>
       <div className="mx-auto flex flex-col gap-6" style={{ maxWidth: 720 }}>
+
+        {newest?.status === 'failed' && (
+          <section
+            className="p-5 flex flex-col gap-3"
+            style={{ background: 'var(--surface)', border: '1px solid var(--danger-accent)' }}
+          >
+            <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
+              Run #{newest.id} failed
+            </h2>
+            <RunDetails key={newest.id} job={newest} onStarted={() => undefined} />
+          </section>
+        )}
 
         {/* ---- Multi-session toggle ---- */}
         <section
@@ -567,11 +586,13 @@ export default function ReconstructTab() {
 
           <PresetPicker name="preset" value={preset} onChange={setPreset} />
           <TargetAreaSelect areas={targetAreas ?? []} value={targetAreaId} onChange={setTargetAreaId} />
-          <PhotoSizeNote sessionIds={runSessionIds} targetAreaId={targetAreaId} />
+          <PhotoSizeNote sessionIds={runSessionIds} targetAreaId={targetAreaId} preset={preset} />
+          <RunOutcomeNote id="run-outcome" />
 
           <Button
             variant="primary"
-            disabled={!!activeJob || startMutation.isPending}
+            aria-describedby="run-outcome"
+            disabled={blocked || !!activeJob || startMutation.isPending}
             onClick={() => startMutation.mutate()}
             style={{ alignSelf: 'flex-start' }}
           >
@@ -602,11 +623,13 @@ export default function ReconstructTab() {
 
           <PresetPicker name="preset-merge" value={preset} onChange={setPreset} />
           <TargetAreaSelect areas={targetAreas ?? []} value={targetAreaId} onChange={setTargetAreaId} />
-          <PhotoSizeNote sessionIds={runSessionIds} targetAreaId={targetAreaId} />
+          <PhotoSizeNote sessionIds={runSessionIds} targetAreaId={targetAreaId} preset={preset} />
+          <RunOutcomeNote id="run-outcome" />
 
           <Button
             variant="primary"
-            disabled={!canStart || !!activeJob || startMutation.isPending}
+            aria-describedby="run-outcome"
+            disabled={blocked || !canStart || !!activeJob || startMutation.isPending}
             onClick={() => startMutation.mutate()}
             style={{ alignSelf: 'flex-start' }}
           >

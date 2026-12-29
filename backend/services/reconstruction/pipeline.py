@@ -132,6 +132,28 @@ def images_for_run(
     return images
 
 
+# RAM per trained pixel. msplat 1.1.4: 50 to 55 bytes measured on an M5 with 60 to 240 megapixels
+# of pictures, once each was used. The CUDA trainer keeps them as 8-bit RGB.
+_BYTES_PER_PIXEL = {"metal": 50, "cuda": 3}
+
+
+def pictures_memory_bytes(images: list[Image], preset: str) -> int | None:
+    """RAM that training keeps the pictures of a run in, or None if none are trained here."""
+    if get_remote_worker_config()["enabled"] or not get_training_backend().is_available():
+        return None
+    kind = accelerator.detect().kind
+    downscale = TrainerConfig.from_preset(
+        resolve_reconstruction_preset(preset, kind)
+    ).downscale_factor
+    _, kept = photos_of_another_size(images)
+    pixels = sum(
+        img.width * img.height for img in images
+        if img.width and img.height
+        and (kept is None or (img.width, img.height) == (kept.width, kept.height))
+    )
+    return round(pixels / downscale**2 * _BYTES_PER_PIXEL.get(kind, 3))
+
+
 def start_reconstruction(
     session_id: int,
     preset: str,

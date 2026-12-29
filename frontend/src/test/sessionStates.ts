@@ -24,8 +24,9 @@ export interface SessionCase {
 }
 
 const frames = { photo_count: 32, usable_count: 25 }
-const tools = (colmap = true, splat = true) => ({
+const tools = (colmap = true, splat = true, remote = false) => ({
   colmap_available: colmap,
+  remote_worker_enabled: remote,
   accelerator: { splat_backend_available: splat },
 })
 const preflight = (safe_to_reconstruct = 'yes', footprint_count = 25) => ({
@@ -55,6 +56,8 @@ export const SESSION_CASES: SessionCase[] = [
   { name: 'no usable frames', inputs: { ...base, session: { photo_count: 32, usable_count: 0 }, preflight: preflight('no', 0) },
     expected: want('review', 'blocked', 'Blocked', 'Review frames', 'frames') },
   { name: 'ready to run', inputs: base,
+    expected: want('align', 'active', 'Align', 'Start reconstruction', 'map') },
+  { name: 'no local tools, but a remote worker', inputs: { ...base, tools: tools(false, false, true) },
     expected: want('align', 'active', 'Align', 'Start reconstruction', 'map') },
   { name: 'ready, frames without footprints', inputs: { ...base, preflight: preflight('yes', 0) },
     expected: want('align', 'active', 'Align', 'Start reconstruction', 'frames') },

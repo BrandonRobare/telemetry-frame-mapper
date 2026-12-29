@@ -2069,7 +2069,7 @@ export interface paths {
         };
         /**
          * Get Photo Sizes
-         * @description How many photos a run started now would leave out because of their size.
+         * @description What the sizes of its photos mean for a run started now: which are left out, and memory.
          */
         get: operations["get_photo_sizes_reconstruction_photo_sizes_get"];
         put?: never;
@@ -4400,6 +4400,13 @@ export interface components {
             /** Z */
             z: number;
         };
+        /** MemoryShortOut */
+        MemoryShortOut: {
+            /** Needed Gb */
+            needed_gb: number;
+            /** Total Gb */
+            total_gb: number;
+        };
         /** MeshStatusOut */
         MeshStatusOut: {
             /** Id */
@@ -4505,6 +4512,7 @@ export interface components {
             kept_width: number | null;
             /** Left Out */
             left_out: number;
+            memory_short: components["schemas"]["MemoryShortOut"] | null;
             /** Total */
             total: number;
         };
@@ -6136,6 +6144,8 @@ export interface components {
             ram_total_gb: number;
             /** Ram Used Gb */
             ram_used_gb: number;
+            /** Remote Worker Enabled */
+            remote_worker_enabled: boolean;
             /** Splat Transform Available */
             splat_transform_available: boolean;
             /** Tools */
@@ -10482,6 +10492,7 @@ export interface operations {
     get_photo_sizes_reconstruction_photo_sizes_get: {
         parameters: {
             query: {
+                preset?: "quick" | "full";
                 session_ids: number[];
                 target_area_id?: number | null;
             };

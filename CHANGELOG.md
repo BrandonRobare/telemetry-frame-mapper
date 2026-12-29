@@ -18,6 +18,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- **Reconstruct** says above Start what a run will give: a 3D scene, camera positions only, or that it
+  cannot start because COLMAP is missing, with the install command. It warns when the pictures will not
+  fit in memory. After a failure, the error, the log and **Start again** are at the top of the screen.
+  With a remote worker, missing tools on this computer no longer count
+  ([#1214](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1214)).
 - A run's time now starts when work on it begins, not when it is queued, and five hours read as "5h 0m".
   The invented time left is gone. The page title shows the progress, and a tab in the background says
   when the run has ended ([#1213](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1213)).

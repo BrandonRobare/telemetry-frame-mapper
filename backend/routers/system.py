@@ -12,6 +12,7 @@ from functools import lru_cache
 import psutil
 from fastapi import APIRouter
 
+from backend.core.config import get_remote_worker_config
 from backend.services import accelerator
 from backend.services.splat_backends import get_training_backend
 
@@ -505,6 +506,8 @@ def get_resources():
         "tools": [*binaries.values(), *python_deps.values()],
         "workflows": _workflow_statuses(binaries, python_deps, accelerator_info),
         "colmap_available": binaries["colmap"]["available"],
+        # A run then uses none of the tools above.
+        "remote_worker_enabled": get_remote_worker_config()["enabled"],
         "colmap_capabilities": colmap_probe,
         "splat_transform_available": bool(splat_transform_probe.get("available")),
     }

@@ -179,6 +179,7 @@ class SystemResources(BaseModel):
     colmap_capabilities: dict[str, Any]
     splat_transform_available: bool
     colmap_available: bool
+    remote_worker_enabled: bool
     tools: list[SystemTool]
     workflows: list[WorkflowStatus]
 

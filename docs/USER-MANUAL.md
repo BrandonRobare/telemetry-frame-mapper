@@ -224,6 +224,13 @@ reconstruction**, it uses only the ticked ones that are also usable. The quality
 Blurry, No GPS) sets **Usable** at import and does not decide anything after that. A target area
 chosen in Reconstruct narrows the photos further.
 
+**Before you press Start.** The line above **Start** says what the run will give. Without COLMAP it
+cannot start, and the line has the install command. Without a splat trainer you get camera positions
+only. With a remote worker, only the tools on that computer count. A warning appears if training would
+need more than three quarters of this computer's memory for the pictures alone. On a Mac that is about
+50 bytes per pixel after the preset's downscale: 200 photos of 12 megapixels need about 7 GB with Quick
+and 28 GB with Full. The figure was measured with msplat 1.1.4 on an M5 with synthetic pictures.
+
 **Photos left out of a run.** COLMAP uses one camera for the whole run, with the size of the first
 photo by file name, and skips photos of any other size, such as portrait shots or another camera.
 Reconstruct says before Start how many that is. Set them aside under Frames, or run them on their own.
