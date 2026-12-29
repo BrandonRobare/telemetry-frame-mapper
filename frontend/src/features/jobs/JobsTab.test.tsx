@@ -34,6 +34,7 @@ const resources: SystemResources = {
   colmap_capabilities: {},
   splat_transform_available: false,
   colmap_available: false,
+  remote_worker_enabled: false,
   tools: [],
   workflows: [],
 }

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from typing import Literal
 
+import psutil
 from fastapi import Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session as DBSession
@@ -16,7 +18,11 @@ from ...db.models import Session as SessionModel
 from ...response_schemas import PreflightLighting
 from ...services.preflight_quality import build_preflight_quality_report
 from ...services.reconstruction.colmap import photos_of_another_size
-from ...services.reconstruction.pipeline import images_for_run, start_reconstruction
+from ...services.reconstruction.pipeline import (
+    images_for_run,
+    pictures_memory_bytes,
+    start_reconstruction,
+)
 from ...services.webodm import WebODMError, create_project, create_task, validate_connection_config
 from ._common import _raise_start_error, subrouter
 from .schemas import ReconstructionOut
@@ -251,29 +257,48 @@ def _target_area_geojson(target_area_id: int | None, db: DBSession) -> str | Non
     return ta.geom_geojson
 
 
+# The rest is for the system, the app and the splats.
+_MEMORY_FOR_PICTURES = 0.75
+
+
+class MemoryShortOut(BaseModel):
+    needed_gb: float
+    total_gb: float
+
+
 class PhotoSizesOut(BaseModel):
     total: int
     left_out: int
     kept_filename: str | None
     kept_width: int | None
     kept_height: int | None
+    memory_short: MemoryShortOut | None  # set only if there is too little
 
 
 @router.get("/photo-sizes", response_model=PhotoSizesOut)
 def get_photo_sizes(
     session_ids: list[int] = Query(min_length=1),
     target_area_id: int | None = None,
+    preset: Literal["quick", "full"] = "quick",
     db: DBSession = Depends(get_db),
 ):
-    """How many photos a run started now would leave out because of their size."""
+    """What the sizes of its photos mean for a run started now: which are left out, and memory."""
     images = images_for_run(db, session_ids, _target_area_geojson(target_area_id, db))
     left_out, kept = photos_of_another_size(images)
+    needed, total = pictures_memory_bytes(images, preset), psutil.virtual_memory().total
+    short = needed is not None and needed > total * _MEMORY_FOR_PICTURES
     return PhotoSizesOut(
         total=len(images),
         left_out=left_out,
         kept_filename=kept and kept.filename,
         kept_width=kept and kept.width,
         kept_height=kept and kept.height,
+        memory_short=(
+            MemoryShortOut(
+                needed_gb=round(needed / 1024**3, 1), total_gb=round(total / 1024**3, 1)
+            )
+            if short else None
+        ),
     )
 
 

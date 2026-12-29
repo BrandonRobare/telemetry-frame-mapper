@@ -3930,6 +3930,24 @@
         "title": "MeasurementPoint",
         "type": "object"
       },
+      "MemoryShortOut": {
+        "properties": {
+          "needed_gb": {
+            "title": "Needed Gb",
+            "type": "number"
+          },
+          "total_gb": {
+            "title": "Total Gb",
+            "type": "number"
+          }
+        },
+        "required": [
+          "needed_gb",
+          "total_gb"
+        ],
+        "title": "MemoryShortOut",
+        "type": "object"
+      },
       "MeshStatusOut": {
         "properties": {
           "id": {
@@ -4342,6 +4360,16 @@
             "title": "Left Out",
             "type": "integer"
           },
+          "memory_short": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryShortOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "total": {
             "title": "Total",
             "type": "integer"
@@ -4352,7 +4380,8 @@
           "left_out",
           "kept_filename",
           "kept_width",
-          "kept_height"
+          "kept_height",
+          "memory_short"
         ],
         "title": "PhotoSizesOut",
         "type": "object"
@@ -9737,6 +9766,10 @@
             "title": "Ram Used Gb",
             "type": "number"
           },
+          "remote_worker_enabled": {
+            "title": "Remote Worker Enabled",
+            "type": "boolean"
+          },
           "splat_transform_available": {
             "title": "Splat Transform Available",
             "type": "boolean"
@@ -9793,6 +9826,7 @@
           "colmap_capabilities",
           "splat_transform_available",
           "colmap_available",
+          "remote_worker_enabled",
           "tools",
           "workflows"
         ],
@@ -15097,7 +15131,7 @@
     },
     "/reconstruction/photo-sizes": {
       "get": {
-        "description": "How many photos a run started now would leave out because of their size.",
+        "description": "What the sizes of its photos mean for a run started now: which are left out, and memory.",
         "operationId": "get_photo_sizes_reconstruction_photo_sizes_get",
         "parameters": [
           {
@@ -15127,6 +15161,20 @@
                 }
               ],
               "title": "Target Area Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "preset",
+            "required": false,
+            "schema": {
+              "default": "quick",
+              "enum": [
+                "quick",
+                "full"
+              ],
+              "title": "Preset",
+              "type": "string"
             }
           }
         ],

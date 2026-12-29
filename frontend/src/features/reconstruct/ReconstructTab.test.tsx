@@ -250,7 +250,7 @@ describe('photos left out of a run', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: /Site A/ }))
     await userEvent.click(screen.getByRole('checkbox', { name: /Site B/ }))
     expect(await screen.findByText(/38 of 240/)).toBeTruthy()
-    expect(fetchMock.mock.calls.map(([url]) => url)).toContain('/reconstruction/photo-sizes?session_ids=42&session_ids=43')
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain('/reconstruction/photo-sizes?session_ids=42&session_ids=43&preset=quick')
   })
 
   it('does not call a merge that lost a session complete', async () => {

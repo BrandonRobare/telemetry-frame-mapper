@@ -24,15 +24,13 @@ def binary(monkeypatch):
     colmap.clear_capabilities_cache()
 
 
-def test_missing_install_is_cached_until_a_refresh(binary, monkeypatch):
+def test_an_install_is_noticed_without_a_restart(binary, monkeypatch):
     with monkeypatch.context() as absent:
         absent.setattr(colmap.shutil, "which", lambda name: None)
         missing = colmap.get_capabilities()
         assert not missing["available"] and not any(missing["features"].values())
-    assert colmap.get_capabilities() is missing
     binary.assert_not_called()
 
-    colmap.clear_capabilities_cache()
     banner = "COLMAP 4.1.0dev0"
     help_text = f"{banner}\n  spatial_matcher\n  global_mapper\n"
     binary.side_effect = lambda args, **kwargs: subprocess.CompletedProcess(
@@ -40,6 +38,7 @@ def test_missing_install_is_cached_until_a_refresh(binary, monkeypatch):
     )
     found = colmap.get_capabilities()
     assert found["available"] and found["is_v4"]
+    assert colmap.get_capabilities() is found
     assert found["version"] == banner
     assert (found["major"], found["minor"], found["patch"]) == (4, 1, "0dev0")
     assert found["features"] == {

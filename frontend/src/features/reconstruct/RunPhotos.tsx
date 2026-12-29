@@ -8,9 +8,16 @@ import type { components } from '../../types/api.generated'
 type PhotoSizes = components['schemas']['PhotoSizesOut']
 type Diagnostics = components['schemas']['ReconstructionDiagnosticsOut']
 
-/** Said before Start: COLMAP drops photos of a second size without an error. */
-export function PhotoSizeNote({ sessionIds, targetAreaId }: { sessionIds: number[]; targetAreaId: number | null }) {
+const NOTE = { borderLeft: '3px solid var(--warning-accent)', paddingLeft: 10, margin: 0 }
+
+/** Said before Start: photos COLMAP drops for their size without an error, and too many for the memory. */
+export function PhotoSizeNote({ sessionIds, targetAreaId, preset }: {
+  sessionIds: number[]
+  targetAreaId: number | null
+  preset: 'quick' | 'full'
+}) {
   const params = new URLSearchParams(sessionIds.map((id) => ['session_ids', String(id)]))
+  params.set('preset', preset)
   if (targetAreaId !== null) params.set('target_area_id', String(targetAreaId))
   const { data, isLoadingError } = useQuery<PhotoSizes>({
     queryKey: ['photo-sizes', params.toString()],
@@ -18,12 +25,24 @@ export function PhotoSizeNote({ sessionIds, targetAreaId }: { sessionIds: number
     enabled: sessionIds.length > 0,
   })
   if (isLoadingError) return <ReadError />
-  if (!data?.left_out) return null
+  if (!data) return null
   return (
-    <p role="status" className="text-sm" style={{ borderLeft: '3px solid var(--warning-accent)', paddingLeft: 10, margin: 0 }}>
-      {data.left_out} of {data.total} photos have another size and will be left out. A run only uses photos
-      the size of the first one by name, {data.kept_filename} ({data.kept_width} × {data.kept_height}).
-    </p>
+    <>
+      {data.left_out > 0 && (
+        <p role="status" className="text-sm" style={NOTE}>
+          {data.left_out} of {data.total} photos have another size and will be left out. A run only uses photos
+          the size of the first one by name, {data.kept_filename} ({data.kept_width} × {data.kept_height}).
+        </p>
+      )}
+      {data.memory_short && (
+        <p role="status" className="text-sm" style={NOTE}>
+          Too little memory for these pictures. Training needs about {Math.round(data.memory_short.needed_gb)} GB for
+          them alone, and this computer has {Math.round(data.memory_short.total_gb)} GB for everything. It may become very
+          slow or stop.
+          Select fewer photos under Frames{preset === 'full' ? ', or use the Quick preset' : ''}.
+        </p>
+      )}
+    </>
   )
 }
 

@@ -9,8 +9,9 @@ import pytest
 
 from backend.db.models import Image, Reconstruction, ReconstructionFrame, SessionFrameSelection
 from backend.db.models import Session as SessionModel
+from backend.routers.reconstruction import runs
 from backend.services.colmap_io import workspace_image_name
-from backend.services.reconstruction import colmap
+from backend.services.reconstruction import colmap, pipeline
 from backend.services.reconstruction.diagnostics import (
     build_reconstruction_diagnostics,
     sessions_left_out,
@@ -98,6 +99,7 @@ def test_the_count_before_start_covers_the_photos_of_that_run(client, db):
     assert sizes(june.id) == {
         "total": 5, "left_out": 2,
         "kept_filename": "DJI_0000.JPG", "kept_width": 4000, "kept_height": 3000,
+        "memory_short": None,
     }
     assert (sizes(june.id, july.id)["total"], sizes(june.id, july.id)["left_out"]) == (9, 6)
     report = client.get(f"/reconstruction/preflight/{june.id}").json()
@@ -109,6 +111,34 @@ def test_the_count_before_start_covers_the_photos_of_that_run(client, db):
     db.commit()
     assert (sizes(june.id)["total"], sizes(june.id)["left_out"]) == (4, 1)
     assert client.get("/reconstruction/photo-sizes").status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("kind", "preset", "expected"),
+    [
+        # 100 of the 110 photos are trained: 100 x 12 MP / 4 x 50 bytes = 14.0 GB of 16.
+        ("metal", "full", {"needed_gb": 14.0, "total_gb": 16.0}),
+        ("metal", "quick", None),
+        ("cuda", "full", None),
+    ],
+)
+def test_pictures_that_will_not_fit_in_memory(client, db, monkeypatch, kind, preset, expected):
+    session, _ = _session(db, "June", [(4000, 3000)] * 100 + [(3000, 4000)] * 10)
+    trainer = SimpleNamespace(is_available=lambda: True)
+    monkeypatch.setattr(pipeline, "get_training_backend", lambda: trainer)
+    monkeypatch.setattr(pipeline.accelerator, "detect", lambda: SimpleNamespace(kind=kind))
+    monkeypatch.setattr(runs.psutil, "virtual_memory", lambda: SimpleNamespace(total=16 * 1024**3))
+
+    def short():
+        params = {"session_ids": [session.id], "preset": preset}
+        return client.get("/reconstruction/photo-sizes", params=params).json()["memory_short"]
+
+    assert short() == expected
+    monkeypatch.setattr(trainer, "is_available", lambda: False)
+    assert short() is None
+    monkeypatch.setattr(trainer, "is_available", lambda: True)
+    monkeypatch.setattr(pipeline, "get_remote_worker_config", lambda: {"enabled": True})
+    assert short() is None
 
 
 def test_a_merge_says_what_each_session_lost(client, db, tmp_path):

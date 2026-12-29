@@ -74,6 +74,8 @@ export function useSystemResources() {
     queryKey: ['system-resources'],
     queryFn: () => get<SystemResources>('/system/resources'),
     staleTime: 30_000,
+    // Start is blocked without COLMAP, so notice when it has been installed.
+    refetchInterval: (query) => (query.state.data?.colmap_available === false ? 5000 : false),
   })
 }
 

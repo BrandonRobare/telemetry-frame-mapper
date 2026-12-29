@@ -93,6 +93,12 @@ def test_system_resources_reports_tools_unavailable(client):
     assert body["workflows"][0]["available"] is False
 
 
+def test_system_resources_says_when_runs_go_to_a_remote_worker(client):
+    assert client.get("/system/resources").json()["remote_worker_enabled"] is False
+    with patch("backend.routers.system.get_remote_worker_config", return_value={"enabled": True}):
+        assert client.get("/system/resources").json()["remote_worker_enabled"] is True
+
+
 def test_system_resources_reports_tools_available(client):
     backend = SimpleNamespace(is_available=MagicMock(return_value=True))
     with (

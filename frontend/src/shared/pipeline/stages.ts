@@ -133,6 +133,8 @@ export interface SessionInputs {
   }
   tools?: {
     colmap_available: boolean
+    /** Runs go to another computer, so what is missing on this one does not matter. */
+    remote_worker_enabled?: boolean
     accelerator: Pick<SystemResources['accelerator'], 'splat_backend_available'>
   }
   /** An orthophoto, mesh or flythrough of the 3D scene has been made. */
@@ -249,14 +251,14 @@ export function deriveSessionState(input: SessionInputs): SessionStatus {
   }
   if (jobs.some((job) => job.status === 'complete')) {
     if (!tools) return unknown('train')
-    return tools.accelerator.splat_backend_available
+    return tools.accelerator.splat_backend_available || tools.remote_worker_enabled
       ? at('train', 'active', 'Run reconstruction again')
       : at('train', 'blocked', 'Install a splat trainer', 'jobs')
   }
 
   if (!session.photo_count) return at('import', 'active', 'Import frames')
   if (!session.usable_count) return at('review', 'blocked', 'Review frames')
-  if (tools && !tools.colmap_available) return at('align', 'blocked', 'Install COLMAP', 'jobs')
+  if (tools && !tools.colmap_available && !tools.remote_worker_enabled) return at('align', 'blocked', 'Install COLMAP', 'jobs')
   if (!tools || !preflight) return unknown('align')
   if (preflight.safe_to_reconstruct !== 'yes') {
     return at('align', 'needs_review', 'Check frame quality', 'review')
