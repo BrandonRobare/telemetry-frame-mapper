@@ -49,12 +49,15 @@ export default function SceneList({ title, noun, entries, path, queryKey, onShow
           <li
             className="fm-box"
             key={entry.id}
-            style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4, padding: '3px 6px' }}
+            style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4, padding: '6px 8px' }}
           >
-            {entry.color && <span style={{ width: 8, height: 8, background: entry.color, flexShrink: 0 }} />}
-            <span style={{ flex: 1, fontSize: 'var(--text-xs)', color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <span style={{ flexBasis: '100%', fontSize: 'var(--text-xs)', color: 'var(--text)', overflowWrap: 'anywhere' }}>
+              {entry.color && <span style={{ display: 'inline-block', width: 8, height: 8, marginRight: 6, background: entry.color }} />}
               {entry.name}
             </span>
+            {entry.detail && (
+              <span style={{ flexBasis: '100%', fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>{entry.detail}</span>
+            )}
             {onShow && (
               <Button variant="quiet" aria-label={`Show ${entry.name} in the scene`} onClick={() => onShow(entry.id)}>
                 Show
@@ -69,9 +72,6 @@ export default function SceneList({ title, noun, entries, path, queryKey, onShow
             >
               <Icon name="close" />
             </Button>
-            {entry.detail && (
-              <span style={{ flexBasis: '100%', fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>{entry.detail}</span>
-            )}
           </li>
         ))}
       </ul>

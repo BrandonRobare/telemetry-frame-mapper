@@ -63,7 +63,7 @@ export default function SessionLogTab() {
     )
   } else {
     body = (
-      <div className="flex-1 overflow-auto" style={{ padding: 24 }}>
+      <div className="shrink-0 overflow-x-auto" style={{ padding: 24 }}>
         <table
         style={{
           width: '100%',
@@ -115,7 +115,7 @@ export default function SessionLogTab() {
   }
 
   return (
-    <div className="flex flex-col flex-1 overflow-hidden">
+    <div className="flex flex-col flex-1 overflow-auto">
       <TabHeader
         title="Session Log"
         description={tesla ? 'A timeline of imports and jobs for this session.' : 'A timeline of imports, coverage runs, and jobs for this session.'}

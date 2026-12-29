@@ -37,7 +37,7 @@ for (const width of [375, 1280]) {
       await expect(footprint).toHaveAttribute('aria-pressed', 'true')
       await expect(map).toBeVisible()
       await expect(canvas).toBeHidden()
-      await expect(page.locator('.leaflet-overlay-pane path[stroke-width="4"]')).toHaveCount(1)
+      await expect(page.locator('.leaflet-overlay-pane path[stroke-width="3"]')).toHaveCount(1)
     }
     await panel('Side by side')
     await expect(canvas).toBeVisible()

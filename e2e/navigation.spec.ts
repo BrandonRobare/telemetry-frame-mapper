@@ -1,19 +1,6 @@
 // level: e2e; area: frontend-shared
 import { expect, type Locator, type Page } from '@playwright/test'
-import { importCapture, selectTab, test, upload } from './fixtures'
-
-// [main place or session section, the screens it holds, its h1 per screen]
-const PLACES: [string, string[], string[]][] = [
-  ['Overview', ['Summary', 'Log'], ['Overview', 'Session Log']],
-  ['Frames', ['Review', 'GPS Sync'], ['Review', 'GPS Sync']],
-  ['Reconstruct', [], ['Reconstruct']],
-  ['View', ['Scene', 'Map', 'Side by side'], ['Scene', 'Map', 'Scene']],
-  ['Export', [], ['Export']],
-  ['Projects', ['Sessions', 'Compare'], ['Projects', 'Compare']],
-  ['Plan', ['Mission', 'Checklist'], ['Plan', 'Field Checklist']],
-  ['Activity', [], ['Activity']],
-  ['Settings', ['Preferences', 'Storage'], ['Settings', 'Storage']],
-]
+import { importCapture, PLACES, selectTab, test, upload } from './fixtures'
 
 const CONTROLS = '.fm-top-nav button, .fm-session-header select, .fm-session-header button, ' +
   '.fm-section-nav button, .fm-panel-switch button'

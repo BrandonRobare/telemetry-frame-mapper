@@ -54,7 +54,7 @@ export const test = base.extend<{ tesla: boolean; app: App }>({
 /** Uploads a folder of photos as a new session and returns its id. */
 export async function upload(page: Page, app: App, folder: string, name: string) {
   await page.goto(app.origin)
-  await page.getByRole('button', { name: '+ Import', exact: true }).click()
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.getByLabel('Session name').fill(name)
   await page.locator('input[type="file"][webkitdirectory]').setInputFiles(folder)
   const [response] = await Promise.all([
@@ -82,6 +82,19 @@ export async function tabTo(page: Page, control: Locator) {
   }
   throw new Error(`Not reachable by keyboard: ${control}`)
 }
+
+// [main place or session section, the screens it holds, its h1 per screen]
+export const PLACES: [string, string[], string[]][] = [
+  ['Overview', ['Summary', 'Log'], ['Overview', 'Session Log']],
+  ['Frames', ['Review', 'GPS Sync'], ['Review', 'GPS Sync']],
+  ['Reconstruct', [], ['Reconstruct']],
+  ['View', ['Scene', 'Map', 'Side by side'], ['Scene', 'Map', 'Scene']],
+  ['Export', [], ['Export']],
+  ['Projects', ['Sessions', 'Compare'], ['Projects', 'Compare']],
+  ['Plan', ['Mission', 'Checklist'], ['Plan', 'Field Checklist']],
+  ['Activity', [], ['Activity']],
+  ['Settings', ['Preferences', 'Storage'], ['Settings', 'Storage']],
+]
 
 const MAIN = ['Projects', 'Plan', 'Activity', 'Settings']
 
