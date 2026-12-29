@@ -17,7 +17,7 @@ test('import a capture, review a frame, reconstruct, share and revoke', async ({
 
   const sessionId = await importCapture(page, app)
 
-  // The project, search and tag controls must not squeeze the tabs.
+  // The bar's five places fit at every width.
   await page.request.patch(`${app.origin}/sessions/${sessionId}`, { data: { tags: ['roof'] } })
   await page.reload()
   await selectTab(page, 'Projects')
@@ -25,7 +25,7 @@ test('import a capture, review a frame, reconstruct, share and revoke', async ({
   await selectTab(page, 'View')
   for (const width of [768, 1280, 1440]) {
     await page.setViewportSize({ width, height: 800 })
-    const tabs = await page.locator('.fm-section-nav > button').evaluateAll(buttons => buttons.map(b => {
+    const tabs = await page.locator('.fm-places > button').evaluateAll(buttons => buttons.map(b => {
       const box = b.getBoundingClientRect()
       return { left: box.left, right: box.right, fits: b.scrollWidth <= b.clientWidth }
     }))
@@ -39,7 +39,7 @@ test('import a capture, review a frame, reconstruct, share and revoke', async ({
   await page.getByLabel('Basemap').click({ trial: true })
 
   // When the grid scrolls, cards must keep their full height so every control shows.
-  await selectTab(page, 'Frames', 'Review')
+  await selectTab(page, 'Frames')
   await page.setViewportSize({ width: 768, height: 480 })
   const cards = page.locator('.fm-review-grid > div')
   await expect(cards).toHaveCount(4)

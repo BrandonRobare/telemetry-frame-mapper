@@ -1,6 +1,6 @@
 // level: e2e; area: frontend-shared
 import { expect } from '@playwright/test'
-import { importCapture, PLACES, reconstruct, selectTab, test } from './fixtures'
+import { importCapture, placeButton, PLACES, reconstruct, selectTab, test } from './fixtures'
 import { expectLook } from './look'
 
 for (const theme of ['dark', 'light']) {
@@ -22,18 +22,18 @@ for (const theme of ['dark', 'light']) {
         }
       }
 
-      await selectTab(page, 'Settings', 'Preferences')
+      await selectTab(page, 'Settings')
       for (const section of await page.getByTestId(/^settings-nav-/).all()) {
         await section.click()
         await look(`Settings, ${await section.textContent()}`)
       }
 
-      await selectTab(page, 'Frames', 'Review')
+      await selectTab(page, 'Frames')
       await page.getByRole('button', { name: /^Enlarge/ }).first().click()
       await look('a photo')
       await page.keyboard.press('Escape')
 
-      await page.getByRole('button', { name: 'Import', exact: true }).click()
+      await (await placeButton(page, 'Import')).click()
       await look('Import')
       await page.keyboard.press('Escape')
     }

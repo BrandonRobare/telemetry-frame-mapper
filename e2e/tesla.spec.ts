@@ -81,7 +81,7 @@ test('import a Tesla folder, build a scene and follow the route', async ({ page,
   await build.click()
   await expect(page.getByText('5% · following the car')).toBeVisible()
   flag('rm', 'hold-build')
-  const open = page.getByRole('button', { name: 'Open scene' })
+  const open = page.getByRole('main').getByRole('button', { name: 'Open scene' })
   await expect(open).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText(/Built from .* 24 pictures\./)).toBeVisible()
   await open.click()
