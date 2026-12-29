@@ -567,3 +567,33 @@ describe('profile and volume', () => {
     expect(add).not.toHaveBeenCalled()
   })
 })
+
+it('explains camera-only results without attempting to open a splat', async () => {
+  useMapStore.setState({ selectedSessionId: 4 })
+  const fetchMock = mockApi((url) => url === '/jobs/'
+    ? jsonResponse([{ id: 9, session_id: 4, status: 'complete', step: 'colmap_only' }])
+    : jsonResponse({ workflows: [] }))
+  renderWithQuery(<SplatViewerTab />)
+  await screen.findByText('Photos placed, but no 3D scene: no splat trainer is installed.')
+  expect(fetchMock.mock.calls.some(([url]) => url.startsWith('/reconstruction/9/'))).toBe(false)
+  await userEvent.click(screen.getByRole('button', { name: 'Open Activity' }))
+  expect(useMapStore.getState().requestedTab).toBe('jobs')
+})
+
+it('opens an older scene and omits the newer camera-only run from the picker', async () => {
+  useMapStore.setState({ selectedSessionId: 4, targetReconstructionId: 9 })
+  const fetchMock = mockApi((url) => {
+    if (url === '/jobs/') return jsonResponse([
+      { id: 9, session_id: 4, status: 'complete', step: 'colmap_only', preset: 'full' },
+      { id: 8, session_id: 4, status: 'complete', step: 'done', preset: 'quick' },
+    ])
+    if (url === '/system/resources') return jsonResponse({ workflows: [] })
+    if (url.endsWith('/annotations') || url.endsWith('/measurements')) return jsonResponse([])
+    return jsonResponse(null)
+  })
+  renderWithQuery(<SplatViewerTab />)
+  await screen.findByText('#8 · quick')
+  expect(screen.queryByText('#9 · full')).toBeNull()
+  expect(fetchMock.mock.calls.some(([url]) => url === '/reconstruction/8/status')).toBe(true)
+  expect(fetchMock.mock.calls.some(([url]) => url.startsWith('/reconstruction/9/'))).toBe(false)
+})

@@ -3873,6 +3873,13 @@ export interface components {
             /** Start Pct */
             start_pct: number | null;
         };
+        /** FlightSyncResult */
+        FlightSyncResult: {
+            /** Applied */
+            applied: number;
+            /** Newly Usable */
+            newly_usable: number;
+        };
         /** FlythroughKeyframe */
         FlythroughKeyframe: {
             /**
@@ -7670,7 +7677,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["FlightSyncResult"];
                 };
             };
             /** @description Validation Error */

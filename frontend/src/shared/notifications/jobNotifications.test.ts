@@ -5,6 +5,7 @@ import {
   nextStatusMap,
   shouldShowDesktopNotification,
 } from './jobNotifications'
+import { useMapStore } from '../stores/mapStore'
 import type { Job } from '../../types/api'
 
 function makeJob(overrides: Partial<Job> = {}): Job {
@@ -142,4 +143,16 @@ describe('shouldShowDesktopNotification', () => {
   it('degrades silently when the Notification API is unavailable', () => {
     expect(shouldShowDesktopNotification(true, undefined)).toBe(false)
   })
+})
+
+it('keeps camera alignment successful and points to Activity for a missing trainer', () => {
+  const job = makeJob({ status: 'complete', step: 'colmap_only' })
+  const transitions = detectJobTransitions(new Map([[job.id, 'running_colmap']]), [job])
+  expect(transitions).toEqual([{ job, outcome: 'succeeded' }])
+  const content = formatJobNotification(job, 'succeeded')
+  expect(content.toastType).toBe('info')
+  expect(content.body).toBe('Photos placed, but no 3D scene: no splat trainer is installed.')
+  content.action?.onClick()
+  expect(useMapStore.getState().requestedTab).toBe('jobs')
+  useMapStore.setState({ requestedTab: null })
 })

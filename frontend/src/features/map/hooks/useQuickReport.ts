@@ -6,7 +6,7 @@ import { useSourceOf } from '../../../shared/pipeline/useSessionSource'
 export function useQuickReport(id: number | null) {
   const drone = useSourceOf(id) === 'drone'
   return useQuery<QuickReport>({
-    queryKey: ['quick-report', id],
+    queryKey: ['session', id, 'quick-report'],
     queryFn: () => get<QuickReport>(`/sessions/${id}/quick-report`),
     enabled: id !== null && drone,
     staleTime: 30_000,

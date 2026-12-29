@@ -621,6 +621,11 @@ class AppSettings(BaseModel):
     tesla: TeslaSettingsRead = None
 
 
+class FlightSyncResult(BaseModel):
+    applied: int
+    newly_usable: int
+
+
 class SessionProgress(BaseModel):
     processed: int
     total: int

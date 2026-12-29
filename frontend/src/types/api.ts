@@ -74,6 +74,7 @@ export const SEMANTIC_CLASS_COLORS: Record<SemanticClassName, string> = {
 export type CreatedShareLink = components['schemas']['CreatedShareLink']
 export type ShareLinkState = components['schemas']['ShareLinkState']
 export type AppSettings = components['schemas']['AppSettings']
+export type FlightSyncResult = components['schemas']['FlightSyncResult']
 export type SessionProgress = components['schemas']['SessionProgress']
 export type ShareViewerPayload = components['schemas']['ShareViewerPayload']
 export type TargetAreaOut = components['schemas']['TargetAreaOut']

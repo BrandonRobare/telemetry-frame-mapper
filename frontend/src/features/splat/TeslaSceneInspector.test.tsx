@@ -7,12 +7,14 @@ import viewerSource from '@mkkellogg/gaussian-splats-3d/build/gaussian-splats-3d
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import { useMapStore } from '../../shared/stores/mapStore'
 import SplatViewerTab from './SplatViewerTab'
+import TeslaScene from '../tesla/TeslaScene'
+import { mountPlyViewer } from './plyViewer'
 import TeslaSceneInspector from './TeslaSceneInspector'
 import type { TeslaManifest } from './teslaScene'
 
 const shaderLine = viewerSource.split('\n').find((line) => line.includes('vec2 eigenVector1 ='))
 const created = vi.fn()
-const load = vi.fn()
+const load = vi.fn().mockResolvedValue(undefined)
 const start = vi.fn()
 const dispose = vi.fn()
 
@@ -133,4 +135,48 @@ it('disposes the viewer after a failed load and leaves camera controls disabled'
   expect((await screen.findByRole('alert')).textContent).toBe('PLY load failed')
   expect(dispose).toHaveBeenCalledOnce()
   expect(screen.getByRole('button', { name: 'Overview' }).hasAttribute('disabled')).toBe(true)
+})
+
+// Like AbortablePromise in the viewer, only .catch handles rejection.
+function missingFile() {
+  return { then: () => ({ catch: (fail: (error: Error) => void) => fail(new Error('File missing')) }) }
+}
+
+it.each([
+  ['drone', <SplatViewerTab />, 'Viewer error: File missing'],
+  ['Tesla', <TeslaScene visible />, 'The scene could not be opened.'],
+] as const)('ends loading when a %s scene file is missing', async (_, tab, error) => {
+  useMapStore.setState({ selectedSessionId: 4 })
+  load.mockReturnValueOnce(missingFile())
+  dispose.mockResolvedValueOnce(undefined)
+  mockApi((url) => {
+    if (url === '/jobs/') return jsonResponse([{ id: 8, session_id: 4, status: 'complete' }])
+    if (url.endsWith('/scenes')) return jsonResponse({ scenes: [{ id: 8, state: 'complete' }] })
+    if (url.endsWith('/view')) return jsonResponse({
+      cameras: [{ ...manifest.cameras[0], t_us: 0 }], background: null, pictures_without_moving_cars: null,
+    })
+    if (url.endsWith('/annotations') || url.endsWith('/measurements')) return jsonResponse([])
+    if (url === '/system/resources') return jsonResponse({ workflows: [] })
+    return jsonResponse(null)
+  })
+  renderWithQuery(tab)
+  await screen.findByText(error)
+  expect(screen.queryByText(/Loading (splat|the scene)/)).toBeNull()
+  expect(start).not.toHaveBeenCalled()
+  expect(dispose).toHaveBeenCalledOnce()
+})
+
+it('ignores a download rejection after leaving the scene', async () => {
+  let fail!: (error: Error) => void
+  load.mockReturnValueOnce(new Promise<void>((_, reject) => { fail = reject }))
+  dispose.mockResolvedValueOnce(undefined)
+  const onError = vi.fn()
+  const leave = mountPlyViewer(document.createElement('div'), '/snapshot.ply', { onError, onReady: vi.fn() })
+  await waitFor(() => expect(load).toHaveBeenCalledOnce())
+  leave()
+  fail(new Error('Aborted'))
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect(dispose).toHaveBeenCalledOnce()
+  expect(start).not.toHaveBeenCalled()
+  expect(onError).not.toHaveBeenCalled()
 })

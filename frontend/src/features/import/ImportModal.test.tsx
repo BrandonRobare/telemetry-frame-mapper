@@ -3,9 +3,12 @@ import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import OverviewTab from '../overview/OverviewTab'
 import ImportModal from './ImportModal'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
+
+vi.mock('../hero/ReconstructionLogo3D', () => ({ default: () => null }))
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); useMapStore.setState({ selectedProjectId: null, selectedSessionId: null }) })
 
@@ -113,3 +116,59 @@ it.each(['browser', 'server-path'])('imports into the selected project and lists
   expect(JSON.parse(String(sent![1]!.body))).toMatchObject({ name: 'Roof', project_id: 5 })
   expect((client.getQueryData(['sessions', 5]) as { id: number }[]).map((s) => s.id)).toEqual([7, 1])
 })
+
+it.each([
+  ['server', true, 'Caution (68)'],
+  ['browser', true, 'Caution (68)'],
+  ['browser', false, 'Fail (22)'],
+] as const)('updates Overview after a %s import (done on first poll: %s)', async (mode, immediate, verdict) => {
+  let complete = false
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  const session = { id: 7, name: 'Survey', photo_count: 0, usable_count: 0 }
+  const good = verdict === 'Caution (68)'
+  const usable = good ? 71 : 0
+  mockApi(async (url) => {
+    if (url === '/health') return jsonResponse({ status: 'ok' })
+    if (url === '/uploads/imports/start') return jsonResponse({ upload_id: 'u', chunk_size: 1024 })
+    if (url === '/uploads/imports/u/complete') return jsonResponse({ session })
+    if (url === '/sessions/import') return jsonResponse(session)
+    if (url === '/sessions') return jsonResponse([session])
+    if (url === '/sessions/7') return jsonResponse(complete ? { ...session, photo_count: 75, usable_count: usable } : session)
+    if (url === '/sessions/7/progress') {
+      if (immediate) await held
+      return jsonResponse({ status: complete ? 'done' : 'running', processed: complete ? 75 : 0, total: 75 })
+    }
+    if (url === '/sessions/7/quick-report') return jsonResponse({
+      safe_to_reconstruct: complete && good ? 'caution' : 'no', score: complete ? (good ? 68 : 22) : 10,
+      total_frames: complete ? 75 : 0, usable_frames: complete ? usable : 0, gps_completeness_pct: complete ? 100 : 0,
+      timestamp_completeness_pct: 100, blur_pct: good ? 0 : 100, exposure_issue_pct: 0, warnings: [],
+    })
+    if (url === '/jobs/') return jsonResponse([])
+    return jsonResponse(null)
+  })
+  function Harness() {
+    const [open, setOpen] = useState(true)
+    return <><OverviewTab /><ImportModal open={open} onClose={() => setOpen(false)} /></>
+  }
+  const { container } = renderWithQuery(<Harness />)
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Session name')))
+  await userEvent.type(screen.getByLabelText('Session name'), 'Survey')
+  if (mode === 'browser') {
+    await userEvent.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, new File(['jpeg'], 'a.jpg'))
+    await userEvent.click(screen.getByRole('button', { name: 'Upload & Import' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  } else {
+    await userEvent.click(screen.getByRole('button', { name: 'Server path' }))
+    await userEvent.type(screen.getByLabelText(/folder/i), 'card')
+    await userEvent.click(screen.getByRole('button', { name: 'Import' }))
+  }
+  await screen.findByText('Fail (10)')
+  complete = true
+  release()
+  const cards = mode === 'server' ? 2 : 1
+  await waitFor(() => expect(screen.getAllByText(verdict)).toHaveLength(cards), { timeout: 4000 })
+  expect(screen.queryByText('Fail (10)')).toBeNull()
+  expect(screen.getAllByText('75')).toHaveLength(cards + 1)
+  if (good) expect(screen.getAllByText('71')).toHaveLength(cards + 1)
+}, 10000)

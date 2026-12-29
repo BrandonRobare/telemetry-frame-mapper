@@ -373,6 +373,73 @@ def test_apply_sync_returns_applied_count(client):
     assert isinstance(data["applied"], int)
 
 
+def test_apply_sync_makes_matched_good_photos_available_for_a_run(client, monkeypatch):
+    from backend.db.models import Image
+    from backend.main import app
+    from backend.services.reconstruction import pipeline
+
+    s = _make_session(client)
+    db = app.state.test_db_session
+    for i in range(3):
+        db.add(Image(
+            session_id=s.id, filename=f"{i}.jpg", filepath=f"/tmp/{i}.jpg",
+            timestamp=T0 + timedelta(seconds=i), flag="no_gps", usable=False,
+            sharpness_score=200, brightness_score=120,
+        ))
+    s.photo_count = 3
+    db.commit()
+    _upload_log(client, s.id)
+    resp = client.post(f"/flight-logs/apply?session_id={s.id}")
+    assert resp.json() == {"applied": 3, "newly_usable": 3}
+    db.expire_all()
+    assert s.usable_count == 3
+    assert all(img.flag == "good" and img.usable for img in s.images)
+    report = client.get(f"/sessions/{s.id}/quick-report").json()
+    assert report["usable_frames"] == 3
+    assert report["gps_completeness_pct"] == 100
+
+    monkeypatch.setattr(pipeline, "enqueue", lambda *args, **kwargs: None)
+    run = client.post("/reconstruction/start", json={"session_id": s.id, "preset": "quick"})
+    assert run.status_code == 201
+    assert run.json()["frames_used"] == 3
+    assert client.post(f"/flight-logs/apply?session_id={s.id}").json()["newly_usable"] == 0
+
+
+def test_apply_sync_keeps_manual_marks_and_requires_a_match_and_both_scores(client):
+    from backend.db.models import Image
+    from backend.main import app
+
+    s = _make_session(client)
+    db = app.state.test_db_session
+
+    def photo(name, sharp=200, bright=120, flag="no_gps", usable=False, timestamp=T0):
+        img = Image(
+            session_id=s.id, filename=name, filepath=f"/tmp/{name}", timestamp=timestamp,
+            flag=flag, usable=usable, sharpness_score=sharp, brightness_score=bright,
+        )
+        db.add(img)
+        return img
+
+    blurry = photo("blurry", sharp=0)
+    allowed = photo("allowed", sharp=0, usable=True)
+    manual = photo("manual", flag="dark")
+    unscored = photo("unscored", sharp=None)
+    partial = photo("partial", bright=None)
+    outside = photo("outside", timestamp=T0 + timedelta(hours=1))
+    db.commit()
+    _upload_log(client, s.id)
+    resp = client.post(f"/flight-logs/apply?session_id={s.id}")
+    assert resp.json() == {"applied": 5, "newly_usable": 0}
+    db.expire_all()
+    assert (blurry.flag, blurry.usable) == ("blurry", False)
+    assert (allowed.flag, allowed.usable) == ("blurry", True)
+    assert (manual.flag, manual.usable) == ("dark", False)
+    assert outside.latitude is None
+    for image in (unscored, partial, outside):
+        assert (image.flag, image.usable) == ("no_gps", False)
+    assert s.usable_count == 1
+
+
 def _pre_sync_footprint(image_id: int):
     from backend.db.models import Footprint
 
@@ -496,7 +563,7 @@ def test_apply_sync_keeps_photo_heights_when_the_log_has_none(client):
 
     resp = client.post(f"/flight-logs/apply?session_id={s.id}")
 
-    assert resp.json() == {"applied": 1}
+    assert resp.json() == {"applied": 1, "newly_usable": 0}
     db.refresh(img)
     assert (img.latitude, img.longitude) == (35.0, -80.0)
     assert img.altitude_m == 42.0

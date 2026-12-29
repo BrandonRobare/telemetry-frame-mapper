@@ -119,19 +119,16 @@ def bulk_patch_images(body: ImageBulkPatch, db: DBSession = Depends(get_db)) -> 
     """
     if not body.image_ids:
         return {"updated": 0}
-    if body.flag is None and body.usable is None:
+    # Undo can restore an explicit null. Omitted fields must stay untouched.
+    values = body.model_dump(exclude_unset=True, exclude={"image_ids"})
+    if not values:
         raise HTTPException(status_code=400, detail="Provide flag and/or usable")
-    values: dict = {}
-    if body.flag is not None:
-        values["flag"] = body.flag
-    if body.usable is not None:
-        values["usable"] = body.usable
     updated = (
         db.query(Image)
         .filter(Image.id.in_(body.image_ids))
         .update(values, synchronize_session=False)
     )
-    if body.usable is not None:
+    if "usable" in values:
         update_usable_count(
             db, db.query(Image.session_id).filter(Image.id.in_(body.image_ids)).distinct()
         )

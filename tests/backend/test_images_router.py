@@ -89,6 +89,19 @@ def test_bulk_patch_images_flag_and_usable(client):
     assert all(r["usable"] is False for r in rows if r["id"] in {img1.id, img2.id})
 
 
+def test_bulk_patch_restores_null_marks_without_changing_omitted_fields(client):
+    session, img = _insert_session_and_image(client)
+    url = f"/images?session_id={session.id}"
+    body = {"image_ids": [img.id]}
+    assert client.patch("/images/bulk", json={**body, "flag": None}).json() == {"updated": 1}
+    [row] = client.get(url).json()
+    assert row["flag"] is None and row["usable"] is True
+    assert client.patch("/images/bulk", json={**body, "usable": None}).json() == {"updated": 1}
+    [row] = client.get(url).json()
+    assert row["usable"] is None and row["flag"] is None
+    assert client.get(f"/sessions/{session.id}").json()["usable_count"] == 0
+
+
 def test_bulk_patch_images_empty_ids(client):
     resp = client.patch("/images/bulk", json={"image_ids": []})
     assert resp.status_code == 200

@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- **Frames**: the edit bar says how many photos each button changes, such as **Skip all 26 shown**, and
+  offers **Undo**, which gives every photo its earlier mark back. In the API, `PATCH /images/bulk` now
+  clears a mark that is sent as `null`; a mark that is left out stays as it is
+  ([#1237](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1237)).
+- The photo report in **Overview** and in the import window shows the final numbers when an import
+  ends, without a reload ([#1243](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1243)).
+- **GPS Sync** checks "No GPS" photos again once they have a position, so good ones can be used in a
+  run. Marks made by hand stay as they are. In the API, `POST /flight-logs/apply` also returns
+  `newly_usable` ([#1244](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1244)).
+- A run without a splat trainer says that it has no 3D scene, and **Scene** opens an older run that
+  has one. A missing scene file shows an error instead of loading without end
+  ([#1246](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1246)).
+
 ## [4.0.0] — 2026-12-29
 
 ### Upgrade actions

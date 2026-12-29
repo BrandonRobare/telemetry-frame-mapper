@@ -153,7 +153,7 @@ describe('ReviewTab unscored frames', () => {
 describe('ReviewTab usable count', () => {
   it.each([
     ['one photo is', () => screen.findByTitle('Mark as skip')],
-    ['all shown photos are', () => screen.findByRole('button', { name: '✗ Skip' })],
+    ['all shown photos are', () => screen.findByRole('button', { name: 'Skip all 1 shown' })],
   ])('refreshes the session after %s marked as skip', async (_label, findButton) => {
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
       if (url === '/images?session_id=42') return jsonResponse([image])
@@ -211,4 +211,58 @@ it('retries both failed reads and retains visible frames when a later refresh fa
   await waitFor(() => expect(client.getQueryState(['images', 42])?.status).toBe('error'))
   expect(screen.getByText('1 selected for reconstruction')).toBeTruthy()
   expect(screen.queryByText('0 frames')).toBeNull()
+})
+
+describe('ReviewTab edit bar', () => {
+  it.each([
+    ['usable', /^Skip all 3 shown$/, 'Marked 3 photos as Skip.', false, [true, false, null]],
+    ['flag', /^Flag all 3 shown as Blurry$/, 'Marked 3 photos as Blurry.', 'blurry', ['good', 'dark', null]],
+  ] as const)('restores each earlier %s mark with one Undo', async (field, button, message, value, before) => {
+    // Acts as the server, so what is on screen after a reload is what was saved.
+    const rows = before.map((mark, i) => ({
+      ...image, id: i + 1, filename: `frame-00${i + 1}.jpg`, [field]: mark,
+    })) as Record<string, unknown>[]
+    const marks = () => rows.map((row) => row[field])
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/images?session_id=42') return jsonResponse(rows)
+      if (url === '/images/bulk') {
+        const { image_ids, ...values } = JSON.parse(String(init!.body)) as { image_ids: number[] }
+        const hit = rows.filter((row) => image_ids.includes(row.id as number))
+        hit.forEach((row) => Object.assign(row, values))
+        return jsonResponse({ updated: hit.length })
+      }
+      return jsonResponse({ image_ids: [] })
+    }))
+    useMapStore.setState({ selectedSessionId: 42 })
+    const client = renderReviewTab()
+
+    await userEvent.click(await screen.findByRole('button', { name: button }))
+    expect(await screen.findAllByText(message)).toHaveLength(1)
+    expect(marks()).toEqual([value, value, value])
+
+    // Undo takes the focus, so Enter alone is enough.
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Undo' }))
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull())
+    expect(marks()).toEqual(before)
+    await waitFor(() => expect((client.getQueryData(['images', 42]) as typeof rows).map((row) => row[field])).toEqual(before))
+  })
+
+  it('counts and changes only the photos the filter shows', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === '/images?session_id=42') return jsonResponse([
+        image, { ...image, id: 2, filename: 'frame-002.jpg', flag: 'blurry' },
+      ])
+      return jsonResponse(url === '/images/bulk' ? { updated: 1 } : { image_ids: [] })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    useMapStore.setState({ selectedSessionId: 42 })
+    renderReviewTab()
+    await screen.findByRole('button', { name: 'Skip all 2 shown' })
+    await userEvent.click(screen.getByRole('button', { name: /^1\s*Blurry$/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Skip all 1 shown' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/images/bulk', expect.objectContaining({
+      body: JSON.stringify({ image_ids: [2], usable: false }),
+    })))
+  })
 })

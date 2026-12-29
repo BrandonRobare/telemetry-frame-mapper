@@ -151,6 +151,8 @@ export interface SessionStatus {
   stages: Record<StageKey, StageState>
 }
 
+export const ALIGNMENT_ONLY_MESSAGE = 'Photos placed, but no 3D scene: no splat trainer is installed.'
+
 /** Whether a run left a 3D scene. A `colmap_only` run has camera poses but no splat. */
 export function hasScene(job: Pick<Job, 'status'> & { step?: string }): boolean {
   return job.status === 'complete' && job.step !== 'colmap_only'

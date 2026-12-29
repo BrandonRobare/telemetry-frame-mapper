@@ -12,6 +12,7 @@ from ..core.config import get_dji_api_key, get_upload_limits_config, load_config
 from ..db.database import get_db
 from ..db.models import FlightLog, FlightLogPoint, Footprint, Image
 from ..db.models import Session as SessionModel
+from ..response_schemas import FlightSyncResult
 from ..services.flight_log_sync import (
     FlightLogClockError,
     FlightLogCSVError,
@@ -21,7 +22,8 @@ from ..services.flight_log_sync import (
     parse_flight_log_csv,
     parse_log_start_time,
 )
-from ..services.ingest_orchestrator import build_footprint
+from ..services.ingest_orchestrator import build_footprint, update_usable_count
+from ..services.quality import flag_image
 from ..services.upload_reader import read_upload_with_limit
 from ._errors import unexpected_error
 
@@ -371,7 +373,7 @@ def offset_preview(
     )
 
 
-@router.post("/apply")
+@router.post("/apply", responses={200: {"model": FlightSyncResult}})
 def apply_sync(
     session_id: int,
     offset_s: float = 0.0,
@@ -389,6 +391,7 @@ def apply_sync(
     match_map = {m["image_id"]: m for m in matches}
     cfg = load_config() if match_map else None
     applied = 0
+    newly_usable = 0
     for img in images:
         if img.id in match_map:
             m = match_map[img.id]
@@ -408,11 +411,24 @@ def apply_sync(
                 img.original_altitude_m if m["altitude_m"] is None else m["altitude_m"]
             )
             img.gps_source = "flight_log"
+            if (
+                img.flag == "no_gps"
+                and img.sharpness_score is not None
+                and img.brightness_score is not None
+            ):
+                img.flag = flag_image(img.sharpness_score, img.brightness_score, has_gps=True)
+                # A no_gps photo already allowed by hand stays usable even if blurry.
+                if not img.usable and img.flag == "good":
+                    img.usable = True
+                    newly_usable += 1
             # Every repositioned image, not just ones whose values moved on this
             # call: re-applying a sync also repairs footprints left stale by
             # earlier syncs, which never refreshed them.
             _refresh_footprint(img, cfg, db)
             applied += 1
 
+    if applied:
+        db.flush()
+        update_usable_count(db, [session_id])
     db.commit()
-    return {"applied": applied}
+    return {"applied": applied, "newly_usable": newly_usable}

@@ -70,7 +70,7 @@ export function useJobCompletionNotifications() {
 
     for (const { job, outcome } of detectJobTransitions(previous, jobs)) {
       const content = formatJobNotification(job, outcome)
-      addToast(`${content.title} — ${content.body}`, content.toastType)
+      addToast(`${content.title} — ${content.body}`, content.toastType, content.action)
       desktopNotify(content)
     }
   }, [jobs, addToast])
