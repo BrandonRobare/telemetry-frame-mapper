@@ -280,7 +280,7 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
       onClick={(e) => { if (e.target === e.currentTarget && !isBusy) handleClose() }}
       style={{
         position: 'fixed', inset: 0, zIndex: 1000,
-        background: 'rgba(0,0,0,0.55)',
+        background: 'var(--scrim)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         padding: 12,
       }}
@@ -342,7 +342,7 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
                     display: 'block',
                     marginTop: 5,
                     padding: '4px 8px',
-                    background: 'rgba(46,42,34,0.10)',
+                    background: 'var(--accent-soft)',
                     borderRadius: 'var(--radius-sm)',
                     fontFamily: 'var(--font-mono)',
                     fontSize: 11,

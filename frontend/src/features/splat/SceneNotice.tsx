@@ -15,8 +15,8 @@ export default function SceneNotice({ failed, warning, followMap, onRetry }: {
       role="status"
       style={{
         display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '6px 10px', fontSize: 12,
-        background: 'var(--scene-panel)', borderBottom: '1px solid var(--scene-border)',
-        color: failed ? 'var(--scene-danger)' : 'var(--scene-text-soft)',
+        background: 'var(--surface)', borderBottom: '1px solid var(--border)',
+        color: failed ? 'var(--danger)' : 'var(--text)',
       }}
     >
       {warning ? <Caution>{warning}</Caution> : (

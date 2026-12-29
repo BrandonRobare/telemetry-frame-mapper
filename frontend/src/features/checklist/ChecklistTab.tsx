@@ -73,7 +73,7 @@ function ChecklistGroupSection({ group, items }: { group: ChecklistGroup; items:
                 type="checkbox"
                 checked={item.checked}
                 onChange={() => toggle(item.id)}
-                style={{ accentColor: 'var(--accent)', width: 14, height: 14, flexShrink: 0 }}
+                style={{ width: 14, height: 14, flexShrink: 0 }}
               />
               <span
                 className="text-sm"

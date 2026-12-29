@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { MARK } from '../../shared/marks'
 
 interface LabelPopoverProps {
   screenX: number
@@ -9,7 +10,7 @@ interface LabelPopoverProps {
 
 export default function LabelPopover({ screenX, screenY, onSave, onCancel }: LabelPopoverProps) {
   const [label, setLabel] = useState('')
-  const [color, setColor] = useState('#ff6b35')
+  const [color, setColor] = useState(MARK)
 
   return (
     <div

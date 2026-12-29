@@ -29,14 +29,12 @@ export default function FlythroughControls({
 }: FlythroughControlsProps) {
   const canRun = keyframeCount >= 2 && !recording
   const serverRunning = isLiveJobStatus(status?.flythrough_status)
-  // This panel floats over the always-dark 3D canvas, so it uses the scene
-  // tokens, which do not change with the theme.
   const btnStyle = {
     padding: '4px 8px',
     borderRadius: 2,
-    border: '1px solid var(--scene-border)',
-    background: 'var(--scene-btn-bg)',
-    color: 'var(--scene-text-soft)',
+    border: '1px solid var(--border)',
+    background: 'var(--surface-2)',
+    color: 'var(--text)',
     cursor: 'pointer',
     fontSize: 11,
     fontFamily: 'inherit',
@@ -52,16 +50,16 @@ export default function FlythroughControls({
         width: 220,
         padding: 10,
         borderRadius: 'var(--radius-md)',
-        background: 'var(--scene-panel)',
-        border: '1px solid var(--scene-border)',
+        background: 'var(--surface)',
+        border: '1px solid var(--border)',
         display: 'flex',
         flexDirection: 'column',
         gap: 8,
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <span style={{ color: 'var(--scene-text)', fontSize: 11, fontWeight: 700 }}>Flythrough</span>
-        <span style={{ color: 'var(--scene-text-muted)', fontSize: 10 }}>{keyframeCount} keyframes</span>
+        <span style={{ color: 'var(--text)', fontSize: 11, fontWeight: 700 }}>Flythrough</span>
+        <span style={{ color: 'var(--text-muted)', fontSize: 10 }}>{keyframeCount} keyframes</span>
       </div>
       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
         <button type="button" onClick={onAddKeyframe} style={btnStyle}>Add Keyframe</button>
@@ -87,9 +85,9 @@ export default function FlythroughControls({
           style={{
             ...btnStyle,
             opacity: canRun ? 1 : 0.5,
-            border: '1px solid var(--scene-accent)',
-            background: 'var(--scene-accent-soft)',
-            color: 'var(--scene-accent)',
+            border: '1px solid var(--accent)',
+            background: 'var(--accent-soft)',
+            color: 'var(--accent)',
             fontWeight: 600,
           }}
         >
@@ -97,10 +95,10 @@ export default function FlythroughControls({
         </button>
       </div>
       {message && (
-        <p style={{ margin: 0, color: 'var(--scene-text-muted)', fontSize: 10 }}>{message}</p>
+        <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: 10 }}>{message}</p>
       )}
       {status?.flythrough_status === 'failed' && status.flythrough_error && (
-        <p style={{ margin: 0, color: 'var(--scene-danger)', fontSize: 10 }}>
+        <p style={{ margin: 0, color: 'var(--danger)', fontSize: 10 }}>
           {status.flythrough_error}
         </p>
       )}
@@ -108,7 +106,7 @@ export default function FlythroughControls({
         <a
           href={apiUrl(`/reconstruction/${reconstructionId}/flythrough`)}
           download={`flythrough_${reconstructionId}.mp4`}
-          style={{ color: 'var(--scene-accent)', fontSize: 11, textDecoration: 'none' }}
+          style={{ color: 'var(--accent)', fontSize: 11, textDecoration: 'none' }}
         >
           Download server MP4
         </a>

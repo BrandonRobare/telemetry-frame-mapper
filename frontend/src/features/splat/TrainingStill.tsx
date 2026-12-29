@@ -7,7 +7,7 @@ export default function TrainingStill({ runId, onOpen }: { runId: number; onOpen
   return (
     <div
       className="flex-1 flex flex-col items-center justify-center gap-3"
-      style={{ padding: 16, minHeight: 0, color: 'var(--scene-text-soft)' }}
+      style={{ padding: 16, minHeight: 0, color: 'var(--text)' }}
     >
       {!missing && (
         <img

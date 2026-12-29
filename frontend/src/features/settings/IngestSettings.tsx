@@ -170,7 +170,7 @@ export default function IngestSettings({ settings }: { settings: AppSettings }) 
                 type="checkbox"
                 checked={form.filter_zero_gps}
                 onChange={(e) => updateForm('filter_zero_gps', e.target.checked)}
-                style={{ accentColor: 'var(--accent)', width: 14, height: 14 }}
+                style={{ width: 14, height: 14 }}
               />
               <span className="text-sm" style={{ color: 'var(--text)' }}>
                 Enabled

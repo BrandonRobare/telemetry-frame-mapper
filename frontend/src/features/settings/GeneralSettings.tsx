@@ -92,7 +92,7 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
                   type="checkbox"
                   checked={reducedMotion}
                   onChange={(e) => setReducedMotion(e.target.checked)}
-                  style={{ accentColor: 'var(--accent)', width: 14, height: 14 }}
+                  style={{ width: 14, height: 14 }}
                 />
                 <span className="text-sm" style={{ color: 'var(--text)' }}>
                   Enable reduced motion

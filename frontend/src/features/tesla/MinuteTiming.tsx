@@ -58,7 +58,7 @@ export function Strip({ minutes, duration, from, to }: { minutes: Minute[]; dura
         ))}
         {gaps.map(([a, b]) => <div key={a} style={{ ...place(a, b), background: 'var(--danger-accent)' }} />)}
         {from !== null && to !== null && to > from && (
-          <div style={{ ...place(from, to), border: '2px solid var(--accent-strong)' }} />
+          <div style={{ ...place(from, to), border: '3px solid var(--mark)', outline: '1px solid var(--mark-line)' }} />
         )}
       </div>
       <p data-testid="strip-text" className="text-xs" style={{ ...muted, margin: '4px 0 0' }}>

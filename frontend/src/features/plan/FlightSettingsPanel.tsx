@@ -40,7 +40,7 @@ function SliderRow({ label, value, min, max, step, format, onChange, disabled }:
         value={value}
         disabled={disabled}
         onChange={(e) => onChange(Number(e.target.value))}
-        style={{ width: '100%', accentColor: 'var(--accent)', cursor: disabled ? 'not-allowed' : 'pointer' }}
+        style={{ width: '100%', cursor: disabled ? 'not-allowed' : 'pointer' }}
       />
     </div>
   )
@@ -114,7 +114,6 @@ export default function FlightSettingsPanel({ settings, onChange, disabled }: Pr
             checked={settings.terrainFollow}
             disabled={disabled}
             onChange={(e) => set({ terrainFollow: e.target.checked })}
-            style={{ accentColor: 'var(--accent)' }}
           />
           Follow terrain
         </label>

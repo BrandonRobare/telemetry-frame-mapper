@@ -51,7 +51,7 @@ export default function ShutterIntervalPanel({ altitudeFt, forwardOverlapPct }: 
           step={0.5}
           value={speedMs}
           onChange={(e) => setSpeedMs(Number(e.target.value))}
-          style={{ width: '100%', accentColor: 'var(--accent)', cursor: 'pointer' }}
+          style={{ width: '100%', cursor: 'pointer' }}
         />
       </div>
 

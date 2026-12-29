@@ -69,7 +69,7 @@ function Bound({ name, text, duration, onChange }: { name: string; text: string;
         step={1}
         value={us === null ? 0 : Math.round(us / 1e6)}
         onChange={(e) => onChange(formatTime(Math.min(Number(e.target.value) * 1e6, duration)))}
-        style={{ flex: 1, minWidth: 140, minHeight: 24, accentColor: 'var(--accent)' }}
+        style={{ flex: 1, minWidth: 140, minHeight: 24 }}
       />
       <input
         type="text"

@@ -87,7 +87,7 @@ export function ConfirmDialog({
     <div
       role="presentation"
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: 'rgba(29, 23, 18, 0.46)' }}
+      style={{ background: 'var(--scrim)' }}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !loading) onCancel()
       }}

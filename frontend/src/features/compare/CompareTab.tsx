@@ -403,7 +403,6 @@ export default function CompareTab() {
                   type="checkbox"
                   checked={showNew}
                   onChange={(event) => setShowNew(event.target.checked)}
-                  style={{ accentColor: 'var(--accent)' }}
                 />
                 <DiffKey type="new" />
                 New
@@ -413,7 +412,6 @@ export default function CompareTab() {
                   type="checkbox"
                   checked={showRemoved}
                   onChange={(event) => setShowRemoved(event.target.checked)}
-                  style={{ accentColor: 'var(--accent)' }}
                 />
                 <DiffKey type="removed" />
                 Removed

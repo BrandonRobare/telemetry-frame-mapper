@@ -556,12 +556,12 @@ export default function PlanTab() {
       </div>
 
       {/* Map */}
-      <div className="fm-plan-map flex-1 relative">
+      <div className="fm-plan-map flex-1 relative" data-theme="dark">
         <PlanMap lanesGeoJSON={lanesGeoJSON} onPolygonDrawn={handlePolygonDrawn} />
         {isBusy && (
           <div
             className="absolute inset-0 flex items-center justify-center"
-            style={{ background: 'rgba(0,0,0,0.3)', zIndex: 999 }}
+            style={{ background: 'var(--scrim)', zIndex: 999 }}
           >
             <span className="text-sm px-3 py-1" style={{ color: 'var(--text)', background: 'var(--surface)' }}>Working…</span>
           </div>

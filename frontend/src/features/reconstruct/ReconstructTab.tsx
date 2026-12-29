@@ -239,7 +239,6 @@ function PresetPicker({ name, value, onChange }: { name: string; value: Preset; 
             value={p}
             checked={value === p}
             onChange={() => onChange(p)}
-            style={{ accentColor: 'var(--accent)' }}
           />
           <span style={{ color: value === p ? 'var(--text)' : 'var(--text-muted)' }}>
             {p === 'quick' ? 'Quick: fewer iterations, faster' : 'Full: best quality, slower'}
@@ -444,7 +443,6 @@ export default function ReconstructTab() {
                     setSelectedSessionIds(new Set())
                   }
                 }}
-                style={{ accentColor: 'var(--accent)' }}
               />
               <span style={{ color: 'var(--text)' }}>
                 Merge multiple sessions into one reconstruction
@@ -481,7 +479,6 @@ export default function ReconstructTab() {
                     type="checkbox"
                     checked={selectedSessionIds.has(s.id)}
                     onChange={() => toggleSession(s.id)}
-                    style={{ accentColor: 'var(--accent)' }}
                   />
                   <span style={{ color: 'var(--text)' }}>
                     {s.name}

@@ -35,9 +35,9 @@ export default function PresentationOverlay({
   const btnStyle = {
     padding: '4px 8px',
     borderRadius: 2,
-    border: '1px solid var(--scene-border)',
-    background: 'var(--scene-btn-bg)',
-    color: 'var(--scene-text-soft)',
+    border: '1px solid var(--border)',
+    background: 'var(--surface-2)',
+    color: 'var(--text)',
     cursor: 'pointer',
     fontSize: 11,
     fontFamily: 'inherit',
@@ -53,16 +53,16 @@ export default function PresentationOverlay({
           zIndex: 20,
           padding: 10,
           borderRadius: 'var(--radius-md)',
-          background: 'var(--scene-panel)',
-          border: '1px solid var(--scene-border)',
+          background: 'var(--surface)',
+          border: '1px solid var(--border)',
           display: 'flex',
           flexDirection: 'column',
           gap: 8,
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
-          <span style={{ color: 'var(--scene-text)', fontSize: 11, fontWeight: 700 }}>Presenting</span>
-          <span style={{ color: 'var(--scene-text-muted)', fontSize: 10 }}>
+          <span style={{ color: 'var(--text)', fontSize: 11, fontWeight: 700 }}>Presenting</span>
+          <span style={{ color: 'var(--text-muted)', fontSize: 10 }}>
             {Math.min(keyframeIndex + 1, keyframeCount)} / {keyframeCount}
           </span>
         </div>
@@ -102,7 +102,7 @@ export default function PresentationOverlay({
               maxWidth: 420,
               padding: '10px 18px',
               borderRadius: 'var(--radius-md)',
-              background: 'var(--scene-panel)',
+              background: 'var(--surface)',
               border: `1px solid ${callout.color}`,
               display: 'flex',
               alignItems: 'center',
@@ -110,7 +110,7 @@ export default function PresentationOverlay({
             }}
           >
             <span style={{ width: 10, height: 10, borderRadius: 2, background: callout.color, flexShrink: 0 }} />
-            <span style={{ color: 'var(--scene-text)', fontSize: 13, fontWeight: 600 }}>{callout.label}</span>
+            <span style={{ color: 'var(--text)', fontSize: 13, fontWeight: 600 }}>{callout.label}</span>
           </motion.div>
         )}
       </AnimatePresence>

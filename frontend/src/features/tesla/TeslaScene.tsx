@@ -88,12 +88,13 @@ function Viewer({ sessionId, scene, about, visible }: {
         role="application"
         aria-label="3D scene"
         aria-describedby="tesla-scene-keys"
+        data-theme="dark"
         onKeyDown={(event) => {
           if (event.ctrlKey || event.metaKey || event.altKey || !viewer.current) return
           if (moveCamera(viewer.current, event.key, event.shiftKey)) event.preventDefault()
         }}
         onPointerDown={(event) => event.currentTarget.focus({ preventScroll: true })}
-        style={{ flex: 1, minHeight: 0, position: 'relative', background: sky ? `rgb(${sky})` : 'var(--scene-bg)' }}
+        style={{ flex: 1, minHeight: 0, position: 'relative', background: sky ? `rgb(${sky})` : 'var(--bg)' }}
       />
       <p id="tesla-scene-keys" className="sr-only">
         Arrow keys orbit, Shift with the arrow keys pans, + and − zoom, and 0 returns to the first view.

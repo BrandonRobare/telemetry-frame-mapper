@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import type { RefObject } from 'react'
 import { useToast } from '../../shared/hooks/useToast'
+import { inkOn, MARK, MARK_LINE, PLAIN_MARK } from '../../shared/marks'
 import { SEMANTIC_CLASS_COLORS } from '../../types/api'
 import type { Annotation, CoverageGapCell, GeoTransform } from '../../types/api'
 import { addOverlay } from './plyViewer'
@@ -27,10 +28,10 @@ function makeLabelTexture(text: string): HTMLCanvasElement {
   canvas.width = Math.max(256, text.length * 13)
   canvas.height = 48
   const ctx = canvas.getContext('2d')!
-  ctx.fillStyle = 'rgba(0,0,0,0.7)'
+  ctx.fillStyle = MARK_LINE
   ctx.roundRect(2, 2, canvas.width - 4, canvas.height - 4, 6)
   ctx.fill()
-  ctx.fillStyle = '#ffffff'
+  ctx.fillStyle = PLAIN_MARK
   ctx.font = 'bold 22px sans-serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
@@ -64,7 +65,7 @@ export function useMeasurementLayer({ viewerRef, viewerReady, onLoadError, point
       if (positions.length >= 2) {
         if (isPolygon) positions.push(positions[0]!) // close the polygon
         const geom = new THREE.BufferGeometry().setFromPoints(positions)
-        const mat = new THREE.LineDashedMaterial({ color: 0xfacc15, dashSize: 0.1, gapSize: 0.05, linewidth: 1 })
+        const mat = new THREE.LineDashedMaterial({ color: MARK, dashSize: 0.1, gapSize: 0.05, linewidth: 1 })
         const line = new THREE.Line(geom, mat)
         line.computeLineDistances()
         group.add(line)
@@ -72,7 +73,7 @@ export function useMeasurementLayer({ viewerRef, viewerReady, onLoadError, point
 
       // A dot on each point, so the first click shows before there is a line.
       group.add(new THREE.Points(
-        corners, new THREE.PointsMaterial({ color: 0xfacc15, size: 7, sizeAttenuation: false }),
+        corners, new THREE.PointsMaterial({ color: MARK, size: 7, sizeAttenuation: false }),
       ))
 
       // Polygon fill
@@ -86,7 +87,7 @@ export function useMeasurementLayer({ viewerRef, viewerReady, onLoadError, point
         const fillGeo = corners.clone()
         fillGeo.setIndex(THREE.ShapeUtils.triangulateShape(outline, []).flat())
         const fillMat = new THREE.MeshBasicMaterial({
-          color: 0xfacc15, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false,
+          color: MARK, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false,
         })
         group.add(new THREE.Mesh(fillGeo, fillMat))
       }
@@ -126,10 +127,7 @@ export function useMeasurementLayer({ viewerRef, viewerReady, onLoadError, point
   }, [viewerRef, points, mode, viewerReady, onLoadError])
 }
 
-// ---------------------------------------------------------------------------
-// Coverage gap constants
-// ---------------------------------------------------------------------------
-
+/** How thin the coverage is: data, so these are not colours of the interface. */
 export const GAP_COLORS: { sparse: number; thin: number; very_sparse: number; [level: string]: number } = {
   sparse: 0xeab308,
   thin: 0xf97316,
@@ -164,7 +162,7 @@ export function useCoverageGapLayer({ viewerRef, viewerReady, onLoadError, cover
       for (const level of new Set(coverageGaps.map((cell) => cell.level))) {
         const cells = coverageGaps.filter((cell) => cell.level === level)
         const mat = new THREE.MeshBasicMaterial({
-          color: GAP_COLORS[level] ?? 0xffffff,
+          color: GAP_COLORS[level] ?? PLAIN_MARK,
           transparent: true,
           opacity: GAP_OPACITY[level] ?? 0.35,
           depthWrite: false,
@@ -267,7 +265,7 @@ export function useAnnotationLayer({ viewerRef, viewerReady, onLoadError, annota
         ctx.fillStyle = ann.color
         ctx.roundRect(4, 4, canvas.width - 8, canvas.height - 8, 8)
         ctx.fill()
-        ctx.fillStyle = '#ffffff'
+        ctx.fillStyle = inkOn(ann.color)
         ctx.font = 'bold 24px sans-serif'
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'

@@ -1,50 +1,33 @@
 @import "tailwindcss";
 
 /* ---------------------------------------------------------------------------
-   Warm themes — design tokens
-   Built out from four base colors: cream #F7F1DE, terracotta #B87C4C,
-   tan #C4A484, sage #A8BBA3. Light is the default theme; dark keeps the
-   same warm material language with ember/umber surfaces and softened text.
+   Design tokens. The interface is grey, so that the pictures have the colour.
+   Yellow marks what is selected or drawn on a picture. Red means failed, missing,
+   or "this deletes something". index.css.test.ts checks the contrast of every pair.
+
+   Panels and buttons on top of a picture, map or scene are dark in both themes:
+   put data-theme="dark" on the element around them.
 --------------------------------------------------------------------------- */
 :root {
-  /* surfaces */
-  --bg: #F7F1DE;            /* cream page background (base) */
-  --surface: #FFFDF7;       /* cards / nav — warm white, lifts off cream */
-  --surface-2: #F1E8D2;     /* insets / inputs / skeleton base / hover */
-  --border: #E4D8C2;        /* hairline borders (soft tan tint) */
-  --border-strong: #D8C39E; /* hover / emphasis borders */
+  color-scheme: light;
 
-  /* text */
-  --text: #2E2A22;          /* warm near-black (never pure black) */
-  --text-muted: #696255;    /* secondary text */
-  --text-faint: #736850;    /* hints — darkened to clear WCAG AA on warm surfaces */
+  --bg: #E6E8E9;            /* the ground */
+  --surface: #FFFFFF;       /* panels and bars */
+  --surface-2: #ECEEEF;     /* raised: a chosen card, the pointer over a button */
+  --accent-soft: #CFD5D8;   /* selected */
+  --border: #C9CDD0;        /* lines between things */
+  --border-strong: #767D83; /* edges of fields and buttons */
 
-  /* terracotta accent — brand vs. accessible variants */
-  --accent: #B87C4C;        /* brand accent (base): underlines, bars, focus, UI chrome */
-  --accent-strong: #8E562E; /* accessible terracotta: filled buttons (white text) + text links */
-  --accent-hover: #7B4723;  /* hover for strong fills / links */
-  --accent-soft: #F0DEC9;   /* terracotta tint — active backgrounds, badges */
-  --on-accent: #FFFDF7;     /* readable text/icon on filled accent surfaces */
+  --text: #141617;
+  --text-muted: #484E54;    /* second text */
+  --text-faint: #596066;    /* least important text; not on --accent-soft */
 
-  /* sage (success / complete) */
-  --sage: #A8BBA3;          /* raw sage indicator / bar fill (base) */
-  --success: #4F6349;       /* readable sage-derived text on light */
-  --success-soft: #DEE8D6;  /* sage tint background */
+  --accent: #141617;        /* the strong button, bars, ticks */
+  --accent-hover: #3A3F43;
+  --on-accent: #FFFFFF;
 
-  /* tan (neutral / pending / secondary) */
-  --tan: #C4A484;           /* tan accent (base) */
-  --tan-text: #75654C;      /* readable tan text */
-  --tan-soft: #EFE6D2;      /* tan tint background */
-
-  /* amber (warning) */
-  --warning: #866117;       /* readable warm-amber text */
-  --warning-accent: #C8902F;/* warm amber accent / bar */
-  --warning-soft: #F4E6C8;
-
-  /* brick (danger) */
-  --danger: #8A3A28;        /* readable danger text */
-  --danger-accent: #B5503C; /* danger accent / border */
-  --danger-soft: #F1DBD3;
+  --danger: #B3261E;        /* failed, missing, deletes; not on --accent-soft */
+  --focus: #141617;         /* the line around what the keyboard is on */
 
   /* Colours that stand for data. They stay when the interface changes. */
   --data-new: #4F6349;
@@ -83,68 +66,65 @@
   --shadow-2: 0 14px 34px -16px rgb(var(--shadow-tint) / 0.5), 0 2px 6px -2px rgb(var(--shadow-tint) / 0.32);
   --shadow-3: 0 22px 48px -18px rgb(var(--shadow-tint) / 0.58), 0 4px 10px -4px rgb(var(--shadow-tint) / 0.4);
 
-  /* survey grid behind hero and empty surfaces */
   --grid: rgba(110, 100, 84, 0.16);
 
-  /* numbers inside the pipeline dots, whose fills are the same in both themes */
-  --on-stage: #1D1712;
-  --on-stage-failed: #FFFDF7;
+  /* Marks on pictures, the same in both themes, always with a dark line around them.
+     shared/marks.ts holds the same values for maps and scenes. */
+  --mark: #FFD23F;
+  --mark-line: #17181A;
 
-  /* 3D scenes and the panels floating over them: near-black in both themes */
-  --scene-bg: #0A0A0A;
-  --scene-panel: #1C1B19;
-  --scene-border: rgba(255, 255, 255, 0.14);
-  --scene-btn-bg: rgba(255, 255, 255, 0.06);
-  --scene-text: #F2ECE0;
-  --scene-text-soft: #D8D2C7;
-  --scene-text-muted: #B9B2A6;
-  --scene-accent: #E2A877;
-  --scene-accent-soft: rgba(226, 168, 119, 0.14);
-  --scene-danger: #F0A18C;
+  /* Behind a dialog */
+  --scrim: rgba(0, 0, 0, 0.55);
 }
 
 [data-theme="dark"] {
-  --bg: #1D1712;            /* dark umber page background */
-  --surface: #2A211A;       /* charcoal-brown cards / nav */
-  --surface-2: #372B22;     /* raised inputs / hover */
-  --border: #4B3A2C;        /* warm low-contrast hairlines */
-  --border-strong: #6B513C; /* focus / emphasis borders */
+  color-scheme: dark;
 
-  --text: #F1E7D2;          /* warm cream foreground */
-  --text-muted: #C9B99D;    /* secondary text */
-  --text-faint: #A99477;    /* hints */
+  --bg: #17181A;
+  --surface: #202224;
+  --surface-2: #2E3134;
+  --accent-soft: #484D52;
+  --border: #3B3F43;
+  --border-strong: #7A8187;
 
-  --accent: #D69462;        /* terracotta glow */
-  --accent-strong: #E1A170; /* readable links / controls on dark */
-  --accent-hover: #F0B685;
-  --accent-soft: rgba(214, 148, 98, 0.18);
-  --on-accent: #1D1712;     /* dark text on the light dark-theme fills */
+  --text: #F4F5F5;
+  --text-muted: #BDC2C6;
+  --text-faint: #A1A7AC;
 
-  --sage: #9DB58F;
-  --success: #B8D1A9;
-  --success-soft: rgba(157, 181, 143, 0.18);
+  --accent: #FFFFFF;
+  --accent-hover: #DADDDF;
+  --on-accent: #17181A;
 
-  --tan: #C7A783;
-  --tan-text: #DCC39F;
-  --tan-soft: rgba(199, 167, 131, 0.17);
-
-  --warning: #E2B761;
-  --warning-accent: #C98F35;
-  --warning-soft: rgba(201, 143, 53, 0.18);
-
-  --danger: #F0A18D;
-  --danger-accent: #C96A55;
-  --danger-soft: rgba(201, 106, 85, 0.18);
+  --danger: #FF9C8C;
+  --focus: #FFD23F;
 
   --data-new: #B8D1A9;
   --data-removed: #F0A18D;
 
   --shadow-tint: 0 0 0;
-  --shadow-1: 0 2px 6px -2px rgb(var(--shadow-tint) / 0.5);
-  --shadow-2: 0 14px 34px -16px rgb(var(--shadow-tint) / 0.66), 0 2px 6px -2px rgb(var(--shadow-tint) / 0.5);
-  --shadow-3: 0 22px 48px -18px rgb(var(--shadow-tint) / 0.72), 0 4px 10px -4px rgb(var(--shadow-tint) / 0.55);
+}
 
-  --grid: rgba(240, 224, 198, 0.07);
+/* Older names, which follow the ones above. Declared on both, so that they also change
+   inside a dark panel. Each goes when nothing uses it any more. */
+:root, [data-theme="dark"] {
+  --accent-strong: var(--accent);
+  --danger-accent: var(--danger);
+  --danger-soft: var(--surface-2);
+  --success: var(--text);
+  --success-soft: var(--surface-2);
+  --warning: var(--text);
+  --warning-accent: var(--border-strong);
+  --warning-soft: var(--surface-2);
+  --sage: var(--border-strong);
+  --tan: var(--border-strong);
+  --tan-text: var(--text);
+  --tan-soft: var(--surface-2);
+}
+
+/* Ticks, sliders and inherited text also follow inside a dark panel. */
+:root, [data-theme="dark"] {
+  color: var(--text);
+  accent-color: var(--accent);
 }
 
 * {
@@ -163,7 +143,7 @@ body {
 /* Visible keyboard focus, app-wide. Controls that previously set inline
    outline:none have had it removed so this can show through. */
 :focus-visible {
-  outline: 2px solid var(--accent-strong);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -346,7 +326,7 @@ select {
   content: '';
   position: absolute;
   inset: 0;
-  border: 2px solid var(--scene-accent);
+  border: 2px solid var(--focus);
   pointer-events: none;
 }
 
@@ -534,10 +514,47 @@ select.fm-control {
   min-width: 0;
 }
 
-/* Leaflet's default attribution links are cold blue — warm them.
-   Two classes outrank Leaflet's own .leaflet-container a (equal-specificity, later in cascade). */
+/* Marks on a picture: the frame around what is selected. */
+.fm-marked {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px var(--mark), 0 0 0 6px var(--mark-line);
+}
+
+/* Maps. The dark line keeps white and yellow visible on a light map. */
+.leaflet-overlay-pane svg {
+  filter: drop-shadow(0 0 1px var(--mark-line)) drop-shadow(0 0 1px var(--mark-line));
+}
+
+/* Leaflet's own buttons and credits, in the colours of the dark panels around them.
+   Two classes outrank Leaflet's rules of the same weight, which come later. */
+.leaflet-container .leaflet-control-attribution,
 .leaflet-container .leaflet-control-attribution a {
-  color: var(--accent-strong);
+  color: var(--text-muted);
+  background: var(--surface);
+}
+
+.leaflet-container .leaflet-bar {
+  border: 1px solid var(--border);
+}
+
+.leaflet-container .leaflet-bar a {
+  color: var(--text);
+  background-color: var(--surface);
+  border-bottom-color: var(--border);
+}
+
+.leaflet-container .leaflet-bar a:hover {
+  background-color: var(--surface-2);
+}
+
+.leaflet-container .leaflet-bar a.leaflet-disabled {
+  color: var(--border-strong);
+}
+
+/* The drawing tools are dark pictures on white; turned round, the ground is --surface. */
+.leaflet-container .leaflet-draw-toolbar a,
+.leaflet-container .leaflet-draw-toolbar a:hover {
+  background-color: #DFDDDB;
+  filter: invert(1);
 }
 
 /* Skeleton loading — calm opacity pulse (no shimmer sweep) */

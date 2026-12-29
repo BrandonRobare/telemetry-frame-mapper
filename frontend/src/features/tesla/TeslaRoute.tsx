@@ -108,9 +108,9 @@ function Drawing({ segments, at, time, follow }: { segments: Segment[]; at: Samp
       {at && placed(at) && (
         <g data-testid="playhead" transform={`translate(${at.east_m} ${-at.north_m}) rotate(${at.heading_deg ?? 0})`}>
           {at.heading_deg === null ? (
-            <circle r={unit * 2} fill="var(--danger)" />
+            <circle r={unit * 2} fill="var(--mark)" stroke="var(--mark-line)" strokeWidth={unit * 0.5} />
           ) : (
-            <path d={`M0 ${-unit * 3.5} L${unit * 2.2} ${unit * 2.5} L0 ${unit} L${-unit * 2.2} ${unit * 2.5} Z`} fill="var(--danger)" />
+            <path d={`M0 ${-unit * 3.5} L${unit * 2.2} ${unit * 2.5} L0 ${unit} L${-unit * 2.2} ${unit * 2.5} Z`} fill="var(--mark)" stroke="var(--mark-line)" strokeWidth={unit * 0.5} />
           )}
         </g>
       )}
@@ -196,7 +196,7 @@ function Playback({ route, path, visible }: { route: Route; path: string; visibl
             step={100_000}
             value={time}
             onChange={(e) => setHead(Number(e.target.value))}
-            style={{ flex: 1, minWidth: 140, minHeight: 24, accentColor: 'var(--accent)' }}
+            style={{ flex: 1, minWidth: 140, minHeight: 24 }}
           />
           {route.has_position && (
             <Button size="sm" variant={follow ? 'primary' : 'ghost'} aria-pressed={follow} onClick={() => setFollow(!follow)}>

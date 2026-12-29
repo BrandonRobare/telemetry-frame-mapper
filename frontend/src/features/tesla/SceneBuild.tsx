@@ -80,7 +80,7 @@ export default function SceneBuild({ sessionId, timing }: { sessionId: number; t
                 <input
                   type="checkbox" checked={takeOut} disabled={!!noDetector} aria-describedby={carsHint}
                   onChange={(e) => setWanted(e.target.checked)}
-                  style={{ accentColor: 'var(--accent)', width: 14, height: 14 }}
+                  style={{ width: 14, height: 14 }}
                 />
                 Take out moving cars
               </label>

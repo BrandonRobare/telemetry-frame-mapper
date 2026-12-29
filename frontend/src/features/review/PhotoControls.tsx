@@ -88,7 +88,7 @@ export function ReconstructionTick({
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        style={{ accentColor: 'var(--accent)', cursor: 'pointer' }}
+        style={{ cursor: 'pointer' }}
       />
       For reconstruction
     </label>
