@@ -84,7 +84,7 @@ export default function MapTab({ onImport, secondary = false, follow = false }: 
     <div className="fm-map-layout flex flex-1 overflow-hidden relative">
       {heading}
       {/* Map + floating controls */}
-      <div className="fm-map-canvas relative flex-1 flex flex-col" data-theme={noLocation ? undefined : 'dark'}>
+      <div className="fm-map-canvas relative flex-1 flex flex-col" data-theme={noLocation ? undefined : 'dark'} style={{ background: 'var(--bg)' }}>
         {isImporting && (
           <div
             className="fm-panel absolute z-20 flex items-center gap-2 text-xs"

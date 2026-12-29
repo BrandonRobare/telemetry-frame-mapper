@@ -18,8 +18,9 @@ export default function LabelPopover({ screenX, screenY, onSave, onCancel }: Lab
       className="fm-window"
       style={{
         position: 'absolute',
-        left: Math.min(screenX + 8, window.innerWidth - 200),
-        top: Math.min(screenY + 8, window.innerHeight - 120),
+        // Inside the scene: past its edge, the focused field would scroll the scene out of its frame.
+        left: `max(0px, min(${screenX + 8}px, 100% - 188px))`,
+        top: `max(0px, min(${screenY + 8}px, 100% - 200px))`,
         zIndex: 100,
         padding: '10px 12px',
         display: 'flex',
@@ -45,7 +46,7 @@ export default function LabelPopover({ screenX, screenY, onSave, onCancel }: Lab
           type="color"
           value={color}
           onChange={(e) => setColor(e.target.value)}
-          style={{ width: 28, height: 22, border: 'none', background: 'none', cursor: 'pointer', padding: 0 }}
+          style={{ width: 'var(--control)', height: 'var(--control)', border: 'none', background: 'none', cursor: 'pointer', padding: 0 }}
         />
       </div>
       <div style={{ display: 'flex', gap: 6 }}>

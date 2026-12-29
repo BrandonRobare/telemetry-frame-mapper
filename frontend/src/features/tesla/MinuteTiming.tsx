@@ -79,7 +79,7 @@ function CameraCell({ camera }: { camera: Camera | undefined }) {
   const lost = camera.dropped_frames ?? 0
   return (
     <details>
-      <summary className="cursor-pointer" style={{ minHeight: 24, whiteSpace: 'nowrap' }}>
+      <summary style={{ whiteSpace: 'nowrap' }}>
         <StatusBadge
           kind={lost ? 'caution' : lined ? 'done' : 'plain'}
           label={`${lined ? 'Lined up' : 'Not lined up'}${lost ? ', lost frames' : ''}`}
@@ -99,7 +99,7 @@ function CameraCell({ camera }: { camera: Camera | undefined }) {
         </div>
         {camera.estimates.length > 0 && (
           <details>
-            <summary className="cursor-pointer" style={{ minHeight: 24 }}>Details</summary>
+            <summary>Details</summary>
             <ul style={{ margin: 0, paddingLeft: 16 }}>
               {camera.estimates.map((e) => (
                 <li key={e.method}>

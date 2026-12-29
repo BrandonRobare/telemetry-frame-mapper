@@ -69,9 +69,10 @@ export default function SceneSurface({
         <span
           data-testid="crosshair"
           aria-hidden="true"
+          className="fm-cross"
           style={{
             ...overlay, left: '50%', top: '50%', transform: 'translate(-50%, -50%)', pointerEvents: 'none',
-            color: 'var(--accent)', fontSize: 'var(--text-lg)', lineHeight: 1,
+            color: 'var(--mark)', fontSize: 'var(--text-xl)', lineHeight: 1,
           }}
         >
           +
@@ -80,12 +81,12 @@ export default function SceneSurface({
       <div style={{ ...overlay, left: 12, top: 12, pointerEvents: 'none' }}>
         <div role="status" aria-label="Scene messages">
           {clickNote && clickNote.kind !== 'error' && (
-            <p style={{ ...note, color: 'var(--text)' }}>{clickNote.text}</p>
+            <p className="fm-panel" style={{ ...note, color: 'var(--text)' }}>{clickNote.text}</p>
           )}
           {!active && announcement && <p className="sr-only">{announcement}</p>}
         </div>
         {clickNote?.kind === 'error' && (
-          <p role="alert" style={{ ...note, color: 'var(--danger)' }}>{clickNote.text}</p>
+          <p role="alert" className="fm-panel" style={{ ...note, color: 'var(--danger)' }}>{clickNote.text}</p>
         )}
       </div>
       {needed && (

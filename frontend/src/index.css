@@ -124,6 +124,11 @@ b, strong, th {
   outline-offset: 2px;
 }
 
+/* Drawn inside where the window or a neighbour leaves no room, and where a photo lies behind. */
+:is(.fm-brand, .fm-nav-item, .fm-panel-item, .fm-button[data-theme], .leaflet-bar a):focus-visible {
+  outline-offset: -4px;
+}
+
 /* Nothing one can click is smaller than 24 x 24 px (WCAG 2.2, 2.5.8). */
 button,
 [role="button"],
@@ -243,6 +248,13 @@ select {
 .fm-square {
   width: var(--control);
   padding: 0;
+}
+
+/* A line that folds out what stands below it. */
+summary {
+  min-height: 24px;
+  cursor: pointer;
+  align-content: center;
 }
 
 dialog::backdrop {
@@ -394,6 +406,17 @@ textarea {
     --control: 44px;
   }
 
+  summary {
+    min-height: var(--control);
+  }
+
+  /* Rows of buttons this tall would push the photos off the screen. */
+  .fm-review-batch {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
   .fm-view {
     flex-direction: column;
   }
@@ -417,13 +440,34 @@ textarea {
   outline: none;
 }
 
-/* Drawn over the canvas, which would cover an outline. */
-.fm-scene-canvas:focus-visible::after {
+/* Drawn over the scene or map, which would cover an outline. */
+:is(.fm-scene-canvas, .leaflet-container):focus-visible::after {
   content: '';
   position: absolute;
   inset: 0;
+  z-index: 1000;
   border: 2px solid var(--focus);
+  box-shadow: inset 0 0 0 1px var(--mark-line);
   pointer-events: none;
+}
+
+/* The viewer library's own loading box. Two classes outrank its styles, which load later. */
+.fm-scene-canvas [class^='spinnerContainer'] {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+.fm-scene-canvas [class^='messageContainer'] {
+  height: auto;
+  font: inherit;
+  color: var(--text);
+}
+
+.fm-scene-canvas [class^='spinner'][class*=' spinner'] {
+  width: 40px;
+  margin-inline: auto;
+  padding: 4px;
+  background: var(--accent);
 }
 
 /* Projects page */
@@ -529,10 +573,7 @@ main:focus-visible {
 }
 
 .fm-log > summary {
-  min-height: 24px;
-  cursor: pointer;
   color: var(--text-muted);
-  align-content: center;
 }
 
 .fm-log > pre {
@@ -563,13 +604,22 @@ main:focus-visible {
   min-width: 0;
 }
 
-/* Marks on a picture: the frame around what is selected. */
+/* Marks on a picture: the frame around what is selected. It is wider than the gap to the next row. */
 .fm-marked {
+  position: relative;
+  z-index: 1;
   box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px var(--mark), 0 0 0 6px var(--mark-line);
 }
 
-/* Maps. The dark line keeps white and yellow visible on a light map. */
-.leaflet-overlay-pane svg {
+/* The focus is a second frame outside the yellow one. */
+.fm-marked:focus-visible,
+.fm-marked > :first-child:focus-visible {
+  outline-offset: 7px;
+}
+
+/* Maps, and the cross in the scene. The dark line keeps white and yellow visible on a light picture. */
+.leaflet-overlay-pane svg,
+.fm-cross {
   filter: drop-shadow(0 0 1px var(--mark-line)) drop-shadow(0 0 1px var(--mark-line));
 }
 
@@ -603,8 +653,9 @@ main:focus-visible {
   }
 
   /* The drawing tools are dark pictures on white. Turned round, these grounds are --surface
-     and --surface-2. */
+     and --surface-2, and this line is --focus. */
   .leaflet-draw-toolbar a {
+    --focus: #002DC0;
     --turned: #DFDDDB;
     background-color: var(--turned);
     filter: invert(1);
@@ -789,7 +840,6 @@ main:focus-visible {
   .fm-review-batch {
     padding-left: 12px !important;
     padding-right: 12px !important;
-    scrollbar-width: thin;
   }
 
   .fm-review-grid {
@@ -815,6 +865,7 @@ main:focus-visible {
   .fm-map-layout,
   .fm-plan-layout {
     flex-direction: column;
+    overflow-y: auto;
   }
 
   .fm-map-canvas,

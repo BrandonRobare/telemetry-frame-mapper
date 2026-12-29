@@ -103,7 +103,7 @@ export default function BulkSessionOperations({ sessions }: Props) {
       >
         Bulk{selectedVisibleIds.length ? ` (${selectedVisibleIds.length})` : ''}
       </summary>
-      <div className="fm-window absolute" style={{ top: 32, left: 0, zIndex: 50, width: 310, padding: 8 }}>
+      <div className="fm-window absolute" style={{ top: '100%', left: 0, zIndex: 50, width: 310, padding: 8 }}>
         <div className="flex justify-between items-center" style={{ fontSize: 'var(--text-xs)', marginBottom: 6 }}>
           <strong>Selected sessions</strong>
           <Button variant="ghost" onClick={selectAll} disabled={mutation.isPending}>

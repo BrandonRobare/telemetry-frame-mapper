@@ -40,7 +40,7 @@ const muted = { color: 'var(--text-muted)' }
 function Why({ label, kind, children }: { label: string; kind: StateKind; children: React.ReactNode }) {
   return (
     <details>
-      <summary className="cursor-pointer" style={{ minHeight: 24, whiteSpace: 'nowrap' }}>
+      <summary style={{ whiteSpace: 'nowrap' }}>
         <StatusBadge kind={kind} label={label} />
       </summary>
       <p className="text-xs" style={{ ...muted, margin: '4px 0 0', minWidth: 160, overflowWrap: 'anywhere' }}>{children}</p>

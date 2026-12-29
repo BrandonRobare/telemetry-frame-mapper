@@ -36,6 +36,17 @@ function faults() {
     }
     return layers.reduceRight((under, layer) => mix(layer.rgb, layer.alpha, under), [255, 255, 255])
   }
+  /** Text over a photo, map or scene needs a ground of its own: the picture changes behind it. */
+  const onPicture = (el: Element, text: DOMRect) => {
+    for (const parent of parents(el)) {
+      if (rgba(styles(parent).backgroundColor).alpha === 1) return false
+      for (const picture of parent.parentElement?.querySelectorAll('img, canvas, video') ?? []) {
+        const box = picture.getBoundingClientRect()
+        if (box.left < text.right && box.right > text.left && box.top < text.bottom && box.bottom > text.top) return true
+      }
+    }
+    return false
+  }
   /** What stands above the rest of the page may cover it. */
   const layer = (el: Element) => [...parents(el)].find(p => styles(p).position !== 'static' && styles(p).zIndex !== 'auto')
 
@@ -76,6 +87,7 @@ function faults() {
       .filter(r => r.right > r.left && r.bottom > r.top)
     if (!boxes.length) continue
     texts.push({ text: node.data, layer: layer(el), boxes })
+    if (!el.closest('svg, [aria-hidden="true"]') && onPicture(el, range.getBoundingClientRect())) report('text on a picture', node.data)
 
     if (drawing === 1 && !el.closest('svg, :disabled, [aria-disabled="true"]')) {
       const behind = ground(el)

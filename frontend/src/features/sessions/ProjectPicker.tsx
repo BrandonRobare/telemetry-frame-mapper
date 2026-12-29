@@ -90,7 +90,7 @@ export default function ProjectPicker() {
 
   if (creating) {
     return (
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0 8px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, padding: '0 8px' }}>
         <input
           ref={inputRef}
           value={name}

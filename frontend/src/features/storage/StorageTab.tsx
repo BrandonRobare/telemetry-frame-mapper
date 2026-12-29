@@ -150,9 +150,10 @@ function LifecyclePolicy() {
       </div>
 
       {rules.map((rule, i) => (
-        <fieldset key={i} disabled={policyMutation.isPending} className="fm-box flex flex-col gap-2 p-3">
+        <fieldset key={i} disabled={policyMutation.isPending} className="fm-box min-w-0 flex flex-col gap-2 p-3">
           <div className="flex items-center gap-2 flex-wrap">
             <select
+              className="min-w-0"
               aria-label={`Rule ${i + 1} target`}
               value={rule.target}
               onChange={(e) => updateRule(i, { target: e.target.value })}

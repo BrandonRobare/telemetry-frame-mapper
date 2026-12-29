@@ -439,9 +439,6 @@ function BatchToolbar({
           </Button>
         )
       })}
-      <span style={{ marginLeft: 'auto', paddingLeft: 12, fontSize: 'var(--text-xs)', color: 'var(--text-faint)' }}>
-        {selectedCount} selected · a · u · esc
-      </span>
     </div>
     {!bulk.isPending && (undo || bulk.isError) && (
       <div className="shrink-0 px-5 py-1.5 text-sm" role={bulk.isError ? 'alert' : 'status'}>
@@ -591,8 +588,9 @@ export default function ReviewTab() {
         onClear={requestClearSelection}
       />
       {selectionData && (
-        <p className="shrink-0 px-5 py-1.5 text-xs" style={{ color: 'var(--text-muted)', margin: 0, borderBottom: '1px solid var(--border)' }}>
-          {runSummary(list, selectedSet)}
+        <p className="flex flex-wrap justify-between gap-x-4 shrink-0 px-5 py-1.5 text-xs" style={{ color: 'var(--text-muted)', margin: 0, borderBottom: '1px solid var(--border)' }}>
+          <span>{runSummary(list, selectedSet)}</span>
+          <span style={{ color: 'var(--text-faint)' }}>{selectedSet.size} selected · a · u · esc</span>
         </p>
       )}
       {openId !== null && (

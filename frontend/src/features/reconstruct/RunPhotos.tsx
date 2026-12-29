@@ -82,7 +82,7 @@ export function PlacedPhotos({ jobId, open }: { jobId: number; open: boolean }) 
           </ul>
           {missing.length > 0 && (
             <details>
-              <summary style={{ cursor: 'pointer' }}>
+              <summary>
                 {missing.length === 1 ? 'Show the photo that was not placed' : `Show the ${missing.length} photos that were not placed`}
               </summary>
               <ul style={{ maxHeight: 200, overflowY: 'auto', margin: '6px 0', paddingLeft: 18 }}>

@@ -129,7 +129,7 @@ export default function TeslaImportForm({ name, onNameChange, backendDown, onBus
             only read.
           </p>
           <details>
-            <summary className="cursor-pointer" style={{ color: 'var(--text)', minHeight: 24 }}>
+            <summary style={{ color: 'var(--text)' }}>
               Choose single files instead
             </summary>
             <label className="flex flex-col gap-1.5" style={{ color: 'var(--text-muted)', marginTop: 6 }}>
