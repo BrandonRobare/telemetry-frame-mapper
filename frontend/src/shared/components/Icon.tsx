@@ -1,12 +1,19 @@
 // Line drawings in a box of 24, in the colour of the text beside them.
 const PATHS = {
+  arrow: 'M5 12h14M13 6l6 6-6 6',
   area: 'M4 8 16 4l4 12-13 4z',
   check: 'm5 12.5 4.5 4.5L19 7.5',
+  clock: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17M12 7.5V12l3 2',
   close: 'M6 6l12 12M18 6 6 18',
   down: 'm6 9 6 6 6-6',
   download: 'M12 4v11M7 11l5 5 5-5M5 20h14',
+  folder: 'M3.5 6.5h6l2 2.5h9v10h-17z',
+  globe: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17M3.5 12c5 3 12 3 17 0M12 3.5c-3.5 5-3.5 12 0 17',
+  grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   help: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 16.5v.01',
+  home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
   left: 'M19 12H5M11 6l-6 6 6 6',
+  menu: 'M4 7h16M4 12h16M4 17h16',
   next: 'M6 5v14l9-7zM18 5v14',
   pause: 'M8 5v14M16 5v14',
   pin: 'M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21zM12 7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5',
@@ -16,6 +23,7 @@ const PATHS = {
   profile: 'M3 20h18M3 15l5-5 4 3 4-7 5 5',
   right: 'm9 6 6 6-6 6',
   ruler: 'M3.5 16.5 16.5 3.5l4 4-13 13zM7 13l2 2M10 10l2 2M13 7l2 2',
+  sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
   volume: 'M12 3 4 7.5v9l8 4.5 8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
   warn: 'M12 4 2.5 20h19zM12 10v5M12 17.5v.01',
 } as const

@@ -1,6 +1,7 @@
 // Source of truth for a session's stages, its state, and the stage colors.
 import type { Session, Job, CoverageResult, PreflightQualityReport, SystemResources } from '../../types/api'
 import { isLiveReconstructionStatus } from '../api/reconstructionStatusEvents'
+import { RECONSTRUCTION_ACTIVITY_LABELS } from '../jobs/status'
 
 export type StageKey = 'import' | 'review' | 'align' | 'train' | 'view' | 'export'
 /** `unknown` means the data needed to decide has not arrived, or failed to load. */
@@ -226,9 +227,7 @@ export function deriveSessionState(input: SessionInputs): SessionStatus {
 
   if (scene) {
     if (input.stale) return at('align', 'stale', 'Run reconstruction again')
-    return input.exported
-      ? at('export', 'finished', 'View the result', 'splat')
-      : at('export', 'active', 'Export results')
+    return at('view', input.exported ? 'finished' : 'active', 'Open the scene')
   }
   if (jobs.some((job) => job.status === 'complete')) {
     if (!tools) return unknown('train')
@@ -245,6 +244,53 @@ export function deriveSessionState(input: SessionInputs): SessionStatus {
     return at('align', 'needs_review', 'Check frame quality', 'review')
   }
   return at('align', 'active', 'Start reconstruction')
+}
+
+/* The next step on a phone, where there is no room for more than 16 characters. */
+const SHORT_STEPS: Record<string, string> = {
+  'Check frame quality': 'Check frames',
+  'Check the failed build': 'Check build',
+  'Check the failed run': 'Check run',
+  'Export results': 'Export',
+  'Inspect the clips': 'Inspect clips',
+  'Inspect the clips again': 'Inspect again',
+  'Install a splat trainer': 'Install trainer',
+  'Look at the clips': 'Open clips',
+  'Measure the drive again': 'Measure again',
+  'Open the scene': 'Open scene',
+  'Run reconstruction again': 'Run again',
+  'Start reconstruction': 'Start run',
+  'Wait for the run to stop': 'Progress',
+  'Watch progress': 'Progress',
+  'Watch the build': 'Progress',
+  'Watch the inspection': 'Progress',
+  'Watch the measurement': 'Progress',
+}
+
+export const shortStep = (label: string) => SHORT_STEPS[label] ?? label
+
+type Run = { status: string; step?: string | null; progress_pct?: number }
+
+/** What a session has come to, in a few words. The newest run that still counts decides. */
+export function sessionCondition({ source, session, runs }: {
+  source: CaptureSource
+  session: SessionInputs['session']
+  /** This session's runs or scene builds, the newest first. undefined: not loaded. */
+  runs: Run[] | undefined
+}): string {
+  if (session === null) return 'No session yet'
+  if (session === undefined || runs === undefined) return 'Loading…'
+  const run = runs.find((r) => r.status !== 'cancelled' && r.status !== 'archived')
+  if (!run) {
+    if (source === 'drone' && !session.photo_count) return 'No photos'
+    if (source === 'drone' && !session.usable_count) return 'No usable photos'
+    return 'No run yet'
+  }
+  if (run.status === 'complete') return run.step === 'colmap_only' ? 'Camera positions only' : 'Scene ready'
+  if (run.status === 'failed' || run.status === 'interrupted') return 'Last run failed'
+  // The scene builds of a drive are only ever `running`.
+  const doing = (RECONSTRUCTION_ACTIVITY_LABELS as Record<string, string>)[run.status] ?? 'Building the scene'
+  return run.status === 'pending' || run.progress_pct === undefined ? doing : `${doing}, ${Math.floor(run.progress_pct)}%`
 }
 
 const STATE_LABELS: Record<Exclude<SessionState, 'active'>, string> = {

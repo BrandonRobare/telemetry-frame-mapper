@@ -1,6 +1,7 @@
 import ReadError from '../../shared/components/ReadError'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { useQuickReport } from '../map/hooks/useQuickReport'
+import { SOURCES } from '../../shared/navigation/screens'
 import { usePipelineStatus } from '../../shared/pipeline/usePipelineStatus'
 import BestResultCard from './BestResultCard'
 import PipelineOverview from './PipelineOverview'
@@ -77,7 +78,7 @@ export default function OverviewTab({ onImport }: Props) {
               The pipeline
             </h2>
             <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-faint)' }}>
-              {session ? `Session · ${session.name}` : selectedSessionId === null ? 'No session yet' : 'Loading session…'}
+              {session ? `${SOURCES[status.source].badge} · ${session.name}` : selectedSessionId === null ? 'No session yet' : 'Loading session…'}
             </span>
           </div>
           {/* Keyed so the described stage follows the session and its progress. */}

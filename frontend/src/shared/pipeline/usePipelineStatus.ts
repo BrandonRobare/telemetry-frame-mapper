@@ -8,7 +8,7 @@ import { useSystemResources } from '../../features/splat/queries'
 import { useTeslaCapture, useTeslaDrives } from '../../features/tesla/useTeslaCapture'
 import { useTeslaScenes } from '../../features/tesla/useTeslaScenes'
 import { useSourceOf } from './useSessionSource'
-import { deriveSessionState, latestScene, type CaptureSource, type PipelineStage, type SessionStatus, type StageKey, type StageState } from './stages'
+import { deriveSessionState, latestScene, sessionCondition, type CaptureSource, type PipelineStage, type SessionStatus, type StageKey, type StageState } from './stages'
 
 export interface PipelineStatus extends Omit<SessionStatus, 'stages'> {
   session: ReturnType<typeof useSession>['data']
@@ -19,6 +19,8 @@ export interface PipelineStatus extends Omit<SessionStatus, 'stages'> {
   states: Record<StageKey, StageState>
   /** The current stage, or null once the session is finished. */
   activeStage: PipelineStage | null
+  /** What the session has come to, for the bar: "Scene ready", "Training, 62%". */
+  condition: string
   failed: boolean
   sessionFailed: boolean
   readFailed: boolean
@@ -101,6 +103,7 @@ export function usePipelineStatus(sessionId: number | null): PipelineStatus {
     drives: drives.data?.drives,
     scenes,
   })
+  const readFailed = sessionFailed || (source === 'tesla' ? scenesFailed : jobsFailed)
   const activeStage =
     status.state === 'finished' ? null : status.stageList.find((s) => s.key === status.stage)!
   const done = status.stageList.filter((s) => stages[s.key] === 'done').length
@@ -115,8 +118,13 @@ export function usePipelineStatus(sessionId: number | null): PipelineStatus {
       : sessionJobs && (sessionJobs[0] ?? null),
     states: stages,
     activeStage,
+    condition: readFailed ? 'Could not load' : sessionCondition({
+      source,
+      session: sessionId === null ? null : session,
+      runs: source === 'tesla' ? scenes?.map((s) => ({ ...s, status: s.state })) : sessionJobs,
+    }),
     sessionFailed,
-    readFailed: sessionFailed || coverageFailed || (source === 'tesla' ? scenesFailed : jobsFailed || (!scene && preflightFailed)),
+    readFailed: readFailed || coverageFailed || (source !== 'tesla' && !scene && preflightFailed),
     failed: status.state === 'failed',
     progress: Math.round((done / status.stageList.length) * 100),
   }

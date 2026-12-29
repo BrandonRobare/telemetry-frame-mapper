@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import App from './App'
 import { jsonResponse, mockApi } from './test/api'
+import { settingsFixture } from './test/settings'
 import { useMapStore } from './shared/stores/mapStore'
 import { useSettingsStore } from './features/settings/settingsStore'
 
@@ -17,6 +18,7 @@ afterEach(() => {
 function renderAt(url: string) {
   mockApi((path) => jsonResponse(
     path === '/system/resources' ? { tools: [], workflows: [] }
+      : path === '/settings' ? settingsFixture
       : path === '/storage/summary' ? { total_bytes: 0, by_type: {}, by_session: [], errors: [] }
         : [],
   ))
@@ -64,6 +66,7 @@ describe('landmarks and headings', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
     renderAt('/?tab=map')
     const group = () => screen.getByRole('group', { name: 'View views' })
+    await screen.findByRole('group', { name: 'View views' })
     expect(within(group()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Scene', 'Map', 'Side by side'])
     for (const [name, search] of [['Scene', 'panel=splat'], ['Side by side', 'panel=side-by-side'], ['Map', 'view=view']]) {
       await userEvent.click(within(group()).getByRole('button', { name }))
@@ -99,46 +102,50 @@ describe('landmarks and headings', () => {
     await expectOneMainAndHeading()
   })
 
+  // The app's places are a popover in a narrow window, so hidden without the styles.
+  const place = (name: string) => screen.getByRole('button', { name, hidden: true })
+
   it('marks the active navigation item', async () => {
     renderAt('/?tab=review')
-    const current = (region: string) =>
-      within(screen.getByRole('navigation', { name: region }))
-        .getAllByRole('button')
-        .filter((b) => b.getAttribute('aria-current') === 'page')
-        .map((b) => b.textContent)
-    expect(current('Session')).toEqual(['Frames'])
-    expect(current('Main')).toEqual([])
+    const current = () => screen.getAllByRole('button', { hidden: true })
+      .filter((b) => b.getAttribute('aria-current') === 'page')
+      .map((b) => b.textContent)
+    expect(current()).toEqual(['Frames'])
 
-    await userEvent.click(screen.getByRole('button', { name: 'Activity' }))
-    expect(current('Main')).toEqual(['Activity'])
-    expect(screen.queryByRole('navigation', { name: 'Session' })).toBeNull()
+    await userEvent.click(place('Activity'))
+    expect(current()).toEqual(['Activity'])
     expect(window.location.search).toBe('?view=activity')
-  })
 
-  it('returns to the session section last open', async () => {
-    renderAt('/?tab=gps-sync')
-    await userEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Back to session' }))
-    const address = new URLSearchParams(window.location.search)
-    expect([address.get('view'), address.get('panel')]).toEqual(['frames', 'gps-sync'])
-    expect(screen.queryByRole('button', { name: 'Back to session' })).toBeNull()
+    await userEvent.click(place('Export'))
+    expect(current()).toEqual(['Export'])
   })
 
   it.each([
-    ['overview', 'Overview views', ['Summary', 'Log']],
-    ['review', 'Frames views', ['Review', 'GPS Sync']],
-    ['plan', 'Plan views', ['Mission', 'Checklist']],
-    ['settings', 'Settings views', ['Preferences', 'Storage']],
-    ['projects', 'Projects views', ['Sessions', 'Compare']],
-  ])('switches between the two screens from %s', async (tab, group, labels) => {
+    ['overview', 'Open the log', 'Log', 'panel=session-log', 'Overview'],
+    ['overview', 'Compare with another session', 'Compare', 'view=projects&panel=compare', 'Projects'],
+    ['projects', 'Compare', 'Compare', 'panel=compare', 'Projects'],
+    ['plan', 'Checklist', 'Checklist', 'panel=checklist', 'Plan'],
+  ])('opens a second screen from %s by "%s", and leads back', async (tab, button, title, address, back) => {
     renderAt(`/?tab=${tab}`)
-    const buttons = () => within(screen.getByRole('group', { name: group })).getAllByRole('button')
-    expect(buttons().map((b) => b.textContent)).toEqual(labels)
-    await userEvent.click(buttons()[1]!)
-    expect(buttons()[1]!.getAttribute('aria-current')).toBe('true')
-    expect(window.location.search).toContain('panel=')
+    await userEvent.click(await within(screen.getByRole('main')).findByRole('button', { name: button }, { timeout: 5000 }))
+    expect(await screen.findByRole('heading', { level: 1, name: title }, { timeout: 5000 })).toBeTruthy()
+    expect(window.location.search).toContain(address)
     await expectOneMainAndHeading()
-    await userEvent.click(buttons()[0]!)
+    await userEvent.click(within(screen.getByRole('main')).getByRole('button', { name: back }))
+    expect(await screen.findByRole('heading', { level: 1, name: back }, { timeout: 5000 })).toBeTruthy()
     expect(window.location.search).not.toContain('panel=')
+  }, 15_000)
+
+  it('keeps Storage in the list of Settings', async () => {
+    renderAt('/?tab=storage')
+    const storage = await screen.findByTestId('settings-nav-storage', undefined, { timeout: 5000 })
+    expect(storage.getAttribute('aria-current')).toBe('true')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Disk Usage' })).toBeTruthy()
+    await userEvent.click(screen.getByTestId('settings-nav-general'))
+    expect(screen.getByRole('heading', { level: 2, name: 'General' })).toBeTruthy()
+    expect(window.location.search).toContain('section=general')
+    expect(window.location.search).not.toContain('panel=')
+    await userEvent.click(storage)
+    expect(window.location.search).toContain('panel=storage')
   }, 15_000)
 })

@@ -60,7 +60,7 @@ it('badges the session, names Clips and shows no drone-only control', async () =
   window.history.replaceState(null, '', '/?view=overview&session=4&project=1')
   api()
   renderWithQuery(<Shell />)
-  expect(await screen.findByText('Tesla Dashcam')).toBeTruthy()
+  expect(await screen.findByText('Tesla Dashcam · Drive')).toBeTruthy()
   const sections = screen.getByRole('navigation', { name: 'Session' })
   expect(within(sections).getAllByRole('button').map((b) => b.textContent))
     .toEqual(['Overview', 'Clips', 'Reconstruct', 'View', 'Export'])
@@ -68,11 +68,8 @@ it('badges the session, names Clips and shows no drone-only control', async () =
   for (const name of ['Plan', 'GPS Sync']) {
     expect(within(screen.getByRole('main')).queryByRole('button', { name })).toBeNull()
   }
-  const main = within(screen.getByRole('navigation', { name: 'Main' }))
-  // Activity holds the jobs and Settings the storage screen.
-  for (const name of ['Projects', 'Plan', 'Activity', 'Settings']) expect(main.getByRole('button', { name })).toBeTruthy()
   await userEvent.click(within(sections).getByRole('button', { name: 'Clips' }))
-  expect(screen.queryByRole('group', { name: 'Clips views' })).toBeNull()
+  expect(await screen.findByRole('heading', { level: 1, name: 'Clips' })).toBeTruthy()
 })
 
 it('shows no photo or coverage figure in Overview', async () => {

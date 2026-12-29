@@ -1,10 +1,11 @@
 // level: unit; area: frontend-shared
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { describeState, deriveSessionState, STAGES_BY_SOURCE, type SessionInputs } from './stages'
+import { describeState, deriveSessionState, sessionCondition, shortStep, STAGES_BY_SOURCE, type SessionInputs } from './stages'
 import { SESSION_CASES, STALE_CASE } from '../../test/sessionStates'
 
 describe('deriveSessionState', () => {
-  it.each([...SESSION_CASES, STALE_CASE])('$name', ({ inputs, expected }) => {
+  it.each([...SESSION_CASES, STALE_CASE])('$name', ({ inputs, expected: { condition, ...expected } }) => {
     const result = deriveSessionState(inputs as SessionInputs)
     expect({
       stage: result.stage,
@@ -13,6 +14,10 @@ describe('deriveSessionState', () => {
       next: result.nextAction.label,
       result: result.result,
     }).toEqual(expected)
+    const { session, jobs } = inputs
+    const runs = jobs && [...jobs].sort((a, b) => b.id - a.id).map((job) => ({ ...job, progress_pct: 40 }))
+    // The function cannot tell a failed request from one on its way.
+    if (condition !== 'Could not load') expect(sessionCondition({ source: 'drone', session, runs })).toBe(condition)
     const states = Object.values(result.stages)
     expect(states.every((s) => s === 'done')).toBe(expected.state === 'finished')
   })
@@ -76,4 +81,24 @@ it.each([
   })
   expect([status.state, status.stage, status.nextAction.label, status.nextAction.tab, status.result])
     .toEqual([state, stage, label, tab, result])
+})
+
+it.each([
+  [undefined, 'Loading…'],
+  [[], 'No run yet'],
+  [[{ status: 'pending', progress_pct: 0 }], 'Queued'],
+  [[{ status: 'running', progress_pct: 62.7 }, { status: 'complete' }], 'Building the scene, 62%'],
+  [[{ status: 'interrupted' }, { status: 'complete' }], 'Last run failed'],
+  [[{ status: 'cancelled' }, { status: 'complete' }], 'Scene ready'],
+])('says what a Tesla session has come to: %o', (runs, words) => {
+  expect(sessionCondition({ source: 'tesla', session: { photo_count: 0, usable_count: 0 }, runs })).toBe(words)
+})
+
+// Every label a session can lead to, read from the source, so that a new one cannot be forgotten.
+it('has a short form of every next step for a phone', () => {
+  const source = readFileSync(new URL('./stages.ts', import.meta.url), 'utf8')
+  const rules = source.slice(source.indexOf('const AFTER_INSPECTION'), source.indexOf('const SHORT_STEPS'))
+  const labels = [...rules.matchAll(/'([A-Z][a-z]+ [a-zA-Z0-9 ]+)'/g)].map((m) => m[1]!)
+  expect(labels).toContain('Run reconstruction again')
+  expect(labels.filter((label) => shortStep(label).length > 16 && label !== 'Waiting for session data')).toEqual([])
 })

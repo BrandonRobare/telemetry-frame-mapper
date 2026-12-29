@@ -114,8 +114,7 @@ describe('StorageTab unreadable folders', () => {
   it('says which folders are missing from the totals', async () => {
     stubSummary([{ location: 'processed/3', error: 'Permission denied' }])
     renderStorageTab()
-    const notice = await screen.findByRole('status')
-    expect(notice.textContent).toContain('totals are too low')
+    const notice = (await screen.findByText(/totals are too low/)).closest('[role="status"]')!
     expect(notice.textContent).toContain('processed/3: Permission denied')
   })
 

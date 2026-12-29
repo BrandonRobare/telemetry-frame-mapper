@@ -25,7 +25,7 @@ export function ToastStack() {
   ))
   // Both regions stay mounted: a screen reader only announces changes to a region it already knows.
   return (
-    <div data-theme="dark" className="fixed bottom-4 right-4 flex flex-col gap-2 z-50 overflow-y-auto overflow-x-hidden" style={{ maxWidth: 340, maxHeight: 'calc(100dvh - 2rem)' }}>
+    <div data-theme="dark" className="fm-messages fixed right-4 flex flex-col gap-2 z-50 overflow-y-auto overflow-x-hidden" style={{ maxWidth: 340, }}>
       <div role="alert" aria-atomic="false" aria-relevant="additions" className="flex flex-col gap-2">
         {list(toasts.filter((t) => t.type === 'error'))}
       </div>

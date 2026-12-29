@@ -10,7 +10,6 @@ import { Button } from '../../shared/components/Button'
 import { Field } from '../../shared/components/Field'
 import { Progress } from '../../shared/components/Progress'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
-import TabHeader from '../../shared/components/TabHeader'
 import { downloadBlob } from '../../shared/utils/downloadBlob'
 import EmptyState from '../../shared/components/EmptyState'
 import { useCoverageResult } from '../map/hooks/useCoverageResult'
@@ -594,7 +593,7 @@ export default function ExportTab() {
   if (tesla) {
     return (
       <div className="flex flex-col flex-1 overflow-hidden">
-        <TabHeader title="Export" description="Download what was built from this session." />
+        <h1 className="sr-only">Export</h1>
         <p className="p-6 text-sm" style={{ color: 'var(--text-muted)', margin: 0 }}>
           Tesla Dashcam scenes cannot be exported yet.
         </p>
@@ -610,10 +609,7 @@ export default function ExportTab() {
 
   return (
     <div className="flex flex-col flex-1 overflow-hidden">
-      <TabHeader
-        title="Export"
-        description="Download orthophotos, point clouds, meshes, and flythroughs."
-      />
+      <h1 className="sr-only">Export</h1>
       <div className="flex-1 overflow-y-auto p-6" style={{ color: 'var(--text)' }}>
       <div className="mx-auto flex flex-col gap-6" style={{ maxWidth: 720 }}>
         {/* ---- Session summary card ---- */}

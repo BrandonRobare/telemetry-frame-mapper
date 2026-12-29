@@ -10,7 +10,7 @@ afterEach(() => { cleanup(); useChecklistStore.setState({ items: initialItems })
 
 it('adds, checks, resets, and removes a custom pre-flight reminder', async () => {
   render(<ChecklistTab />)
-  expect(screen.getByRole('heading', { name: 'Field Checklist' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Checklist' })).toBeTruthy()
   await userEvent.type(screen.getByLabelText('Add pre-flight item'), 'Inspect propellers{Enter}')
   const checkbox = screen.getByRole('checkbox', { name: 'Inspect propellers' })
   await userEvent.click(checkbox)

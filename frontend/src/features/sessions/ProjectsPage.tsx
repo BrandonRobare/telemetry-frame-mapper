@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { projectName, useProjects } from './useProjects'
 import { Button } from '../../shared/components/Button'
 import { Skeleton } from '../../shared/components/Skeleton'
-import TabHeader from '../../shared/components/TabHeader'
 import { useMapStore } from '../../shared/stores/mapStore'
 import BulkSessionOperations from './BulkSessionOperations'
 import ProjectPicker from './ProjectPicker'
@@ -51,10 +50,13 @@ export default function ProjectsPage({ onImport }: { onImport: () => void }) {
 
   return (
     <div className="flex flex-col flex-1 overflow-hidden">
-      <TabHeader title="Projects" description="Choose a project, then open one of its sessions." />
+      <h1 className="sr-only">Projects</h1>
       <div className="flex-1 overflow-y-auto" style={{ padding: 12 }}>
         <div className="fm-projects flex flex-col gap-3">
-          <div className="flex"><ProjectPicker /></div>
+          <div className="flex flex-wrap items-center gap-2">
+            <ProjectPicker />
+            <Button variant="ghost" onClick={() => setRequestedTab('compare')}>Compare</Button>
+          </div>
           <div className="fm-session-search flex">
             <SessionSearch onSelect={(found) => {
               setProject(found.project_id ?? 'none')

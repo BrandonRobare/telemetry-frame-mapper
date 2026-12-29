@@ -171,7 +171,6 @@ describe('ReconstructTab result links', () => {
     ['archived', 'done'],
   ] as const)('offers no result for a %s run at %s', async (status, step) => {
     await renderWith({ status, step })
-    expect(screen.queryByRole('button', { name: /View result/ })).toBeNull()
     expect(screen.queryByRole('link', { name: /Download/ })).toBeNull()
   })
 
@@ -186,7 +185,6 @@ describe('ReconstructTab result links', () => {
 
   it('offers the result of a run that left a scene', async () => {
     await renderWith({ status: 'complete', step: 'done' })
-    expect(screen.getByRole('button', { name: /View result/ })).toBeTruthy()
     expect(screen.getByRole('link', { name: /Download/ })).toBeTruthy()
   })
 })

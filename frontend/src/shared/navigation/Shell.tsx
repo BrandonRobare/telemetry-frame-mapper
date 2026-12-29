@@ -8,10 +8,8 @@ import type { CaptureSource } from '../pipeline/stages'
 import { usePipelineStatus } from '../pipeline/usePipelineStatus'
 import { useSessionSource } from '../pipeline/useSessionSource'
 import { useMapStore } from '../stores/mapStore'
-import { PanelSwitch } from './PanelSwitch'
 import { ScreenLoading } from './ScreenLoading'
 import { PLACES, SCREENS, availableScreen, isScreenId, screenFromUrl, writeScreenToUrl, type ScreenId } from './screens'
-import { SessionHeader } from './SessionHeader'
 import { TopBar } from './TopBar'
 import { restoreSelection, useSelection } from './useSelection'
 import ViewSection from './ViewSection'
@@ -28,7 +26,6 @@ const SessionLogTab = lazy(() => import('../../features/session-log/SessionLogTa
 const ChecklistTab = lazy(() => import('../../features/checklist/ChecklistTab'))
 const ReconstructSection = lazy(() => import('../../features/reconstruct/ReconstructSection'))
 const JobsTab = lazy(() => import('../../features/jobs/JobsTab'))
-const StorageTab = lazy(() => import('../../features/storage/StorageTab'))
 const CompareTab = lazy(() => import('../../features/compare/CompareTab'))
 const SettingsTab = lazy(() => import('../../features/settings/SettingsTab'))
 const ProjectsPage = lazy(() => import('../../features/sessions/ProjectsPage'))
@@ -48,9 +45,9 @@ function renderScreen(screen: ScreenId, source: CaptureSource | undefined, onImp
     case 'checklist': return <ChecklistTab />
     case 'reconstruct': return <ReconstructSection />
     case 'jobs': return <JobsTab />
-    case 'storage': return <StorageTab />
     case 'compare': return <CompareTab />
-    case 'settings': return <SettingsTab />
+    case 'settings':
+    case 'storage': return <SettingsTab storage={screen === 'storage'} />
     case 'projects': return <ProjectsPage onImport={onImport} />
   }
 }
@@ -68,7 +65,6 @@ export default function Shell() {
   // Before anything reads the store, so no "pick the newest" rule runs first.
   useState(restoreSelection)
   const [screen, setScreen] = useState(initialScreen)
-  const [sessionScreen, setSessionScreen] = useState<ScreenId>(() => (isSessionScreen(screen) ? screen : 'overview'))
   const [showImport, setShowImport] = useState(false)
   // Per-field selectors: a bare `useMapStore()` re-rendered the app on every store write (#664).
   const requestedTab = useMapStore((s) => s.requestedTab)
@@ -85,16 +81,13 @@ export default function Shell() {
   // Until the source is known the screen stays as asked, so its address is not rewritten.
   const shown = source === undefined || status.sessionFailed ? screen : availableScreen(screen, status.source)
 
-  const show = useCallback((next: ScreenId) => {
-    setScreen(next)
-    if (isSessionScreen(next)) setSessionScreen(next)
-  }, [])
-
   const select = useCallback((next: ScreenId) => {
-    show(next)
+    setScreen(next)
     setLastActiveTab(next)
     writeScreenToUrl(next)
-  }, [show, setLastActiveTab])
+    // In a low window the page scrolls, and a new screen starts at its top.
+    document.documentElement.scrollTop = 0
+  }, [setLastActiveTab])
 
   // Keep the screen linkable: reflect it in the address (which also rewrites an old
   // `?tab=` link) and follow back/forward.
@@ -102,7 +95,7 @@ export default function Shell() {
     writeScreenToUrl(screen)
     const onPop = () => {
       const fromUrl = screenFromUrl()
-      if (fromUrl) show(fromUrl)
+      if (fromUrl) setScreen(fromUrl)
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
@@ -123,35 +116,31 @@ export default function Shell() {
   }, [shown, screen])
 
   const openImport = () => setShowImport(true)
-  // The View panels share one frame, so switching between them does not remount it.
-  const frame = SCREENS[shown].place === 'view' ? 'view' : shown
+  // View's panels share one frame, and Settings and Storage another, so switching between
+  // them does not remount it.
+  const { place } = SCREENS[shown]
+  const frame = place === 'view' || place === 'settings' ? place : shown
 
   return (
-    <div className="fm-app flex flex-col" style={{ height: '100vh', background: 'var(--bg)' }}>
-      <TopBar screen={shown} sessionScreen={sessionScreen} onSelect={select} onImport={openImport} />
-      {isSessionScreen(shown) && (
-        <SessionHeader findingSession={findingSession} screen={shown} status={status} onSelect={select} onImport={openImport} />
-      )}
+    <div className="fm-app">
+      <TopBar screen={shown} status={status} findingSession={sessionId === null && selection.loading} onSelect={select} onImport={openImport} />
 
-      <main id="main" tabIndex={-1} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-        <PanelSwitch screen={shown} source={status.source} onSelect={select} />
-        <div className="flex flex-1 min-h-0 overflow-hidden">
-          {/*
-            Per-screen boundary (#649): a throw in one screen degrades to an inline
-            panel instead of blanking the app. Keyed by screen, so switching away
-            discards a caught error. Not by session: that would remount every
-            screen on every session change, dropping scroll, form and panel state.
-          */}
-          <ErrorBoundary key={frame} inline>
-            {/* Inside the keyed boundary (#594), so a chunk-load failure stays in it. */}
-            <Suspense fallback={<ScreenLoading />}>
-              {/* A session screen waits for the source, so it asks only for what that has. */}
-              {readFailed ? <ReadError /> : findingSession || (source === undefined && isSessionScreen(shown))
-                ? <ScreenLoading />
-                : renderScreen(shown, source, openImport)}
-            </Suspense>
-          </ErrorBoundary>
-        </div>
+      <main id="main" tabIndex={-1}>
+        {/*
+          Per-screen boundary (#649): a throw in one screen degrades to an inline
+          panel instead of blanking the app. Keyed by screen, so switching away
+          discards a caught error. Not by session: that would remount every
+          screen on every session change, dropping scroll, form and panel state.
+        */}
+        <ErrorBoundary key={frame} inline>
+          {/* Inside the keyed boundary (#594), so a chunk-load failure stays in it. */}
+          <Suspense fallback={<ScreenLoading />}>
+            {/* A session screen waits for the source, so it asks only for what that has. */}
+            {readFailed ? <ReadError /> : findingSession || (source === undefined && isSessionScreen(shown))
+              ? <ScreenLoading />
+              : renderScreen(shown, source, openImport)}
+          </Suspense>
+        </ErrorBoundary>
       </main>
       <ToastStack />
       <ImportModal open={showImport} onClose={() => setShowImport(false)} />

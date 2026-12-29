@@ -14,9 +14,9 @@ interface Props {
 }
 
 const AUX_TOOLS: { label: string; tab: ScreenId }[] = [
-  { label: 'Plan', tab: 'plan' },
+  { label: 'Open the log', tab: 'session-log' },
   { label: 'GPS Sync', tab: 'gps-sync' },
-  { label: 'Compare', tab: 'compare' },
+  { label: 'Compare with another session', tab: 'compare' },
 ]
 
 export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SOURCE.drone, source = 'drone', onImport }: Props) {
@@ -31,8 +31,7 @@ export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SO
     else setRequestedTab(stage.tab)
   }
   const dot = 32
-  // Planning flights belongs to drone sessions, though Plan itself stays in the main navigation.
-  const tools = AUX_TOOLS.filter((t) => availableScreen(t.tab, source) === t.tab && (source === 'drone' || t.tab !== 'plan'))
+  const tools = AUX_TOOLS.filter((t) => availableScreen(t.tab, source) === t.tab)
 
   return (
     <div style={{ width: '100%' }}>
