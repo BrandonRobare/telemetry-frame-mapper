@@ -138,10 +138,7 @@ function LifecyclePolicy() {
   const preview = result?.mode === 'dry-run' && result.candidates.length > 0 ? result : null
 
   return (
-    <section
-      className="p-5 flex flex-col gap-4"
-      style={{ background: 'var(--surface)', border: '1px solid var(--border)', marginTop: 20 }}
-    >
+    <section className="fm-panel p-5 flex flex-col gap-4" style={{ marginTop: 20 }}>
       <div>
         <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
           Lifecycle Policy
@@ -153,12 +150,7 @@ function LifecyclePolicy() {
       </div>
 
       {rules.map((rule, i) => (
-        <fieldset
-          key={i}
-          disabled={policyMutation.isPending}
-          className="flex flex-col gap-2 p-3"
-          style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}
-        >
+        <fieldset key={i} disabled={policyMutation.isPending} className="fm-box flex flex-col gap-2 p-3">
           <div className="flex items-center gap-2 flex-wrap">
             <select
               aria-label={`Rule ${i + 1} target`}
@@ -210,7 +202,7 @@ function LifecyclePolicy() {
             />
 
             {rules.length > 1 && (
-              <Button variant="danger" onClick={() => removeRule(i)} style={{ fontSize: 'var(--text-xs)', marginLeft: 'auto' }}>
+              <Button variant="danger" onClick={() => removeRule(i)} style={{ marginLeft: 'auto' }}>
                 Remove
               </Button>
             )}
@@ -219,7 +211,7 @@ function LifecyclePolicy() {
       ))}
 
       <div className="flex items-center gap-2 flex-wrap">
-        <Button variant="ghost" onClick={addRule} disabled={policyMutation.isPending} style={{ fontSize: 'var(--text-xs)' }}>
+        <Button variant="ghost" onClick={addRule} disabled={policyMutation.isPending}>
           + Add Rule
         </Button>
 
@@ -227,7 +219,7 @@ function LifecyclePolicy() {
           variant="primary"
           onClick={() => policyMutation.mutate(undefined)}
           disabled={policyMutation.isPending || !ready}
-          style={{ fontSize: 'var(--text-xs)', marginLeft: 'auto' }}
+          style={{ marginLeft: 'auto' }}
         >
           {policyMutation.isPending ? 'Running...' : 'Dry Run'}
         </Button>
@@ -236,7 +228,6 @@ function LifecyclePolicy() {
           variant="danger"
           onClick={() => setShowConfirm(true)}
           disabled={policyMutation.isPending || !preview}
-          style={{ fontSize: 'var(--text-xs)' }}
         >
           Execute
         </Button>
@@ -247,10 +238,7 @@ function LifecyclePolicy() {
       )}
 
       {result && !policyMutation.isPending && (
-        <div
-          className="p-3 flex flex-col gap-2 text-xs"
-          style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}
-        >
+        <div className="fm-box p-3 flex flex-col gap-2 text-xs">
           <div style={{ color: 'var(--text)', fontWeight: 600 }}>
             {result.mode === 'dry-run' ? 'Dry Run Result' : 'Execute Result'}
           </div>
@@ -353,10 +341,7 @@ function BackupSchedule() {
   const resultCopy = resultCopies[result ?? ''] ?? 'No backup has run since this server started.'
 
   return (
-    <section
-      className="p-5 flex flex-col gap-2"
-      style={{ background: 'var(--surface)', border: '1px solid var(--border)', marginTop: 20 }}
-    >
+    <section className="fm-panel p-5 flex flex-col gap-2" style={{ marginTop: 20 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
         <div>
           <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>Scheduled Backup</h2>
@@ -417,7 +402,6 @@ function FileBrowser() {
             variant={dir === d ? 'primary' : 'ghost'}
             key={d}
             onClick={() => setDir(d)}
-            style={{ borderRadius: 'var(--radius-sm)', fontSize: 'var(--text-xs)' }}
           >
             {d}
           </Button>
@@ -457,7 +441,6 @@ function FileBrowser() {
                     onClick={() => setFileToDelete(f)}
                     loading={deleting === f.path}
                     disabled={deleting !== null}
-                    style={{ borderRadius: 'var(--radius-sm)', fontSize: 'var(--text-xs)' }}
                   >
                     Delete
                   </Button>
@@ -526,10 +509,7 @@ export default function StorageTab() {
       <div className="flex-1 overflow-y-auto p-6" style={{ color: 'var(--text)' }}>
         <div className="mx-auto" style={{ maxWidth: 600 }}>
           {/* Total */}
-          <section
-            className="p-5 flex flex-col gap-3"
-            style={{ background: 'var(--surface)', border: '1px solid var(--border)', marginBottom: 20 }}
-          >
+          <section className="fm-panel p-5 flex flex-col gap-3" style={{ marginBottom: 20 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
                 Disk Usage
@@ -553,7 +533,7 @@ export default function StorageTab() {
             )}
 
             {/* Stacked bar */}
-            <div style={{ display: 'flex', height: 10, borderRadius: 5, overflow: 'hidden', gap: 1 }}>
+            <div style={{ display: 'flex', height: 10, gap: 1 }}>
               {entries.map(([key, bytes]) => {
                 const pct = (bytes / total) * 100
                 const meta = DIR_META[key]
@@ -562,7 +542,7 @@ export default function StorageTab() {
                   <div
                     key={key}
                     title={`${meta.label}: ${formatBytes(bytes)} (${pct.toFixed(1)}%)`}
-                    style={{ width: `${pct}%`, background: meta.color, transition: 'width 0.5s ease' }}
+                    style={{ width: `${pct}%`, background: meta.color }}
                   />
                 )
               })}
@@ -577,10 +557,7 @@ export default function StorageTab() {
           </section>
 
           {/* Per-directory breakdown */}
-          <section
-            className="overflow-hidden"
-            style={{ border: '1px solid var(--border)' }}
-          >
+          <section className="fm-panel overflow-hidden">
             {entries.map(([key, bytes], i) => {
               const meta = DIR_META[key] ?? { label: key, description: '' }
               const pct = total > 0 ? (bytes / total) * 100 : 0
@@ -590,7 +567,6 @@ export default function StorageTab() {
                   style={{
                     display: 'flex', flexDirection: 'column', gap: 6,
                     padding: '14px 16px',
-                    background: 'var(--surface)',
                     borderBottom: i < entries.length - 1 ? '1px solid var(--border)' : 'none',
                   }}
                 >
@@ -605,14 +581,8 @@ export default function StorageTab() {
                       {formatBytes(bytes)}
                     </span>
                   </div>
-                  <div style={{ height: 4, borderRadius: 2, background: 'var(--border)', overflow: 'hidden' }}>
-                    <div
-                      style={{
-                        height: '100%', borderRadius: 2,
-                        background: 'var(--accent)',
-                        width: `${pct}%`, transition: 'width 0.5s ease',
-                      }}
-                    />
+                  <div style={{ height: 4, background: 'var(--border)' }}>
+                    <div style={{ height: '100%', width: `${pct}%`, background: 'var(--accent)' }} />
                   </div>
                   <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
                     {pct.toFixed(1)}% of total
@@ -623,14 +593,10 @@ export default function StorageTab() {
           </section>
 
           {data.by_session.length > 0 && (
-            <section
-              className="overflow-hidden"
-              style={{ border: '1px solid var(--border)', marginTop: 20 }}
-            >
+            <section className="fm-panel overflow-hidden" style={{ marginTop: 20 }}>
               <div
                 style={{
                   padding: '12px 16px',
-                  background: 'var(--surface)',
                   borderBottom: '1px solid var(--border)',
                 }}
               >

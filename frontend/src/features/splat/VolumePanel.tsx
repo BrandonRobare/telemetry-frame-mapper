@@ -42,16 +42,8 @@ export default function VolumePanel({ volume, warning, referenceElevation, onCle
 
   return (
     <div
-      style={{
-        marginTop: 8,
-        padding: '8px 10px',
-        borderRadius: 'var(--radius-sm)',
-        background: 'var(--surface-2)',
-        border: '1px solid var(--border)',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 6,
-      }}
+      className="fm-box"
+      style={{ marginTop: 8, padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: 6 }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
         <span style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text)' }}>

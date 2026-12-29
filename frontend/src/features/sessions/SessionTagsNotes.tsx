@@ -70,15 +70,8 @@ export default function SessionTagsNotes({ session }: Props) {
           {tags.map((tag) => (
             <span
               key={tag}
-              className="inline-flex items-center gap-1"
-              style={{
-                background: 'var(--surface-2)',
-                border: '1px solid var(--border)',
-                borderRadius: 999,
-                padding: '1px 4px 1px 8px',
-                fontSize: 'var(--text-xs)',
-                color: 'var(--text)',
-              }}
+              className="fm-box inline-flex items-center text-xs"
+              style={{ paddingLeft: 8 }}
             >
               {tag}
               <Button

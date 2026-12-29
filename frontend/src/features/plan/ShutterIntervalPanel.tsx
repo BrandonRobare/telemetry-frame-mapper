@@ -35,10 +35,7 @@ export default function ShutterIntervalPanel({ altitudeFt, forwardOverlapPct }: 
 
       {/* Speed slider */}
       <div style={{ marginBottom: 12 }}>
-        <div
-          className="flex justify-between text-xs"
-          style={{ color: 'var(--text-muted)', marginBottom: 6 }}
-        >
+        <div className="flex justify-between text-xs" style={{ color: 'var(--text-muted)', marginBottom: 6 }}>
           <span>Flight Speed</span>
           <span style={{ color: 'var(--text)' }}>
             {speedMs.toFixed(1)} m/s
@@ -74,13 +71,7 @@ export default function ShutterIntervalPanel({ altitudeFt, forwardOverlapPct }: 
       </div>
 
       {/* Results */}
-      <div
-        style={{
-          padding: '10px 12px',
-          background: 'var(--surface-2)',
-          border: '1px solid var(--border)',
-        }}
-      >
+      <div className="fm-box" style={{ padding: '10px 12px' }}>
         {result ? (
           <>
             {[

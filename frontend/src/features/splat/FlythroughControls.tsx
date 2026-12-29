@@ -34,6 +34,7 @@ export default function FlythroughControls({
 
   return (
     <div
+      className="fm-panel"
       style={{
         position: 'absolute',
         right: 12,
@@ -41,9 +42,6 @@ export default function FlythroughControls({
         zIndex: 20,
         width: 220,
         padding: 10,
-        borderRadius: 'var(--radius-md)',
-        background: 'var(--surface)',
-        border: '1px solid var(--border)',
         display: 'flex',
         flexDirection: 'column',
         gap: 8,
@@ -86,7 +84,7 @@ export default function FlythroughControls({
         <a
           href={apiUrl(`/reconstruction/${reconstructionId}/flythrough`)}
           download={`flythrough_${reconstructionId}.mp4`}
-          style={{ color: 'var(--accent)', fontSize: 'var(--text-xs)', textDecoration: 'none' }}
+          className="fm-button"
         >
           Download server MP4
         </a>

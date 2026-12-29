@@ -10,6 +10,7 @@ import { get } from '../../shared/api/client'
 import { RECONSTRUCTION_ACTIVITY_LABELS } from '../../shared/jobs/status'
 import { SessionStateLine } from '../../shared/pipeline/SessionStateLine'
 import type { Job } from '../../types/api'
+import { Progress } from '../../shared/components/Progress'
 import LogoMark from '../../shared/components/LogoMark'
 import { Skeleton, SkeletonText } from '../../shared/components/Skeleton'
 import RapidQACard from '../overview/RapidQACard'
@@ -46,16 +47,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function StatChip({ label, value, tone }: { label: string; value: string | number; tone?: string }) {
   return (
-    <div
-      style={{
-        flex: '1 1 84px',
-        minWidth: 84,
-        border: '1px solid var(--border)',
-        borderRadius: 'var(--radius-sm)',
-        background: 'var(--surface-2)',
-        padding: '6px 10px',
-      }}
-    >
+    <div className="fm-box" style={{ flex: '1 1 84px', minWidth: 84, padding: '6px 10px' }}>
       <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>{label}</div>
       <div className="fm-number text-lg" style={{ color: tone ?? 'var(--text)' }}>
         {value}
@@ -69,13 +61,8 @@ function JobRow({ job }: { job: Job }) {
   const failed = job.status === 'failed'
   return (
     <div
-      style={{
-        border: `1px solid ${failed ? 'var(--danger-accent)' : 'var(--border)'}`,
-        borderRadius: 'var(--radius-md)',
-        background: 'var(--surface)',
-        padding: '10px 12px',
-        marginBottom: 8,
-      }}
+      className="fm-panel"
+      style={{ padding: '10px 12px', marginBottom: 8, ...(failed && { borderColor: 'var(--danger)' }) }}
     >
       <div className="flex items-center justify-between" style={{ marginBottom: 6 }}>
         <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
@@ -91,17 +78,7 @@ function JobRow({ job }: { job: Job }) {
           {label}
         </span>
       </div>
-      <div style={{ height: 4, borderRadius: 2, background: 'var(--surface-2)', overflow: 'hidden' }}>
-        <div
-          style={{
-            height: '100%',
-            borderRadius: 2,
-            background: failed ? 'var(--danger-accent)' : 'var(--accent)',
-            width: `${job.progress_pct}%`,
-            transition: 'width 0.5s ease',
-          }}
-        />
-      </div>
+      <Progress label={`Run #${job.id} progress`} value={job.progress_pct} />
       <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '6px 0 0' }}>
         {job.progress_pct.toFixed(0)}% · {job.step || 'Initializing…'}
       </p>

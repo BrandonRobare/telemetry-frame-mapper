@@ -87,7 +87,7 @@ export default function ProjectsPage({ onImport }: { onImport: () => void }) {
                       type="button"
                       aria-current={s.id === selectedId ? 'true' : undefined}
                       onClick={() => open(s.id)}
-                      className="fm-option"
+                      className={`fm-option ${s.id === selectedId ? 'fm-marked' : ''}`}
                     >
                       <strong>{s.name}</strong>
                       <span>

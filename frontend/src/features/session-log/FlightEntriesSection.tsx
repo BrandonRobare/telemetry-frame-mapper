@@ -77,10 +77,7 @@ export default function FlightEntriesSection({ sessionId }: { sessionId: number 
 
   return (
     <section style={{ padding: '16px 24px 0' }}>
-      <div
-        className="text-xs"
-        style={{ color: 'var(--text-muted)', marginBottom: 8 }}
-      >
+      <div className="text-xs" style={{ color: 'var(--text-muted)', marginBottom: 8 }}>
         Battery / flight records
       </div>
 

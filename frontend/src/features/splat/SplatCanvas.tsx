@@ -220,7 +220,7 @@ export default function SplatCanvas({
         <a
           href={apiUrl(`/reconstruction/${reconstructionId}/splat?lod=full`)}
           download={`splat_${reconstructionId}.ply`}
-          style={{ color: 'var(--accent)', fontSize: 'var(--text-xs)' }}
+          className="fm-button"
         >
           Download .ply instead
         </a>

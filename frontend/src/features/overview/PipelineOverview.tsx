@@ -52,7 +52,7 @@ export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SO
                 <div
                   style={{
                     position: 'absolute',
-                    top: dot / 2 - 1.5,
+                    top: 8 + dot / 2 - 1.5, // 8: the padding of .fm-option
                     left: '50%',
                     width: '100%',
                     height: 3,
@@ -67,7 +67,7 @@ export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SO
                 onFocus={() => setFocus(i)}
                 aria-label={`${stage.name}, ${describeStage(state)} — ${stage.description}`}
                 className="fm-option flex flex-col items-center"
-                style={{ zIndex: 1 }}
+                style={{ zIndex: 1, paddingInline: 4 }}
               >
                 <span
                   style={{
@@ -82,7 +82,6 @@ export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SO
                     color: failed ? 'var(--danger)' : filled ? 'var(--on-accent)' : 'var(--text)',
                     background: filled ? 'var(--accent-strong)' : 'var(--surface)',
                     border: `2px solid ${failed ? 'var(--danger-accent)' : filled ? 'var(--accent-strong)' : 'var(--border-strong)'}`,
-                    boxShadow: filled ? 'var(--shadow-1)' : 'none',
                   }}
                 >
                   {failed ? <Icon name="warn" size={16} /> : done ? <Icon name="check" size={16} /> : i + 1}
@@ -107,16 +106,7 @@ export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SO
       </div>
 
       {/* Focused-step description */}
-      <div
-        className="mt-4"
-        style={{
-          background: 'var(--surface)',
-          border: '1px solid var(--border)',
-          borderLeft: '3px solid var(--accent)',
-          borderRadius: '0 var(--radius-md) var(--radius-md) 0',
-          padding: '11px 15px',
-        }}
-      >
+      <div className="fm-panel mt-4" style={{ padding: '11px 15px' }}>
         <div className="flex items-baseline justify-between gap-3">
           <span style={{ fontWeight: 600, fontSize: 'var(--text-xs)', color: 'var(--text)' }}>
             {focus + 1}. {focusStage.name}

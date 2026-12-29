@@ -212,11 +212,7 @@ export default function MissionPlanningSettings({ settings }: { settings: AppSet
 
       {dirty && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <Button
-            variant="primary"
-            disabled={updateMutation.isPending || hasErrors}
-            onClick={handleSave}
-          >
+          <Button variant="primary" disabled={updateMutation.isPending || hasErrors} onClick={handleSave}>
             {updateMutation.isPending ? 'Saving…' : 'Save changes'}
           </Button>
           {updateMutation.isError && (

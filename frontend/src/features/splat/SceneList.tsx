@@ -47,14 +47,11 @@ export default function SceneList({ title, noun, entries, path, queryKey, onShow
       <ul aria-label={title} style={{ display: 'flex', flexDirection: 'column', gap: 3, listStyle: 'none', margin: 0, padding: 0 }}>
         {entries.map((entry) => (
           <li
+            className="fm-box"
             key={entry.id}
-            style={{
-              display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4,
-              padding: '3px 6px', borderRadius: 'var(--radius-sm)',
-              border: '1px solid var(--border)', background: 'var(--surface-2)',
-            }}
+            style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4, padding: '3px 6px' }}
           >
-            {entry.color && <span style={{ width: 8, height: 8, borderRadius: 2, background: entry.color, flexShrink: 0 }} />}
+            {entry.color && <span style={{ width: 8, height: 8, background: entry.color, flexShrink: 0 }} />}
             <span style={{ flex: 1, fontSize: 'var(--text-xs)', color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {entry.name}
             </span>
@@ -79,12 +76,7 @@ export default function SceneList({ title, noun, entries, path, queryKey, onShow
         ))}
       </ul>
       {entries.length > 0 && exports.map(({ href, download, text }) => (
-        <a
-          key={href}
-          href={apiUrl(href)}
-          download={download}
-          style={{ display: 'block', marginTop: 6, fontSize: 'var(--text-xs)', color: 'var(--accent-strong)', textDecoration: 'none' }}
-        >
+        <a key={href} href={apiUrl(href)} download={download} className="fm-button" style={{ marginTop: 6 }}>
           {text}
         </a>
       ))}

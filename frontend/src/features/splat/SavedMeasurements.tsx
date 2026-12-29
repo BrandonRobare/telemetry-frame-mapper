@@ -80,7 +80,7 @@ export default function SavedMeasurements({
       exports={(['csv', 'geojson'] as const).map((format) => ({
         href: `/export/reconstructions/${reconstructionId}/measurements.${format}`,
         download: `measurements_${reconstructionId}.${format}`,
-        text: `↓ Export measurements ${format === 'csv' ? 'CSV' : 'GeoJSON'}`,
+        text: `Export measurements ${format === 'csv' ? 'CSV' : 'GeoJSON'}`,
       }))}
     >
       {drawn && offered && (

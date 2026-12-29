@@ -225,14 +225,8 @@ export default function PlanTab() {
       >
         {/* Draw hint */}
         <div
-          className="text-xs rounded"
-          style={{
-            padding: '8px 12px',
-            marginBottom: 20,
-            background: 'var(--accent-soft)',
-            border: '1px solid var(--accent-soft)',
-            color: 'var(--text-muted)',
-          }}
+          className="fm-box text-xs"
+          style={{ padding: '8px 12px', marginBottom: 20, color: 'var(--text-muted)' }}
         >
           {targetAreaId
             ? 'Target area saved. Adjust settings and generate plan.'
@@ -286,8 +280,8 @@ export default function PlanTab() {
         {planError && (
           <div
             role="alert"
-            className="text-xs"
-            style={{ marginTop: 12, padding: 8, border: '1px solid var(--danger)', color: 'var(--danger)' }}
+            className="fm-error text-xs"
+            style={{ marginTop: 12, padding: 8 }}
           >
             {planError}
           </div>
@@ -295,14 +289,7 @@ export default function PlanTab() {
 
         {/* Plan summary */}
         {plan && (
-          <div
-            style={{
-              marginTop: 20,
-              padding: '12px 14px',
-              background: 'var(--surface-2)',
-              border: '1px solid var(--border)',
-            }}
-          >
+          <div className="fm-box" style={{ marginTop: 20, padding: '12px 14px' }}>
             <h4 className="text-xs font-semibold" style={{ color: 'var(--text)', marginBottom: 10 }}>
               Plan Summary
             </h4>
@@ -355,8 +342,8 @@ export default function PlanTab() {
             {plan.edge_warnings?.length > 0 && (
               <div
                 role="alert"
-                className="text-xs"
-                style={{ padding: 8, marginBottom: 6, border: '1px solid var(--border-strong)', color: 'var(--text)' }}
+                className="fm-box text-xs"
+                style={{ padding: 8, marginBottom: 6 }}
               >
                 {plan.edge_warnings.map(warning => <Caution key={warning}>{warning}.</Caution>)}
               </div>
@@ -365,8 +352,8 @@ export default function PlanTab() {
             {plan.outside_transits?.length > 0 && (
               <div
                 role="alert"
-                className="text-xs"
-                style={{ padding: 8, border: '1px solid var(--border-strong)', color: 'var(--text)' }}
+                className="fm-box text-xs"
+                style={{ padding: 8 }}
               >
                 <Caution>
                   <strong>
@@ -474,27 +461,12 @@ export default function PlanTab() {
 
         {/* Segments */}
         {segments && segments.length > 0 && (
-          <div
-            style={{
-              marginTop: 12,
-              padding: '12px 14px',
-              background: 'var(--surface-2)',
-              border: '1px solid var(--border)',
-            }}
-          >
+          <div className="fm-box" style={{ marginTop: 12, padding: '12px 14px' }}>
             <h4 className="text-xs font-semibold" style={{ color: 'var(--text)', marginBottom: 10 }}>
               Battery Segments ({segments.length})
             </h4>
             {segments.map((seg) => (
-              <div
-                key={seg.index}
-                style={{
-                  marginBottom: 10,
-                  padding: '8px',
-                  border: '1px solid var(--border)',
-                  background: 'var(--surface)',
-                }}
-              >
+              <div className="fm-panel" key={seg.index} style={{ marginBottom: 10, padding: '8px' }}>
                 <div className="flex justify-between text-xs" style={{ marginBottom: 4 }}>
                   <span style={{ color: 'var(--text-muted)' }}>Segment {seg.index + 1}</span>
                   <span style={{ color: 'var(--text)' }}>
@@ -518,7 +490,7 @@ export default function PlanTab() {
                   {seg.kml_path && (
                     <Button
                       variant="ghost"
-                      style={{ flex: 1, fontSize: 'var(--text-xs)' }}
+                      style={{ flex: 1 }}
                       onClick={() => downloadFile(apiUrl(`/plans/${plan?.id}/segments/${seg.index}/kml`))}
                     >
                       KML ↓
@@ -527,7 +499,7 @@ export default function PlanTab() {
                   {seg.gpx_path && (
                     <Button
                       variant="ghost"
-                      style={{ flex: 1, fontSize: 'var(--text-xs)' }}
+                      style={{ flex: 1 }}
                       onClick={() => downloadFile(apiUrl(`/plans/${plan?.id}/segments/${seg.index}/gpx`))}
                     >
                       GPX ↓

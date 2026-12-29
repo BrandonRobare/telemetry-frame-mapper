@@ -36,13 +36,7 @@ export default function WeatherAdvisorPanel({ lat, lon }: Props) {
         Weather Advisor
       </h3>
 
-      <div
-        style={{
-          padding: '10px 12px',
-          background: 'var(--surface-2)',
-          border: '1px solid var(--border)',
-        }}
-      >
+      <div className="fm-box" style={{ padding: '10px 12px' }}>
         {!hasCoords && (
           <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
             Draw a target area to check conditions.
@@ -76,11 +70,7 @@ export default function WeatherAdvisorPanel({ lat, lon }: Props) {
               {assessment.summary}
             </div>
             {assessment.factors.map((factor) => (
-              <div
-                key={factor.label}
-                className="flex justify-between text-xs"
-                style={{ marginBottom: 4 }}
-              >
+              <div key={factor.label} className="flex justify-between text-xs" style={{ marginBottom: 4 }}>
                 <span style={{ color: 'var(--text-muted)' }}>{factor.label}</span>
                 <StatusBadge kind={factor.verdict === 'go' ? 'plain' : VERDICT[factor.verdict].kind} label={factor.detail} />
               </div>

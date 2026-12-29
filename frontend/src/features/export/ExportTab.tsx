@@ -1,5 +1,5 @@
 import ReadError from '../../shared/components/ReadError'
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { isLiveJobStatus } from '../../shared/jobs/status'
 import { apiUrl, get, post, request, shareUrl } from '../../shared/api/client'
@@ -151,10 +151,7 @@ function ArtifactJobCard({
   const complete = status === 'complete'
 
   return (
-    <div
-      className="py-3 flex flex-col gap-3"
-      style={{ borderBottom: '1px solid var(--border)' }}
-    >
+    <div className="py-3 flex flex-col gap-3" style={{ borderBottom: '1px solid var(--border)' }}>
       <div className="flex items-center gap-3">
         <JobSummary job={job} />
         {!complete && (
@@ -206,7 +203,7 @@ function MeshExportCard({ job }: { job: Job }) {
             <a
               href={apiUrl(`/reconstruction/${job.id}/mesh?format=glb`)}
               download={`mesh_${job.id}.glb`}
-              style={downloadLinkStyle}
+              className="fm-button"
             >
               Download GLB
             </a>
@@ -215,7 +212,7 @@ function MeshExportCard({ job }: { job: Job }) {
             <a
               href={apiUrl(`/export/reconstructions/${job.id}/usd`)}
               download={`mesh_${job.id}_usd_handoff.zip`}
-              style={downloadLinkStyle}
+              className="fm-button"
               title="USDA mesh, source assets, and georeferencing sidecar."
             >
               Download USDA + georef
@@ -225,7 +222,7 @@ function MeshExportCard({ job }: { job: Job }) {
             <a
               href={apiUrl(`/reconstruction/${job.id}/mesh?format=obj`)}
               download={`mesh_${job.id}.obj`}
-              style={downloadLinkStyle}
+              className="fm-button"
             >
               Download OBJ
             </a>
@@ -234,7 +231,7 @@ function MeshExportCard({ job }: { job: Job }) {
             <a
               href={apiUrl(`/reconstruction/${job.id}/mesh?format=mtl`)}
               download={`mesh_${job.id}.mtl`}
-              style={downloadLinkStyle}
+              className="fm-button"
             >
               Download MTL
             </a>
@@ -256,31 +253,17 @@ function PotreeExportCard({ job }: { job: Job }) {
       <a
         href={apiUrl(`/reconstruction/${job.id}/pointcloud`)}
         download={`pointcloud_${job.id}.las`}
-        style={downloadLinkStyle}
+        className="fm-button"
       >
         Download LAS
       </a>
-      <Button
-        variant="ghost"
-        disabled={potreeMutation.isPending}
-        onClick={() => potreeMutation.mutate()}
-      >
+      <Button variant="ghost" disabled={potreeMutation.isPending} onClick={() => potreeMutation.mutate()}>
         {potreeMutation.isPending ? 'Converting…' : 'Generate Potree'}
       </Button>
     </div>
   )
 }
 
-const downloadLinkStyle: CSSProperties = {
-  padding: '5px 10px',
-  borderRadius: 'var(--radius-sm)',
-  fontSize: 'var(--text-xs)',
-  background: 'var(--accent-soft)',
-  border: '1px solid var(--accent-soft)',
-  color: 'var(--accent-strong)',
-  textDecoration: 'none',
-  whiteSpace: 'nowrap',
-}
 
 function OrthoExportCard({ job }: { job: Job }) {
   const { addToast } = useToast()
@@ -310,7 +293,7 @@ function OrthoExportCard({ job }: { job: Job }) {
             <a
               href={apiUrl(`/reconstruction/${job.id}/ortho`)}
               download={`orthomosaic_${job.id}.tif`}
-              style={downloadLinkStyle}
+              className="fm-button"
             >
               Download GeoTIFF
             </a>
@@ -420,10 +403,7 @@ function ShareLinkRow({
       </div>
 
       {created && (
-        <div
-          className="px-3 py-2 text-sm flex flex-col gap-0.5"
-          style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}
-        >
+        <div className="fm-box px-3 py-2 text-sm flex flex-col gap-0.5">
           <span style={{ fontWeight: 600 }}>
             Share link #{created.share_link_id} is ready. Copy it now. It appears only once.
           </span>
@@ -603,10 +583,7 @@ export default function ExportTab() {
   // ---- guard: loading session ----
   if (sessionLoading) {
     return (
-      <div
-        className="flex-1 flex items-center justify-center"
-        style={{ color: 'var(--text-muted)' }}
-      >
+      <div className="flex-1 flex items-center justify-center" style={{ color: 'var(--text-muted)' }}>
         <h1 className="sr-only">Export</h1>
         Loading session…
       </div>
@@ -637,19 +614,10 @@ export default function ExportTab() {
         title="Export"
         description="Download orthophotos, point clouds, meshes, and flythroughs."
       />
-      <div
-        className="flex-1 overflow-y-auto p-6"
-        style={{ color: 'var(--text)' }}
-      >
-      <div
-        className="mx-auto flex flex-col gap-6"
-        style={{ maxWidth: 720 }}
-      >
+      <div className="flex-1 overflow-y-auto p-6" style={{ color: 'var(--text)' }}>
+      <div className="mx-auto flex flex-col gap-6" style={{ maxWidth: 720 }}>
         {/* ---- Session summary card ---- */}
-        <section
-          className="p-5 flex flex-col gap-3"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-        >
+        <section className="fm-panel p-5 flex flex-col gap-3">
           <h2
             className="text-base font-semibold"
             style={{ color: 'var(--text)', margin: 0 }}
@@ -683,10 +651,7 @@ export default function ExportTab() {
         </section>
 
         {/* ---- Share Link card ---- */}
-        <section
-          className="p-5 flex flex-col gap-4"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-        >
+        <section className="fm-panel p-5 flex flex-col gap-4">
           <div>
             <h2
               className="text-base font-semibold"
@@ -694,10 +659,7 @@ export default function ExportTab() {
             >
               Public Share Link
             </h2>
-            <p
-              className="text-sm mt-1"
-              style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}
-            >
+            <p className="text-sm mt-1" style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}>
               Generate a revocable, time-limited share link for a completed reconstruction.
               The shared page is read-only. It shows key figures and download links, not a 3D view.
             </p>
@@ -745,10 +707,7 @@ export default function ExportTab() {
         </section>
 
         {/* ---- Survey Report card ---- */}
-        <section
-          className="p-5 flex flex-col gap-4"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-        >
+        <section className="fm-panel p-5 flex flex-col gap-4">
           <div>
             <h2
               className="text-base font-semibold"
@@ -756,10 +715,7 @@ export default function ExportTab() {
             >
               Survey Report
             </h2>
-            <p
-              className="text-sm mt-1"
-              style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}
-            >
+            <p className="text-sm mt-1" style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}>
               Professional survey report with session metadata, quality assessment,
               coverage summary, annotations, and reconstruction metrics.
             </p>
@@ -780,25 +736,19 @@ export default function ExportTab() {
             <a
               href={apiUrl(`/export/survey-report?session_id=${selectedSessionId}&format=json`)}
               download={`survey_report_session_${selectedSessionId}.json`}
-              style={downloadLinkStyle}
+              className="fm-button"
             >
               Download JSON
             </a>
           </div>
-          <p
-            className="text-xs"
-            style={{ color: 'var(--text-muted)', margin: 0 }}
-          >
-            PDF: use browser Print (Ctrl/Cmd+P) → Save as PDF on the HTML report.
+          <p className="text-xs" style={{ color: 'var(--text-muted)', margin: 0 }}>
+            PDF: use browser Print (Ctrl/Cmd+P) and Save as PDF on the HTML report.
             WeasyPrint or other PDF backends may be added in a future release.
           </p>
         </section>
 
         {/* ---- WebODM georeferencing CSV-only export card ---- */}
-        <section
-          className="p-5 flex flex-col gap-4"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-        >
+        <section className="fm-panel p-5 flex flex-col gap-4">
           <div>
             <h2
               className="text-base font-semibold"
@@ -806,10 +756,7 @@ export default function ExportTab() {
             >
               WebODM georeferencing CSV
             </h2>
-            <p
-              className="text-sm mt-1"
-              style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}
-            >
+            <p className="text-sm mt-1" style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}>
               Build a zip containing only odm_georeferencing.csv for WebODM/OpenDroneMap.
             </p>
             {noLocation && <NoPositions />}
@@ -828,10 +775,7 @@ export default function ExportTab() {
             </Button>
 
             {visibleWebodmResult && (
-              <div
-                className="px-3 py-2 text-sm flex items-center gap-3"
-                style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}
-              >
+              <div className="fm-box px-3 py-2 text-sm flex items-center gap-3">
                 <div className="flex flex-col gap-0.5">
                   <span style={{ fontWeight: 600 }}>
                     Ready: {visibleWebodmResult.image_count} images
@@ -847,7 +791,7 @@ export default function ExportTab() {
                 <a
                   href={webodmZipUrl(visibleWebodmResult.session_id)}
                   download={webodmZipName(visibleWebodmResult.session_id)}
-                  style={downloadLinkStyle}
+                  className="fm-button"
                 >
                   Download zip
                 </a>
@@ -857,10 +801,7 @@ export default function ExportTab() {
         </section>
 
         {/* ---- GeoJSON Export card ---- */}
-        <section
-          className="p-5 flex flex-col gap-4"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-        >
+        <section className="fm-panel p-5 flex flex-col gap-4">
           <div>
             <h2
               className="text-base font-semibold"
@@ -868,10 +809,7 @@ export default function ExportTab() {
             >
               GeoJSON Export
             </h2>
-            <p
-              className="text-sm mt-1"
-              style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}
-            >
+            <p className="text-sm mt-1" style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}>
               Download frame positions as a GeoJSON FeatureCollection (Point per frame).
             </p>
             {noLocation && <NoPositions />}
@@ -888,10 +826,7 @@ export default function ExportTab() {
         </section>
 
         {/* ---- Geometry Export card ---- */}
-        <section
-          className="rounded-lg p-5 flex flex-col gap-4"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-        >
+        <section className="fm-panel p-5 flex flex-col gap-4">
           <div>
             <h2
               className="text-base font-semibold"
@@ -899,10 +834,7 @@ export default function ExportTab() {
             >
               Footprint & Coverage Geometry
             </h2>
-            <p
-              className="text-sm mt-1"
-              style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}
-            >
+            <p className="text-sm mt-1" style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}>
               Download footprint polygons and latest coverage gaps/overlaps for QGIS or Google Earth.
             </p>
             {noLocation && <Reason>No frame in this session has a location, so there are no footprints yet.</Reason>}
@@ -919,9 +851,9 @@ export default function ExportTab() {
                   key={format}
                   href={apiUrl(`/footprints/export?session_id=${selectedSessionId}&format=${format}`)}
                   download={`session_${selectedSessionId}_footprints.${format}`}
-                  style={downloadLinkStyle}
+                  className="fm-button"
                 >
-                  {format.toUpperCase()} ↓
+                  {format.toUpperCase()}
                 </a>
               ))}
             </div>
@@ -935,9 +867,9 @@ export default function ExportTab() {
                   key={format}
                   href={apiUrl(`/coverage/results/export?session_id=${selectedSessionId}&format=${format}`)}
                   download={`session_${selectedSessionId}_coverage.${format}`}
-                  style={downloadLinkStyle}
+                  className="fm-button"
                 >
-                  {format.toUpperCase()} ↓
+                  {format.toUpperCase()}
                 </a>
               ))}
             </div>
@@ -945,10 +877,7 @@ export default function ExportTab() {
         </section>
 
         {/* ---- Point Cloud Export card ---- */}
-        <section
-          className="p-5 flex flex-col gap-4"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-        >
+        <section className="fm-panel p-5 flex flex-col gap-4">
           <div>
             <h2
               className="text-base font-semibold"
@@ -956,10 +885,7 @@ export default function ExportTab() {
             >
               Point Cloud Export
             </h2>
-            <p
-              className="text-sm mt-1"
-              style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}
-            >
+            <p className="text-sm mt-1" style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}>
               Download completed reconstructions as coloured LAS point clouds.
             </p>
           </div>
@@ -993,10 +919,7 @@ export default function ExportTab() {
         </section>
 
         {/* ---- Mesh Export card ---- */}
-        <section
-          className="p-5 flex flex-col gap-4"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-        >
+        <section className="fm-panel p-5 flex flex-col gap-4">
           <div>
             <h2
               className="text-base font-semibold"
@@ -1004,10 +927,7 @@ export default function ExportTab() {
             >
               Mesh Export
             </h2>
-            <p
-              className="text-sm mt-1"
-              style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}
-            >
+            <p className="text-sm mt-1" style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}>
               Generate textured GLB/OBJ meshes from completed reconstructions.
             </p>
           </div>
@@ -1034,10 +954,7 @@ export default function ExportTab() {
         </section>
 
         {/* ---- Orthomosaic Export card ---- */}
-        <section
-          className="p-5 flex flex-col gap-4"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-        >
+        <section className="fm-panel p-5 flex flex-col gap-4">
           <div>
             <h2
               className="text-base font-semibold"
@@ -1045,10 +962,7 @@ export default function ExportTab() {
             >
               Orthomosaic Export
             </h2>
-            <p
-              className="text-sm mt-1"
-              style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}
-            >
+            <p className="text-sm mt-1" style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}>
               Generate georeferenced RGB GeoTIFF orthomosaics from completed reconstructions.
             </p>
           </div>

@@ -24,10 +24,7 @@ export default function BestResultCard({ status }: { status: PipelineStatus }) {
   const error = status.failed ? status.latest?.error_msg?.trim().split('\n').at(-1) : null
 
   return (
-    <section
-      aria-label="Best result"
-      style={{ padding: '18px 22px', background: 'var(--surface)', border: '1px solid var(--border-strong)' }}
-    >
+    <section className="fm-panel" aria-label="Best result" style={{ padding: '18px 22px' }}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="text-xs" style={{ color: 'var(--text-muted)' }}>Best result so far</div>

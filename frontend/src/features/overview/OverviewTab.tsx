@@ -15,14 +15,7 @@ interface Props {
 
 function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div
-      style={{
-        background: 'var(--surface-2)',
-        border: '1px solid var(--border)',
-        borderRadius: 'var(--radius-md)',
-        padding: '10px 14px',
-      }}
-    >
+    <div className="fm-box" style={{ padding: '10px 14px' }}>
       <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{label}</div>
       <div className="fm-number text-lg">
         {value}
@@ -78,7 +71,7 @@ export default function OverviewTab({ onImport }: Props) {
         )}
 
         {/* The pipeline */}
-        <div className="mt-5" style={{ padding: '20px 22px', background: 'var(--surface)', border: '1px solid var(--border)' }}>
+        <div className="fm-panel mt-5" style={{ padding: '20px 22px' }}>
           <div className="flex items-baseline justify-between mb-4">
             <h2 style={{ fontWeight: 600, fontSize: 'var(--text-sm)', color: 'var(--text)', margin: 0 }}>
               The pipeline
@@ -108,8 +101,8 @@ export default function OverviewTab({ onImport }: Props) {
           </div>
         ) : selectedSessionId === null && (
           <div
-            className="fm-overview-cta mt-5 flex items-center justify-between gap-4"
-            style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '18px 20px' }}
+            className="fm-panel fm-overview-cta mt-5 flex items-center justify-between gap-4"
+            style={{ padding: '18px 20px' }}
           >
             <div>
               <div style={{ fontWeight: 600, fontSize: 'var(--text-sm)', color: 'var(--text)' }}>

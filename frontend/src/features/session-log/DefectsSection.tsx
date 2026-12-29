@@ -47,10 +47,7 @@ export default function DefectsSection({ sessionId }: { sessionId: number }) {
 
   return (
     <section style={{ padding: '16px 24px 0' }}>
-      <div
-        className="text-xs"
-        style={{ color: 'var(--text-muted)', marginBottom: 8 }}
-      >
+      <div className="text-xs" style={{ color: 'var(--text-muted)', marginBottom: 8 }}>
         Defects ({defects.length})
       </div>
 
@@ -118,10 +115,7 @@ export default function DefectsSection({ sessionId }: { sessionId: number }) {
                               justifyContent: 'center',
                               width: 24,
                               height: 24,
-                              borderRadius: 3,
-                              overflow: 'hidden',
                               background: 'var(--surface-2)',
-                              border: '1px solid var(--border)',
                               fontSize: 'var(--text-xs)',
                               color: 'var(--text-muted)',
                             }}

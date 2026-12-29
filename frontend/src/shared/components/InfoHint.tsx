@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Button } from './Button'
+import { Icon } from './Icon'
 
 interface InfoHintProps {
   /** Help text shown on hover/focus. */
@@ -13,50 +15,21 @@ export function InfoHint({ text, label = 'More info' }: InfoHintProps) {
   const [open, setOpen] = useState(false)
   return (
     <span style={{ position: 'relative', display: 'inline-flex', verticalAlign: 'middle' }}>
-      <button
-        type="button"
+      <Button
+        variant="quiet"
         aria-label={label}
         onMouseEnter={() => setOpen(true)}
         onMouseLeave={() => setOpen(false)}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
-        className="cursor-help"
-        style={{
-          // 24px hit target for touch / pointer accuracy; the visible mark
-          // stays a compact 14px circle inside.
-          width: 24,
-          height: 24,
-          padding: 0,
-          border: 'none',
-          background: 'transparent',
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
+        style={{ minHeight: 24, padding: '0 3px', cursor: 'help' }}
       >
-        <span
-          aria-hidden="true"
-          style={{
-            width: 14,
-            height: 14,
-            borderRadius: '50%',
-            border: '1px solid var(--border-strong)',
-            background: 'var(--surface-2)',
-            color: 'var(--text-muted)',
-            fontSize: 'var(--text-xs)',
-            fontWeight: 600,
-            lineHeight: 1,
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          ?
-        </span>
-      </button>
+        <Icon name="help" />
+      </Button>
       {open && (
         <span
           role="tooltip"
+          className="fm-window text-xs"
           style={{
             position: 'absolute',
             bottom: 'calc(100% + 7px)',
@@ -64,16 +37,9 @@ export function InfoHint({ text, label = 'More info' }: InfoHintProps) {
             transform: 'translateX(-50%)',
             width: 'max-content',
             maxWidth: 240,
-            background: 'var(--text)',
-            color: 'var(--surface)',
-            fontSize: 'var(--text-xs)',
-            lineHeight: 1.45,
             padding: '7px 10px',
-            borderRadius: 'var(--radius-sm)',
-            boxShadow: 'var(--shadow-2)',
             zIndex: 60,
             pointerEvents: 'none',
-            fontWeight: 400,
           }}
         >
           {text}

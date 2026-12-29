@@ -140,11 +140,7 @@ export default function ReconstructionSettings({ settings }: { settings: AppSett
 
       {dirty && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <Button
-            variant="primary"
-            disabled={updateMutation.isPending || hasErrors}
-            onClick={handleSave}
-          >
+          <Button variant="primary" disabled={updateMutation.isPending || hasErrors} onClick={handleSave}>
             {updateMutation.isPending ? 'Saving…' : 'Save changes'}
           </Button>
           {updateMutation.isError && (

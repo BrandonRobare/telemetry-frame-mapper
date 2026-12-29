@@ -85,7 +85,8 @@ function Drawing({ segments, at, time, follow }: { segments: Segment[]; at: Samp
       role="img"
       aria-label={`Route from above, north up. The scale bar is ${bar} metres.`}
       viewBox={`${x} ${y} ${size} ${size}`}
-      style={{ display: 'block', width: '100%', maxWidth: 'min(560px, max(280px, 55vh))', aspectRatio: '1', background: 'var(--surface)', border: '1px solid var(--border)' }}
+      className="fm-panel"
+      style={{ display: 'block', width: '100%', maxWidth: 'min(560px, max(280px, 55vh))', aspectRatio: '1' }}
     >
       {drawn.map((line) =>
         line.length > 1 ? (

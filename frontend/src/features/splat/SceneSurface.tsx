@@ -11,8 +11,7 @@ const OUTLINE_CORNERS: Partial<Record<ActiveTool, number>> = {
 
 const overlay = { position: 'absolute', zIndex: 20 } as const
 const note = {
-  margin: 0, maxWidth: 320, padding: '6px 10px', borderRadius: 'var(--radius-md)',
-  background: 'var(--surface)', border: '1px solid var(--border)', fontSize: 'var(--text-xs)',
+  margin: 0, maxWidth: 320, padding: '6px 10px', fontSize: 'var(--text-xs)',
 } as const
 
 /** The canvas as one keyboard stop, with what a tool needs on top of it. */

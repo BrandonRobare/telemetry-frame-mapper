@@ -36,15 +36,13 @@ export default function PresentationOverlay({
   return (
     <>
       <div
+        className="fm-panel"
         style={{
           position: 'absolute',
           right: 12,
           top: 12,
           zIndex: 20,
           padding: 10,
-          borderRadius: 'var(--radius-md)',
-          background: 'var(--surface)',
-          border: '1px solid var(--border)',
           display: 'flex',
           flexDirection: 'column',
           gap: 8,
@@ -87,6 +85,7 @@ export default function PresentationOverlay({
       </div>
       {callout && (
         <div
+          className="fm-panel"
           style={{
             position: 'absolute',
             left: '50%',
@@ -95,15 +94,13 @@ export default function PresentationOverlay({
             zIndex: 20,
             maxWidth: 420,
             padding: '10px 18px',
-            borderRadius: 'var(--radius-md)',
-            background: 'var(--surface)',
-            border: `1px solid ${callout.color}`,
+            borderColor: callout.color,
             display: 'flex',
             alignItems: 'center',
             gap: 8,
           }}
         >
-          <span style={{ width: 10, height: 10, borderRadius: 2, background: callout.color, flexShrink: 0 }} />
+          <span style={{ width: 10, height: 10, background: callout.color, flexShrink: 0 }} />
           <span style={{ color: 'var(--text)', fontSize: 'var(--text-xs)', fontWeight: 600 }}>{callout.label}</span>
         </div>
       )}

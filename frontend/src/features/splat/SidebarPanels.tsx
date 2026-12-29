@@ -1,3 +1,4 @@
+import { Progress } from '../../shared/components/Progress'
 import { RECONSTRUCTION_STEP_LABELS } from '../../shared/jobs/status'
 import type { Job, TrainingMetricPoint } from '../../types/api'
 import { useGeoTransform } from './queries'
@@ -5,27 +6,14 @@ import { useGeoTransform } from './queries'
 export function RunningCard({ job }: { job: Job }) {
   const label = RECONSTRUCTION_STEP_LABELS[job.status] ?? job.step
   return (
-    <div
-      style={{
-        padding: '10px 12px', borderRadius: 'var(--radius-md)',
-        border: '1px solid var(--accent)',
-        background: 'var(--accent-soft)',
-      }}
-    >
+    <div className="fm-box" style={{ padding: '10px 12px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--text-xs)', marginBottom: 6 }}>
         <span style={{ color: 'var(--text)', fontWeight: 600 }}>
           #{job.id} · {job.preset}
         </span>
         <span style={{ color: 'var(--accent-strong)' }}>{job.progress_pct.toFixed(0)}%</span>
       </div>
-      <div style={{ height: 4, background: 'var(--surface-2)', borderRadius: 2, overflow: 'hidden' }}>
-        <div
-          style={{
-            height: '100%', background: 'var(--accent)',
-            width: `${job.progress_pct}%`, transition: 'width 0.6s ease',
-          }}
-        />
-      </div>
+      <Progress label={`Run #${job.id} progress`} value={job.progress_pct} />
       <div style={{ marginTop: 5, fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>{label}</div>
     </div>
   )
@@ -36,11 +24,8 @@ export function GeoTransformPanel({ reconstructionId }: { reconstructionId: numb
   if (!geo) return null
   return (
     <div
-      style={{
-        marginTop: 8, padding: '6px 8px', borderRadius: 'var(--radius-sm)',
-        background: 'var(--surface-2)', fontSize: 'var(--text-xs)', color: 'var(--text-muted)',
-        border: '1px solid var(--border)',
-      }}
+      className="fm-box"
+      style={{ marginTop: 8, padding: '6px 8px', fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}
     >
       <div style={{ fontWeight: 600, color: 'var(--text)', marginBottom: 3, fontSize: 'var(--text-xs)' }}>
         Geo-Transform
@@ -87,12 +72,7 @@ export function TrainingMetricsPanel({ metrics }: { metrics: TrainingMetricPoint
   if (finalPsnr === undefined || finalSsim === undefined) return null
 
   return (
-    <div
-      style={{
-        marginTop: 8, padding: '6px 8px', borderRadius: 'var(--radius-sm)',
-        background: 'var(--surface-2)', border: '1px solid var(--border)',
-      }}
-    >
+    <div className="fm-box" style={{ marginTop: 8, padding: '6px 8px' }}>
       <div style={{ fontWeight: 600, color: 'var(--text)', marginBottom: 6, fontSize: 'var(--text-xs)' }}>
         Training Quality
       </div>

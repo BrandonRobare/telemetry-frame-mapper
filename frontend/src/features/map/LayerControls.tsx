@@ -17,19 +17,10 @@ export default function LayerControls({ noCoverage, slopeError }: Props) {
 
   return (
     <div
-      className="fm-layer-controls absolute top-3 left-3 z-[1000]"
-      style={{
-        background: 'var(--surface)',
-        border: '1px solid var(--border-strong)',
-        boxShadow: 'var(--shadow-1)',
-        padding: '10px 12px',
-        minWidth: 140,
-      }}
+      className="fm-panel fm-layer-controls absolute top-3 left-3 z-[1000]"
+      style={{ padding: '10px 12px', minWidth: 140 }}
     >
-      <div
-        className="text-xs mb-2"
-        style={{ color: 'var(--text-muted)' }}
-      >
+      <div className="text-xs mb-2" style={{ color: 'var(--text-muted)' }}>
         Layers
       </div>
       {LAYERS.map(({ key, label }) => (

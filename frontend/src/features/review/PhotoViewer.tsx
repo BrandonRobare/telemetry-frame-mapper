@@ -85,7 +85,7 @@ export default function PhotoViewer({ photos, openId, sessionId, ticked, onOpen,
   const use = runUse(img, ticked)
 
   return (
-    <dialog
+    <dialog className="fm-window"
       ref={dialog}
       aria-label={img.filename}
       onCancel={(e) => {
@@ -94,9 +94,7 @@ export default function PhotoViewer({ photos, openId, sessionId, ticked, onOpen,
       }}
       style={{
         margin: 'auto', padding: 12, overflowY: 'auto',
-        width: 'min(960px, calc(100vw - 16px))', maxHeight: 'calc(100dvh - 16px)',
-        background: 'var(--surface)', color: 'var(--text)',
-        border: '1px solid var(--border-strong)', borderRadius: 'var(--edge)',
+        width: 'min(960px, calc(100vw - 16px))', maxHeight: 'calc(100dvh - 16px)', color: 'var(--text)',
       }}
     >
       <div className="flex items-center justify-between gap-3 mb-2">

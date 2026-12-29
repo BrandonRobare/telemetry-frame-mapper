@@ -49,15 +49,7 @@ export function SkeletonText({
 /** Card-shaped skeleton matching the Panel surface. */
 export function SkeletonCard({ style }: { style?: CSSProperties }) {
   return (
-    <div
-      style={{
-        background: 'var(--surface)',
-        border: '1px solid var(--border)',
-        borderRadius: 'var(--radius-lg)',
-        padding: '14px 16px',
-        ...style,
-      }}
-    >
+    <div className="fm-panel" style={{ padding: '14px 16px', ...style }}>
       <Skeleton width="50%" height={11} />
       <div style={{ height: 10 }} />
       <SkeletonText lines={2} />
@@ -69,16 +61,8 @@ export function SkeletonCard({ style }: { style?: CSSProperties }) {
 export function SkeletonRow({ style }: { style?: CSSProperties }) {
   return (
     <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 10,
-        background: 'var(--surface)',
-        border: '1px solid var(--border)',
-        borderRadius: 'var(--radius-md)',
-        padding: '12px 14px',
-        ...style,
-      }}
+      className="fm-panel"
+      style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', ...style }}
     >
       <Skeleton width={36} height={36} radius="var(--radius-md)" />
       <div style={{ flex: 1 }}>

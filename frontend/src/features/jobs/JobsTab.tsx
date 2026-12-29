@@ -11,6 +11,7 @@ import {
 } from '../../shared/api/reconstructionStatusEvents'
 import { RECONSTRUCTION_STATUS_BADGES, formatDuration, reconstructionStatusBadge } from '../../shared/jobs/status'
 import type { Job, SystemResources, SystemTool, WorkflowStatus } from '../../types/api'
+import { Icon } from '../../shared/components/Icon'
 import { SkeletonRow } from '../../shared/components/Skeleton'
 import TabHeader from '../../shared/components/TabHeader'
 import { Button } from '../../shared/components/Button'
@@ -116,12 +117,7 @@ function ToolStatusCard({ tool }: { tool: SystemTool }) {
   }
 
   return (
-    <div
-      style={{
-        minWidth: 0, padding: 10, borderRadius: 'var(--radius-md)',
-        border: '1px solid var(--border)', background: 'var(--surface)',
-      }}
-    >
+    <div className="fm-panel" style={{ minWidth: 0, padding: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
         <span className="text-xs font-semibold" style={{ color: 'var(--text)' }}>{tool.label}</span>
         <span style={{ marginLeft: 'auto' }}>
@@ -143,10 +139,7 @@ function ToolStatusCard({ tool }: { tool: SystemTool }) {
           type="button"
           variant="ghost"
           onClick={() => { void copyInstallCommands() }}
-          style={{
-            marginTop: 8,
-            padding: '4px 8px',
-          }}
+          style={{ marginTop: 8 }}
         >
           Copy install
         </Button>
@@ -190,10 +183,7 @@ function SystemHealthDashboard({ resources }: { resources: SystemResources }) {
         <h2 className="text-sm font-semibold" style={{ color: 'var(--text)', margin: 0, marginRight: 'auto' }}>
           System Health
         </h2>
-        <span
-          className="text-xs"
-          style={{ color: 'var(--text-muted)' }}
-        >
+        <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
           {formatAcceleratorStatus(resources)}
         </span>
       </div>
@@ -202,11 +192,7 @@ function SystemHealthDashboard({ resources }: { resources: SystemResources }) {
           <WorkflowStatusPill key={workflow.key} workflow={workflow} />
         ))}
       </div>
-      <div
-        style={{
-          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 8,
-        }}
-      >
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 8, }}>
         {resources.tools.map((tool) => <ToolStatusCard key={tool.key} tool={tool} />)}
       </div>
     </section>
@@ -328,13 +314,10 @@ export default function JobsTab() {
                 const s = reconstructionStatusBadge(job.status)
                 return (
                   <div
+                    className="fm-panel"
                     key={job.id}
                     ref={job.id === startedId ? showStarted : undefined}
-                    style={{
-                      background: 'var(--surface)',
-                      border: '1px solid var(--accent)',
-                      borderRadius: 'var(--radius-md)', padding: '14px 16px',
-                    }}
+                    style={{ padding: '14px 16px' }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                       <span className="text-xs" style={{ color: 'var(--text-muted)' }}>#{job.id}</span>
@@ -423,7 +406,8 @@ export default function JobsTab() {
                         style={{ whiteSpace: 'nowrap' }}
                         onClick={() => setOpenId(open ? null : job.id)}
                       >
-                        {open ? '▾' : '▸'} {job.id}
+                        <Icon name={open ? 'down' : 'right'} size={14} />
+                        {job.id}
                       </Button>
                     ) : job.id}
                   </td>
@@ -471,7 +455,6 @@ export default function JobsTab() {
               variant="ghost"
               disabled={historyPage === 0}
               onClick={() => setHistoryPage((page) => Math.max(0, page - 1))}
-              style={{ padding: '5px 10px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)' }}
             >
               Previous
             </Button>
@@ -481,7 +464,6 @@ export default function JobsTab() {
               variant="ghost"
               disabled={!hasNextHistoryPage}
               onClick={() => setHistoryPage((page) => page + 1)}
-              style={{ padding: '5px 10px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)' }}
             >
               Next
             </Button>

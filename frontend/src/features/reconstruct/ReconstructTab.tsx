@@ -9,6 +9,8 @@ import {
 import { useMapStore } from '../../shared/stores/mapStore'
 import { useToast } from '../../shared/hooks/useToast'
 import { useSessions } from '../sessions/useSessions'
+import { Progress } from '../../shared/components/Progress'
+import { Icon } from '../../shared/components/Icon'
 import { Button } from '../../shared/components/Button'
 import { StatusBadge } from '../../shared/components/Badge'
 import { Field } from '../../shared/components/Field'
@@ -88,14 +90,8 @@ function QualityReportInline({ jobId }: { jobId: number }) {
       </Button>
       {expanded && (
         <div
-          className="flex flex-col gap-2 text-xs"
-          style={{
-            marginTop: 8, padding: 10,
-            background: 'var(--surface-2)',
-            border: '1px solid var(--border)',
-            borderRadius: 'var(--radius-sm)',
-            color: 'var(--text-muted)',
-          }}
+          className="fm-box flex flex-col gap-2 text-xs"
+          style={{ marginTop: 8, padding: 10, color: 'var(--text-muted)' }}
         >
           {isLoading && <span>Loading…</span>}
           {isError && <span style={{ color: 'var(--danger)' }}>Failed to load report</span>}
@@ -131,7 +127,8 @@ function QualityReportInline({ jobId }: { jobId: number }) {
                 href={apiUrl(`/reconstruction/${jobId}/quality-scorecard`)}
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{ color: 'var(--accent-strong)', textDecoration: 'underline', alignSelf: 'flex-start' }}
+                className="fm-button"
+                style={{ alignSelf: 'flex-start' }}
               >
                 Export JSON
               </a>
@@ -191,7 +188,8 @@ function GcpAccuracyInline({ sessionId }: { sessionId: number }) {
                 <a
                   href={downloadUrl}
                   download={`gcp_accuracy_${sessionId}.json`}
-                  style={{ marginLeft: 10, color: 'var(--accent-strong)', textDecoration: 'underline' }}
+                  className="fm-button"
+                  style={{ marginLeft: 10 }}
                 >
                   Download report
                 </a>
@@ -214,13 +212,7 @@ function PresetPicker({ name, value, onChange }: { name: string; value: Preset; 
       <legend className="sr-only">Preset</legend>
       {(['quick', 'full'] as const).map((p) => (
         <label key={p} style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 'var(--text-xs)' }}>
-          <input
-            type="radio"
-            name={name}
-            value={p}
-            checked={value === p}
-            onChange={() => onChange(p)}
-          />
+          <input type="radio" name={name} value={p} checked={value === p} onChange={() => onChange(p)} />
           <span style={{ color: value === p ? 'var(--text)' : 'var(--text-muted)' }}>
             {p === 'quick' ? 'Quick: fewer iterations, faster' : 'Full: best quality, slower'}
           </span>
@@ -396,10 +388,7 @@ export default function ReconstructTab() {
       <div className="mx-auto flex flex-col gap-6" style={{ maxWidth: 720 }}>
 
         {newest?.status === 'failed' && (
-          <section
-            className="p-5 flex flex-col gap-3"
-            style={{ background: 'var(--surface)', border: '1px solid var(--danger-accent)' }}
-          >
+          <section className="fm-panel p-5 flex flex-col gap-3" style={{ borderColor: 'var(--danger)' }}>
             <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
               Run #{newest.id} failed
             </h2>
@@ -408,10 +397,7 @@ export default function ReconstructTab() {
         )}
 
         {/* ---- Multi-session toggle ---- */}
-        <section
-          className="p-5 flex flex-col gap-4"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-        >
+        <section className="fm-panel p-5 flex flex-col gap-4">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 'var(--text-xs)' }}>
               <input
@@ -432,14 +418,8 @@ export default function ReconstructTab() {
 
           {multiSessionMode && (
             <div
-              className="flex flex-col gap-2"
-              style={{
-                padding: 10,
-                background: 'var(--surface-2)',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-sm)',
-                maxHeight: 200, overflowY: 'auto',
-              }}
+              className="fm-box flex flex-col gap-2"
+              style={{ padding: 10, maxHeight: 200, overflowY: 'auto' }}
             >
               <p className="text-xs" style={{ color: 'var(--text-muted)', margin: 0 }}>
                 Select two or more sessions with overlapping geography:
@@ -451,7 +431,6 @@ export default function ReconstructTab() {
                     display: 'flex', alignItems: 'center', gap: 8,
                     cursor: 'pointer', fontSize: 'var(--text-xs)',
                     padding: '4px 6px',
-                    borderRadius: 'var(--radius-sm)',
                     background: selectedSessionIds.has(s.id) ? 'var(--accent-soft)' : 'transparent',
                   }}
                 >
@@ -474,10 +453,7 @@ export default function ReconstructTab() {
 
         {/* ---- Start card ---- */}
         {!multiSessionMode && (
-        <section
-          className="p-5 flex flex-col gap-4"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-        >
+        <section className="fm-panel p-5 flex flex-col gap-4">
           <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
             Start Reconstruction
           </h2>
@@ -496,15 +472,7 @@ export default function ReconstructTab() {
 
           {preflightFailed && <ReadError />}
           {preflightReport && (
-            <div
-              className="flex flex-col gap-3"
-              style={{
-                padding: 12,
-                background: 'var(--surface-2)',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-sm)',
-              }}
-            >
+            <div className="fm-box flex flex-col gap-3" style={{ padding: 12 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
                 <div>
                   <h3 className="text-sm font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
@@ -570,10 +538,7 @@ export default function ReconstructTab() {
 
         {/* ---- Multi-session start button ---- */}
         {multiSessionMode && (
-        <section
-          className="p-5 flex flex-col gap-4"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-        >
+        <section className="fm-panel p-5 flex flex-col gap-4">
           <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
             Merge & Start Reconstruction
           </h2>
@@ -603,10 +568,7 @@ export default function ReconstructTab() {
 
         {/* ---- Active job progress ---- */}
         {activeJob && (
-          <section
-            className="p-5 flex flex-col gap-3"
-            style={{ background: 'var(--surface)', border: '1px solid var(--accent)' }}
-          >
+          <section className="fm-panel p-5 flex flex-col gap-3">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
                 Reconstruction #{activeJob.id}: In Progress
@@ -621,7 +583,6 @@ export default function ReconstructTab() {
                 variant="danger"
                 onClick={() => setConfirmCancelId(activeJob.id)}
                 disabled={cancelMutation.isPending}
-                style={{ borderRadius: 4, fontSize: 'var(--text-xs)' }}
               >
                 {cancelMutation.isPending ? 'Cancelling…' : 'Cancel'}
               </Button>
@@ -634,16 +595,7 @@ export default function ReconstructTab() {
               </span>
             </div>
 
-            <div style={{ height: 6, borderRadius: 3, background: 'var(--surface-2)', overflow: 'hidden' }}>
-              <div
-                style={{
-                  height: '100%', borderRadius: 3,
-                  background: 'var(--accent)',
-                  width: `${activeJob.progress_pct}%`,
-                  transition: 'width 0.5s ease',
-                }}
-              />
-            </div>
+            <Progress label={`Run #${activeJob.id} progress`} value={activeJob.progress_pct} />
 
             <p className="text-xs" style={{ color: 'var(--text-muted)', margin: 0 }}>
               {activeJob.progress_pct.toFixed(1)}%
@@ -655,10 +607,7 @@ export default function ReconstructTab() {
 
         {/* ---- History ---- */}
         {sessionJobs.length > 0 && (
-          <section
-            className="p-5 flex flex-col gap-3"
-            style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-          >
+          <section className="fm-panel p-5 flex flex-col gap-3">
             <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
               History
             </h2>
@@ -691,14 +640,10 @@ export default function ReconstructTab() {
                       <a
                         href={apiUrl(`/reconstruction/${job.id}/splat?lod=full`)}
                         download={`splat_${job.id}.ply`}
-                        style={{
-                          padding: '0 10px', borderRadius: 'var(--radius-sm)', fontSize: 'var(--text-xs)',
-                          background: 'var(--accent-soft)',
-                          border: '1px solid var(--accent-soft)',
-                          color: 'var(--accent-strong)', textDecoration: 'none', whiteSpace: 'nowrap',
-                        }}
+                        className="fm-button"
                       >
-                        ↓ Download .ply
+                        <Icon name="download" />
+                        Download .ply
                       </a>
                     )}
                     {job.status === 'failed' && job.error_msg && (

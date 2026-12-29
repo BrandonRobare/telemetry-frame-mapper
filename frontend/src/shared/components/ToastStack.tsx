@@ -8,13 +8,8 @@ export function ToastStack() {
   const list = (items: Toast[]) => items.map((t) => (
     <div
       key={t.id}
-      className="px-4 py-2 flex items-center gap-3 text-sm"
-      style={{
-        background: 'var(--surface)',
-        color: t.type === 'error' ? 'var(--danger)' : 'var(--text)',
-        border: '1px solid var(--border-strong)',
-        borderRadius: 'var(--radius-md)',
-      }}
+      className="fm-panel px-4 py-2 flex items-center gap-3 text-sm"
+      style={{ color: t.type === 'error' ? 'var(--danger)' : 'var(--text)' }}
     >
       {t.type === 'error' && <Icon name="warn" />}
       <span style={{ flex: 1 }}>{t.message}</span>

@@ -15,20 +15,17 @@ export default function LabelPopover({ screenX, screenY, onSave, onCancel }: Lab
 
   return (
     <div
+      className="fm-window"
       style={{
         position: 'absolute',
         left: Math.min(screenX + 8, window.innerWidth - 200),
         top: Math.min(screenY + 8, window.innerHeight - 120),
         zIndex: 100,
-        background: 'var(--surface)',
-        border: '1px solid var(--border)',
-        borderRadius: 2,
         padding: '10px 12px',
         display: 'flex',
         flexDirection: 'column',
         gap: 8,
         width: 180,
-        boxShadow: '0 4px 12px rgba(0,0,0,0.4)',
       }}
     >
       <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text)' }}>New annotation</div>

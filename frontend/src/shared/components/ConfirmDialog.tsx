@@ -100,14 +100,8 @@ export function ConfirmDialog({
         aria-describedby={descriptionId}
         tabIndex={-1}
         onKeyDown={handleKeyDown}
-        className="w-full max-w-sm p-5"
-        style={{
-          background: 'var(--surface)',
-          border: '1px solid var(--border-strong)',
-          borderRadius: 'var(--edge)',
-          boxShadow: 'var(--shadow-3)',
-          color: 'var(--text)',
-        }}
+        className="fm-window w-full max-w-sm p-5"
+        style={{ color: 'var(--text)' }}
       >
         <h2 id={titleId} className="font-semibold" style={{ fontSize: 'var(--text-lg)', margin: 0 }}>
           {title}

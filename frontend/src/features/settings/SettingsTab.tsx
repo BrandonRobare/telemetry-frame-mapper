@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react'
 import { Button } from '../../shared/components/Button'
-import { Panel } from '../../shared/components/Panel'
 import GeneralSettings from './GeneralSettings'
 import IngestSettings from './IngestSettings'
 import MissionPlanningSettings from './MissionPlanningSettings'
@@ -148,7 +147,7 @@ export default function SettingsTab() {
               </p>
             </div>
 
-            <Panel>
+            <div className="fm-panel">
               <div style={{ padding: 20 }}>
                 {isError && <ReadError />}
                 {!settings && !isError && <p role="status">Loading settings…</p>}
@@ -158,7 +157,7 @@ export default function SettingsTab() {
                   </fieldset>
                 )}
               </div>
-            </Panel>
+            </div>
           </div>
         </div>
       </div>

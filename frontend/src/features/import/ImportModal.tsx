@@ -12,6 +12,7 @@ import {
 import { projectIdForApi, useMapStore } from '../../shared/stores/mapStore'
 import { useQuickReport } from '../map/hooks/useQuickReport'
 import RapidQACard from '../overview/RapidQACard'
+import { Progress } from '../../shared/components/Progress'
 import { Icon } from '../../shared/components/Icon'
 import { Caution } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
@@ -290,17 +291,13 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
       <div
         ref={dialogRef}
         onKeyDown={trapTab}
-        className="fm-import-dialog"
+        className="fm-window fm-import-dialog"
         style={{
-          background: 'var(--surface)',
-          border: '1px solid var(--border-strong)',
-          borderRadius: 2,
           width: 520,
           maxWidth: '100%',
           maxHeight: 'calc(100dvh - 24px)',
           overflowY: 'auto',
           padding: '24px 28px',
-          boxShadow: '0 24px 60px -20px rgba(74,52,30,0.55)',
           position: 'relative',
         }}
       >
@@ -337,7 +334,6 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
                     marginTop: 5,
                     padding: '4px 8px',
                     background: 'var(--accent-soft)',
-                    borderRadius: 'var(--radius-sm)',
                     fontFamily: 'var(--font-mono)',
                     fontSize: 'var(--text-xs)',
                     userSelect: 'all',
@@ -428,6 +424,7 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
                 onChange={(e) => { if (e.target.files) handleFilesSelected(e.target.files) }}
               />
               <div
+                className="fm-box"
                 role="button"
                 tabIndex={0}
                 onClick={() => fileInputRef.current?.click()}
@@ -440,9 +437,8 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
                   handleFilesSelected(e.dataTransfer.files)
                 }}
                 style={{
-                  border: '1px dashed var(--border-strong)',
-                  background: 'var(--surface-2)',
-                  borderRadius: 'var(--radius-sm)',
+                  borderStyle: 'dashed',
+                  borderColor: 'var(--border-strong)',
                   padding: 18,
                   color: 'var(--text-muted)',
                   cursor: isBusy ? 'default' : 'pointer',
@@ -510,23 +506,7 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
                 </span>
                 <span>{uploadPct}%</span>
               </div>
-              <div
-                style={{
-                  height: 6, borderRadius: 3,
-                  background: 'var(--surface-2)',
-                  overflow: 'hidden',
-                }}
-              >
-                <div
-                  style={{
-                    height: '100%',
-                    width: `${uploadPct}%`,
-                    background: 'var(--accent)',
-                    borderRadius: 3,
-                    transition: 'width 0.3s ease',
-                  }}
-                />
-              </div>
+              <Progress label="Upload progress" value={uploadPct} />
             </div>
           )}
 
@@ -542,36 +522,15 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
                 </span>
                 <span>{progressPct}%</span>
               </div>
-              <div
-                style={{
-                  height: 6, borderRadius: 3,
-                  background: 'var(--surface-2)',
-                  overflow: 'hidden',
-                }}
-              >
-                <div
-                  style={{
-                    height: '100%',
-                    width: `${progressPct}%`,
-                    background: 'var(--accent)',
-                    borderRadius: 3,
-                    transition: 'width 0.3s ease',
-                  }}
-                />
-              </div>
+              <Progress label="Import progress" value={progressPct} />
             </div>
           )}
 
           {/* Progress lost (e.g. API restarted mid-import) — terminal, not an error */}
           {progressUnavailable && (
             <div
-              className="text-xs rounded"
-              style={{
-                padding: '8px 12px', marginBottom: 16,
-                background: 'var(--surface-2)',
-                border: '1px solid var(--border)',
-                color: 'var(--text-muted)',
-              }}
+              className="fm-box text-xs"
+              style={{ padding: '8px 12px', marginBottom: 16, color: 'var(--text-muted)' }}
             >
               Progress unavailable — the import may have been interrupted; check the session list.
             </div>
@@ -596,10 +555,7 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
           {importDoneSessionId && quickReport && !postImportDismissed && !isBusy && (
             <div style={{ marginBottom: 16 }}>
               <div className="flex items-center justify-between mb-2">
-                <span
-                  className="text-xs font-semibold"
-                  style={{ color: 'var(--text)' }}
-                >
+                <span className="text-xs font-semibold" style={{ color: 'var(--text)' }}>
                   Import complete — Quick QA
                 </span>
                 <Button

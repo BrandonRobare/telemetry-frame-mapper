@@ -5,6 +5,7 @@ import type { Session, CoverageResult, Footprint } from '../../types/api'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { apiUrl, get } from '../../shared/api/client'
 import { useRunCoverage } from '../../shared/api/mutations'
+import { Progress } from '../../shared/components/Progress'
 import { Button } from '../../shared/components/Button'
 import { Skeleton } from '../../shared/components/Skeleton'
 import SessionTagsNotes from '../sessions/SessionTagsNotes'
@@ -26,12 +27,9 @@ interface Props {
 
 function StatCard({ label, value, color }: { label: string; value: React.ReactNode; color?: string }) {
   return (
-    <div className="p-2" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
+    <div className="fm-box p-2">
       <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{label}</div>
-      <div
-        className="fm-number text-lg"
-        style={{ color: color ?? 'var(--text)' }}
-      >
+      <div className="fm-number text-lg" style={{ color: color ?? 'var(--text)' }}>
         {value}
       </div>
     </div>
@@ -48,7 +46,7 @@ function SidebarSkeleton() {
       <Skeleton width="80%" height={14} />
       <div className="grid grid-cols-2 gap-1.5" style={{ marginTop: 4 }}>
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} style={{ background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: 8 }}>
+          <div className="fm-box" key={i} style={{ padding: 8 }}>
             <Skeleton width="70%" height={8} />
             <div style={{ height: 6 }} />
             <Skeleton width="50%" height={12} />
@@ -147,12 +145,7 @@ export default function SessionSidebar({
             <span style={{ color: 'var(--text-muted)' }}>Coverage</span>
             <span style={{ color: 'var(--text)' }}>{covPct.toFixed(0)}%</span>
           </div>
-          <div className="rounded-full h-1" style={{ background: 'var(--surface-2)' }}>
-            <div
-              className="h-full rounded-full transition-all duration-700"
-              style={{ width: `${covPct}%`, background: 'var(--accent)' }}
-            />
-          </div>
+          <Progress label="Coverage" value={covPct} />
         </div>
       )}
 

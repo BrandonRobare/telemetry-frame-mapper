@@ -74,10 +74,11 @@ function Minutes({ groups }: { groups: Group[] }) {
   return (
     // Scrolls both ways by itself, so the camera names and the time stay in view.
     <div
+      className="fm-panel"
       role="region"
       aria-label="Scrollable camera table"
       tabIndex={0}
-      style={{ overflow: 'auto', maxHeight: '70vh', border: '1px solid var(--border)', background: 'var(--surface)' }}
+      style={{ overflow: 'auto', maxHeight: '70vh' }}
     >
       <table aria-label="Cameras by minute" className="fm-table">
         <thead>

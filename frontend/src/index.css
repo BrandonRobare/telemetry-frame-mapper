@@ -47,17 +47,6 @@
   --radius-sm: 4px;  /* buttons and fields */
   --radius-md: 6px;  /* panels */
   --radius-lg: 8px;  /* windows */
-  --radius: var(--radius-sm);
-  --edge: var(--radius-lg);
-
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-fast: 120ms;
-  --dur: 180ms;
-  --dur-slow: 280ms;
-  --shadow-tint: 74 52 30;
-  --shadow-1: 0 2px 6px -2px rgb(var(--shadow-tint) / 0.28);
-  --shadow-2: 0 14px 34px -16px rgb(var(--shadow-tint) / 0.5), 0 2px 6px -2px rgb(var(--shadow-tint) / 0.32);
-  --shadow-3: 0 22px 48px -18px rgb(var(--shadow-tint) / 0.58), 0 4px 10px -4px rgb(var(--shadow-tint) / 0.4);
 
   /* Marks on pictures, the same in both themes, always with a dark line around them.
      shared/marks.ts holds the same values for maps and scenes. */
@@ -91,8 +80,6 @@
 
   --data-new: #B8D1A9;
   --data-removed: #F0A18D;
-
-  --shadow-tint: 0 0 0;
 }
 
 /* Older names, which follow the ones above. Declared on both, so that they also change
@@ -157,6 +144,7 @@ button,
 [role="button"],
 input[type="checkbox"],
 input[type="radio"],
+input[type="range"],
 select {
   min-height: 24px;
   min-width: 24px;
@@ -242,10 +230,38 @@ select {
   }
 }
 
+/* A panel, a box inside one, a window above everything, a message about a failure. */
+.fm-panel,
+.fm-box,
+.fm-window,
+.fm-error {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.fm-box {
+  background: var(--surface-2);
+}
+
+.fm-window {
+  border-color: var(--border-strong);
+  border-radius: var(--radius-lg);
+}
+
+.fm-error {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
 /* A button that holds only an icon. */
 .fm-square {
   width: 36px;
   padding: 0;
+}
+
+dialog::backdrop {
+  background: var(--scrim);
 }
 
 /* Every field. Ticks, sliders, file and colour pickers keep the browser's own look. */
@@ -369,7 +385,7 @@ textarea {
 }
 
 .fm-panel-item {
-  min-height: 32px;
+  min-height: 36px;
   font-size: var(--text-xs);
 }
 
@@ -445,14 +461,6 @@ textarea {
 .fm-session-list span {
   font-size: var(--text-xs);
   color: var(--text-muted);
-}
-
-/* Download links are button-shaped actions but not <button>s; min-height is
-   inert on an inline box, so give them a flex box to grow. */
-a[download] {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
 }
 
 /* Skip link: off screen until the keyboard reaches it. */
@@ -577,36 +585,48 @@ main:focus-visible {
 }
 
 /* Leaflet's own buttons and credits, in the colours of the dark panels around them.
-   Two classes outrank Leaflet's rules of the same weight, which come later. */
-.leaflet-container .leaflet-control-attribution,
-.leaflet-container .leaflet-control-attribution a {
-  color: var(--text-muted);
-  background: var(--surface);
-}
+   :root outranks Leaflet's rules, which load later. */
+:root .leaflet-container {
+  .leaflet-control-attribution,
+  .leaflet-control-attribution a {
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+    background: var(--surface);
+  }
 
-.leaflet-container .leaflet-bar {
-  border: 1px solid var(--border);
-}
+  .leaflet-bar {
+    border: 1px solid var(--border);
+  }
 
-.leaflet-container .leaflet-bar a {
-  color: var(--text);
-  background-color: var(--surface);
-  border-bottom-color: var(--border);
-}
+  .leaflet-bar:not(.leaflet-draw-toolbar) a {
+    color: var(--text);
+    background-color: var(--surface);
+    border-bottom-color: var(--border);
 
-.leaflet-container .leaflet-bar a:hover {
-  background-color: var(--surface-2);
-}
+    &:is(:hover, :focus) {
+      background-color: var(--surface-2);
+    }
 
-.leaflet-container .leaflet-bar a.leaflet-disabled {
-  color: var(--border-strong);
-}
+    &.leaflet-disabled {
+      color: var(--border-strong);
+      background-color: var(--surface);
+    }
+  }
 
-/* The drawing tools are dark pictures on white; turned round, the ground is --surface. */
-.leaflet-container .leaflet-draw-toolbar a,
-.leaflet-container .leaflet-draw-toolbar a:hover {
-  background-color: #DFDDDB;
-  filter: invert(1);
+  /* The drawing tools are dark pictures on white; turned round, the grounds are --surface
+     and --surface-2. */
+  .leaflet-draw-toolbar a {
+    background-color: #DFDDDB;
+    filter: invert(1);
+
+    &:is(:hover, :focus) {
+      background-color: #D1CECB;
+    }
+
+    &.leaflet-disabled {
+      background-color: #DFDDDB;
+    }
+  }
 }
 
 .fm-skeleton {
@@ -665,10 +685,6 @@ main:focus-visible {
 }
 
 /* These rows scroll; without this their buttons shrink until the labels overlap. */
-.fm-review-stats {
-  overflow-x: auto;
-}
-
 .fm-review-stats > *,
 .fm-review-batch > * {
   flex-shrink: 0;
@@ -774,6 +790,7 @@ main:focus-visible {
   .fm-review-stats {
     gap: 10px !important;
     padding: 10px 12px !important;
+    flex-wrap: nowrap;
     overflow-x: auto;
     white-space: nowrap;
     scrollbar-width: thin;

@@ -86,17 +86,14 @@ export default function TeslaPicture({ path, cameras, time, end, running, visibl
     <>
       <label className="flex items-center gap-2" style={{ marginBottom: 8 }}>
         Camera
-        <select
-          value={role}
-          onChange={(e) => setPicked(e.target.value)}
-        >
+        <select value={role} onChange={(e) => setPicked(e.target.value)}>
           {cameras.map((camera) => <option key={camera} value={camera}>{name(camera)}</option>)}
         </select>
       </label>
       {!current && <p role="status" style={{ color: 'var(--text-muted)' }}>Reading the picture…</p>}
       {current && 'url' in current && (
         <figure style={{ margin: 0 }}>
-          <img src={current.url} alt={what!} style={{ display: 'block', width: '100%', height: 'auto', border: '1px solid var(--border)' }} />
+          <img src={current.url} alt={what!} style={{ display: 'block', width: '100%', height: 'auto' }} />
           <figcaption className="text-xs" style={{ color: 'var(--text-muted)', marginTop: 4 }}>{what}</figcaption>
         </figure>
       )}

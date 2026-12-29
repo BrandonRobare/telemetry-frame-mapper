@@ -11,13 +11,7 @@ export function AdvancedDisclosure({ children, label = 'Advanced' }: AdvancedDis
   const [open, setOpen] = useState(false)
 
   return (
-    <div
-      style={{
-        borderTop: '1px solid var(--border)',
-        marginTop: 8,
-        paddingTop: 8,
-      }}
-    >
+    <div style={{ borderTop: '1px solid var(--border)', marginTop: 8, paddingTop: 8, }}>
       <Button variant="quiet" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         <Icon name={open ? 'down' : 'right'} size={14} />
         {label}

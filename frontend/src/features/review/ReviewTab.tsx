@@ -109,7 +109,7 @@ function StatsBar({ images, activeFlag, onFlagClick, visibleCount, selectedCount
 
   return (
     <div
-      className="fm-review-stats flex gap-6 items-center shrink-0 px-5 py-3 text-sm"
+      className="fm-review-stats flex flex-wrap gap-x-2 items-center shrink-0 px-5 py-2 text-sm"
       style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}
     >
       <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>
@@ -197,13 +197,8 @@ function ImageCard({ img, sessionId, isSelected, onSelect, onOpen }: CardProps) 
 
   return (
     <div
-      className="flex flex-col overflow-hidden"
-      style={{
-        background: 'var(--surface)',
-        border: `1px solid ${isSelected ? 'var(--accent)' : 'var(--border)'}`,
-        position: 'relative',
-        minHeight: 152,
-      }}
+      className={`flex flex-col ${isSelected ? 'fm-marked' : ''}`}
+      style={{ background: 'var(--surface)', position: 'relative', minHeight: 152 }}
     >
       <button
         type="button"
@@ -330,7 +325,7 @@ function DefectQuickForm({ isSubmitting, onCancel, onSubmit }: DefectQuickFormPr
   return (
     <div
       className="flex flex-col gap-1.5"
-      style={{ margin: '0 8px 8px', padding: 8, background: 'var(--surface-2)', borderRadius: 'var(--radius-sm)' }}
+      style={{ margin: '0 8px 8px' }}
     >
       <select
         aria-label="Defect category"

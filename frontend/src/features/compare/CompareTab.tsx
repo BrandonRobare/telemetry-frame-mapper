@@ -80,16 +80,7 @@ function DiffKey({ type }: { type: 'new' | 'removed' }) {
 function DiffOverlay({ cells }: { cells: ComparisonCell[] }) {
   const normalized = normalizeCellsForOverlay(cells)
   return (
-    <div
-      style={{
-        height: 360,
-        borderRadius: 'var(--radius-md)',
-        border: '1px solid var(--border)',
-        background: 'var(--surface-2)',
-        position: 'relative',
-        overflow: 'hidden',
-      }}
-    >
+    <div className="fm-box" style={{ height: 360, position: 'relative', overflow: 'hidden' }}>
       {/* Positions in percent, so the marks keep their shape at any width. */}
       <svg width="100%" height="100%">
         {normalized.map((cell, index) => (
@@ -221,10 +212,7 @@ export default function CompareTab() {
       />
       <div className="flex-1 overflow-y-auto p-6" style={{ color: 'var(--text)' }}>
       <div className="mx-auto flex flex-col gap-6" style={{ maxWidth: 980 }}>
-        <section
-          className="p-5 flex flex-col gap-3"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-        >
+        <section className="fm-panel p-5 flex flex-col gap-3">
           <div>
             <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
               Site trend
@@ -281,10 +269,7 @@ export default function CompareTab() {
           </p>
         </section>
 
-        <section
-          className="p-5 flex flex-col gap-4"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-        >
+        <section className="fm-panel p-5 flex flex-col gap-4">
           <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
             Multi-Session Comparison
           </h2>
@@ -366,7 +351,7 @@ export default function CompareTab() {
             {gridJobs.length >= 2 && (
               <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 12rem), 1fr))' }}>
                 {gridJobs.map((job) => (
-                  <article key={job.id} className="p-3 flex flex-col gap-2" style={{ border: '1px solid var(--border)', background: 'var(--surface-2)' }}>
+                  <article key={job.id} className="fm-box p-3 flex flex-col gap-2">
                     <div>
                       <p className="text-xs font-medium" style={{ color: 'var(--text)', margin: 0 }}>{sessionsById.get(job.session_id) ?? `Session ${job.session_id}`}</p>
                       <p className="text-xs" style={{ color: 'var(--text-muted)', margin: '2px 0 0' }}>Reconstruction #{job.id} · {job.preset}</p>
@@ -382,10 +367,7 @@ export default function CompareTab() {
           )}
         </section>
 
-        <section
-          className="p-5 flex flex-col gap-4"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-        >
+        <section className="fm-panel p-5 flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
@@ -418,7 +400,7 @@ export default function CompareTab() {
                 <a
                   href={apiUrl(`/comparisons/${comparison.id}/diff.geojson`)}
                   download={`comparison_${comparison.id}.geojson`}
-                  style={{ color: 'var(--accent-strong)', textDecoration: 'none' }}
+                  className="fm-button"
                 >
                   Export GeoJSON
                 </a>
@@ -445,10 +427,7 @@ export default function CompareTab() {
           {comparisonFailed || diffFailed ? <ReadError /> : <DiffOverlay cells={visibleCells} />}
         </section>
 
-        <section
-          className="p-5 flex flex-col gap-3"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-        >
+        <section className="fm-panel p-5 flex flex-col gap-3">
           <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
             Saved comparisons
           </h2>

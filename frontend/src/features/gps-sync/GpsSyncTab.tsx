@@ -199,14 +199,7 @@ export default function GpsSyncTab() {
         className="flex-1 overflow-y-auto"
         style={{ padding: '24px 32px', background: 'var(--bg)', color: 'var(--text)' }}
       >
-        <section
-          className="mb-6"
-          style={{
-            background: 'var(--surface)',
-            border: '1px solid var(--border)',
-            padding: '16px 20px',
-          }}
-        >
+        <section className="fm-panel mb-6" style={{ padding: '16px 20px' }}>
           <h3 className="text-sm font-medium mb-3" style={{ color: 'var(--text)' }}>
             Flight Log
           </h3>
@@ -243,11 +236,7 @@ export default function GpsSyncTab() {
             )}
           </div>
           <div className="flex items-center gap-3">
-            <Button
-              variant="ghost"
-              disabled={uploading}
-              onClick={() => fileInputRef.current?.click()}
-            >
+            <Button variant="ghost" disabled={uploading} onClick={() => fileInputRef.current?.click()}>
               {uploading ? 'Uploading…' : 'Upload Flight Log (CSV)'}
             </Button>
             <input
@@ -269,14 +258,7 @@ export default function GpsSyncTab() {
         </section>
 
         {previewEnabled && (
-          <section
-            className="mb-6"
-            style={{
-              background: 'var(--surface)',
-              border: '1px solid var(--border)',
-              padding: '16px 20px',
-            }}
-          >
+          <section className="fm-panel mb-6" style={{ padding: '16px 20px' }}>
             <h3 className="text-sm font-medium mb-3" style={{ color: 'var(--text)' }}>
               Offset Tuning
             </h3>
@@ -319,10 +301,7 @@ export default function GpsSyncTab() {
 
             {offsetPreviewQuery.isSuccess && offsetPreviewQuery.data.length > 0 && (
               <div className="mt-4">
-                <div
-                  className="mb-2 flex items-center gap-2 text-xs"
-                  style={{ color: 'var(--text-muted)' }}
-                >
+                <div className="mb-2 flex items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
                   <span>Offset preview</span>
                   <InfoHint text="Bars show how many images would sync for nearby offsets. Use the peak with the smallest mean Δt." />
                 </div>
@@ -361,14 +340,7 @@ export default function GpsSyncTab() {
         )}
 
         {previewEnabled && (
-          <section
-            className="mb-6"
-            style={{
-              background: 'var(--surface)',
-              border: '1px solid var(--border)',
-              padding: '16px 20px',
-            }}
-          >
+          <section className="fm-panel mb-6" style={{ padding: '16px 20px' }}>
             <h3 className="text-sm font-medium mb-3" style={{ color: 'var(--text)' }}>
               Match Preview
             </h3>

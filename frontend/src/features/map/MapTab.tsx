@@ -87,16 +87,8 @@ export default function MapTab({ onImport, secondary = false, follow = false }: 
       <div className="fm-map-canvas relative flex-1 flex flex-col" data-theme={noLocation ? undefined : 'dark'}>
         {isImporting && (
           <div
-            className="absolute z-20 flex items-center gap-2 text-xs"
-            style={{
-              top: 12,
-              left: 12,
-              background: 'var(--surface)',
-              border: '1px solid var(--border)',
-              borderRadius: 'var(--radius-sm)',
-              padding: '6px 10px',
-              color: 'var(--text)',
-            }}
+            className="fm-panel absolute z-20 flex items-center gap-2 text-xs"
+            style={{ top: 12, left: 12, padding: '6px 10px', color: 'var(--text)' }}
           >
             <span className="tg-button-spinner" aria-hidden="true" />
             Importing…{' '}
@@ -126,11 +118,8 @@ export default function MapTab({ onImport, secondary = false, follow = false }: 
             />
             {points.length > 0 && (
               <p
-                className="absolute z-[1000] text-xs"
-                style={{
-                  left: 12, bottom: 12, right: 60, maxWidth: 420, margin: 0, padding: '6px 10px',
-                  background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)',
-                }}
+                className="fm-panel absolute z-[1000] text-xs"
+                style={{ left: 12, bottom: 12, right: 60, maxWidth: 420, margin: 0, padding: '6px 10px', color: 'var(--text)' }}
               >
                 {points.length === 1
                   ? '1 photo has a location but no map footprint, so it is drawn as a point.'

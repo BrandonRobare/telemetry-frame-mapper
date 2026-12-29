@@ -43,7 +43,7 @@ export function Strip({ minutes, duration, from, to }: { minutes: Minute[]; dura
     ({ position: 'absolute', top: 0, bottom: 0, left: `${(start / duration) * 100}%`, width: `${((end - start) / duration) * 100}%` }) as const
   return (
     <>
-      <div aria-hidden="true" style={{ position: 'relative', height: 20, border: '1px solid var(--border-strong)', background: 'var(--surface)', overflow: 'hidden' }}>
+      <div className="fm-panel" aria-hidden="true" style={{ position: 'relative', height: 20, overflow: 'hidden' }}>
         {minutes.map((m) => (
           <div
             key={m.index}
@@ -122,10 +122,11 @@ export function MinuteTable({ minutes }: { minutes: Minute[] }) {
   const stuck = { position: 'sticky', background: 'var(--surface)' } as const
   return (
     <div
+      className="fm-panel"
       role="region"
       aria-label="Scrollable timing table"
       tabIndex={0}
-      style={{ overflow: 'auto', maxHeight: '50vh', border: '1px solid var(--border)', background: 'var(--surface)' }}
+      style={{ overflow: 'auto', maxHeight: '50vh' }}
     >
       <table aria-label="Timing by minute" className="fm-table">
         <thead>

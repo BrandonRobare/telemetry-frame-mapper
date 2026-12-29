@@ -159,17 +159,8 @@ export default function SplatSidebar({
           <a
             href={apiUrl(`/reconstruction/${activeId}/pointcloud`)}
             download={`pointcloud_${activeId}.las`}
-            style={{
-              display: 'block',
-              padding: '4px 8px',
-              borderRadius: 'var(--radius-sm)',
-              fontSize: 'var(--text-xs)',
-              marginTop: 4,
-              border: '1px solid var(--accent-soft)',
-              background: 'var(--accent-soft)',
-              color: 'var(--accent-strong)',
-              textDecoration: 'none',
-            }}
+            className="fm-button"
+            style={{ marginTop: 4 }}
           >
             Download LAS
           </a>
@@ -199,7 +190,7 @@ export default function SplatSidebar({
                 { level: 'very_sparse', label: 'very sparse' },
               ] as const).map(({ level, label }) => (
                 <span key={label} style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
-                  <span style={{ width: 8, height: 8, background: `#${GAP_COLORS[level].toString(16).padStart(6, '0')}`, borderRadius: 1, display: 'inline-block', opacity: 0.7 }} />
+                  <span style={{ width: 8, height: 8, background: `#${GAP_COLORS[level].toString(16).padStart(6, '0')}`, display: 'inline-block', opacity: 0.7 }} />
                   {label}
                 </span>
               ))}

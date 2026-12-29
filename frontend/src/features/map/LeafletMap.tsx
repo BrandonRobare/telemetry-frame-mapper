@@ -129,22 +129,11 @@ export default function LeafletMapView({
   return (
     <div className="relative w-full h-full">
       <label
-        className="absolute z-[1000] flex items-center gap-2 text-xs"
-        style={{
-          top: 12,
-          right: 12,
-          background: 'var(--surface)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-sm)',
-          padding: '6px 8px',
-          color: 'var(--text)',
-        }}
+        className="fm-panel absolute z-[1000] flex items-center gap-2 text-xs"
+        style={{ top: 12, right: 12, padding: '6px 8px', color: 'var(--text)' }}
       >
         Basemap
-        <select
-          value={basemapId}
-          onChange={(event) => setBasemapId(event.target.value)}
-        >
+        <select value={basemapId} onChange={(event) => setBasemapId(event.target.value)}>
           {Object.entries(BASEMAPS).map(([id, provider]) => (
             <option key={id} value={id}>{provider.label}</option>
           ))}
@@ -153,16 +142,8 @@ export default function LeafletMapView({
 
       {basemapId === 'offline_mbtiles' && (
         <div
-          className="absolute z-20 text-xs"
-          style={{
-            top: 54,
-            right: 12,
-            background: 'var(--surface)',
-            border: '1px solid var(--accent)',
-            borderRadius: 'var(--radius-sm)',
-            padding: '6px 8px',
-            color: 'var(--text-muted)',
-          }}
+          className="fm-panel absolute z-20 text-xs"
+          style={{ top: 54, right: 12, padding: '6px 8px', color: 'var(--text-muted)' }}
         >
           Offline mode expects local tiles at /tiles/{'{z}'}/{'{x}'}/{'{y}'}.png.
         </div>
