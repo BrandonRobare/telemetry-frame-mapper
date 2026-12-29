@@ -56,3 +56,10 @@ it('tells a failed request apart from no location, and tries again', async () =>
   await waitFor(() => expect(tool(/Distance/)!.disabled).toBe(false))
   expect(screen.queryByText(/Could not check/)).toBeNull()
 })
+
+it('warns above a scene that may be tilted, and still lets it be measured', async () => {
+  open(() => jsonResponse({ ...GEO, warning: 'The scene may be tilted.' }))
+  expect((await screen.findByText('The scene may be tilted.')).closest('[role=status]')).toBeTruthy()
+  await waitFor(() => expect(tool(/Distance/)!.disabled).toBe(false))
+  expect(screen.queryByText(NO_LOCATION)).toBeNull()
+})

@@ -25,6 +25,7 @@ interface SplatSidebarProps {
   activeTool: ActiveTool
   onToolChange: (tool: ActiveTool) => void
   geoAvailable: boolean
+  placementWarning?: string
   hasMeasurePoints: boolean
   onClearMeasure: () => void
   surfaceToolsUnavailableReason: string | null
@@ -61,6 +62,7 @@ export default function SplatSidebar({
   activeTool,
   onToolChange,
   geoAvailable,
+  placementWarning,
   hasMeasurePoints,
   onClearMeasure,
   surfaceToolsUnavailableReason,
@@ -285,11 +287,12 @@ export default function SplatSidebar({
 
       {measurements}
 
-      <ProfilePanel samples={profileSamples} onClear={onClearMeasure} />
+      <ProfilePanel samples={profileSamples} warning={placementWarning} onClear={onClearMeasure} />
 
       {volumeResult && (
         <VolumePanel
           volume={volumeResult}
+          warning={placementWarning}
           referenceElevation={volumeResult.referenceElevationM}
           onClear={onClearMeasure}
         />

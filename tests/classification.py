@@ -74,7 +74,7 @@ AREA_FILES = {
         backend/test_cesium_ion.py backend/test_csv_safe.py backend/test_elevation_export.py
         backend/test_geopackage_export.py backend/test_measurements_export.py
         backend/test_orthomosaic_export.py backend/test_potree_export.py
-        backend/test_quality_report.py
+        backend/test_placement_warning.py backend/test_quality_report.py
         backend/test_quick_report.py backend/test_reproducibility_manifest.py
         backend/test_share_bundle_export.py backend/test_share_links.py backend/test_splat_export.py
         backend/test_survey_report.py backend/test_usd_export.py backend/test_webodm.py

@@ -206,6 +206,7 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
             setActiveTool(tool)
           }}
           geoAvailable={geoAvailable}
+          placementWarning={geoTransform?.warning}
           hasMeasurePoints={measurePoints.length > 0}
           onClearMeasure={handleClearMeasure}
           surfaceToolsUnavailableReason={surfaceGate.available ? null : surfaceGate.reason}
@@ -231,8 +232,13 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
 
       {/* Viewer */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, background: 'var(--scene-bg)', overflow: 'hidden' }}>
-        {notice && !presenting && (
-          <SceneNotice failed={notice === 'failed'} followMap={followMap} onRetry={() => void refetchGeo()} />
+        {(notice ?? geoTransform?.warning) && !presenting && (
+          <SceneNotice
+            failed={notice === 'failed'}
+            warning={notice ? undefined : geoTransform?.warning}
+            followMap={followMap}
+            onRetry={() => void refetchGeo()}
+          />
         )}
         {activeId !== null && hold.held ? (
           hold.checking

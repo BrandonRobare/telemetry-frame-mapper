@@ -8,6 +8,8 @@ import type { VolumeResult } from './measurementMath'
 
 interface VolumePanelProps {
   volume: VolumeResult
+  /** Why the volume may be wrong; goes into the CSV. */
+  warning?: string
   referenceElevation: number
   onClear: () => void
 }
@@ -18,10 +20,10 @@ function fmtVol(v: number): string {
   return v.toFixed(2)
 }
 
-export default function VolumePanel({ volume, referenceElevation, onClear }: VolumePanelProps) {
+export default function VolumePanel({ volume, warning, referenceElevation, onClear }: VolumePanelProps) {
   const csvContent = useMemo(
-    () => buildVolumeCsv(volume, referenceElevation),
-    [volume, referenceElevation],
+    () => buildVolumeCsv(volume, referenceElevation, warning),
+    [volume, referenceElevation, warning],
   )
 
   function triggerCsvDownload() {
@@ -138,7 +140,7 @@ export default function VolumePanel({ volume, referenceElevation, onClear }: Vol
 // CSV builder
 // ---------------------------------------------------------------------------
 
-function buildVolumeCsv(volume: VolumeResult, referenceElevation: number): string {
+function buildVolumeCsv(volume: VolumeResult, referenceElevation: number, warning?: string): string {
   return [
     'metric,value_m3,value_yd3',
     `reference_elevation_m,${referenceElevation.toFixed(3)},`,
@@ -148,5 +150,6 @@ function buildVolumeCsv(volume: VolumeResult, referenceElevation: number): strin
     `grid_spacing_m,${volume.gridSpacingM.toFixed(3)},`,
     `sample_count,${volume.sampleCount},`,
     `cell_count,${volume.cellCount},`,
+    ...(warning ? [`placement_warning,"${warning}",`] : []),
   ].join('\n')
 }

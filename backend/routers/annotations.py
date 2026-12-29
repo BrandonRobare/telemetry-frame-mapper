@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session as DBSession
 
 from ..db.database import get_db
 from ..db.models import Annotation, Reconstruction
+from ..services.reconstruction.georef import placement_warning
 
 router = APIRouter(prefix="/reconstruction", tags=["annotations"])
 
@@ -106,7 +107,7 @@ def export_annotations_geojson(
     reconstruction_id: int,
     db: DBSession = Depends(get_db),
 ):
-    _get_reconstruction_or_404(reconstruction_id, db)
+    warning = placement_warning(_get_reconstruction_or_404(reconstruction_id, db))
     annotations = (
         db.query(Annotation)
         .filter(Annotation.reconstruction_id == reconstruction_id)
@@ -125,6 +126,7 @@ def export_annotations_geojson(
                 "label": a.label,
                 "color": a.color,
                 "created_at": a.created_at.isoformat(),
+                "placement_warning": warning,
             },
         }
         for a in annotations

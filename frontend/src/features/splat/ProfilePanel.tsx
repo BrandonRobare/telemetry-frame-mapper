@@ -9,11 +9,13 @@ import type { ProfileSample } from './measurementMath'
 
 interface ProfilePanelProps {
   samples: ProfileSample[]
+  /** Why the heights may be wrong; goes into the CSV. */
+  warning?: string
   onClear: () => void
 }
 
-export default function ProfilePanel({ samples, onClear }: ProfilePanelProps) {
-  const csvContent = useMemo(() => buildCsv(samples), [samples])
+export default function ProfilePanel({ samples, warning, onClear }: ProfilePanelProps) {
+  const csvContent = useMemo(() => buildCsv(samples, warning), [samples, warning])
 
   if (samples.length === 0) return null
 
@@ -83,6 +85,21 @@ export default function ProfilePanel({ samples, onClear }: ProfilePanelProps) {
     const clone = svgEl.cloneNode(true) as SVGSVGElement
     // Inline styles so the exported SVG looks right standalone
     clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
+    if (warning) {
+      // One line below the chart, and the whole text as the drawing's description.
+      const add = (tag: string, text: string) => {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', tag)
+        el.textContent = text
+        clone.append(el)
+        return el
+      }
+      add('desc', warning)
+      const line = add('text', 'Heights may be wrong: the scene may be tilted.')
+      for (const [name, value] of Object.entries({ x: 4, y: svgHeight + 11, 'font-size': 9, fill: 'var(--text-muted)' })) {
+        line.setAttribute(name, String(value))
+      }
+      clone.setAttribute('viewBox', `0 0 ${svgWidth} ${svgHeight + 16}`)
+    }
     const serializer = new XMLSerializer()
     // The gridlines/axes/path all reference var(--border|text-muted|accent-strong|bg)
     // so the on-screen chart tracks theme changes live. CSS custom properties only
@@ -252,8 +269,8 @@ function inlineCssVariables(svgString: string, source: Element): string {
 // CSV builder
 // ---------------------------------------------------------------------------
 
-function buildCsv(samples: ProfileSample[]): string {
-  const header = 'distance_m,x,z,elevation_m,lat,lon'
+function buildCsv(samples: ProfileSample[], warning = ''): string {
+  const header = 'distance_m,x,z,elevation_m,lat,lon,placement_warning'
   const rows = samples.map((s) => {
     return [
       s.distance_m.toFixed(2),
@@ -262,6 +279,7 @@ function buildCsv(samples: ProfileSample[]): string {
       s.elevation !== null ? s.elevation.toFixed(3) : '',
       s.lat !== null ? s.lat.toFixed(7) : '',
       s.lon !== null ? s.lon.toFixed(7) : '',
+      warning && `"${warning}"`,
     ].join(',')
   })
   return [header, ...rows].join('\n')

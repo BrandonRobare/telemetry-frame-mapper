@@ -232,6 +232,10 @@ def _export_point_cloud(
     epsg = _utm_epsg(str(geo.get("utm_zone", "")))
     if epsg is not None:
         header.add_crs(CRS.from_epsg(epsg))
+    if warning := geo.get("warning"):
+        header.vlrs.append(
+            laspy.VLR("TFM", 1, "Placement warning", record_data=warning.encode())
+        )
 
     las = laspy.LasData(header)
     las.x = output_xyz[:, 0]

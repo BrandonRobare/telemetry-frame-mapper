@@ -18,11 +18,14 @@ LAYER_COLUMNS = {
         "heading_estimated", "pitch_oblique", "geometry",
     ],
     "flight_paths": ["flight_log_id", "filename", "point_count", "geometry"],
-    "coverage_gaps": ["reconstruction_id", "level", "size_m", "geometry"],
+    "coverage_gaps": ["reconstruction_id", "level", "size_m", "placement_warning", "geometry"],
     "measurements": [
-        "measurement_id", "kind", "label", "value", "unit", "created_at", "geometry"
+        "measurement_id", "kind", "label", "value", "unit", "created_at",
+        "placement_warning", "geometry",
     ],
-    "comparison_change_cells": ["comparison_id", "change_type", "size_m", "geometry"],
+    "comparison_change_cells": [
+        "comparison_id", "change_type", "size_m", "placement_warning", "geometry"
+    ],
 }
 
 

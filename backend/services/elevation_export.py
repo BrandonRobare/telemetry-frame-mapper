@@ -18,6 +18,7 @@ def export_elevation_geotiff(
     *,
     product: str,
     resolution_m: float,
+    warning: str | None = None,
 ) -> dict:
     """Rasterize LAS/LAZ elevations into a DSM or ground-classified DEM GeoTIFF."""
     if product not in {"dsm", "dem"}:
@@ -95,6 +96,8 @@ def export_elevation_geotiff(
         compress="deflate",
     ) as dataset:
         dataset.write(values, 1)
+        if warning:
+            dataset.update_tags(TIFFTAG_IMAGEDESCRIPTION=warning)
 
     return {
         "path": output_path,
@@ -104,4 +107,5 @@ def export_elevation_geotiff(
         "crs": crs.to_string(),
         "width": width,
         "height": height,
+        "placement_warning": warning,
     }

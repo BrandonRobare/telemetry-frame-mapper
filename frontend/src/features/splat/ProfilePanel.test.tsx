@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import ProfilePanel from './ProfilePanel'
+import VolumePanel from './VolumePanel'
 import type { ProfileSample } from './measurementMath'
 
 const samples: ProfileSample[] = [
@@ -10,6 +11,9 @@ const samples: ProfileSample[] = [
   { distance_m: 5, x: 5, z: 0, elevation: 14, lat: 40.0001, lon: -105 },
   { distance_m: 10, x: 10, z: 0, elevation: 8, lat: 40.0002, lon: -105 },
 ]
+
+const { downloadBlob } = vi.hoisted(() => ({ downloadBlob: vi.fn<(blob: Blob, name: string) => void>() }))
+vi.mock('../../shared/utils/downloadBlob', () => ({ downloadBlob }))
 
 afterEach(() => {
   cleanup()
@@ -57,6 +61,14 @@ describe('ProfilePanel SVG export', () => {
     expect(svgString).toMatch(/<polyline[^>]*stroke="#9A5E32"/)
   })
 
+  it('says in the file that the scene may be tilted', async () => {
+    render(<ProfilePanel samples={samples} warning="Too narrow." onClear={() => {}} />)
+    const svg = decodeURIComponent((await clickSvgDownloadAndCaptureAnchor()).href)
+    expect(svg).toContain('<desc>Too narrow.</desc>')
+    expect(svg).toContain('Heights may be wrong')
+    expect(svg).toContain('viewBox="0 0 240 156"')
+  })
+
   it('leaves the on-screen chart theme-reactive (still using CSS variables)', () => {
     render(<ProfilePanel samples={samples} onClear={() => {}} />)
 
@@ -80,4 +92,21 @@ describe('ProfilePanel missing surface data', () => {
     expect(document.getElementById('elevation-profile-svg')).toBeNull()
     expect(screen.getByText(/No surface data along this line/)).toBeTruthy()
   })
+})
+
+it('puts the placement warning of a scene into the profile and volume CSV files', async () => {
+  const warning = 'Narrow, so it may be tilted.'
+  const volume = {
+    cut_m3: 1, fill_m3: 0, net_m3: 1, cut_yd3: 1, fill_yd3: 0, net_yd3: 1,
+    sampleCount: 1, cellCount: 1, gridSpacingM: 1, referenceElevationM: 0,
+  }
+  render(<>
+    <ProfilePanel samples={samples} warning={warning} onClear={() => {}} />
+    <VolumePanel volume={volume} warning={warning} referenceElevation={0} onClear={() => {}} />
+  </>)
+  for (const button of screen.getAllByTitle('Download CSV')) await userEvent.click(button)
+
+  const texts = await Promise.all(downloadBlob.mock.calls.map(([blob]) => blob.text()))
+  expect(texts).toHaveLength(2)
+  for (const text of texts) expect(text).toContain(`"${warning}"`)
 })
