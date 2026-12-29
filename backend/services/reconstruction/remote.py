@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session as DBSession
 
 from backend.db.models import Image
 from backend.services.job_queue import JobNonRetryableError, update_payload
+from backend.services.reconstruction.diagnostics import _store_reprojection_errors
 from backend.services.reconstruction.georef import _compute_geo_transform
 from backend.services.reconstruction.paths import _splat_output_path
 from backend.services.reconstruction.splat_artifacts import _shared_splat_artifacts
@@ -129,6 +130,11 @@ def _run_remote_pipeline(
                         Image.id.in_(payload.get("image_ids", []))
                     ).all()
                     geo = _compute_geo_transform(reconstruction_id, Path(colmap_dir), images)
+                    try:
+                        _store_reprojection_errors(db, reconstruction_id, Path(colmap_dir))
+                    except Exception:  # a file the worker wrote badly must not fail its run
+                        db.rollback()
+                        logger.warning("Could not read the worker's COLMAP model", exc_info=True)
                 _update_rec(
                     db,
                     reconstruction_id,

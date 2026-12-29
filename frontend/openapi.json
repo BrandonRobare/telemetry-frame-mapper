@@ -3551,6 +3551,13 @@
             "title": "Session Id",
             "type": "integer"
           },
+          "sessions_left_out": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Sessions Left Out",
+            "type": "array"
+          },
           "source_session_ids": {
             "anyOf": [
               {
@@ -3602,6 +3609,7 @@
           "type",
           "session_id",
           "source_session_ids",
+          "sessions_left_out",
           "status",
           "preset",
           "progress_pct",
@@ -4282,6 +4290,129 @@
           "ortho_path"
         ],
         "title": "OrthoStatus",
+        "type": "object"
+      },
+      "PhotoSizesOut": {
+        "properties": {
+          "kept_filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kept Filename"
+          },
+          "kept_height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kept Height"
+          },
+          "kept_width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kept Width"
+          },
+          "left_out": {
+            "title": "Left Out",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "left_out",
+          "kept_filename",
+          "kept_width",
+          "kept_height"
+        ],
+        "title": "PhotoSizesOut",
+        "type": "object"
+      },
+      "PlacedPhotosGap": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "first": {
+            "title": "First",
+            "type": "string"
+          },
+          "last": {
+            "title": "Last",
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "first",
+          "last"
+        ],
+        "title": "PlacedPhotosGap",
+        "type": "object"
+      },
+      "PlacedPhotosSession": {
+        "properties": {
+          "longest_gap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlacedPhotosGap"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "placed": {
+            "title": "Placed",
+            "type": "integer"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "session_id",
+          "name",
+          "total",
+          "placed",
+          "longest_gap"
+        ],
+        "title": "PlacedPhotosSession",
         "type": "object"
       },
       "PlanGenerateFromGapsIn": {
@@ -5502,16 +5633,30 @@
       "QualityScorecardFrameCounts": {
         "properties": {
           "frames_registered": {
-            "title": "Frames Registered",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frames Registered"
           },
           "frames_used": {
             "title": "Frames Used",
             "type": "integer"
           },
           "registration_completeness_pct": {
-            "title": "Registration Completeness Pct",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registration Completeness Pct"
           }
         },
         "required": [
@@ -6152,6 +6297,10 @@
             "title": "Map Heatmap",
             "type": "array"
           },
+          "model_found": {
+            "title": "Model Found",
+            "type": "boolean"
+          },
           "reconstruction_id": {
             "title": "Reconstruction Id",
             "type": "integer"
@@ -6163,6 +6312,13 @@
             "title": "Registered Images",
             "type": "array"
           },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/PlacedPhotosSession"
+            },
+            "title": "Sessions",
+            "type": "array"
+          },
           "suggestions": {
             "items": {
               "$ref": "#/components/schemas/ReconstructionSuggestion"
@@ -6171,9 +6327,7 @@
             "type": "array"
           },
           "summary": {
-            "additionalProperties": true,
-            "title": "Summary",
-            "type": "object"
+            "$ref": "#/components/schemas/ReconstructionDiagnosticsSummary"
           },
           "timeline_heatmap": {
             "items": {
@@ -6193,6 +6347,8 @@
         "required": [
           "reconstruction_id",
           "summary",
+          "model_found",
+          "sessions",
           "registered_images",
           "unregistered_images",
           "timeline_heatmap",
@@ -6200,6 +6356,60 @@
           "suggestions"
         ],
         "title": "ReconstructionDiagnosticsOut",
+        "type": "object"
+      },
+      "ReconstructionDiagnosticsSummary": {
+        "properties": {
+          "frames_used": {
+            "title": "Frames Used",
+            "type": "integer"
+          },
+          "matcher": {
+            "title": "Matcher",
+            "type": "string"
+          },
+          "registered_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registered Count"
+          },
+          "registration_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registration Pct"
+          },
+          "unregistered_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unregistered Count"
+          }
+        },
+        "required": [
+          "frames_used",
+          "registered_count",
+          "unregistered_count",
+          "registration_pct",
+          "matcher"
+        ],
+        "title": "ReconstructionDiagnosticsSummary",
         "type": "object"
       },
       "ReconstructionImageDiagnostic": {
@@ -14845,6 +15055,69 @@
           }
         },
         "summary": "Get Frame Selection",
+        "tags": [
+          "reconstruction"
+        ]
+      }
+    },
+    "/reconstruction/photo-sizes": {
+      "get": {
+        "description": "How many photos a run started now would leave out because of their size.",
+        "operationId": "get_photo_sizes_reconstruction_photo_sizes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "session_ids",
+            "required": true,
+            "schema": {
+              "items": {
+                "type": "integer"
+              },
+              "minItems": 1,
+              "title": "Session Ids",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target_area_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Target Area Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoSizesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Photo Sizes",
         "tags": [
           "reconstruction"
         ]

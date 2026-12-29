@@ -9,6 +9,7 @@ from backend.db.database import get_db
 from backend.db.models import Reconstruction
 from backend.services.job_queue import cancel_job, get_job
 from backend.services.job_queue import list_jobs as list_queue_jobs
+from backend.services.reconstruction.diagnostics import sessions_left_out
 
 from ..response_schemas import Job, QueueEntry
 
@@ -32,6 +33,7 @@ def list_jobs(
         .limit(limit)
         .all()
     )
+    left_out = sessions_left_out(db, reconstructions)
     return [
         {
             "id": r.id,
@@ -42,6 +44,7 @@ def list_jobs(
                 if r.source_session_ids
                 else None
             ),
+            "sessions_left_out": left_out.get(r.id, []),
             "status": r.status,
             "preset": r.preset,
             "progress_pct": r.progress_pct,

@@ -42,7 +42,7 @@ const cancellingJob: Job = {
   id: 654,
   type: 'reconstruction',
   session_id: 12,
-  source_session_ids: null,
+  source_session_ids: null, sessions_left_out: [],
   status: 'cancelling',
   preset: 'balanced',
   progress_pct: 42,

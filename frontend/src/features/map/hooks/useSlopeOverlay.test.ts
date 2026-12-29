@@ -12,7 +12,7 @@ function job(id: number, sessionId: number): Job {
     type: 'reconstruction',
     effective_splat_settings: null,
     session_id: sessionId,
-    source_session_ids: null,
+    source_session_ids: null, sessions_left_out: [],
     status: 'complete',
     preset: 'quick',
     progress_pct: 100,

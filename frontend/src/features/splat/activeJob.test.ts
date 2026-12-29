@@ -13,7 +13,7 @@ describe('resolveActiveJobId', () => {
     type: 'reconstruction',
     effective_splat_settings: null,
     session_id,
-    source_session_ids: null,
+    source_session_ids: null, sessions_left_out: [],
     status,
     preset: 'balanced',
     progress_pct: 100,

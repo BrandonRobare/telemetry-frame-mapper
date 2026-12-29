@@ -18,6 +18,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- **Reconstruct** says before Start how many photos COLMAP will leave out because they have another
+  size, and after a run how many were placed in each session, where the longest gap is and which
+  photos are missing. A merge that placed no photo from one of its sessions says "Partly complete".
+  If the run's COLMAP folder is gone, the screen says so. In the API, the registered counts of the
+  diagnostics and the quality scorecard are `null` when they are not known, not 0
+  ([#1208](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1208)).
 - A photo whose only height is above sea level no longer gets a footprint as if that were its flying
   height, so coverage is not overstated. The map draws it as a point, and the check before a run and
   the run log both warn when a run mixes the two kinds of height. Import older sessions again to correct them

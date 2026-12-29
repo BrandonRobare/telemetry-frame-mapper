@@ -2,15 +2,79 @@
 
 from __future__ import annotations
 
+import json
 import math
 from pathlib import Path
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session as DBSession
 
 from backend.core.config import get_reconstruction_config
 from backend.db.models import Image, Reconstruction, ReconstructionFrame
+from backend.db.models import Session as SessionModel
 from backend.services.colmap_io import _pick_best_submodel, images_by_workspace_name
 from backend.services.reconstruction.colmap import _registered_image_names
+
+
+def _longest_gap(images: list[Image], placed_ids: set[int]) -> dict | None:
+    """The most photos in a row, by capture time, that were not placed."""
+    best: list[Image] = []
+    current: list[Image] = []
+    for img in images:
+        current = [] if img.id in placed_ids else [*current, img]
+        if len(current) > len(best):
+            best = current
+    if not best:
+        return None
+    return {"count": len(best), "first": best[0].filename, "last": best[-1].filename}
+
+
+def _placed_by_session(
+    db: DBSession, rec: Reconstruction, images: list[Image], placed_ids: set[int]
+) -> list[dict]:
+    session_ids = json.loads(rec.source_session_ids or "null") or [rec.session_id]
+    names = dict(
+        db.query(SessionModel.id, SessionModel.name).filter(SessionModel.id.in_(session_ids)).all()
+    )
+    result = []
+    for sid in session_ids:
+        own = [img for img in images if img.session_id == sid]
+        result.append({
+            "session_id": sid,
+            "name": names.get(sid),
+            "total": len(own),
+            "placed": sum(img.id in placed_ids for img in own),
+            "longest_gap": _longest_gap(own, placed_ids),
+        })
+    return result
+
+
+def sessions_left_out(db: DBSession, recs: list[Reconstruction]) -> dict[int, list[int]]:
+    """For each finished merge, the sessions without a single placed photo.
+
+    Read from the stored per-photo errors, so a list of runs needs no COLMAP files. A run
+    without any (from a remote worker, or an old one) says nothing.
+    """
+    merges = {
+        rec.id: json.loads(rec.source_session_ids)
+        for rec in recs
+        if rec.source_session_ids and rec.status == "complete"
+    }
+    if not merges:
+        return {}
+    placed: dict[int, set[int]] = {}
+    for rec_id, session_id in (
+        db.query(ReconstructionFrame.reconstruction_id, Image.session_id)
+        .join(Image, Image.id == ReconstructionFrame.image_id)
+        .filter(ReconstructionFrame.reconstruction_id.in_(merges))
+        .group_by(ReconstructionFrame.reconstruction_id, Image.session_id)
+        .having(func.count(ReconstructionFrame.colmap_error_px) > 0)
+    ):
+        placed.setdefault(rec_id, set()).add(session_id)
+    return {
+        rec_id: [sid for sid in merges[rec_id] if sid not in found]
+        for rec_id, found in placed.items()
+    }
 
 
 def build_reconstruction_diagnostics(db: DBSession, rec: Reconstruction) -> dict:
@@ -28,7 +92,13 @@ def build_reconstruction_diagnostics(db: DBSession, rec: Reconstruction) -> dict
             .all()
         )
     frame_by_image_id = {frame.image_id: frame for frame in frames}
-    registered_names = _registered_image_names(Path(rec.colmap_dir)) if rec.colmap_dir else set()
+    # Without the model there is no telling which photos were placed: not the same as none.
+    model_found = bool(rec.colmap_dir) and (
+        _pick_best_submodel(Path(rec.colmap_dir) / "sparse") / "images.txt"
+    ).is_file()
+    if not model_found:
+        return _diagnostics_without_model(rec, len(images))
+    registered_names = _registered_image_names(Path(rec.colmap_dir))
     image_by_name = images_by_workspace_name(images)
     registered_ids = {
         image_by_name[name].id for name in registered_names if name in image_by_name
@@ -160,11 +230,36 @@ def build_reconstruction_diagnostics(db: DBSession, rec: Reconstruction) -> dict
             "registration_pct": registration_pct,
             "matcher": get_reconstruction_config().get("matcher", "exhaustive"),
         },
+        "model_found": True,
+        "sessions": _placed_by_session(db, rec, images, registered_ids),
         "registered_images": registered,
         "unregistered_images": unregistered,
         "timeline_heatmap": timeline,
         "map_heatmap": map_heatmap,
         "suggestions": suggestions,
+    }
+
+
+def _diagnostics_without_model(rec: Reconstruction, total: int) -> dict:
+    count = rec.frames_registered
+    return {
+        "reconstruction_id": rec.id,
+        "summary": {
+            "frames_used": total,
+            "registered_count": count,
+            "unregistered_count": None if count is None else max(0, total - count),
+            "registration_pct": (
+                None if count is None or not total else min(100.0, count / total * 100.0)
+            ),
+            "matcher": get_reconstruction_config().get("matcher", "exhaustive"),
+        },
+        "model_found": False,
+        "sessions": [],
+        "registered_images": [],
+        "unregistered_images": [],
+        "timeline_heatmap": [],
+        "map_heatmap": [],
+        "suggestions": [],
     }
 
 
