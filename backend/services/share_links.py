@@ -9,6 +9,7 @@ import json
 import os
 import secrets
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -197,7 +198,9 @@ def verify_password(password: str, encoded: str) -> bool:
         return False
 
 
-def build_public_viewer_payload(rec: Any, *, legacy: bool = False) -> dict:
+def build_public_viewer_payload(
+    rec: Any, *, available: Callable[[str | None], bool], legacy: bool = False
+) -> dict:
     """Return a read-only payload for the public viewer.
 
     The response NEVER includes filesystem paths — only curated metadata
@@ -214,13 +217,13 @@ def build_public_viewer_payload(rec: Any, *, legacy: bool = False) -> dict:
         "ssim": rec.ssim,
         "artifacts": {
             "pointcloud": (
-                f"/share/{rec.id}/pointcloud"
+                f"/share/{rec.id}/pointcloud" if available(rec.pointcloud_path) else None
             ),
             "mesh_glb": (
-                f"/share/{rec.id}/mesh?format=glb" if rec.mesh_glb_path else None
+                f"/share/{rec.id}/mesh?format=glb" if available(rec.mesh_glb_path) else None
             ),
             "mesh_obj": (
-                f"/share/{rec.id}/mesh?format=obj" if rec.mesh_obj_path else None
+                f"/share/{rec.id}/mesh?format=obj" if available(rec.mesh_obj_path) else None
             ),
         },
         # The frontend only appends a query token for pre-#376 signed links.

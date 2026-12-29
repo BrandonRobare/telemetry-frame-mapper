@@ -7721,8 +7721,15 @@
             "title": "Mesh Obj"
           },
           "pointcloud": {
-            "title": "Pointcloud",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pointcloud"
           }
         },
         "required": [

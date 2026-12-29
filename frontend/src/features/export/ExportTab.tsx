@@ -1,7 +1,7 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { isLiveJobStatus } from '../../shared/jobs/status'
-import { apiUrl, get, post, shareUrl } from '../../shared/api/client'
+import { apiUrl, get, post, request, shareUrl } from '../../shared/api/client'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { useToast } from '../../shared/hooks/useToast'
 import { Button } from '../../shared/components/Button'
@@ -332,6 +332,8 @@ function ShareLinkRow({
   const qc = useQueryClient()
   const { data: liveLinks = [] } = useLiveShareLinks(job.id)
   const [created, setCreated] = useState<CreatedShareLink | null>(null)
+  const linkText = useRef<HTMLSpanElement>(null)
+  const url = created ? shareUrl(`/view/share/${created.share_token}`) : ''
   const [linkToRevoke, setLinkToRevoke] = useState<ShareLinkState | null>(null)
   // The pending state reaches the button only on the next render, so a fast
   // double click could still mint two public links without this guard.
@@ -339,9 +341,12 @@ function ShareLinkRow({
 
   const createMutation = useMutation({
     mutationFn: (linkPassword: string) =>
-      post<CreatedShareLink>(`/export/reconstructions/${job.id}/share-link`, {
-        password: linkPassword || undefined,
-      }),
+      // Preparing the LAS can take longer than the normal request timeout.
+      request<CreatedShareLink>(`/export/reconstructions/${job.id}/share-link`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: linkPassword || undefined }),
+      }, null),
     onSuccess: (data) => {
       setCreated(data)
       onCreated()
@@ -373,6 +378,22 @@ function ShareLinkRow({
     },
   })
 
+  async function copyLink() {
+    try {
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText(url)
+      } else {
+        // Plain HTTP on a local network may lack the Clipboard API.
+        if (!linkText.current) return
+        window.getSelection()?.selectAllChildren(linkText.current)
+        if (!document.execCommand('copy')) throw new Error('Copy unavailable')
+      }
+      addToast('Link copied', 'success')
+    } catch {
+      addToast('Could not copy the link. Select the address and copy it manually.', 'error')
+    }
+  }
+
   function generate() {
     if (creating.current) return
     creating.current = true
@@ -402,14 +423,19 @@ function ShareLinkRow({
           style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}
         >
           <span style={{ color: 'var(--success)', fontWeight: 600 }}>
-            Share link #{created.share_link_id} ready (copy it now; it is shown only once):
+            Share link #{created.share_link_id} is ready. Copy it now. It appears only once.
           </span>
           <span
+            ref={linkText}
             className="font-mono text-xs"
             style={{ color: 'var(--text-muted)', wordBreak: 'break-all', userSelect: 'all' }}
           >
-            {shareUrl(`/view/share/${created.share_token}`)}
+            {url}
           </span>
+          {['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && (
+            <span>This link opens only on this computer. To send a result, use the Survey Report.</span>
+          )}
+          <Button type="button" size="sm" variant="ghost" onClick={() => void copyLink()}>Copy link</Button>
         </div>
       )}
 

@@ -5496,7 +5496,7 @@ export interface components {
             /** Mesh Obj */
             mesh_obj: string | null;
             /** Pointcloud */
-            pointcloud: string;
+            pointcloud: string | null;
         };
         /** ShareViewerPayload */
         ShareViewerPayload: {

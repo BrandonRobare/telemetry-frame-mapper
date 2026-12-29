@@ -749,6 +749,15 @@ def create_share_link(
         )
     if body.password == "":
         raise HTTPException(status_code=422, detail="Share link password cannot be empty")
+    from .reconstruction.downloads import ensure_pointcloud
+
+    try:
+        if not rec.pointcloud_path or not Path(rec.pointcloud_path).is_file():
+            rec.pointcloud_path = str(ensure_pointcloud(rec, "las"))
+    except (HTTPException, OSError, ValueError):
+        # The viewer still works without LAS. Never retry an export on a public request.
+        pass
+
     raw_token = create_opaque_token()
     link = ShareLink(
         reconstruction_id=rec.id,
