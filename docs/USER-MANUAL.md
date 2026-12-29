@@ -181,7 +181,7 @@ ingest, analysis, planning, reconstruction, and export.
 ### Frontend — React web app
 
 The top bar has four places, **Projects**, **Plan**, **Activity** and **Settings**, plus
-**+ Import**. The logo opens the selected session's Overview.
+**Import**. The logo opens the selected session's Overview.
 
 A selected session has a header with its name (choose another there), its source, one
 sentence about its state, one button for the next step, and five sections: **Overview**,
@@ -278,7 +278,9 @@ saved measurements are listed as text beside the canvas. The map has a list of f
 name, 25 at a time; choosing one marks it and brings it into view on the map. Clicking a footprint
 on the map itself opens the scene, or marks the footprint when the scene is already beside the map.
 
-Light/dark theme with persistence.
+**Theme.** New installs start dark. **Settings**, **Preferences**, **General**, **Theme** offers
+**Dark**, **Light** and **As computer**, which follows the computer's own setting. The choice is kept
+in this browser.
 
 ### Mobile quick-check (PWA)
 
@@ -612,7 +614,7 @@ feature matching included, run identically under both (see §2b).
     returns the `point` where that line first meets the surface, or `null`. Reconstructions without
     a geo-transform get `422`.
 - **Presentation mode**: under **View > Scene**, once you've captured at least two
-  flythrough keyframes, click **▶ Present** to enter a chrome-free walkthrough —
+  flythrough keyframes, click **Present** to enter a chrome-free walkthrough —
   the sidebar, toolbar, and split-pane map hide and the camera flies the same
   keyframe path with pause/resume and 0.5x/1x/1.5x/2x speed. GPS-pinned
   annotations surface as narration callouts as the camera passes near them.
@@ -655,7 +657,7 @@ Output lands in `extracted_geotagged/`. Add `--in-place` to update the original 
 
 ### Browser upload import
 
-Click **+ Import** in the top bar. The default **Upload / cloud drive** mode lets you choose or drag a local folder of frames; the browser streams those files to the backend in chunks, then the backend starts the normal import pipeline. Use this when the frames are on your workstation and not already under the backend `imports/` folder. Use **Server path** mode only when the folder already exists under `imports/` on the machine running the backend.
+Click **Import** in the top bar. The default **Upload / cloud drive** mode lets you choose or drag a local folder of frames; the browser streams those files to the backend in chunks, then the backend starts the normal import pipeline. Use this when the frames are on your workstation and not already under the backend `imports/` folder. Use **Server path** mode only when the folder already exists under `imports/` on the machine running the backend.
 
 ### Run the web app
 

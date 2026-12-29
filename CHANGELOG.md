@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- The app has a new look: grey around your pictures, one yellow for what is selected, larger text and
+  one kind of button. Every state also has a word, so none is told by colour alone. New installs start
+  dark; **Settings**, **Preferences**, **General**, **Theme** also offers light and as the computer is set.
 - The check before a run says "Problem found", "Check this" or "No problem found", with the reason first.
   The score out of 100, the photo-match check and the advice to drop frames from well-flown surveys are
   gone. In the API, `score` and the `match_density` fields are no longer returned by the quick report,
