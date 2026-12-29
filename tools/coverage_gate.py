@@ -44,7 +44,7 @@ BACKEND = {
     "coverage-planning": """coverage mission_planner geometry terrain slope_overlay plans
         target_areas footprints tiles""",
     "reconstruction-splat": """reconstruction colmap_capabilities colmap_io splat_cleanup
-        splat_trainer splat_transform job_queue remote_worker georeferencing_solve
+        splat_trainer splat_transform job_queue remote_worker georeferencing_solve colmap_process
         georeferencing_workflows semantic_labels semantic_segmenter accelerator ply_io
         camera_calibration cesium_tiles artifact_cleanup jobs comparisons georeferencing
         measurements annotations errors surface_heights""",
