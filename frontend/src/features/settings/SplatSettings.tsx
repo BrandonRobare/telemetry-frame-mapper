@@ -76,7 +76,6 @@ export default function SplatSettings({ settings }: { settings: AppSettings }) {
                     step={100}
                     value={p.iterations}
                     onChange={(e) => updatePreset(name, 'iterations', Number(e.target.value))}
-                    className="fm-control"
                     style={{ maxWidth: 140 }}
                   />
                 )}
@@ -96,7 +95,6 @@ export default function SplatSettings({ settings }: { settings: AppSettings }) {
                       step={10000}
                       value={p.max_gaussians}
                       onChange={(e) => updatePreset(name, 'max_gaussians', Number(e.target.value))}
-                      className="fm-control"
                       style={{ maxWidth: 140 }}
                     />
                   )}
@@ -116,7 +114,6 @@ export default function SplatSettings({ settings }: { settings: AppSettings }) {
                       max={3}
                       value={p.sh_degree}
                       onChange={(e) => updatePreset(name, 'sh_degree', Number(e.target.value))}
-                      className="fm-control"
                       style={{ maxWidth: 140 }}
                     />
                   )}
@@ -136,7 +133,6 @@ export default function SplatSettings({ settings }: { settings: AppSettings }) {
                       max={8}
                       value={p.downscale_factor}
                       onChange={(e) => updatePreset(name, 'downscale_factor', Number(e.target.value))}
-                      className="fm-control"
                       style={{ maxWidth: 140 }}
                     />
                   )}
@@ -151,7 +147,6 @@ export default function SplatSettings({ settings }: { settings: AppSettings }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <Button
             variant="primary"
-            size="sm"
             disabled={updateMutation.isPending || hasErrors}
             onClick={handleSave}
           >

@@ -12,6 +12,7 @@ import {
 import { projectIdForApi, useMapStore } from '../../shared/stores/mapStore'
 import { useQuickReport } from '../map/hooks/useQuickReport'
 import RapidQACard from '../overview/RapidQACard'
+import { Icon } from '../../shared/components/Icon'
 import { Caution } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
 import { apiUrl } from '../../shared/api/client'
@@ -309,16 +310,9 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
             Import Session
           </h2>
           {!isBusy && (
-            <button
-              onClick={handleClose}
-              aria-label="Close"
-              style={{
-                background: 'none', border: 'none', cursor: 'pointer',
-                color: 'var(--text-muted)', fontSize: 'var(--text-lg)', lineHeight: 1, padding: 4,
-              }}
-            >
-              ✕
-            </button>
+            <Button variant="quiet" onClick={handleClose} aria-label="Close" className="fm-square">
+              <Icon name="close" />
+            </Button>
           )}
         </div>
 
@@ -398,16 +392,7 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Field A, 2026-05-02"
               disabled={isBusy}
-              style={{
-                width: '100%', boxSizing: 'border-box',
-                padding: '8px 12px',
-                background: 'var(--surface-2)',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-sm)',
-                color: 'var(--text)',
-                fontSize: 'var(--text-xs)',
-                opacity: isBusy ? 0.6 : 1,
-              }}
+              style={{ width: '100%', boxSizing: 'border-box', opacity: isBusy ? 0.6 : 1 }}
             />
           </div>
 
@@ -415,7 +400,6 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
             <Button
               type="button"
               variant={mode === 'browser' ? 'primary' : 'ghost'}
-              size="sm"
               disabled={isBusy}
               onClick={() => setMode('browser')}
             >
@@ -424,7 +408,6 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
             <Button
               type="button"
               variant={mode === 'server-path' ? 'primary' : 'ghost'}
-              size="sm"
               disabled={isBusy}
               onClick={() => setMode('server-path')}
             >
@@ -503,16 +486,7 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
                 onChange={(e) => { setFolderPath(e.target.value); setPathError(null) }}
                 placeholder="e.g. 2026-05-02-field-a"
                 disabled={isBusy}
-                style={{
-                  width: '100%', boxSizing: 'border-box',
-                  padding: '8px 12px',
-                  background: 'var(--surface-2)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 'var(--radius-sm)',
-                  color: 'var(--text)',
-                  fontSize: 'var(--text-xs)',
-                  opacity: isBusy ? 0.6 : 1,
-                }}
+                style={{ width: '100%', boxSizing: 'border-box', opacity: isBusy ? 0.6 : 1 }}
               />
               <p className="text-xs" style={{ color: 'var(--text-muted)', marginTop: 5 }}>
                 Relative path inside the server's imports/ folder. Copy your JPEG files there first.
@@ -628,25 +602,17 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
                 >
                   Import complete — Quick QA
                 </span>
-                <button
-                  type="button"
+                <Button
+                  variant="quiet"
                   onClick={() => {
                     setPostImportDismissed(true)
                     handleClose()
                   }}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    cursor: 'pointer',
-                    color: 'var(--text-muted)',
-                    fontSize: 'var(--text-sm)',
-                    lineHeight: 1,
-                    padding: '2px 4px',
-                  }}
                   aria-label="Dismiss and close"
+                  className="fm-square"
                 >
-                  ✕
-                </button>
+                  <Icon name="close" />
+                </Button>
               </div>
               <RapidQACard report={quickReport} compact />
             </div>
@@ -655,18 +621,17 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
           {/* Actions */}
           <div className="fm-import-actions flex gap-2 justify-end">
             {isBrowserUploading ? (
-              <Button type="button" variant="ghost" size="sm" onClick={cancelBrowserUpload}>
+              <Button type="button" variant="ghost" onClick={cancelBrowserUpload}>
                 Cancel upload
               </Button>
             ) : !isBusy && (
-              <Button type="button" variant="ghost" size="sm" onClick={handleClose}>
+              <Button type="button" variant="ghost" onClick={handleClose}>
                 Cancel
               </Button>
             )}
             <Button
               type="submit"
               variant="primary"
-              size="sm"
               disabled={
                 isBusy
                 || backendDown

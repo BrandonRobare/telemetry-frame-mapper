@@ -164,10 +164,6 @@ function LifecyclePolicy() {
               aria-label={`Rule ${i + 1} target`}
               value={rule.target}
               onChange={(e) => updateRule(i, { target: e.target.value })}
-              style={{
-                padding: '4px 8px', fontSize: 'var(--text-xs)', borderRadius: 'var(--radius-sm)',
-                background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)',
-              }}
             >
               <option value="">Choose what to clean up</option>
               {TARGETS.map((t) => (
@@ -191,11 +187,7 @@ function LifecyclePolicy() {
               value={rule.age_days ?? ''}
               disabled={rule.disk_pct !== null}
               onChange={(e) => updateRule(i, { age_days: e.target.value ? Number(e.target.value) : null, disk_pct: null })}
-              style={{
-                width: 64, padding: '4px 6px', fontSize: 'var(--text-xs)',
-                borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)',
-                background: 'var(--surface)', color: 'var(--text)',
-              }}
+              style={{ width: 64 }}
             />
 
             <label className="text-xs" style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -214,15 +206,11 @@ function LifecyclePolicy() {
               value={rule.disk_pct ?? ''}
               disabled={rule.age_days !== null}
               onChange={(e) => updateRule(i, { age_days: null, disk_pct: e.target.value ? Number(e.target.value) : null })}
-              style={{
-                width: 56, padding: '4px 6px', fontSize: 'var(--text-xs)',
-                borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)',
-                background: 'var(--surface)', color: 'var(--text)',
-              }}
+              style={{ width: 56 }}
             />
 
             {rules.length > 1 && (
-              <Button variant="danger" size="sm" onClick={() => removeRule(i)} style={{ fontSize: 'var(--text-xs)', marginLeft: 'auto' }}>
+              <Button variant="danger" onClick={() => removeRule(i)} style={{ fontSize: 'var(--text-xs)', marginLeft: 'auto' }}>
                 Remove
               </Button>
             )}
@@ -231,13 +219,12 @@ function LifecyclePolicy() {
       ))}
 
       <div className="flex items-center gap-2 flex-wrap">
-        <Button variant="ghost" size="sm" onClick={addRule} disabled={policyMutation.isPending} style={{ fontSize: 'var(--text-xs)' }}>
+        <Button variant="ghost" onClick={addRule} disabled={policyMutation.isPending} style={{ fontSize: 'var(--text-xs)' }}>
           + Add Rule
         </Button>
 
         <Button
           variant="primary"
-          size="sm"
           onClick={() => policyMutation.mutate(undefined)}
           disabled={policyMutation.isPending || !ready}
           style={{ fontSize: 'var(--text-xs)', marginLeft: 'auto' }}
@@ -247,7 +234,6 @@ function LifecyclePolicy() {
 
         <Button
           variant="danger"
-          size="sm"
           onClick={() => setShowConfirm(true)}
           disabled={policyMutation.isPending || !preview}
           style={{ fontSize: 'var(--text-xs)' }}
@@ -293,7 +279,7 @@ function LifecyclePolicy() {
                     <td style={{ padding: '3px 6px', color: 'var(--text)', textAlign: 'right' }}>
                       {formatBytes(c.bytes)}
                     </td>
-                    <td style={{ padding: '3px 6px', color: c.action === 'delete' ? 'var(--danger)' : 'var(--warning)' }}>
+                    <td style={{ padding: '3px 6px', color: c.action === 'delete' ? 'var(--danger)' : 'var(--text)' }}>
                       {c.action === 'archive' ? 'Move' : 'Delete'}
                     </td>
                   </tr>
@@ -309,7 +295,7 @@ function LifecyclePolicy() {
           )}
 
           {result.executed && (
-            <div style={{ color: 'var(--success)', marginTop: 4 }}>
+            <div style={{ marginTop: 4 }}>
               Deleted: {result.executed.removed.length}
               {result.executed.archived.length > 0 && (
                 <>
@@ -429,7 +415,6 @@ function FileBrowser() {
           <Button
             type="button"
             variant={dir === d ? 'primary' : 'ghost'}
-            size="sm"
             key={d}
             onClick={() => setDir(d)}
             style={{ borderRadius: 'var(--radius-sm)', fontSize: 'var(--text-xs)' }}
@@ -469,7 +454,6 @@ function FileBrowser() {
                   <Button
                     type="button"
                     variant="danger"
-                    size="sm"
                     onClick={() => setFileToDelete(f)}
                     loading={deleting === f.path}
                     disabled={deleting !== null}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useQueryClient } from '@tanstack/react-query'
+import { Button } from '../../shared/components/Button'
 import EmptyState from '../../shared/components/EmptyState'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { useSession } from './hooks/useSession'
@@ -143,19 +144,15 @@ export default function MapTab({ onImport, secondary = false, follow = false }: 
 
       {/* Collapse / expand tab — sibling of aside so overflow-y-auto can't clip it */}
       {sidebarOpen && (
-        <button
+        <Button
+          variant="ghost"
           onClick={toggleSidebar}
           title="Collapse sidebar"
-          style={{
-            position: 'absolute', right: sidebarWidth, top: '50%',
-            transform: 'translateY(-50%)', zIndex: 500,
-            /* No width: the 24px WCAG target floor in index.css sizes it. */
-            height: 36, cursor: 'pointer',
-            background: 'var(--surface)', border: '1px solid var(--border)',
-            borderRight: 'none', borderRadius: '4px 0 0 4px',
-            color: 'var(--text-muted)', fontSize: 'var(--text-xs)',
-          }}
-        >›</button>
+          className="fm-square"
+          style={{ position: 'absolute', right: sidebarWidth, top: '50%', transform: 'translateY(-50%)', zIndex: 500, width: 24, borderRight: 'none', borderRadius: '4px 0 0 4px' }}
+        >
+          ›
+        </Button>
       )}
 
       {/* Sidebar */}

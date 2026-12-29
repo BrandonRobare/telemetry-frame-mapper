@@ -54,9 +54,9 @@ const pairs: Pair[] = [
     '--accent-strong', '--success', '--warning', '--tan-text'),
   // The least important text, red text and edges miss the minimum here, so they may not stand on it.
   ...on([selected], 4.5, '--text', '--text-muted', '--accent'),
-  ...on(['--accent', '--accent-hover'], 4.5, '--on-accent'),
-  // The help bubble is the other way round.
-  ...on(['--text'], 4.5, '--surface'),
+  // The strong button: normal, under the pointer, pressed. Then the pressed Delete button.
+  ...on(['--accent', '--accent-hover', '--text-muted'], 4.5, '--on-accent'),
+  ...on(['--danger'], 4.5, '--surface'),
   // Edges, the focus line, marks for data.
   ...on(grounds, 3, '--border-strong', '--data-new', '--data-removed'),
   ...on([...grounds, selected], 3, '--focus'),

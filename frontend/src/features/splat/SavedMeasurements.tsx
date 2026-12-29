@@ -90,9 +90,9 @@ export default function SavedMeasurements({
         >
           <label style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: 2 }}>
             Name (optional)
-            <input className="fm-control" value={name} onChange={(e) => setName(e.target.value)} />
+            <input value={name} onChange={(e) => setName(e.target.value)} />
           </label>
-          <Button type="submit" size="sm" disabled={save.isPending}>Save</Button>
+          <Button type="submit" disabled={save.isPending}>Save</Button>
           {save.error && save.variables?.drawing === drawing && (
             <p role="alert" style={{ margin: 0, fontSize: 'var(--text-xs)', color: 'var(--danger)' }}>
               Could not save: {save.error.message}

@@ -159,7 +159,7 @@ it('offers to import when the project has no sessions', async () => {
   api([])
   const onImport = vi.fn()
   show(onImport)
-  await userEvent.click(await screen.findByRole('button', { name: 'Import a session →' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Import a session' }))
   expect(onImport).toHaveBeenCalled()
 })
 

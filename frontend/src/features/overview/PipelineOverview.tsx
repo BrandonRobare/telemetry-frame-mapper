@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Button } from '../../shared/components/Button'
 import { Icon } from '../../shared/components/Icon'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { availableScreen, type ScreenId } from '../../shared/navigation/screens'
@@ -61,12 +62,12 @@ export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SO
                 />
               )}
               <button
+                type="button"
                 onClick={() => openStage(stage)}
-                onMouseEnter={() => setFocus(i)}
                 onFocus={() => setFocus(i)}
                 aria-label={`${stage.name}, ${describeStage(state)} — ${stage.description}`}
-                className="cursor-pointer border-none bg-transparent flex flex-col items-center"
-                style={{ zIndex: 1, padding: 0 }}
+                className="fm-option flex flex-col items-center"
+                style={{ zIndex: 1 }}
               >
                 <span
                   style={{
@@ -120,13 +121,7 @@ export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SO
           <span style={{ fontWeight: 600, fontSize: 'var(--text-xs)', color: 'var(--text)' }}>
             {focus + 1}. {focusStage.name}
           </span>
-          <button
-            onClick={() => openStage(focusStage)}
-            className="cursor-pointer border-none bg-transparent"
-            style={{ fontSize: 'var(--text-xs)', color: 'var(--accent-strong)', padding: 0 }}
-          >
-            Go to {focusStage.name} →
-          </button>
+          <Button variant="quiet" onClick={() => openStage(focusStage)}>Go to {focusStage.name}</Button>
         </div>
         <p className="mt-1" style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', lineHeight: 1.5, margin: '4px 0 0' }}>
           {focusStage.description}
@@ -138,23 +133,9 @@ export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SO
           Tools
         </span>
         {tools.map((t) => (
-          <button
-            key={t.tab}
-            onClick={() => setRequestedTab(t.tab)}
-            className="cursor-pointer transition-all duration-150"
-            style={{
-              fontSize: 'var(--text-xs)',
-              color: 'var(--text-muted)',
-              background: 'var(--surface-2)',
-              border: '1px solid var(--border)',
-              borderRadius: '999px',
-              padding: '4px 12px',
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.borderColor = 'var(--border-strong)')}
-            onMouseLeave={(e) => (e.currentTarget.style.borderColor = 'var(--border)')}
-          >
+          <Button variant="ghost" key={t.tab} onClick={() => setRequestedTab(t.tab)}>
             {t.label}
-          </button>
+          </Button>
         ))}
       </div>
     </div>

@@ -437,7 +437,7 @@ function ShareLinkRow({
           {['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && (
             <span>This link opens only on this computer. To send a result, use the Survey Report.</span>
           )}
-          <Button type="button" size="sm" variant="ghost" onClick={() => void copyLink()}>Copy link</Button>
+          <Button variant="ghost" className="self-start" onClick={() => void copyLink()}>Copy link</Button>
         </div>
       )}
 
@@ -460,7 +460,6 @@ function ShareLinkRow({
               </span>
               <Button
                 variant="danger"
-                size="sm"
                 aria-label={`Revoke share link #${link.id}`}
                 onClick={() => setLinkToRevoke(link)}
               >
@@ -725,7 +724,6 @@ export default function ExportTab() {
                 onChange={(event) => setSharePassword(event.target.value)}
                 autoComplete="new-password"
                 placeholder="Protect new links"
-                className="fm-control"
                 style={{ maxWidth: 320 }}
               />
             )}

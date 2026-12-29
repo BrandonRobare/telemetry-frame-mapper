@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiUrl, del } from '../../shared/api/client'
+import { Icon } from '../../shared/components/Icon'
+import { Button } from '../../shared/components/Button'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import { useToast } from '../../shared/hooks/useToast'
 
@@ -12,10 +14,6 @@ export interface SceneEntry {
   color?: string
 }
 
-const rowButton = {
-  background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)',
-  fontSize: 'var(--text-xs)', padding: '0 2px', lineHeight: 1,
-} as const
 
 /** Saved things in a scene, as text: show one, delete one, export them all. */
 export default function SceneList({ title, noun, entries, path, queryKey, onShow, exports, children }: {
@@ -61,19 +59,19 @@ export default function SceneList({ title, noun, entries, path, queryKey, onShow
               {entry.name}
             </span>
             {onShow && (
-              <button type="button" style={rowButton} aria-label={`Show ${entry.name} in the scene`} onClick={() => onShow(entry.id)}>
+              <Button variant="quiet" aria-label={`Show ${entry.name} in the scene`} onClick={() => onShow(entry.id)}>
                 Show
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
-              style={rowButton}
+            <Button
+              variant="quiet"
               onClick={() => setDoomed(entry)}
               aria-label={`Delete ${noun} ${entry.name}`}
               title={`Delete ${noun} ${entry.name}`}
+              className="fm-square"
             >
-              ×
-            </button>
+              <Icon name="close" />
+            </Button>
             {entry.detail && (
               <span style={{ flexBasis: '100%', fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>{entry.detail}</span>
             )}

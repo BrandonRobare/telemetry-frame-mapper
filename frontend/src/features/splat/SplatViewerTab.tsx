@@ -276,7 +276,7 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
           <div className="flex-1 flex flex-col items-center justify-center gap-3" style={{ color: 'var(--text-muted)' }}>
             {running.length > 0 ? 'Reconstruction in progress…' : 'Select a reconstruction'}
             {running.length > 0 && (
-              <Button variant="ghost" size="sm" onClick={() => setRequestedTab('reconstruct')}>Open Reconstruct</Button>
+              <Button variant="ghost" onClick={() => setRequestedTab('reconstruct')}>Open Reconstruct</Button>
             )}
           </div>
         )}

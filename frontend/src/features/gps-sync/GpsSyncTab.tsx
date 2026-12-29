@@ -61,14 +61,6 @@ export function OffsetStepper({
     if (offset !== undefined) onChange(offset)
   }
 
-  const stepStyle: React.CSSProperties = {
-    padding: '0 8px',
-    background: 'var(--surface-2)',
-    border: '1px solid var(--border-strong)',
-    borderRadius: 'var(--radius-sm)',
-    color: 'var(--text)',
-    cursor: 'pointer',
-  }
 
   return (
     <div
@@ -77,16 +69,16 @@ export function OffsetStepper({
       className="mt-2 flex items-center gap-2 text-xs"
       style={{ color: 'var(--text-muted)' }}
     >
-      <button
-        type="button"
+      <Button
+        variant="ghost"
         onClick={() => step(-1)}
         disabled={index === 0}
         aria-label="Previous offset"
         title="Previous offset"
-        style={{ ...stepStyle, opacity: index === 0 ? 0.5 : 1 }}
+        className="fm-square"
       >
         −
-      </button>
+      </Button>
       <span
         aria-live="polite"
         className="fm-number text-sm"
@@ -94,16 +86,16 @@ export function OffsetStepper({
       >
         {value.toFixed(1)} s
       </span>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
         onClick={() => step(1)}
         disabled={index === offsets.length - 1}
         aria-label="Next offset"
         title="Next offset"
-        style={{ ...stepStyle, opacity: index === offsets.length - 1 ? 0.5 : 1 }}
+        className="fm-square"
       >
         +
-      </button>
+      </Button>
     </div>
   )
 }
@@ -233,12 +225,7 @@ export default function GpsSyncTab() {
               aria-describedby={
                 flightStartError ? `${flightStartHintId} ${flightStartErrorId}` : flightStartHintId
               }
-              className="mt-1 block px-2 py-1 text-sm"
-              style={{
-                background: 'var(--bg)',
-                color: 'var(--text)',
-                border: `1px solid ${flightStartError ? 'var(--danger)' : 'var(--border)'}`,
-              }}
+              className="mt-1 block"
             />
             <span id={flightStartHintId} className="mt-1 block">
               Optional. Needed when the log&apos;s clock counts from takeoff and the log does not
@@ -258,7 +245,6 @@ export default function GpsSyncTab() {
           <div className="flex items-center gap-3">
             <Button
               variant="ghost"
-              size="sm"
               disabled={uploading}
               onClick={() => fileInputRef.current?.click()}
             >
@@ -309,12 +295,7 @@ export default function GpsSyncTab() {
                   step={0.1}
                   value={offsetS}
                   onChange={(e) => setOffsetS(Number(e.target.value))}
-                  className="mt-1 w-full px-2 py-1 text-sm"
-                  style={{
-                    background: 'var(--bg)',
-                    color: 'var(--text)',
-                    border: '1px solid var(--border)',
-                  }}
+                  className="mt-1 w-full"
                 />
                 <span className="mt-1 block">
                   Positive values shift image timestamps later before matching the log.
@@ -328,12 +309,7 @@ export default function GpsSyncTab() {
                   step={0.1}
                   value={toleranceS}
                   onChange={(e) => setToleranceS(Math.max(0, Number(e.target.value)))}
-                  className="mt-1 w-full px-2 py-1 text-sm"
-                  style={{
-                    background: 'var(--bg)',
-                    color: 'var(--text)',
-                    border: '1px solid var(--border)',
-                  }}
+                  className="mt-1 w-full"
                 />
                 <span className="mt-1 block">
                   Used for points near the start/end of the log and for previewing sample spacing.
@@ -462,7 +438,6 @@ export default function GpsSyncTab() {
         <div className="flex items-center gap-3">
           <Button
             variant="primary"
-            size="md"
             disabled={!hasMatches || applySync.isPending}
             onClick={() => {
               if (selectedSessionId !== null) {

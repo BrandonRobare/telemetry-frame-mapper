@@ -1,6 +1,7 @@
 import { useToast } from '../hooks/useToast'
 import type { Toast } from '../hooks/useToast'
 import { Icon } from './Icon'
+import { Button } from './Button'
 
 export function ToastStack() {
   const { toasts, dismissToast } = useToast()
@@ -18,22 +19,13 @@ export function ToastStack() {
       {t.type === 'error' && <Icon name="warn" />}
       <span style={{ flex: 1 }}>{t.message}</span>
       {t.action && (
-        <button
-          onClick={() => { t.action!.onClick(); dismissToast(t.id) }}
-          className="shrink-0 cursor-pointer border-none bg-transparent"
-          style={{ color: 'inherit', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: 2 }}
-        >
+        <Button variant="quiet" onClick={() => { t.action!.onClick(); dismissToast(t.id) }}>
           {t.action.label}
-        </button>
+        </Button>
       )}
-      <button
-        onClick={() => dismissToast(t.id)}
-        className="shrink-0 cursor-pointer border-none bg-transparent"
-        style={{ color: 'inherit' }}
-        aria-label="Dismiss"
-      >
+      <Button variant="quiet" onClick={() => dismissToast(t.id)} aria-label="Dismiss" className="fm-square">
         <Icon name="close" />
-      </button>
+      </Button>
     </div>
   ))
   // Both regions stay mounted: a screen reader only announces changes to a region it already knows.

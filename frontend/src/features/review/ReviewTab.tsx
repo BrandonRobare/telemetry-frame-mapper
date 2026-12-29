@@ -3,6 +3,8 @@ import { useState, useEffect, useRef, type CSSProperties, type KeyboardEvent as 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { get, patch, post } from '../../shared/api/client'
 import { useMapStore } from '../../shared/stores/mapStore'
+import { Icon } from '../../shared/components/Icon'
+import { Button } from '../../shared/components/Button'
 import { StatusBadge } from '../../shared/components/Badge'
 import TabHeader from '../../shared/components/TabHeader'
 import EmptyState from '../../shared/components/EmptyState'
@@ -116,52 +118,25 @@ function StatsBar({ images, activeFlag, onFlagClick, visibleCount, selectedCount
       {items.map(({ label, flag, count }) => {
         const active = activeFlag === flag
         return (
-          <button
-            key={flag}
-            onClick={() => onFlagClick(flag)}
-            className="flex items-center gap-1.5"
-            style={{
-              background: active ? 'var(--surface-2)' : 'none',
-              border: 'none',
-              borderRadius: 'var(--radius-sm)',
-              padding: active ? '2px 6px' : '2px 0',
-              cursor: 'pointer',
-              fontSize: 'inherit',
-              opacity: activeFlag && !active ? 0.45 : 1,
-            }}
-          >
-            <span style={{ color: 'var(--text)' }}>{count}</span>
-            <span style={{ color: active ? 'var(--text)' : 'var(--text-muted)' }}>{label}</span>
-          </button>
+          <Button variant="quiet" key={flag} onClick={() => onFlagClick(flag)} aria-pressed={active}>
+            {count} <span style={{ color: 'var(--text-muted)' }}>{label}</span>
+          </Button>
         )
       })}
       {activeFlag && (
-        <button
-          onClick={() => onFlagClick(activeFlag)}
-          style={{
-            background: 'none', border: 'none', cursor: 'pointer',
-            color: 'var(--text-muted)', fontSize: 'var(--text-xs)',
-            padding: 0, marginLeft: -8,
-          }}
-        >
-          ✕ clear
-        </button>
+        <Button variant="quiet" onClick={() => onFlagClick(activeFlag)}>
+          <Icon name="close" size={14} />
+          Clear
+        </Button>
       )}
-      <button
+      <Button
+        variant="quiet"
         onClick={() => onSortChange(sortBy === 'reproj' ? 'none' : 'reproj')}
-        style={{
-          background: sortBy === 'reproj' ? 'var(--surface-2)' : 'none',
-          border: 'none',
-          borderRadius: 'var(--radius-sm)',
-          padding: '2px 6px',
-          cursor: 'pointer',
-          fontSize: 'inherit',
-          color: sortBy === 'reproj' ? 'var(--text)' : 'var(--text-muted)',
-        }}
         title="Sort by reprojection error (ascending)"
+        aria-pressed={sortBy === 'reproj'}
       >
-        ⊕ reproj
-      </button>
+        reproj
+      </Button>
       <InfoHint text="Reprojection error: how far COLMAP's solved 3D point lands from where the camera actually saw it. Lower is better. Under 1px is good." />
       <span style={{ marginLeft: 'auto', color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}>
         {selectedCount > 0 && (
@@ -266,7 +241,8 @@ function ImageCard({ img, sessionId, isSelected, onSelect, onOpen }: CardProps) 
       </button>
 
       {/* flag badge — top-right, clickable */}
-      <button
+      <Button
+        variant="ghost"
         onClick={() => {
           const prev = img.flag ?? 'good'
           const next = nextFlag(prev)
@@ -284,31 +260,24 @@ function ImageCard({ img, sessionId, isSelected, onSelect, onOpen }: CardProps) 
         title="Click to cycle flag"
         aria-label={`Flag: ${badge.label}, click to cycle`}
         disabled={flagMutation.isPending}
-        style={{
-          position: 'absolute', top: 6, right: 6,
-          padding: '2px 7px', borderRadius: 4, fontSize: 'var(--text-xs)', fontWeight: 600,
-          border: 'none', cursor: 'pointer',
-          background: 'var(--surface)',
-          opacity: flagMutation.isPending ? 0.6 : 1,
-        }}
+        style={{ position: 'absolute', top: 6, right: 6, minHeight: 28, padding: '0 8px' }}
+        data-theme="dark"
       >
         <StatusBadge {...badge} />
-      </button>
+      </Button>
 
       {/* filename + scores */}
       <div className="px-2 pt-1.5 text-xs" style={{ color: 'var(--text-muted)' }}>
         <div className="truncate" title={img.filename}>{img.filename}</div>
-        <div className="flex gap-2 mt-0.5" style={{ fontSize: 'var(--text-xs)' }}>
+        <div className="flex flex-wrap gap-x-2 mt-0.5">
           {img.sharpness_score != null && (
-            <span title="Sharpness (Laplacian variance)">◈ {img.sharpness_score.toFixed(0)}</span>
+            <span title="Sharpness (Laplacian variance)">Sharp {img.sharpness_score.toFixed(0)}</span>
           )}
           {img.brightness_score != null && (
-            <span title="Brightness (mean pixel 0-255)">☀ {img.brightness_score.toFixed(0)}</span>
+            <span title="Brightness (mean pixel 0-255)">Bright {img.brightness_score.toFixed(0)}</span>
           )}
           {img.colmap_error_px != null && (
-            <span title="COLMAP mean reprojection error">
-              ⊕ {img.colmap_error_px.toFixed(1)}px
-            </span>
+            <span title="COLMAP mean reprojection error">Error {img.colmap_error_px.toFixed(1)} px</span>
           )}
         </div>
       </div>
@@ -322,21 +291,15 @@ function ImageCard({ img, sessionId, isSelected, onSelect, onOpen }: CardProps) 
       <UsableButton img={img} sessionId={sessionId} style={{ margin: '4px 8px 8px', width: 'calc(100% - 16px)' }} />
 
       {/* flag defect toggle + inline form */}
-      <button
+      <Button
+        variant="ghost"
         onClick={() => setShowDefectForm((v) => !v)}
-        className="text-xs cursor-pointer"
-        style={{
-          margin: '0 8px 8px', padding: '3px 0', borderRadius: 'var(--radius-sm)',
-          fontSize: 'var(--text-xs)', fontWeight: 600, border: '1px solid var(--border-strong)',
-          background: showDefectForm ? 'var(--surface-2)' : 'transparent',
-          color: 'var(--text-muted)',
-          width: 'calc(100% - 16px)',
-        }}
         aria-expanded={showDefectForm}
         title="Flag a defect on this photo"
+        style={{ margin: '0 8px 8px' }}
       >
-        ⚑ Flag defect
-      </button>
+        Flag defect
+      </Button>
       {showDefectForm && (
         <DefectQuickForm
           isSubmitting={createDefect.isPending}
@@ -363,10 +326,6 @@ function DefectQuickForm({ isSubmitting, onCancel, onSubmit }: DefectQuickFormPr
   const [severity, setSeverity] = useState<DefectSeverity | ''>('')
   const [note, setNote] = useState('')
 
-  const selectStyle: CSSProperties = {
-    background: 'var(--surface-2)', border: '1px solid var(--border)', color: 'var(--text)',
-    fontSize: 'var(--text-xs)', padding: '3px 4px', width: '100%',
-  }
 
   return (
     <div
@@ -377,7 +336,7 @@ function DefectQuickForm({ isSubmitting, onCancel, onSubmit }: DefectQuickFormPr
         aria-label="Defect category"
         value={category}
         onChange={(e) => setCategory(e.target.value as DefectCategory)}
-        style={selectStyle}
+        className="w-full"
       >
         {DEFECT_CATEGORIES.map((c) => (
           <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>
@@ -387,7 +346,7 @@ function DefectQuickForm({ isSubmitting, onCancel, onSubmit }: DefectQuickFormPr
         aria-label="Defect severity"
         value={severity}
         onChange={(e) => setSeverity(e.target.value as DefectSeverity | '')}
-        style={selectStyle}
+        className="w-full"
       >
         <option value="">Severity (optional)</option>
         {DEFECT_SEVERITIES.map((s) => (
@@ -399,31 +358,19 @@ function DefectQuickForm({ isSubmitting, onCancel, onSubmit }: DefectQuickFormPr
         value={note}
         onChange={(e) => setNote(e.target.value)}
         placeholder="Note (optional)"
-        style={selectStyle}
+        className="w-full"
       />
       <div className="flex gap-1.5">
-        <button
+        <Button
           onClick={() => onSubmit(category, severity === '' ? null : severity, note.trim() === '' ? null : note.trim())}
           disabled={isSubmitting}
-          className="text-xs cursor-pointer"
-          style={{
-            flex: 1, padding: '3px 0', border: 'none', borderRadius: 'var(--radius-sm)',
-            background: 'var(--accent-strong)', color: 'var(--on-accent)',
-            opacity: isSubmitting ? 0.7 : 1,
-          }}
+          style={{ flex: 1 }}
         >
           {isSubmitting ? 'Saving…' : 'Save'}
-        </button>
-        <button
-          onClick={onCancel}
-          className="text-xs cursor-pointer"
-          style={{
-            padding: '3px 8px', border: '1px solid var(--border-strong)', borderRadius: 'var(--radius-sm)',
-            background: 'transparent', color: 'var(--text-muted)',
-          }}
-        >
+        </Button>
+        <Button variant="ghost" onClick={onCancel}>
           Cancel
-        </button>
+        </Button>
       </div>
     </div>
   )
@@ -470,10 +417,6 @@ function BatchToolbar({
     })
   }
 
-  const btn: CSSProperties = {
-    background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)',
-    padding: '3px 9px', cursor: 'pointer', color: 'var(--text)', fontSize: 'var(--text-xs)',
-  }
   const groupLabel: CSSProperties = {
     fontSize: 'var(--text-xs)', color: 'var(--text-faint)',
   }
@@ -485,20 +428,20 @@ function BatchToolbar({
       style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}
     >
       <span style={groupLabel}>Select</span>
-      <button style={btn} onClick={onSelectAllShown}>All shown ({shownCount})</button>
-      <button style={btn} onClick={onSelectUsable}>Usable ({usableCount})</button>
-      <button style={{ ...btn, opacity: selectedCount === 0 ? 0.5 : 1, cursor: selectedCount === 0 ? 'default' : 'pointer' }} onClick={onClear} disabled={selectedCount === 0}>
+      <Button variant="ghost" onClick={onSelectAllShown}>All shown ({shownCount})</Button>
+      <Button variant="ghost" onClick={onSelectUsable}>Usable ({usableCount})</Button>
+      <Button variant="ghost" onClick={onClear} disabled={selectedCount === 0}>
         Clear
-      </button>
+      </Button>
       {divider}
-      <button style={btn} disabled={disabled} onClick={() => editShown('usable', true, 'Usable')}>Mark all {shownCount} shown usable</button>
-      <button style={btn} disabled={disabled} onClick={() => editShown('usable', false, 'Skip')}>Skip all {shownCount} shown</button>
+      <Button variant="ghost" disabled={disabled} onClick={() => editShown('usable', true, 'Usable')}>Mark all {shownCount} shown usable</Button>
+      <Button variant="ghost" disabled={disabled} onClick={() => editShown('usable', false, 'Skip')}>Skip all {shownCount} shown</Button>
       {FLAG_CYCLE.map((flag) => {
         const label = FLAG_BADGE[flag]?.label ?? flag
         return (
-          <button key={flag} style={btn} disabled={disabled} onClick={() => editShown('flag', flag, label)}>
+          <Button key={flag} variant="ghost" disabled={disabled} onClick={() => editShown('flag', flag, label)}>
             Flag all {shownCount} shown as {label}
-          </button>
+          </Button>
         )
       })}
       <span style={{ marginLeft: 'auto', paddingLeft: 12, fontSize: 'var(--text-xs)', color: 'var(--text-faint)' }}>
@@ -509,13 +452,14 @@ function BatchToolbar({
       <div className="shrink-0 px-5 py-1.5 text-sm" role={bulk.isError ? 'alert' : 'status'}>
         {bulk.isError ? `Could not save all edits. ${bulk.error.message}` : undo?.message}
         {undo && (
-          <button
+          <Button
+            variant="ghost"
             autoFocus
-            style={{ ...btn, marginLeft: 8 }}
+            style={{ marginLeft: 8 }}
             onClick={() => bulk.mutate(undo.edits, { onSuccess: () => setUndo(null) })}
           >
             Undo
-          </button>
+          </Button>
         )}
       </div>
     )}

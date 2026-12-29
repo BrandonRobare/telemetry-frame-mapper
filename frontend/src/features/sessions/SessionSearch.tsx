@@ -28,31 +28,13 @@ export default function SessionSearch({ onSelect }: Props) {
         onFocus={() => setOpen(true)}
         placeholder="Search sessions"
         aria-label="Search all sessions"
-        style={{
-          width: 140,
-          height: 28,
-          padding: '3px 7px',
-          background: 'var(--surface-2)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-sm)',
-          color: 'var(--text)',
-          fontSize: 'var(--text-xs)',
-        }}
+        style={{ width: 140 }}
       />
       <select
         value={source}
         onChange={(event) => setSource(event.target.value as SessionSearchSource | '')}
         aria-label="Search source"
         title="Filter search results"
-        style={{
-          height: 28,
-          padding: '2px 4px',
-          background: 'var(--surface-2)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-sm)',
-          color: 'var(--text-muted)',
-          fontSize: 'var(--text-xs)',
-        }}
       >
         {SEARCH_SOURCES.map((item) => <option key={item} value={item}>{item || 'All'}</option>)}
       </select>
@@ -68,14 +50,12 @@ export default function SessionSearch({ onSelect }: Props) {
           {search.data?.length === 0 && <div style={{ padding: 8, fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>No matching sessions</div>}
           {search.data?.map((result) => (
             <button
+              type="button"
               key={result.id}
               role="option"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => { onSelect(result); setOpen(false); setQuery('') }}
-              className="w-full text-left cursor-pointer border-none"
-              style={{ padding: '6px 8px', background: 'transparent', color: 'var(--text)' }}
-              onMouseEnter={(event) => { event.currentTarget.style.background = 'var(--surface-2)' }}
-              onMouseLeave={(event) => { event.currentTarget.style.background = 'transparent' }}
+              className="fm-option w-full"
             >
               <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600 }}>{result.name}</div>
               {result.matches.map((match, index) => (

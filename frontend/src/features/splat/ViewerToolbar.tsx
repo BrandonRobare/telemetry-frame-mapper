@@ -1,4 +1,7 @@
 import type { ActiveTool } from './types'
+import { Button } from '../../shared/components/Button'
+import { Icon } from '../../shared/components/Icon'
+import type { IconName } from '../../shared/components/Icon'
 
 interface ViewerToolbarProps {
   activeTool: ActiveTool
@@ -21,26 +24,21 @@ export default function ViewerToolbar({
   surfaceToolsUnavailableReason,
   surfaceStatus = null,
 }: ViewerToolbarProps) {
-  function toolBtn(tool: ActiveTool, label: string, title: string, blockedReason: string | null = null) {
+  function toolBtn(tool: ActiveTool, icon: IconName, label: string, title: string, blockedReason: string | null = null) {
     const active = activeTool === tool
     const enabled = geoTransformAvailable && !blockedReason
     return (
-      <button
+      <Button
+        variant="ghost"
         key={tool}
         title={blockedReason ?? title}
         onClick={() => onToolChange(active ? 'none' : tool)}
-        style={{
-          padding: '4px 8px', borderRadius: 2, fontSize: 'var(--text-xs)',
-          border: active ? '1px solid var(--accent)' : '1px solid var(--border)',
-          background: active ? 'var(--accent-soft)' : 'var(--surface-2)',
-          color: active ? 'var(--accent-strong)' : 'var(--text-muted)',
-          cursor: enabled ? 'pointer' : 'not-allowed',
-          opacity: enabled ? 1 : 0.5,
-        }}
         disabled={!enabled}
+        aria-pressed={active}
       >
+        <Icon name={icon} />
         {label}
-      </button>
+      </Button>
     )
   }
 
@@ -48,23 +46,13 @@ export default function ViewerToolbar({
   const help = (title: string) => (geoTransformAvailable ? title : noGeoHelp)
   return (
     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 8 }}>
-      {toolBtn('annotate', '⊕ Annotate', help('Place GPS annotation'))}
-      {toolBtn('measure-dist', '↔ Distance', help('Measure horizontal and slope distance between two points'))}
-      {toolBtn('measure-area', '⬡ Area', help('Measure horizontal polygon area (double-click or Finish to close)'))}
-      {toolBtn('measure-profile', '〰 Profile', help('Draw line for elevation profile (double-click or Finish to sample)'), surfaceToolsUnavailableReason)}
-      {toolBtn('measure-volume', '◫ Volume', help('Draw polygon for cut/fill volume (double-click or Finish to compute)'), surfaceToolsUnavailableReason)}
+      {toolBtn('annotate', 'pin', 'Annotate', help('Place GPS annotation'))}
+      {toolBtn('measure-dist', 'ruler', 'Distance', help('Measure horizontal and slope distance between two points'))}
+      {toolBtn('measure-area', 'area', 'Area', help('Measure horizontal polygon area (double-click or Finish to close)'))}
+      {toolBtn('measure-profile', 'profile', 'Profile', help('Draw line for elevation profile (double-click or Finish to sample)'), surfaceToolsUnavailableReason)}
+      {toolBtn('measure-volume', 'volume', 'Volume', help('Draw polygon for cut/fill volume (double-click or Finish to compute)'), surfaceToolsUnavailableReason)}
       {hasMeasurePoints && (
-        <button
-          onClick={onClearMeasure}
-          style={{
-            padding: '4px 8px', borderRadius: 'var(--radius-sm)', fontSize: 'var(--text-xs)',
-            border: '1px solid var(--border)', background: 'var(--surface-2)',
-            color: 'var(--text-muted)', cursor: 'pointer',
-          }}
-          title="Clear measurements"
-        >
-          ✕ Clear
-        </button>
+        <Button variant="quiet" onClick={onClearMeasure} title="Clear measurements">Clear</Button>
       )}
       {surfaceToolsUnavailableReason && (
         <p style={{ flexBasis: '100%', margin: '2px 0 0', fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>

@@ -101,7 +101,7 @@ export default function PhotoViewer({ photos, openId, sessionId, ticked, onOpen,
     >
       <div className="flex items-center justify-between gap-3 mb-2">
         <h2 className="text-sm font-semibold truncate" style={{ margin: 0, minWidth: 0 }}>{img.filename}</h2>
-        <Button variant="ghost" size="sm" onClick={onClose}>Close</Button>
+        <Button variant="ghost" onClick={onClose}>Close</Button>
       </div>
       <Picture key={img.id} img={img} />
       <div className="flex flex-wrap items-center gap-3 mt-2 text-xs" style={{ color: 'var(--text-muted)' }}>
@@ -116,10 +116,10 @@ export default function PhotoViewer({ photos, openId, sessionId, ticked, onOpen,
         <ReconstructionTick checked={ticked.has(img.id)} onChange={(checked) => onSelect(img.id, checked)} />
         <span className="flex gap-2" style={{ marginLeft: 'auto' }}>
           {/* aria-disabled, so the button keeps focus at either end of the list. */}
-          <Button variant="ghost" size="sm" aria-disabled={!previous} onClick={() => previous && onOpen(previous.id)}>
+          <Button variant="ghost" aria-disabled={!previous} onClick={() => previous && onOpen(previous.id)}>
             Previous photo
           </Button>
-          <Button variant="ghost" size="sm" aria-disabled={!next} onClick={() => next && onOpen(next.id)}>
+          <Button variant="ghost" aria-disabled={!next} onClick={() => next && onOpen(next.id)}>
             Next photo
           </Button>
         </span>

@@ -142,7 +142,6 @@ function ToolStatusCard({ tool }: { tool: SystemTool }) {
         <Button
           type="button"
           variant="ghost"
-          size="sm"
           onClick={() => { void copyInstallCommands() }}
           style={{
             marginTop: 8,
@@ -379,11 +378,7 @@ export default function JobsTab() {
                 setHistoryPage(0)
               }}
               placeholder="Search jobs…"
-              style={{
-                minWidth: 180, padding: '6px 8px', borderRadius: 'var(--radius-sm)',
-                border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)',
-                fontSize: 'var(--text-xs)',
-              }}
+              style={{ minWidth: 180 }}
             />
             <select
               aria-label="Filter job history by status"
@@ -391,11 +386,6 @@ export default function JobsTab() {
               onChange={(event) => {
                 setStatusFilter(event.target.value as JobStatusFilter)
                 setHistoryPage(0)
-              }}
-              style={{
-                padding: '6px 8px', borderRadius: 'var(--radius-sm)',
-                border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)',
-                fontSize: 'var(--text-xs)',
               }}
             >
               <option value="all">All statuses</option>
@@ -426,7 +416,6 @@ export default function JobsTab() {
                   <td>
                     {expandable ? (
                       <Button
-                        size="sm"
                         variant="ghost"
                         aria-expanded={open}
                         aria-controls={open ? `job-${job.id}-details` : undefined}
@@ -480,7 +469,6 @@ export default function JobsTab() {
             <Button
               type="button"
               variant="ghost"
-              size="sm"
               disabled={historyPage === 0}
               onClick={() => setHistoryPage((page) => Math.max(0, page - 1))}
               style={{ padding: '5px 10px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)' }}
@@ -491,7 +479,6 @@ export default function JobsTab() {
             <Button
               type="button"
               variant="ghost"
-              size="sm"
               disabled={!hasNextHistoryPage}
               onClick={() => setHistoryPage((page) => page + 1)}
               style={{ padding: '5px 10px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)' }}

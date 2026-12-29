@@ -27,7 +27,7 @@ export default function SceneNotice({ failed, warning, followMap, onRetry }: {
         </span>
       )}
       {followMap && !warning && <span>The map does not follow the camera.</span>}
-      {failed && <Button variant="ghost" size="sm" onClick={onRetry}>Try again</Button>}
+      {failed && <Button variant="ghost" onClick={onRetry}>Try again</Button>}
     </div>
   )
 }

@@ -45,7 +45,6 @@ export default function MissionPlanningSettings({ settings }: { settings: AppSet
               min={0}
               value={form.altitude_ft}
               onChange={(e) => updateForm('altitude_ft', Number(e.target.value))}
-              className="fm-control"
               style={{ maxWidth: 160 }}
             />
           )}
@@ -61,7 +60,6 @@ export default function MissionPlanningSettings({ settings }: { settings: AppSet
               max={180}
               value={form.fov_horizontal_deg}
               onChange={(e) => updateForm('fov_horizontal_deg', Number(e.target.value))}
-              className="fm-control"
               style={{ maxWidth: 160 }}
             />
           )}
@@ -77,7 +75,6 @@ export default function MissionPlanningSettings({ settings }: { settings: AppSet
               max={180}
               value={form.fov_vertical_deg}
               onChange={(e) => updateForm('fov_vertical_deg', Number(e.target.value))}
-              className="fm-control"
               style={{ maxWidth: 160 }}
             />
           )}
@@ -92,7 +89,6 @@ export default function MissionPlanningSettings({ settings }: { settings: AppSet
               min={1}
               value={form.image_width_px}
               onChange={(e) => updateForm('image_width_px', Number(e.target.value))}
-              className="fm-control"
               style={{ maxWidth: 160 }}
             />
           )}
@@ -107,7 +103,6 @@ export default function MissionPlanningSettings({ settings }: { settings: AppSet
               min={1}
               value={form.image_height_px}
               onChange={(e) => updateForm('image_height_px', Number(e.target.value))}
-              className="fm-control"
               style={{ maxWidth: 160 }}
             />
           )}
@@ -123,7 +118,6 @@ export default function MissionPlanningSettings({ settings }: { settings: AppSet
               max={1}
               value={form.desired_side_overlap}
               onChange={(e) => updateForm('desired_side_overlap', Number(e.target.value))}
-              className="fm-control"
               style={{ maxWidth: 160 }}
             />
           )}
@@ -139,7 +133,6 @@ export default function MissionPlanningSettings({ settings }: { settings: AppSet
               max={1}
               value={form.desired_forward_overlap}
               onChange={(e) => updateForm('desired_forward_overlap', Number(e.target.value))}
-              className="fm-control"
               style={{ maxWidth: 160 }}
             />
           )}
@@ -154,7 +147,6 @@ export default function MissionPlanningSettings({ settings }: { settings: AppSet
               min={0}
               value={form.lane_spacing_ft}
               onChange={(e) => updateForm('lane_spacing_ft', Number(e.target.value))}
-              className="fm-control"
               style={{ maxWidth: 160 }}
             />
           )}
@@ -169,7 +161,6 @@ export default function MissionPlanningSettings({ settings }: { settings: AppSet
               min={0.1}
               value={form.default_video_fps}
               onChange={(e) => updateForm('default_video_fps', Number(e.target.value))}
-              className="fm-control"
               style={{ maxWidth: 160 }}
             />
           )}
@@ -184,7 +175,6 @@ export default function MissionPlanningSettings({ settings }: { settings: AppSet
               min={0}
               value={form.battery_range_m}
               onChange={(e) => updateForm('battery_range_m', Number(e.target.value))}
-              className="fm-control"
               style={{ maxWidth: 160 }}
             />
           )}
@@ -200,7 +190,6 @@ export default function MissionPlanningSettings({ settings }: { settings: AppSet
               max={1}
               value={form.mission_buffer_pct}
               onChange={(e) => updateForm('mission_buffer_pct', Number(e.target.value))}
-              className="fm-control"
               style={{ maxWidth: 160 }}
             />
           )}
@@ -215,7 +204,6 @@ export default function MissionPlanningSettings({ settings }: { settings: AppSet
               min={0}
               value={form.flight_log_match_tolerance_sec}
               onChange={(e) => updateForm('flight_log_match_tolerance_sec', Number(e.target.value))}
-              className="fm-control"
               style={{ maxWidth: 160 }}
             />
           )}
@@ -226,7 +214,6 @@ export default function MissionPlanningSettings({ settings }: { settings: AppSet
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <Button
             variant="primary"
-            size="sm"
             disabled={updateMutation.isPending || hasErrors}
             onClick={handleSave}
           >

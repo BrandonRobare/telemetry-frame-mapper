@@ -2,6 +2,8 @@ import ReadError from '../../shared/components/ReadError'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiUrl, del, get } from '../../shared/api/client'
+import { Icon } from '../../shared/components/Icon'
+import { Button } from '../../shared/components/Button'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import { useToast } from '../../shared/hooks/useToast'
 import type { Defect, DefectSeverity, Image } from '../../types/api'
@@ -139,20 +141,15 @@ export default function DefectsSection({ sessionId }: { sessionId: number }) {
                     </div>
                   </td>
                   <td style={{ padding: '8px 12px', textAlign: 'right' }}>
-                    <button
+                    <Button
+                      variant="quiet"
                       onClick={() => setDefectToDelete(defect)}
                       aria-label={`Delete ${defectLabel(defect)}`}
                       title={`Delete ${defectLabel(defect)}`}
-                      className="text-xs cursor-pointer"
-                      style={{
-                        background: 'transparent',
-                        border: '1px solid var(--border-strong)',
-                        color: 'var(--text-muted)',
-                        padding: '2px 8px',
-                      }}
+                      className="fm-square"
                     >
-                      ✕
-                    </button>
+                      <Icon name="close" />
+                    </Button>
                   </td>
                 </tr>
               ))}

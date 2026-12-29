@@ -167,13 +167,7 @@ export default function MobileQuickCheck() {
         <h1 style={{ fontWeight: 600, fontSize: 'var(--text-sm)', margin: 0 }}>
           Quick Check
         </h1>
-        <a
-          href="/"
-          className="text-xs no-underline"
-          style={{ marginLeft: 'auto', color: 'var(--text-muted)' }}
-        >
-          Full app →
-        </a>
+        <a href="/" className="fm-button" style={{ marginLeft: 'auto' }}>Full app</a>
       </header>
 
       <main id="main" tabIndex={-1} className="flex-1" style={{ padding: '14px 14px 32px', maxWidth: 480, margin: '0 auto', width: '100%' }}>
@@ -190,15 +184,7 @@ export default function MobileQuickCheck() {
               aria-label="Select session"
               value={selectedSessionId ?? ''}
               onChange={(e) => setSession(e.target.value ? parseInt(e.target.value, 10) : null)}
-              style={{
-                width: '100%',
-                padding: '9px 10px',
-                borderRadius: 'var(--radius-sm)',
-                border: '1px solid var(--border)',
-                background: 'var(--surface)',
-                color: 'var(--text)',
-                fontSize: 'var(--text-sm)',
-              }}
+              style={{ width: '100%' }}
             >
               {sessions.map((s) => (
                 <option key={s.id} value={s.id}>

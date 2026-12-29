@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Icon } from '../../shared/components/Icon'
+import { Button } from '../../shared/components/Button'
 import { patch } from '../../shared/api/client'
 import { useToast } from '../../shared/hooks/useToast'
 import type { Session } from '../../types/api'
@@ -79,22 +81,16 @@ export default function SessionTagsNotes({ session }: Props) {
               }}
             >
               {tag}
-              <button
+              <Button
+                variant="quiet"
                 onClick={() => removeTag(tag)}
                 disabled={mutation.isPending}
                 aria-label={`Remove tag ${tag}`}
                 title={`Remove tag ${tag}`}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  color: 'var(--text-muted)',
-                  fontSize: 'var(--text-xs)',
-                  padding: '0 2px',
-                }}
+                className="fm-square"
               >
-                ✕
-              </button>
+                <Icon name="close" size={14} />
+              </Button>
             </span>
           ))}
         </div>
@@ -115,31 +111,10 @@ export default function SessionTagsNotes({ session }: Props) {
           placeholder="Add tags (comma-separated)"
           aria-label="Add tags"
           className="flex-1 min-w-0"
-          style={{
-            background: 'var(--surface-2)',
-            border: '1px solid var(--border)',
-            borderRadius: 'var(--radius-sm)',
-            color: 'var(--text)',
-            fontSize: 'var(--text-xs)',
-            padding: '3px 6px',
-          }}
         />
-        <button
-          onClick={addTags}
-          disabled={mutation.isPending || parseTagInput(tagInput).length === 0}
-          style={{
-            background: 'var(--surface-2)',
-            border: '1px solid var(--border-strong)',
-            borderRadius: 'var(--radius-sm)',
-            color: 'var(--text)',
-            fontSize: 'var(--text-xs)',
-            padding: '3px 8px',
-            cursor: 'pointer',
-            opacity: parseTagInput(tagInput).length === 0 ? 0.5 : 1,
-          }}
-        >
+        <Button variant="ghost" onClick={addTags} disabled={mutation.isPending || parseTagInput(tagInput).length === 0}>
           Add
-        </button>
+        </Button>
       </div>
 
       {/* operator notes */}
@@ -151,15 +126,7 @@ export default function SessionTagsNotes({ session }: Props) {
         aria-label="Operator notes"
         rows={3}
         className="w-full"
-        style={{
-          background: 'var(--surface-2)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-sm)',
-          color: 'var(--text)',
-          fontSize: 'var(--text-xs)',
-          padding: '4px 6px',
-          resize: 'vertical',
-        }}
+        style={{ resize: 'vertical' }}
       />
       <div className="flex justify-between items-center" style={{ minHeight: 16 }}>
         <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-faint)' }}>

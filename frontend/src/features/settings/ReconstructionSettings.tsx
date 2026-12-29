@@ -49,7 +49,6 @@ export default function ReconstructionSettings({ settings }: { settings: AppSett
               {...control}
               value={form.default_preset}
               onChange={(e) => updateTop('default_preset', e.target.value)}
-              className="fm-control"
               style={{ maxWidth: 240 }}
             >
               {presetKeys.map((p) => (
@@ -74,7 +73,6 @@ export default function ReconstructionSettings({ settings }: { settings: AppSett
               max={64}
               value={form.colmap_threads}
               onChange={(e) => updateTop('colmap_threads', Number(e.target.value))}
-              className="fm-control"
               style={{ maxWidth: 120 }}
             />
           )}
@@ -94,7 +92,6 @@ export default function ReconstructionSettings({ settings }: { settings: AppSett
               step={256}
               value={form.sift_max_features}
               onChange={(e) => updateTop('sift_max_features', Number(e.target.value))}
-              className="fm-control"
               style={{ maxWidth: 140 }}
             />
           )}
@@ -112,7 +109,6 @@ export default function ReconstructionSettings({ settings }: { settings: AppSett
               {...control}
               value={form.matcher}
               onChange={(e) => updateTop('matcher', e.target.value)}
-              className="fm-control"
               style={{ maxWidth: 240 }}
             >
               <option value="exhaustive">Exhaustive (best quality)</option>
@@ -133,7 +129,6 @@ export default function ReconstructionSettings({ settings }: { settings: AppSett
               {...control}
               value={form.camera_model}
               onChange={(e) => updateTop('camera_model', e.target.value)}
-              className="fm-control"
               style={{ maxWidth: 240 }}
             >
               <option value="PINHOLE">PINHOLE (fx, fy, cx, cy)</option>
@@ -147,7 +142,6 @@ export default function ReconstructionSettings({ settings }: { settings: AppSett
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <Button
             variant="primary"
-            size="sm"
             disabled={updateMutation.isPending || hasErrors}
             onClick={handleSave}
           >

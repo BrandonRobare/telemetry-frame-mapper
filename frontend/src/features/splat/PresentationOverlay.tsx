@@ -1,3 +1,5 @@
+import { Icon } from '../../shared/components/Icon'
+import { Button } from '../../shared/components/Button'
 
 export interface PresentationCallout {
   id: number
@@ -30,15 +32,6 @@ export default function PresentationOverlay({
   onSpeedChange,
   onExit,
 }: PresentationOverlayProps) {
-  const btnStyle = {
-    padding: '4px 8px',
-    borderRadius: 2,
-    border: '1px solid var(--border)',
-    background: 'var(--surface-2)',
-    color: 'var(--text)',
-    cursor: 'pointer',
-    fontSize: 'var(--text-xs)',
-  }
 
   return (
     <>
@@ -64,23 +57,33 @@ export default function PresentationOverlay({
           </span>
         </div>
         <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-          <button type="button" onClick={onPrev} style={btnStyle} title="Previous keyframe (←)">⏮</button>
-          <button type="button" onClick={onTogglePause} style={btnStyle} title="Play/pause (space)">
-            {paused ? '▶ Play' : '⏸ Pause'}
-          </button>
-          <button type="button" onClick={onNext} style={btnStyle} title="Next keyframe (→)">⏭</button>
-          <button type="button" onClick={() => onSpeedChange(1)} style={btnStyle} title="Cycle playback speed">
+          <Button
+            variant="ghost"
+            onClick={onPrev}
+            title="Previous keyframe (←)"
+            className="fm-square"
+            aria-label="Previous keyframe"
+          >
+            <Icon name="previous" />
+          </Button>
+          <Button variant="ghost" onClick={onTogglePause} title="Play/pause (space)">
+            <Icon name={paused ? 'play' : 'pause'} />
+            {paused ? 'Play' : 'Pause'}
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={onNext}
+            title="Next keyframe (→)"
+            className="fm-square"
+            aria-label="Next keyframe"
+          >
+            <Icon name="next" />
+          </Button>
+          <Button variant="ghost" onClick={() => onSpeedChange(1)} title="Cycle playback speed">
             {speed}×
-          </button>
+          </Button>
         </div>
-        <button
-          type="button"
-          onClick={onExit}
-          style={{ ...btnStyle, textAlign: 'center' }}
-          title="Exit presentation (Esc)"
-        >
-          ✕ Exit
-        </button>
+        <Button variant="ghost" onClick={onExit} title="Exit presentation (Esc)">Exit</Button>
       </div>
       {callout && (
         <div

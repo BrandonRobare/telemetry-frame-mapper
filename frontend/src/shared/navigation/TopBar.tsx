@@ -2,6 +2,8 @@ import { useSession } from '../../features/map/hooks/useSession'
 import LogoMark from '../components/LogoMark'
 import { useMapStore } from '../stores/mapStore'
 import { PLACES, SCREENS, screensIn, type Place, type ScreenId } from './screens'
+import { Button } from '../components/Button'
+import { Icon } from '../components/Icon'
 
 interface Props {
   screen: ScreenId
@@ -46,24 +48,23 @@ export function TopBar({ screen, sessionScreen, onSelect, onImport }: Props) {
 
       <div className="fm-import-slot flex items-center gap-2">
         {!PLACES[place].session && (
-          <button
-            type="button"
-            className="fm-return"
+          <Button
+            variant="ghost"
             title={session ? `Back to ${session.name}` : 'Back to the session'}
             onClick={() => onSelect(sessionScreen)}
+            className="fm-return"
           >
-            <span aria-hidden="true">← </span>
+            <Icon name="left" />
             {/* The name a screen reader hears still holds the text on screen. */}
-            {session ? <><span className="sr-only">Back to session </span>{session.name}</> : 'Back to session'}
-          </button>
+            <span className="truncate">
+              {session ? <><span className="sr-only">Back to session </span>{session.name}</> : 'Back to session'}
+            </span>
+          </Button>
         )}
-        <button
-          type="button"
-          onClick={onImport}
-          className="fm-import-button text-sm cursor-pointer whitespace-nowrap bg-[var(--accent-strong)] hover:bg-[var(--accent-hover)]"
-        >
-          + Import
-        </button>
+        <Button variant="ghost" onClick={onImport}>
+          <Icon name="plus" />
+          Import
+        </Button>
       </div>
     </nav>
   )

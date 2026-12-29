@@ -39,7 +39,7 @@ function Windows({ sessionId }: { sessionId: number }) {
       ) : (
         saved.map((drive) => <SavedWindow key={drive.digest} sessionId={sessionId} drive={drive} />)
       )}
-      <Button variant="ghost" size="sm" onClick={() => setRequestedTab('review')} style={{ marginTop: 8 }}>
+      <Button variant="ghost" onClick={() => setRequestedTab('review')} style={{ marginTop: 8 }}>
         Open Clips
       </Button>
     </section>

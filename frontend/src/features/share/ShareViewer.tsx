@@ -1,6 +1,7 @@
 import type { ShareViewerPayload } from '../../types/api'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Button } from '../../shared/components/Button'
 import { ApiError, apiUrl, get, post } from '../../shared/api/client'
 
 /** The `code` GET /share/token/{token} sends with its 401 for a locked link. */
@@ -301,7 +302,7 @@ function SharePasswordPrompt({
           required
         />
         {error && <p className="text-sm" style={{ color: 'var(--danger)', margin: 0 }}>{error}</p>}
-        <button type="submit" disabled={busy || !password}>Unlock</button>
+        <Button type="submit" disabled={busy || !password}>Unlock</Button>
       </form>
     </main>
   )

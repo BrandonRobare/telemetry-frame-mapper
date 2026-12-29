@@ -62,7 +62,7 @@ describe('App per-tab error boundary', () => {
     // ...and the shell around it is still mounted and usable.
     expect(screen.getByRole('button', { name: /Telemetry Frame Mapper/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Overview' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: '+ Import' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Import' })).toBeTruthy()
     for (const name of ['Projects', 'Plan', 'Activity', 'Settings']) {
       expect(screen.getByRole('button', { name })).toBeTruthy()
     }

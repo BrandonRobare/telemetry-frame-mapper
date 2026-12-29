@@ -1,5 +1,6 @@
 import React from 'react'
 import { useMapStore } from '../stores/mapStore'
+import { Button } from './Button'
 
 interface TabHeaderProps {
   /** Tab name. */
@@ -45,13 +46,9 @@ export function TabHeader({ title, description, nextTab, nextLabel, right }: Tab
       <div className="fm-tab-header-actions flex items-center gap-3 shrink-0">
         {right}
         {nextTab && (
-          <button
-            onClick={() => setRequestedTab(nextTab)}
-            className="cursor-pointer border-none bg-transparent"
-            style={{ fontSize: 'var(--text-xs)', color: 'var(--accent-strong)', padding: 0, whiteSpace: 'nowrap' }}
-          >
-            {nextLabel ?? 'Next'} →
-          </button>
+          <Button variant="quiet" onClick={() => setRequestedTab(nextTab)} className="whitespace-nowrap">
+            {nextLabel ?? 'Next'}
+          </Button>
         )}
       </div>
     </div>

@@ -1,4 +1,6 @@
 import { useMemo } from 'react'
+import { Icon } from '../../shared/components/Icon'
+import { Button } from '../../shared/components/Button'
 import { downloadBlob } from '../../shared/utils/downloadBlob'
 import type { ProfileSample } from './measurementMath'
 
@@ -136,15 +138,7 @@ export default function ProfilePanel({ samples, warning, onClear }: ProfilePanel
         <span style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text)' }}>
           Elevation Profile
         </span>
-        <button
-          onClick={onClear}
-          style={{
-            background: 'none', border: 'none', cursor: 'pointer',
-            color: 'var(--text-muted)', fontSize: 'var(--text-xs)', padding: 0,
-          }}
-        >
-          ✕ Clear
-        </button>
+        <Button variant="quiet" onClick={onClear}>Clear</Button>
       </div>
 
       <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
@@ -223,29 +217,19 @@ export default function ProfilePanel({ samples, warning, onClear }: ProfilePanel
           {samples.length} samples · {maxDist.toFixed(1)} m
         </span>
         <div style={{ display: 'flex', gap: 4 }}>
-          <button
-            onClick={triggerCsvDownload}
-            style={{
-              padding: '2px 6px', borderRadius: 2, fontSize: 'var(--text-xs)',
-              border: '1px solid var(--border)', background: 'var(--surface-2)',
-              color: 'var(--text)', cursor: 'pointer',
-            }}
-            title="Download CSV"
-          >
-            ↓ CSV
-          </button>
-          <button
+          <Button variant="ghost" onClick={triggerCsvDownload} title="Download CSV">
+            <Icon name="download" />
+            CSV
+          </Button>
+          <Button
+            variant="ghost"
             onClick={triggerSvgDownload}
             disabled={elevations.length === 0}
-            style={{
-              padding: '2px 6px', borderRadius: 2, fontSize: 'var(--text-xs)',
-              border: '1px solid var(--border)', background: 'var(--surface-2)',
-              color: 'var(--text)', cursor: 'pointer',
-            }}
             title="Download SVG chart"
           >
-            ↓ SVG
-          </button>
+            <Icon name="download" />
+            SVG
+          </Button>
         </div>
       </div>
     </div>

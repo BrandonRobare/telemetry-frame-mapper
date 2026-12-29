@@ -186,7 +186,7 @@ function Playback({ route, path, visible }: { route: Route; path: string; visibl
           <p>No position was recorded in this window, so there is no route to draw.</p>
         )}
         <div className="flex items-center gap-2 flex-wrap" style={{ marginTop: 8, maxWidth: 560 }}>
-          <Button size="sm" onClick={toggle}>{running ? 'Pause' : 'Play'}</Button>
+          <Button onClick={toggle}>{running ? 'Pause' : 'Play'}</Button>
           <input
             type="range"
             aria-label="Time in the window"
@@ -199,7 +199,7 @@ function Playback({ route, path, visible }: { route: Route; path: string; visibl
             style={{ flex: 1, minWidth: 140, minHeight: 24 }}
           />
           {route.has_position && (
-            <Button size="sm" variant={follow ? 'primary' : 'ghost'} aria-pressed={follow} onClick={() => setFollow(!follow)}>
+            <Button variant={follow ? 'primary' : 'ghost'} aria-pressed={follow} onClick={() => setFollow(!follow)}>
               Follow car
             </Button>
           )}
@@ -233,7 +233,7 @@ function DriveRoute({ sessionId, digest, visible }: { sessionId: number; digest:
     refetchOnReconnect: false,
   })
   const again = (
-    <Button variant="ghost" size="sm" disabled={isFetching} onClick={() => void refetch()}>Try again</Button>
+    <Button variant="ghost" disabled={isFetching} onClick={() => void refetch()}>Try again</Button>
   )
   if (error) {
     return (
@@ -271,7 +271,7 @@ function SessionRoute({ sessionId, visible }: { sessionId: number; visible: bool
     return (
       <>
         <p>No window is saved yet. Measure a drive and choose a window under Clips.</p>
-        <Button size="sm" onClick={() => setRequestedTab('review')}>Open Clips</Button>
+        <Button onClick={() => setRequestedTab('review')}>Open Clips</Button>
       </>
     )
   }

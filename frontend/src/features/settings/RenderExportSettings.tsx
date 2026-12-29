@@ -44,7 +44,6 @@ export default function RenderExportSettings({ settings }: { settings: AppSettin
               max={60}
               value={form.flythrough_fps}
               onChange={(e) => updateForm('flythrough_fps', Number(e.target.value))}
-              className="fm-control"
               style={{ maxWidth: 140 }}
             />
           )}
@@ -59,7 +58,6 @@ export default function RenderExportSettings({ settings }: { settings: AppSettin
               step={2}
               value={form.flythrough_width}
               onChange={(e) => updateForm('flythrough_width', Number(e.target.value))}
-              className="fm-control"
               style={{ maxWidth: 140 }}
             />
           )}
@@ -74,7 +72,6 @@ export default function RenderExportSettings({ settings }: { settings: AppSettin
               step={2}
               value={form.flythrough_height}
               onChange={(e) => updateForm('flythrough_height', Number(e.target.value))}
-              className="fm-control"
               style={{ maxWidth: 140 }}
             />
           )}
@@ -89,7 +86,6 @@ export default function RenderExportSettings({ settings }: { settings: AppSettin
               max={2048}
               value={form.thumbnail_size_px}
               onChange={(e) => updateForm('thumbnail_size_px', Number(e.target.value))}
-              className="fm-control"
               style={{ maxWidth: 140 }}
             />
           )}
@@ -104,7 +100,6 @@ export default function RenderExportSettings({ settings }: { settings: AppSettin
               max={100}
               value={form.thumbnail_quality}
               onChange={(e) => updateForm('thumbnail_quality', Number(e.target.value))}
-              className="fm-control"
               style={{ maxWidth: 140 }}
             />
           )}
@@ -126,7 +121,6 @@ export default function RenderExportSettings({ settings }: { settings: AppSettin
               max={1}
               value={form.lod_preview_ratio}
               onChange={(e) => updateForm('lod_preview_ratio', Number(e.target.value))}
-              className="fm-control"
               style={{ maxWidth: 140 }}
             />
           )}
@@ -146,7 +140,6 @@ export default function RenderExportSettings({ settings }: { settings: AppSettin
               max={1}
               value={form.lod_medium_ratio}
               onChange={(e) => updateForm('lod_medium_ratio', Number(e.target.value))}
-              className="fm-control"
               style={{ maxWidth: 140 }}
             />
           )}
@@ -157,7 +150,6 @@ export default function RenderExportSettings({ settings }: { settings: AppSettin
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <Button
             variant="primary"
-            size="sm"
             disabled={updateMutation.isPending || hasErrors}
             onClick={handleSave}
           >

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Icon } from '../../shared/components/Icon'
 import TabHeader from '../../shared/components/TabHeader'
 import { Button } from '../../shared/components/Button'
 import { useChecklistStore } from './checklistStore'
@@ -9,14 +10,6 @@ const GROUP_LABELS: Record<ChecklistGroup, string> = {
   'post-flight': 'Post-flight',
 }
 
-const inputStyle: React.CSSProperties = {
-  flex: 1,
-  background: 'var(--surface-2)',
-  border: '1px solid var(--border)',
-  color: 'var(--text)',
-  fontSize: 'var(--text-xs)',
-  padding: '5px 8px',
-}
 
 function ChecklistGroupSection({ group, items }: { group: ChecklistGroup; items: ChecklistItem[] }) {
   const toggle = useChecklistStore((s) => s.toggle)
@@ -85,15 +78,15 @@ function ChecklistGroupSection({ group, items }: { group: ChecklistGroup; items:
               </span>
             </label>
             {item.custom && (
-              <button
+              <Button
+                variant="quiet"
                 onClick={() => remove(item.id)}
                 title="Remove item"
                 aria-label={`Remove ${item.label}`}
-                className="text-xs cursor-pointer border-none bg-transparent"
-                style={{ color: 'var(--text-faint)', padding: '2px 6px', flexShrink: 0 }}
+                className="fm-square"
               >
-                ✕
-              </button>
+                <Icon name="close" />
+              </Button>
             )}
           </li>
         ))}
@@ -108,9 +101,9 @@ function ChecklistGroupSection({ group, items }: { group: ChecklistGroup; items:
           }}
           placeholder="Add item…"
           aria-label={`Add ${GROUP_LABELS[group].toLowerCase()} item`}
-          style={inputStyle}
+          style={{ flex: 1 }}
         />
-        <Button variant="ghost" size="sm" onClick={submitDraft} disabled={!draft.trim()}>
+        <Button variant="ghost" onClick={submitDraft} disabled={!draft.trim()}>
           Add
         </Button>
       </div>
@@ -130,7 +123,7 @@ export default function ChecklistTab() {
         title="Field Checklist"
         description="Pre-flight and post-flight reminders for the operator. Saved on this device only."
         right={
-          <Button variant="ghost" size="sm" onClick={reset} disabled={overall.completed === 0}>
+          <Button variant="ghost" onClick={reset} disabled={overall.completed === 0}>
             Reset checks
           </Button>
         }

@@ -309,7 +309,6 @@ export default function CompareTab() {
                 <select
                   value={reconstructionAId ?? ''}
                   onChange={(event) => setReconstructionAId(Number(event.target.value))}
-                  style={selectStyle}
                 >
                   {completedJobs.map((job) => (
                     <option key={job.id} value={job.id}>{optionLabel(job, sessionsById)}</option>
@@ -322,7 +321,6 @@ export default function CompareTab() {
                 <select
                   value={reconstructionBId ?? ''}
                   onChange={(event) => setReconstructionBId(Number(event.target.value))}
-                  style={selectStyle}
                 >
                   {completedJobs.map((job) => (
                     <option key={job.id} value={job.id}>{optionLabel(job, sessionsById)}</option>
@@ -351,14 +349,14 @@ export default function CompareTab() {
               <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 14rem), 1fr))' }}>
                 <label className="flex flex-col gap-1 text-xs" style={{ color: 'var(--text-muted)' }}>
                   Third view (optional)
-                  <select value={reconstructionCId ?? ''} onChange={(event) => setReconstructionCId(event.target.value ? Number(event.target.value) : null)} style={selectStyle}>
+                  <select value={reconstructionCId ?? ''} onChange={(event) => setReconstructionCId(event.target.value ? Number(event.target.value) : null)}>
                     <option value="">None</option>
                     {completedJobs.map((job) => <option key={job.id} value={job.id}>{optionLabel(job, sessionsById)}</option>)}
                   </select>
                 </label>
                 <label className="flex flex-col gap-1 text-xs" style={{ color: 'var(--text-muted)' }}>
                   Fourth view (optional)
-                  <select value={reconstructionDId ?? ''} onChange={(event) => setReconstructionDId(event.target.value ? Number(event.target.value) : null)} style={selectStyle}>
+                  <select value={reconstructionDId ?? ''} onChange={(event) => setReconstructionDId(event.target.value ? Number(event.target.value) : null)}>
                     <option value="">None</option>
                     {completedJobs.map((job) => <option key={job.id} value={job.id}>{optionLabel(job, sessionsById)}</option>)}
                   </select>
@@ -375,7 +373,7 @@ export default function CompareTab() {
                     </div>
                     <p className="text-xs" style={{ color: 'var(--text-muted)', margin: 0 }}>{job.frames_used} frames · {job.status}</p>
                     <CompareMapPane reconstructionId={job.id} sessionId={job.session_id} />
-                    <Button variant="ghost" size="sm" onClick={() => openInViewer(job)}>Open synced 3D view</Button>
+                    <Button variant="ghost" onClick={() => openInViewer(job)}>Open synced 3D view</Button>
                   </article>
                 ))}
               </div>
@@ -469,7 +467,6 @@ export default function CompareTab() {
                 {row.status === 'complete' && (
                   <Button
                     variant="ghost"
-                    size="sm"
                     aria-label={`Open comparison ${row.id}`}
                     onClick={() => setComparisonId(row.id)}
                   >
@@ -478,7 +475,6 @@ export default function CompareTab() {
                 )}
                 <Button
                   variant="ghost"
-                  size="sm"
                   aria-label={`Delete comparison ${row.id}`}
                   disabled={isLiveJobStatus(row.status)}
                   onClick={() => setToDelete(row)}
@@ -505,13 +501,5 @@ export default function CompareTab() {
   )
 }
 
-const selectStyle = {
-  background: 'var(--surface-2)',
-  border: '1px solid var(--border)',
-  borderRadius: 'var(--radius-sm)',
-  color: 'var(--text)',
-  padding: '6px 8px',
-  fontSize: 'var(--text-xs)',
-}
 
 const trendCellStyle = { padding: '8px 10px 8px 0', whiteSpace: 'nowrap' as const }

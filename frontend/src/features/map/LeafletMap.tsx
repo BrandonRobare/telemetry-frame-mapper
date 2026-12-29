@@ -144,11 +144,6 @@ export default function LeafletMapView({
         <select
           value={basemapId}
           onChange={(event) => setBasemapId(event.target.value)}
-          style={{
-            background: 'var(--bg)',
-            color: 'var(--text)',
-            border: '1px solid var(--border)',
-          }}
         >
           {Object.entries(BASEMAPS).map(([id, provider]) => (
             <option key={id} value={id}>{provider.label}</option>

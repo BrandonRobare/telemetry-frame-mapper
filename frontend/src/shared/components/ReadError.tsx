@@ -12,7 +12,7 @@ export default function ReadError() {
   return (
     <div role="alert" className="flex flex-wrap items-center justify-center gap-3 p-4 text-sm" style={{ color: 'var(--text)' }}>
       <span>Could not load this. Is the app running?</span>
-      <Button size="sm" onClick={retry}>Try again</Button>
+      <Button variant="ghost" onClick={retry}>Try again</Button>
     </div>
   )
 }

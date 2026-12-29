@@ -83,17 +83,9 @@ function QualityReportInline({ jobId }: { jobId: number }) {
 
   return (
     <div style={{ marginTop: 4 }}>
-      <button
-        onClick={() => setExpanded(!expanded)}
-        className="text-xs"
-        style={{
-          background: 'var(--surface-2)', border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-sm)', padding: '3px 10px',
-          color: 'var(--accent-strong)', cursor: 'pointer',
-        }}
-      >
-        {expanded ? '▲ Hide report' : '▼ Quality report'}
-      </button>
+      <Button variant="ghost" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>
+        {expanded ? 'Hide report' : 'Quality report'}
+      </Button>
       {expanded && (
         <div
           className="flex flex-col gap-2 text-xs"
@@ -175,17 +167,9 @@ function GcpAccuracyInline({ sessionId }: { sessionId: number }) {
 
   return (
     <div style={{ marginTop: 6 }}>
-      <button
-        onClick={() => setExpanded(!expanded)}
-        className="text-xs"
-        style={{
-          background: 'var(--surface-2)', border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-sm)', padding: '3px 10px',
-          color: 'var(--accent-strong)', cursor: 'pointer',
-        }}
-      >
-        {expanded ? '▲ Hide GCP accuracy' : '▼ GCP accuracy'}
-      </button>
+      <Button variant="ghost" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>
+        {expanded ? 'Hide GCP accuracy' : 'GCP accuracy'}
+      </Button>
       {expanded && (
         <div className="flex flex-col gap-2 text-xs" style={{ marginTop: 8 }}>
           <p style={{ margin: 0, color: 'var(--text-muted)' }}>
@@ -195,12 +179,9 @@ function GcpAccuracyInline({ sessionId }: { sessionId: number }) {
             value={pointsText}
             onChange={(e) => setPointsText(e.target.value)}
             rows={4}
-            style={{
-              width: '100%', background: 'var(--surface-2)', border: '1px solid var(--border)',
-              borderRadius: 'var(--radius-sm)', color: 'var(--text)', fontFamily: 'var(--font-mono)', fontSize: 'var(--text-xs)',
-            }}
+            style={{ width: '100%', fontFamily: 'var(--font-mono)' }}
           />
-          <Button size="sm" variant="ghost" disabled={mutation.isPending} onClick={() => mutation.mutate()}>
+          <Button variant="ghost" disabled={mutation.isPending} onClick={() => mutation.mutate()}>
             {mutation.isPending ? 'Computing…' : 'Compute GCP RMSE'}
           </Button>
           {report && (
@@ -265,7 +246,6 @@ function TargetAreaSelect({
           {...control}
           value={value ?? ''}
           onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
-          className="fm-control"
           style={{ maxWidth: 280 }}
         >
           <option value="">No crop: use all usable frames</option>
@@ -639,7 +619,6 @@ export default function ReconstructTab() {
               <Button
                 type="button"
                 variant="danger"
-                size="sm"
                 onClick={() => setConfirmCancelId(activeJob.id)}
                 disabled={cancelMutation.isPending}
                 style={{ borderRadius: 4, fontSize: 'var(--text-xs)' }}

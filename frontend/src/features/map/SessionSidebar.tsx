@@ -5,6 +5,7 @@ import type { Session, CoverageResult, Footprint } from '../../types/api'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { apiUrl, get } from '../../shared/api/client'
 import { useRunCoverage } from '../../shared/api/mutations'
+import { Button } from '../../shared/components/Button'
 import { Skeleton } from '../../shared/components/Skeleton'
 import SessionTagsNotes from '../sessions/SessionTagsNotes'
 import FootprintList from './FootprintList'
@@ -75,14 +76,9 @@ export default function SessionSidebar({
   if (!sidebarOpen) {
     // No explicit width: the 24px WCAG target floor in index.css sizes the rail.
     return (
-      <button
-        onClick={toggleSidebar}
-        className="shrink-0 flex items-center justify-center cursor-pointer border-none"
-        style={{ background: 'var(--surface)', borderLeft: '1px solid var(--border)', color: 'var(--text-muted)' }}
-        title="Expand sidebar"
-      >
+      <Button variant="quiet" onClick={toggleSidebar} title="Expand sidebar" className="fm-square shrink-0">
         ‹
-      </button>
+      </Button>
     )
   }
 
@@ -187,38 +183,24 @@ export default function SessionSidebar({
         </div>
         <div className="grid gap-1.5" style={{ gridTemplateColumns: 'max-content 1fr 1fr' }}>
           {(['geojson', 'kml', 'kmz'] as const).map((format) => (
-            <button
+            <Button
+              variant="ghost"
               key={`footprints-${format}`}
               onClick={() => downloadFile(`/footprints/export?session_id=${session.id}&format=${format}`)}
               disabled={frameCount === 0}
-              className="rounded text-xs cursor-pointer transition-all duration-150 active:scale-[0.98]"
-              style={{
-                padding: '5px 3px',
-                background: 'transparent',
-                color: 'var(--text)',
-                border: '1px solid var(--border-strong)',
-                opacity: frameCount === 0 ? 0.5 : 1,
-              }}
             >
               FP {format.toUpperCase()}
-            </button>
+            </Button>
           ))}
           {(['geojson', 'kml', 'kmz'] as const).map((format) => (
-            <button
+            <Button
+              variant="ghost"
               key={`coverage-${format}`}
               onClick={() => downloadFile(`/coverage/results/export?session_id=${session.id}&format=${format}`)}
               disabled={!coverage?.id}
-              className="rounded text-xs cursor-pointer transition-all duration-150 active:scale-[0.98]"
-              style={{
-                padding: '5px 3px',
-                background: 'transparent',
-                color: 'var(--text)',
-                border: '1px solid var(--border-strong)',
-                opacity: !coverage?.id ? 0.5 : 1,
-              }}
             >
               Cov {format.toUpperCase()}
-            </button>
+            </Button>
           ))}
         </div>
         {!isLoading && frameCount === 0 && (
@@ -243,14 +225,6 @@ export default function SessionSidebar({
                 aria-label="Target area"
                 value={selectedId ?? ''}
                 onChange={(e) => setTargetAreaId(e.target.value ? Number(e.target.value) : null)}
-                className="text-sm"
-                style={{
-                  padding: '6px 8px',
-                  background: 'var(--surface-2)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 'var(--radius-sm)',
-                  color: 'var(--text)',
-                }}
               >
                 {areas.map((ta) => (
                   <option key={ta.id} value={ta.id}>{ta.name}</option>
@@ -261,19 +235,12 @@ export default function SessionSidebar({
                 Draw a target area in Plan first.
               </p>
             )}
-            <button
+            <Button
               onClick={() => selectedId !== null && runCoverage.mutate({ sessionId: session.id, targetAreaId: selectedId })}
               disabled={disabled}
-              className="text-sm cursor-pointer border-none transition-all duration-150 active:scale-[0.98]"
-              style={{
-                padding: '8px',
-                background: disabled ? 'var(--border-strong)' : 'var(--accent-strong)',
-                color: disabled ? 'var(--text)' : 'var(--on-accent)',
-                opacity: disabled ? 0.7 : 1,
-              }}
             >
               {runCoverage.isPending ? 'Running…' : 'Run coverage analysis'}
-            </button>
+            </Button>
           </div>
         )
       })()}

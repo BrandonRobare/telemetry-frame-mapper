@@ -258,20 +258,12 @@ export default function PlanTab() {
               type="number"
               aria-label="Coverage run ID"
               placeholder="Coverage run ID"
-              className="text-xs"
-              style={{
-                flex: 1,
-                padding: '4px 8px',
-                border: '1px solid var(--border)',
-                background: 'var(--surface-2)',
-                color: 'var(--text)',
-              }}
+              style={{ flex: 1 }}
               value={coverageRunId ?? ''}
               onChange={(e) => setCoverageRunId(e.target.value ? Number(e.target.value) : null)}
             />
             <Button
               variant="ghost"
-              size="sm"
               disabled={!coverageRunId || !edgeOk || generateRefly.isPending}
               onClick={() => coverageRunId && generateRefly.mutate(coverageRunId)}
             >
@@ -283,7 +275,6 @@ export default function PlanTab() {
         <div style={{ marginTop: 8 }}>
           <Button
             variant="primary"
-            size="sm"
             style={{ width: '100%' }}
             disabled={!targetAreaId || !edgeOk || isBusy}
             onClick={() => generatePlan.mutate()}
@@ -392,7 +383,6 @@ export default function PlanTab() {
             <div className="flex gap-2" style={{ marginTop: 12, marginBottom: 8 }}>
               <Button
                 variant="ghost"
-                size="sm"
                 style={{ flex: 1 }}
                 disabled={!plan.kml_path}
                 onClick={() => downloadFile(apiUrl(`/plans/${plan.id}/kml`))}
@@ -401,7 +391,6 @@ export default function PlanTab() {
               </Button>
               <Button
                 variant="ghost"
-                size="sm"
                 style={{ flex: 1 }}
                 disabled={!plan.gpx_path}
                 onClick={() => downloadFile(apiUrl(`/plans/${plan.id}/gpx`))}
@@ -413,7 +402,6 @@ export default function PlanTab() {
             <div className="flex gap-2">
               <Button
                 variant="ghost"
-                size="sm"
                 style={{ flex: 1 }}
                 disabled={!plan.id || runValidation.isPending}
                 onClick={() => runValidation.mutate()}
@@ -422,7 +410,6 @@ export default function PlanTab() {
               </Button>
               <Button
                 variant="ghost"
-                size="sm"
                 style={{ flex: 1 }}
                 disabled={!plan.id || fetchSegments.isPending}
                 onClick={() => fetchSegments.mutate()}
@@ -531,7 +518,6 @@ export default function PlanTab() {
                   {seg.kml_path && (
                     <Button
                       variant="ghost"
-                      size="sm"
                       style={{ flex: 1, fontSize: 'var(--text-xs)' }}
                       onClick={() => downloadFile(apiUrl(`/plans/${plan?.id}/segments/${seg.index}/kml`))}
                     >
@@ -541,7 +527,6 @@ export default function PlanTab() {
                   {seg.gpx_path && (
                     <Button
                       variant="ghost"
-                      size="sm"
                       style={{ flex: 1, fontSize: 'var(--text-xs)' }}
                       onClick={() => downloadFile(apiUrl(`/plans/${plan?.id}/segments/${seg.index}/gpx`))}
                     >

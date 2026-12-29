@@ -1,3 +1,5 @@
+import { Icon } from '../../shared/components/Icon'
+import { Button } from '../../shared/components/Button'
 import { apiUrl } from '../../shared/api/client'
 import { isLiveJobStatus } from '../../shared/jobs/status'
 import type { FlythroughStatus } from '../../types/api'
@@ -29,15 +31,6 @@ export default function FlythroughControls({
 }: FlythroughControlsProps) {
   const canRun = keyframeCount >= 2 && !recording
   const serverRunning = isLiveJobStatus(status?.flythrough_status)
-  const btnStyle = {
-    padding: '4px 8px',
-    borderRadius: 2,
-    border: '1px solid var(--border)',
-    background: 'var(--surface-2)',
-    color: 'var(--text)',
-    cursor: 'pointer',
-    fontSize: 'var(--text-xs)',
-  }
 
   return (
     <div
@@ -61,37 +54,25 @@ export default function FlythroughControls({
         <span style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}>{keyframeCount} keyframes</span>
       </div>
       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-        <button type="button" onClick={onAddKeyframe} style={btnStyle}>Add Keyframe</button>
-        <button type="button" onClick={onPreview} disabled={!canRun} style={{ ...btnStyle, opacity: canRun ? 1 : 0.5 }}>
+        <Button variant="ghost" onClick={onAddKeyframe}>Add Keyframe</Button>
+        <Button variant="ghost" onClick={onPreview} disabled={!canRun}>
           Preview
-        </button>
-        <button type="button" onClick={onRecord} disabled={!canRun} style={{ ...btnStyle, opacity: canRun ? 1 : 0.5 }}>
+        </Button>
+        <Button variant="ghost" onClick={onRecord} disabled={!canRun}>
           {recording ? 'Recording…' : 'Record'}
-        </button>
-        <button
-          type="button"
-          onClick={onServerRender}
-          disabled={!canRun || serverRunning}
-          style={{ ...btnStyle, opacity: canRun && !serverRunning ? 1 : 0.5 }}
-        >
+        </Button>
+        <Button variant="ghost" onClick={onServerRender} disabled={!canRun || serverRunning}>
           {serverRunning ? 'Rendering…' : 'Server MP4'}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="ghost"
           onClick={onPresent}
           disabled={!canRun}
           title={canRun ? 'Enter presentation mode' : 'Add at least two keyframes to present'}
-          style={{
-            ...btnStyle,
-            opacity: canRun ? 1 : 0.5,
-            border: '1px solid var(--accent)',
-            background: 'var(--accent-soft)',
-            color: 'var(--accent)',
-            fontWeight: 600,
-          }}
         >
-          ▶ Present
-        </button>
+          <Icon name="play" />
+          Present
+        </Button>
       </div>
       {message && (
         <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}>{message}</p>

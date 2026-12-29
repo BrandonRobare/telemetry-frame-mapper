@@ -61,16 +61,9 @@ export default function ShutterIntervalPanel({ altitudeFt, forwardOverlapPct }: 
           Camera
         </div>
         <select
-          className="text-xs"
           value={presetIdx}
           onChange={(e) => setPresetIdx(Number(e.target.value))}
-          style={{
-            width: '100%',
-            padding: '4px 8px',
-            border: '1px solid var(--border)',
-            background: 'var(--surface-2)',
-            color: 'var(--text)',
-          }}
+          style={{ width: '100%' }}
         >
           {CAMERA_PRESETS.map((p, i) => (
             <option key={p.name} value={i}>

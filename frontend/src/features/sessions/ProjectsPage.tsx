@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { projectName, useProjects } from './useProjects'
+import { Button } from '../../shared/components/Button'
 import { Skeleton } from '../../shared/components/Skeleton'
 import TabHeader from '../../shared/components/TabHeader'
 import { useMapStore } from '../../shared/stores/mapStore'
@@ -17,13 +18,11 @@ function EmptyProject({ onImport }: { onImport: () => void }) {
   return (
     <>
       {!!unassigned?.length && (
-        <button type="button" className="fm-link self-start" onClick={() => { setProject('none'); setSession(null) }}>
-          View {unassigned.length} {unassigned.length === 1 ? 'session' : 'sessions'} without a project →
-        </button>
+        <Button variant="ghost" className="self-start" onClick={() => { setProject('none'); setSession(null) }}>
+          View {unassigned.length} {unassigned.length === 1 ? 'session' : 'sessions'} without a project
+        </Button>
       )}
-      <button type="button" onClick={onImport} className="fm-link self-start">
-        Import a session →
-      </button>
+      <Button onClick={onImport} className="self-start">Import a session</Button>
     </>
   )
 }
@@ -73,7 +72,6 @@ export default function ProjectsPage({ onImport }: { onImport: () => void }) {
                   <select
                     value={activeTag ?? ''}
                     onChange={(e) => setTagFilter(e.target.value || null)}
-                    className="fm-control"
                     title="Filter sessions by tag"
                     aria-label="Filter sessions by tag"
                   >
@@ -85,7 +83,12 @@ export default function ProjectsPage({ onImport }: { onImport: () => void }) {
               <ul className="fm-session-list">
                 {visible.map((s) => (
                   <li key={s.id}>
-                    <button type="button" aria-current={s.id === selectedId ? 'true' : undefined} onClick={() => open(s.id)}>
+                    <button
+                      type="button"
+                      aria-current={s.id === selectedId ? 'true' : undefined}
+                      onClick={() => open(s.id)}
+                      className="fm-option"
+                    >
                       <strong>{s.name}</strong>
                       <span>
                         {[

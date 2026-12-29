@@ -62,7 +62,7 @@ export default function SceneBuild({ sessionId, timing }: { sessionId: number; t
         <>
           <Progress label="Scene build progress" value={live.state === 'pending' ? undefined : live.progress_pct} />
           <Button
-            variant="ghost" size="sm" disabled={run.isPending} style={{ marginTop: 8 }}
+            variant="ghost" disabled={run.isPending} style={{ marginTop: 8 }}
             onClick={once(`/jobs/queue/${live.job_id}/cancel`)}
           >
             Cancel build
@@ -91,12 +91,12 @@ export default function SceneBuild({ sessionId, timing }: { sessionId: number; t
           )}
           <div className="flex items-center gap-2 flex-wrap">
             {finished && (
-              <Button size="sm" onClick={() => { setTeslaSceneId(finished.id); setRequestedTab('splat') }}>
+              <Button onClick={() => { setTeslaSceneId(finished.id); setRequestedTab('splat') }}>
                 Open scene
               </Button>
             )}
             <Button
-              variant={finished ? 'ghost' : 'primary'} size="sm" disabled={!!blocker || run.isPending}
+              variant={finished ? 'ghost' : 'primary'} disabled={!!blocker || run.isPending}
               onClick={once(`/sessions/${sessionId}/tesla/drives/${timing.digest}/scene`, { take_out_moving_cars: takeOut })}
             >
               {finished ? 'Build again' : 'Build scene'}

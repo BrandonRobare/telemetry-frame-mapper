@@ -91,13 +91,7 @@ export default function FlightSettingsPanel({ settings, onChange, disabled }: Pr
             aria-invalid={!edgeOk}
             aria-describedby="edge-distance-help"
             onChange={(e) => set({ edgeDistanceM: e.target.value === '' ? null : Number(e.target.value) })}
-            style={{
-              width: 80,
-              padding: '4px 8px',
-              border: `1px solid ${edgeOk ? 'var(--border)' : 'var(--danger-accent)'}`,
-              background: 'var(--surface-2)',
-              color: 'var(--text)',
-            }}
+            style={{ width: 80 }}
           />
         </label>
         <div id="edge-distance-help">

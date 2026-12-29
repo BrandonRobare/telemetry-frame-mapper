@@ -1,4 +1,6 @@
 import { useMemo } from 'react'
+import { Icon } from '../../shared/components/Icon'
+import { Button } from '../../shared/components/Button'
 import { downloadBlob } from '../../shared/utils/downloadBlob'
 import type { VolumeResult } from './measurementMath'
 
@@ -55,15 +57,7 @@ export default function VolumePanel({ volume, warning, referenceElevation, onCle
         <span style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text)' }}>
           Cut / Fill Volume
         </span>
-        <button
-          onClick={onClear}
-          style={{
-            background: 'none', border: 'none', cursor: 'pointer',
-            color: 'var(--text-muted)', fontSize: 'var(--text-xs)', padding: 0,
-          }}
-        >
-          ✕ Clear
-        </button>
+        <Button variant="quiet" onClick={onClear}>Clear</Button>
       </div>
 
       <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginBottom: 2 }}>
@@ -120,18 +114,10 @@ export default function VolumePanel({ volume, warning, referenceElevation, onCle
         </tbody>
       </table>
 
-      <button
-        onClick={triggerCsvDownload}
-        style={{
-          padding: '2px 6px', borderRadius: 2, fontSize: 'var(--text-xs)',
-          border: '1px solid var(--border)', background: 'var(--surface-2)',
-          color: 'var(--text)', cursor: 'pointer',
-          alignSelf: 'flex-start',
-        }}
-        title="Download CSV"
-      >
-        ↓ Export CSV
-      </button>
+      <Button variant="ghost" onClick={triggerCsvDownload} title="Download CSV" style={{ alignSelf: 'flex-start' }}>
+        <Icon name="download" />
+        Export CSV
+      </Button>
     </div>
   )
 }

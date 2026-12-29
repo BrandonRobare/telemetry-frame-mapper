@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { get } from '../../shared/api/client'
 import { Caution } from '../../shared/components/Badge'
+import { Button } from '../../shared/components/Button'
 import ReadError from '../../shared/components/ReadError'
 import { describeMissing } from './describeMissing'
 import type { components } from '../../types/api.generated'
@@ -58,17 +59,9 @@ export function PlacedPhotos({ jobId, open }: { jobId: number; open: boolean }) 
 
   return (
     <div className="text-xs" style={{ marginTop: 4 }}>
-      <button
-        onClick={() => setToggled(!expanded)}
-        aria-expanded={expanded}
-        style={{
-          background: 'var(--surface-2)', border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-sm)', padding: '3px 10px',
-          color: 'var(--accent-strong)', cursor: 'pointer',
-        }}
-      >
-        {expanded ? '▲ Hide placed photos' : '▼ Placed photos'}
-      </button>
+      <Button variant="ghost" onClick={() => setToggled(!expanded)} aria-expanded={expanded}>
+        {expanded ? 'Hide placed photos' : 'Placed photos'}
+      </Button>
       {expanded && isLoading && <p>Loading…</p>}
       {expanded && isLoadingError && <ReadError />}
       {expanded && data && !data.model_found && (

@@ -1,5 +1,6 @@
 import { Component } from 'react'
 import type { ReactNode, ErrorInfo } from 'react'
+import { Button } from './shared/components/Button'
 
 interface Props {
   children: ReactNode
@@ -52,12 +53,12 @@ export class ErrorBoundary extends Component<Props, State> {
             {this.state.error.message}
           </pre>
           <div style={{ display: 'flex', gap: 12, marginTop: 16 }}>
-            <button type="button" onClick={this.reset}>
+            <Button onClick={this.reset}>
               Try again
-            </button>
-            <button type="button" onClick={this.reload}>
+            </Button>
+            <Button variant="ghost" onClick={this.reload}>
               Reload app
-            </button>
+            </Button>
           </div>
         </div>
       )

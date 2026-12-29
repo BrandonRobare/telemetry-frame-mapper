@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { patch } from '../../shared/api/client'
+import { Button } from '../../shared/components/Button'
 import { Icon } from '../../shared/components/Icon'
 import { useToast } from '../../shared/hooks/useToast'
 import type { Image } from '../../types/api'
@@ -33,7 +34,8 @@ export function UsableButton({ img, sessionId, style }: { img: Image; sessionId:
   })
 
   return (
-    <button
+    <Button
+      variant="ghost"
       onClick={() => {
         const prev = img.usable ?? false
         usableMutation.mutate(
@@ -48,21 +50,13 @@ export function UsableButton({ img, sessionId, style }: { img: Image; sessionId:
         )
       }}
       disabled={usableMutation.isPending}
-      style={{
-        padding: '3px 0', borderRadius: 'var(--radius-sm)',
-        fontSize: 'var(--text-xs)', fontWeight: 600, border: 'none', cursor: 'pointer',
-        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5,
-        background: 'var(--surface-2)',
-        color: img.usable ? 'var(--text)' : 'var(--text-muted)',
-        opacity: usableMutation.isPending ? 0.6 : 1,
-        ...style,
-      }}
       aria-pressed={img.usable ?? false}
       title={img.usable ? 'Mark as skip' : 'Mark as usable'}
+      style={style}
     >
       <Icon name={img.usable ? 'check' : 'close'} size={14} />
       {img.usable ? 'Usable' : 'Skip'}
-    </button>
+    </Button>
   )
 }
 

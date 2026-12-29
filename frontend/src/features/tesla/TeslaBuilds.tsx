@@ -47,7 +47,7 @@ export default function TeslaBuilds({ builds }: { builds: Build[] }) {
               </td>
               <td>
                 {live && (
-                  <Button variant="ghost" size="sm" disabled={cancel.isPending} onClick={() => cancel.mutate(build.id)}>
+                  <Button variant="ghost" disabled={cancel.isPending} onClick={() => cancel.mutate(build.id)}>
                     Cancel
                   </Button>
                 )}

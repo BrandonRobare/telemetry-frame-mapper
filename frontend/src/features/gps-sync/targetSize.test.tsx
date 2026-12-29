@@ -1,46 +1,13 @@
 // @vitest-environment jsdom
 import userEvent from '@testing-library/user-event'
-//
-// WCAG 2.2 SC 2.5.8 (#606).
-//
-// Scope, stated plainly: jsdom performs no layout, so nothing here measures a
-// real box. What it does check is the part of the contract that lives in
-// TypeScript — the shared Button's inline floor, and the stepper that makes the
-// exempt histogram reachable. The app-wide CSS floor in index.css cannot be
-// asserted from here (Vitest returns CSS imports empty, and reading the file
-// needs node types the app tsconfig deliberately excludes); that rule is
-// verified in a browser instead, at 320/375/430/desktop.
+// The way to the offset histogram, whose bars are too narrow to click (WCAG 2.2 SC 2.5.8, #606).
 import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
-import { Button } from '../../shared/components/Button'
 import { OffsetStepper } from './GpsSyncTab'
 
 afterEach(() => {
   cleanup()
-})
-
-const MIN_TARGET_PX = '24px'
-
-describe('shared Button target-size floor', () => {
-  it.each(['sm', 'md'] as const)('applies a 24x24 floor at size %s', (size) => {
-    render(<Button size={size}>Go</Button>)
-    const button = screen.getByRole('button', { name: 'Go' })
-    expect(button.style.minHeight).toBe(MIN_TARGET_PX)
-    expect(button.style.minWidth).toBe(MIN_TARGET_PX)
-  })
-
-  it('still lets a caller override the floor, which is why the CSS rule exists too', () => {
-    // `style` spreads last in Button, so an inline padding/size from a caller
-    // wins. That is exactly why the floor is also enforced app-wide in
-    // index.css rather than only here.
-    render(
-      <Button size="sm" style={{ minHeight: 8 }}>
-        Squashed
-      </Button>,
-    )
-    expect(screen.getByRole('button', { name: 'Squashed' }).style.minHeight).toBe('8px')
-  })
 })
 
 describe('OffsetStepper — the conformant path to the exempt histogram', () => {

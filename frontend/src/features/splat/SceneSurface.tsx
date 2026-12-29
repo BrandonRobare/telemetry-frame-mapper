@@ -3,6 +3,7 @@ import type { KeyboardEvent, RefObject } from 'react'
 import { moveCamera } from './plyViewer'
 import type { SplatViewerHandle } from './plyViewer'
 import type { ActiveTool } from './types'
+import { Button } from '../../shared/components/Button'
 
 const OUTLINE_CORNERS: Partial<Record<ActiveTool, number>> = {
   'measure-area': 3, 'measure-profile': 2, 'measure-volume': 3,
@@ -89,20 +90,17 @@ export default function SceneSurface({
         )}
       </div>
       {needed && (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
           disabled={corners < needed}
           onClick={() => {
             containerRef.current?.focus({ preventScroll: true })
             onFinish()
           }}
-          style={{
-            ...overlay, ...note, right: 12, top: 12, cursor: corners < needed ? 'not-allowed' : 'pointer',
-            color: 'var(--text)', opacity: corners < needed ? 0.6 : 1,
-          }}
+          style={{ ...overlay, right: 12, top: 12 }}
         >
           Finish
-        </button>
+        </Button>
       )}
     </>
   )

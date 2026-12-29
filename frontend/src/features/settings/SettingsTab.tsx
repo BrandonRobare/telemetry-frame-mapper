@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { Button } from '../../shared/components/Button'
 import { Panel } from '../../shared/components/Panel'
 import GeneralSettings from './GeneralSettings'
 import IngestSettings from './IngestSettings'
@@ -105,32 +106,12 @@ export default function SettingsTab() {
               const isActive = active === sec.id
               return (
                 <button
+                  type="button"
                   key={sec.id}
                   onClick={() => setActive(sec.id)}
                   data-testid={`settings-nav-${sec.id}`}
                   aria-current={isActive ? 'true' : undefined}
-                  className="text-left cursor-pointer border-none"
-                  style={{
-                    padding: '8px 10px',
-                    background: isActive ? 'var(--accent-soft)' : 'transparent',
-                    color: isActive ? 'var(--accent-strong)' : 'var(--text-muted)',
-                    borderLeft: isActive ? '2px solid var(--accent)' : '2px solid transparent',
-                    fontSize: 'var(--text-xs)',
-                    fontWeight: isActive ? 500 : 400,
-                    transition: 'background var(--dur) var(--ease), color var(--dur) var(--ease)',
-                  }}
-                  onMouseEnter={(e) => {
-                    if (!isActive) {
-                      e.currentTarget.style.background = 'var(--surface-2)'
-                      e.currentTarget.style.color = 'var(--text)'
-                    }
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!isActive) {
-                      e.currentTarget.style.background = 'transparent'
-                      e.currentTarget.style.color = 'var(--text-muted)'
-                    }
-                  }}
+                  className="fm-option"
                 >
                   {sec.label}
                 </button>
@@ -140,23 +121,14 @@ export default function SettingsTab() {
 
           {/* Reset button at the bottom of nav */}
           <div style={{ marginTop: 'auto', padding: '20px 8px 0' }}>
-            <button
-              type="button"
+            <Button
+              variant="danger"
               onClick={() => setConfirmResetOpen(true)}
               disabled={!settings || isError || resetMutation.isPending}
-              className="text-left cursor-pointer border-none w-full"
-              style={{
-                padding: '7px 10px',
-                background: 'transparent',
-                color: 'var(--danger)',
-                fontSize: 'var(--text-xs)',
-                opacity: resetMutation.isPending ? 0.5 : 1,
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--danger-soft)')}
-              onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+              className="w-full"
             >
               {resetMutation.isPending ? 'Resetting…' : 'Reset all to defaults'}
-            </button>
+            </Button>
           </div>
         </aside>
 

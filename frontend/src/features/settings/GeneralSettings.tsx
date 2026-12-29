@@ -66,7 +66,6 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
                 {...control}
                 value={theme}
                 onChange={(e) => setTheme(e.target.value as Theme)}
-                className="fm-control"
                 style={{ width: '100%', maxWidth: 260 }}
               >
                 <option value="dark">Dark</option>
@@ -99,7 +98,6 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
                 {...control}
                 value={defaultTab}
                 onChange={(e) => setDefaultTab(e.target.value as SettingsTab)}
-                className="fm-control"
                 style={{ width: '100%', maxWidth: 260 }}
               >
                 {TABS.map((t) => (
@@ -117,7 +115,6 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
                 {...control}
                 value={units}
                 onChange={(e) => setUnits(e.target.value as Units)}
-                className="fm-control"
                 style={{ width: '100%', maxWidth: 180 }}
               >
                 <option value="feet">Feet</option>
@@ -133,7 +130,6 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
                   {...control}
                   value={coordFormat}
                   onChange={(e) => setCoordFormat(e.target.value as CoordFormat)}
-                  className="fm-control"
                   style={{ width: '100%', maxWidth: 180 }}
                 >
                   <option value="decimal">Decimal Degrees</option>
@@ -149,7 +145,6 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
                         max={10}
                         value={coordPrecision}
                         onChange={(e) => setCoordPrecision(Number(e.target.value))}
-                        className="fm-control"
                         style={{ width: '100%', maxWidth: 80 }}
                       />
                     )}
@@ -173,7 +168,6 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
                 {...control}
                 value={form.default_basemap}
                 onChange={(e) => updateForm('default_basemap', e.target.value)}
-                className="fm-control"
                 style={{ width: '100%', maxWidth: 260 }}
               >
                 {BASEMAPS.map((b) => (
@@ -196,7 +190,6 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
                 type="text"
                 value={form.target_crs}
                 onChange={(e) => updateForm('target_crs', e.target.value)}
-                className="fm-control"
                 style={{ width: '100%', maxWidth: 240 }}
                 placeholder="EPSG:32617"
               />
@@ -210,7 +203,6 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
                 type="text"
                 value={form.imports_dir}
                 onChange={(e) => updateForm('imports_dir', e.target.value)}
-                className="fm-control"
                 style={{ width: '100%', maxWidth: 480 }}
               />
             )}
@@ -227,7 +219,6 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
                 type="text"
                 value={form.processed_dir}
                 onChange={(e) => updateForm('processed_dir', e.target.value)}
-                className="fm-control"
                 style={{ width: '100%', maxWidth: 480 }}
               />
             )}
@@ -240,7 +231,6 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
                 type="text"
                 value={form.exports_dir}
                 onChange={(e) => updateForm('exports_dir', e.target.value)}
-                className="fm-control"
                 style={{ width: '100%', maxWidth: 480 }}
               />
             )}
@@ -257,7 +247,6 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
                 type="text"
                 value={form.data_dir}
                 onChange={(e) => updateForm('data_dir', e.target.value)}
-                className="fm-control"
                 style={{ width: '100%', maxWidth: 480 }}
               />
             )}
@@ -269,7 +258,6 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <Button
             variant="primary"
-            size="sm"
             disabled={updateMutation.isPending || hasErrors}
             onClick={handleSave}
           >

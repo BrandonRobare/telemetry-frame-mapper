@@ -89,7 +89,6 @@ export default function TeslaPicture({ path, cameras, time, end, running, visibl
         <select
           value={role}
           onChange={(e) => setPicked(e.target.value)}
-          style={{ minHeight: 28, background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)' }}
         >
           {cameras.map((camera) => <option key={camera} value={camera}>{name(camera)}</option>)}
         </select>

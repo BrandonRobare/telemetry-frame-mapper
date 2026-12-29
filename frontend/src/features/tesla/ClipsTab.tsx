@@ -185,7 +185,6 @@ export default function ClipsTab() {
               {busy ? (
                 <Button
                   variant="ghost"
-                  size="sm"
                   disabled={run.isPending}
                   onClick={once(`/jobs/queue/${found.inspection_job_id}/cancel`)}
                 >
@@ -193,7 +192,6 @@ export default function ClipsTab() {
                 </Button>
               ) : (
                 <Button
-                  size="sm"
                   disabled={run.isPending || !found.media_available}
                   onClick={once(`/sessions/${sessionId}/tesla/inspect`)}
                 >
@@ -222,7 +220,7 @@ export default function ClipsTab() {
                 {groups.length > 0 ? <Minutes groups={groups} /> : <p style={muted}>No clips were found.</p>}
                 {hasNextPage && (
                   <div className="flex items-center gap-2 flex-wrap" style={{ marginTop: 8 }}>
-                    <Button variant="ghost" size="sm" disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}>
+                    <Button variant="ghost" disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}>
                       Show more
                     </Button>
                     <span className="text-xs" style={muted}>{groups.length} of {found.total_groups} minutes shown</span>

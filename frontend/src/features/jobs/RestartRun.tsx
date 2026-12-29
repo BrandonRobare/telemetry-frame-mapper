@@ -44,7 +44,6 @@ export function RestartRun({ recId, onStarted }: { recId: number; onStarted: (id
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
       <Button
-        size="sm"
         disabled={blocked || start.isPending || start.isSuccess}
         aria-describedby={blocked ? noteId : undefined}
         onClick={() => {

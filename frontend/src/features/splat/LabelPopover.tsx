@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Button } from '../../shared/components/Button'
 import { MARK } from '../../shared/marks'
 
 interface LabelPopoverProps {
@@ -40,10 +41,6 @@ export default function LabelPopover({ screenX, screenY, onSave, onCancel }: Lab
           if (e.key === 'Escape') onCancel()
         }}
         placeholder="Label…"
-        style={{
-          background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 2,
-          color: 'var(--text)', fontSize: 'var(--text-xs)', padding: '4px 6px',
-        }}
       />
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
         <label style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', flex: 1 }}>Color</label>
@@ -55,29 +52,16 @@ export default function LabelPopover({ screenX, screenY, onSave, onCancel }: Lab
         />
       </div>
       <div style={{ display: 'flex', gap: 6 }}>
-        <button
+        <Button
           onClick={() => label.trim() && onSave(label.trim(), color)}
           disabled={!label.trim()}
-          style={{
-            flex: 1, padding: '4px 0', borderRadius: 'var(--radius-sm)', border: 'none',
-            background: label.trim() ? 'var(--accent-strong)' : 'var(--surface-2)',
-            color: label.trim() ? 'var(--on-accent)' : 'var(--text-muted)',
-            cursor: label.trim() ? 'pointer' : 'default',
-            fontSize: 'var(--text-xs)',
-          }}
+          style={{ flex: 1 }}
         >
           Save
-        </button>
-        <button
-          onClick={onCancel}
-          style={{
-            flex: 1, padding: '4px 0', borderRadius: 2,
-            border: '1px solid var(--border)', background: 'none',
-            color: 'var(--text-muted)', cursor: 'pointer', fontSize: 'var(--text-xs)',
-          }}
-        >
+        </Button>
+        <Button variant="ghost" onClick={onCancel} style={{ flex: 1 }}>
           Cancel
-        </button>
+        </Button>
       </div>
     </div>
   )

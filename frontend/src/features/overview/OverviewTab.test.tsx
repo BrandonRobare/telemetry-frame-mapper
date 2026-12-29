@@ -37,7 +37,7 @@ it('opens the import dialog from the import step', async () => {
   mockApi(() => jsonResponse([]))
   const onImport = vi.fn()
   renderWithQuery(<OverviewTab onImport={onImport} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Go to Import →' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Go to Import' }))
   await userEvent.click(screen.getByRole('button', { name: /^Import, Current —/ }))
   expect(onImport).toHaveBeenCalledTimes(2)
   expect(useMapStore.getState().requestedTab).toBeNull()
