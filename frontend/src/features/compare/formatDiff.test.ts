@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { ComparisonDiff } from '../../types/api'
-import { formatComparisonSummary, normalizeCellsForOverlay, visibleComparisonCells } from './formatDiff'
+import { formatComparisonDates, formatComparisonSummary, normalizeCellsForOverlay, visibleComparisonCells } from './formatDiff'
 
 const diff: ComparisonDiff = {
+  warning: 'w',
+  captured_a: '2026-06-01',
+  captured_b: '2026-06-09',
+  point_source: 'splat',
   comparison: {
     session_a_id: 1,
     session_b_id: 2,
@@ -23,7 +27,13 @@ const diff: ComparisonDiff = {
 
 describe('comparison diff helpers', () => {
   it('formats summary counts', () => {
-    expect(formatComparisonSummary(diff)).toBe('1 new · 1 removed')
+    expect(formatComparisonSummary(diff)).toBe('Possible change: 1 new · 1 removed')
+  })
+
+  it('names both dates and what was compared, or says that it is not known', () => {
+    expect(formatComparisonDates(diff)).toBe('Captured 2026-06-01 → 2026-06-09 · compares the splat centres of both dates')
+    expect(formatComparisonDates({ ...diff, captured_a: null, point_source: null }))
+      .toBe('Captured on an unknown date → 2026-06-09 · source not recorded')
   })
 
   it('filters visible layers', () => {

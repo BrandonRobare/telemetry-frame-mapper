@@ -1,3 +1,4 @@
+import { preflightLabel } from '../../shared/pipeline/stages'
 import type { QuickReport } from '../../types/api'
 
 interface Props {
@@ -10,7 +11,6 @@ interface Props {
 }
 
 function statusBadge(safe: QuickReport['safe_to_reconstruct']): {
-  label: string
   bg: string
   fg: string
   border: string
@@ -18,14 +18,12 @@ function statusBadge(safe: QuickReport['safe_to_reconstruct']): {
   switch (safe) {
     case 'yes':
       return {
-        label: 'Pass',
         bg: 'var(--success-soft)',
         fg: 'var(--success)',
         border: 'var(--sage)',
       }
     case 'caution':
       return {
-        label: 'Caution',
         bg: 'var(--warning-soft)',
         fg: 'var(--warning)',
         border: 'var(--warning-accent)',
@@ -33,7 +31,6 @@ function statusBadge(safe: QuickReport['safe_to_reconstruct']): {
     case 'no':
     default:
       return {
-        label: 'Fail',
         bg: 'var(--danger-soft)',
         fg: 'var(--danger)',
         border: 'var(--danger-accent)',
@@ -78,7 +75,7 @@ export default function RapidQACard({ report, compact = false, nextStep, overlap
             lineHeight: '20px',
           }}
         >
-          {badge.label} ({report.score})
+          {preflightLabel(report.safe_to_reconstruct)}
         </span>
       </div>
 
@@ -101,17 +98,6 @@ export default function RapidQACard({ report, compact = false, nextStep, overlap
           />
         )}
         {overlap && <Metric label="Overlap" value={covStr} />}
-        {report.match_density_avg_matches != null && (
-          <Metric
-            label="Matches"
-            value={
-              report.match_density_weak_ratio != null && report.match_density_weak_ratio >= 0.3
-                ? 'Low'
-                : `${report.match_density_avg_matches.toFixed(0)}`
-            }
-            danger={report.match_density_weak_ratio != null && report.match_density_weak_ratio >= 0.3}
-          />
-        )}
       </div>
 
       {/* Actionable warnings */}

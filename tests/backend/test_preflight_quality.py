@@ -82,7 +82,8 @@ def test_preflight_report_flags_missing_gps_duplicate_timestamps_and_gaps(client
     resp = client.get(f"/reconstruction/preflight/{session.id}")
     assert resp.status_code == 200
     data = resp.json()
-    assert data["score"] == report["score"]
+    assert data["warnings"] == report["warnings"]
+    assert "score" not in data and "match_density" not in data
     assert data["quality"]["brightness_histogram"]
 
 
@@ -210,28 +211,13 @@ def test_unreadable_footprint_is_logged_and_left_out(client, caplog):
     assert "Skipping unreadable footprint" in caplog.text and "Traceback" in caplog.text
 
 
-def test_failed_image_match_is_logged_and_does_not_stop_the_report(monkeypatch, caplog):
-    import cv2
-
-    from backend.services.preflight_quality import _match_density_diagnostics
-
-    def fail(*_args):
-        raise cv2.error("bad pixels")
-
-    monkeypatch.setattr(cv2, "imread", fail)
-    images = [Image(filename=n, filepath=f"/tmp/{n}", usable=True) for n in ("a.jpg", "b.jpg")]
-
-    assert _match_density_diagnostics(images) is None
-    assert "bad pixels" in caplog.text
-
-
 def test_gps_lock_check_comes_from_the_installed_cli_package():
     from drone_video_geotagger import gps_quality
 
     assert preflight_quality.assess_gps_lock is gps_quality.assess_gps_lock
 
 
-def _report_for(monkeypatch, usable=3, density=None, **overrides):
+def _report_for(monkeypatch, usable=3, **overrides):
     parts = {
         "gps": {"completeness_pct": 100, "missing": 0},
         "gps_lock": {"warnings": []},
@@ -254,7 +240,6 @@ def _report_for(monkeypatch, usable=3, density=None, **overrides):
     ):
         monkeypatch.setattr(preflight_quality, helper, lambda _i, k=key: parts[k])
     monkeypatch.setattr(preflight_quality, "_coverage_quality", lambda _d, _i: parts["coverage"])
-    monkeypatch.setattr(preflight_quality, "_match_density_diagnostics", lambda _i: density)
 
     from backend.main import app
 
@@ -265,42 +250,94 @@ def _report_for(monkeypatch, usable=3, density=None, **overrides):
     return build_preflight_quality_report(session.id, db)
 
 
+LOW_OVERLAP = preflight_quality._LOW_OVERLAP
+
+
 @pytest.mark.parametrize(
-    ("overrides", "score", "safe", "warnings"),
+    ("overrides", "safe", "warnings"),
     [
-        ({}, 100, "yes", []),
-        ({"usable": 2}, 55, "no", ["At least 3"]),
-        ({"gps": {"completeness_pct": 89}}, 75, "caution", ["GPS completeness"]),
-        ({"gps": {"missing": 1}}, 90, "yes", ["Some usable frames are missing GPS"]),
-        ({"gps_lock": {"warnings": ["lock a", "lock b"]}}, 80, "yes", ["lock a", "lock b"]),
-        ({"timestamps": {"completeness_pct": 89}}, 80, "yes", ["Timestamp completeness"]),
-        ({"timestamps": {"missing": 1}}, 92, "yes", ["Some usable frames are missing time"]),
+        ({}, "yes", []),
+        ({"usable": 2}, "no", ["At least 3"]),
+        ({"gps": {"completeness_pct": 89}}, "caution", ["GPS completeness"]),
+        ({"gps": {"missing": 1}}, "yes", ["Some usable frames are missing GPS"]),
+        ({"gps_lock": {"warnings": ["lock a", "lock b"]}}, "caution", ["lock a", "lock b"]),
+        ({"timestamps": {"completeness_pct": 89}}, "yes", ["Timestamp completeness"]),
+        ({"timestamps": {"missing": 1}}, "yes", ["Some usable frames are missing time"]),
         (
-            {"timestamps": {"duplicate_frames": 9, "duplicate_groups": 9, "gap_count": 9}},
-            65, "caution", ["Duplicate timestamps", "Timestamp gaps"],
+            {"timestamps": {"duplicate_frames": 9, "gap_count": 9}},
+            "yes", ["Duplicate timestamps", "Timestamp gaps"],
         ),
-        ({"quality": {"blur_pct": 20}}, 85, "yes", ["Many frames are below"]),
-        ({"quality": {"dark_pct": 10, "bright_pct": 10}}, 88, "yes", ["Exposure issues"]),
-        ({"quality": {"lighting": {"inconsistent": True}}}, 90, "yes", ["Lighting varies"]),
-        ({"coverage": {"warnings": ["thin"]}}, 88, "yes", ["thin"]),
-        ({"density": {"weak_ratio": 1.0}}, 85, "yes", ["Weak-texture"]),
+        ({"quality": {"blur_pct": 20}}, "caution", ["Many frames are below"]),
+        ({"quality": {"dark_pct": 10, "bright_pct": 10}}, "caution", ["Exposure issues"]),
+        ({"quality": {"lighting": {"inconsistent": True}}}, "yes", ["Lighting varies"]),
+        ({"coverage": {"warnings": ["few footprints"]}}, "yes", ["few footprints"]),
+        ({"coverage": {"warnings": [LOW_OVERLAP]}}, "caution", [LOW_OVERLAP]),
+        # The finding that decides the result comes first.
         (
-            {
-                "usable": 0,
-                "gps": {"completeness_pct": 0},
-                "gps_lock": {"warnings": ["lock"]},
-                "timestamps": {"completeness_pct": 0},
-                "coverage": {"warnings": ["thin"]},
-            },
-            0, "no", ["At least 3", "GPS completeness", "lock", "Timestamp completeness", "thin"],
+            {"gps": {"missing": 1}, "timestamps": {"gap_count": 1}, "quality": {"blur_pct": 20}},
+            "caution", ["Many frames", "Some usable frames are missing GPS", "Timestamp gaps"],
+        ),
+        (
+            {"usable": 0, "gps": {"completeness_pct": 0}, "timestamps": {"completeness_pct": 0}},
+            "no", ["At least 3", "GPS completeness", "Timestamp completeness"],
         ),
     ],
 )
-def test_preflight_scoring_rules(client, monkeypatch, overrides, score, safe, warnings):
+def test_the_worst_finding_decides(client, monkeypatch, overrides, safe, warnings):
     report = _report_for(monkeypatch, **overrides)
 
-    assert (report["score"], report["safe_to_reconstruct"]) == (score, safe)
+    assert report["safe_to_reconstruct"] == safe
     assert len(report["warnings"]) == len(warnings)
     assert all(got.startswith(want) for got, want in zip(report["warnings"], warnings, strict=True))
-    action = {"yes": "Start reconstruction", "caution": "Review warnings", "no": "Fix GPS"}[safe]
+    action = {"yes": "Start reconstruction", "caution": "Review the reasons", "no": "Make at"}[safe]
     assert report["recommended_action"].startswith(action)
+
+
+def test_a_well_flown_grid_gets_no_overlap_warning(client):
+    from backend.main import app
+
+    db = app.state.test_db_session
+    session = _make_session(db)
+    t0 = datetime(2026, 1, 1, 12, 0, 0)
+    # 160 photos of 100 x 75 m, with 75 % overlap along the lines and 60 % between them.
+    images = [
+        Image(
+            session_id=session.id, filename=f"{i}.jpg", filepath=f"/tmp/{i}.jpg", usable=True,
+            timestamp=t0 + timedelta(seconds=2 * i), latitude=35 + i * 1e-4, longitude=-80.0,
+            sharpness_score=250.0, brightness_score=128.0, flag="good",
+        )
+        for i in range(160)
+    ]
+    db.add_all(images)
+    db.flush()
+    for i, image in enumerate(images):
+        x, y = (i // 16) * 40.0, (i % 16) * 18.75
+        db.add(Footprint(image_id=image.id, geom_wkt=(
+            f"POLYGON(({x} {y}, {x + 100} {y}, {x + 100} {y + 75}, {x} {y + 75}, {x} {y}))"
+        )))
+    db.commit()
+
+    report = build_preflight_quality_report(session.id, db)
+
+    assert report["coverage"]["estimated_overlap_pct"] > 85
+    assert (report["safe_to_reconstruct"], report["warnings"]) == ("yes", [])
+
+
+def test_mixed_kinds_of_height_need_a_check(client):
+    from backend.main import app
+
+    db = app.state.test_db_session
+    session = _make_session(db)
+    db.add_all([
+        Image(
+            session_id=session.id, filename=f"{i}.jpg", filepath=f"/tmp/{i}.jpg", usable=True,
+            latitude=35.0, longitude=-80.0, altitude_m=50.0, photo_altitude_is_msl=i == 0,
+        )
+        for i in range(3)
+    ])
+    db.commit()
+
+    report = client.get(f"/reconstruction/preflight/{session.id}").json()
+
+    assert report["safe_to_reconstruct"] == "caution"
+    assert any(warning.startswith("1 of 3 photos only have") for warning in report["warnings"])

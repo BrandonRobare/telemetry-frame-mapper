@@ -568,7 +568,7 @@ class TestColourSurvivesTheLoader:
         cloud.write(path)
         rec = self._rec(client, tmp_path, pointcloud_path=str(path))
 
-        points, _geo = _load_reconstruction_points_utm(rec)
+        points, _geo = _load_reconstruction_points_utm(rec, "sparse")
         assert points.shape[1] == 3
         assert all(len(voxel) == 3 for voxel in _voxelize_points(points, 0.5))
 

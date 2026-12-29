@@ -38,7 +38,7 @@ it('loads reconstructions, creates the selected comparison, and renders its diff
   await userEvent.selectOptions(await screen.findByLabelText('Baseline'), '22')
   await userEvent.selectOptions(screen.getByLabelText('Updated'), '11')
   await userEvent.click(screen.getByRole('button', { name: 'Compare' }))
-  expect(await screen.findByText('3 new · 2 removed')).toBeTruthy()
+  expect(await screen.findByText('Possible change: 3 new · 2 removed')).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Export GeoJSON' }).getAttribute('href')).toBe('/comparisons/7/diff.geojson')
   const request = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')
   expect(JSON.parse(String(request?.[1]?.body))).toEqual({ session_a_id: 2, session_b_id: 1, reconstruction_a_id: 22, reconstruction_b_id: 11 })
@@ -134,10 +134,28 @@ it('draws the diff in theme colours, with added and removed cells shaped differe
   const compare = screen.getByRole.bind(screen, 'button', { name: 'Compare' })
   await waitFor(() => expect((compare() as HTMLButtonElement).disabled).toBe(false))
   await userEvent.click(compare())
-  await screen.findByText('1 new · 1 removed')
+  await screen.findByText('Possible change: 1 new · 1 removed')
   await waitFor(() => expect(container.querySelector('[data-cell="removed"]')).toBeTruthy())
 
   const shape = (type: string) => container.querySelector(`[data-cell="${type}"]`)!.innerHTML.match(/^<(\w+)/)![1]
   expect(shape('new')).not.toBe(shape('removed'))
   expect(container.innerHTML).not.toMatch(/(fill|stroke)="#/)
+})
+
+it('opens an older saved comparison with the warning and says its source is not known', async () => {
+  mockApi((url) => {
+    if (url === '/sessions/') return jsonResponse([])
+    if (url === '/jobs/') return jsonResponse(jobs)
+    if (url === '/comparisons') return jsonResponse([savedRow(9, 'failed'), savedRow(7, 'complete')])
+    if (url === '/comparisons/7') return jsonResponse(savedRow(7, 'complete'))
+    return jsonResponse({
+      warning: 'Treat every difference as a possible change.', captured_a: '2026-06-01', captured_b: null,
+      point_source: null, new: [], removed: [], summary: { new_count: 0, removed_count: 0 },
+    })
+  })
+  renderWithQuery(<CompareTab />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Open comparison 7' }))
+  expect(await screen.findByText('Treat every difference as a possible change.')).toBeTruthy()
+  expect(screen.getByText('Comparison #7 · Captured 2026-06-01 → on an unknown date · source not recorded')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Open comparison 9' })).toBeNull()
 })

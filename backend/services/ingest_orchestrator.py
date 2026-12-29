@@ -100,7 +100,7 @@ def fail_interrupted_imports(db_factory) -> int:
 
 
 def build_footprint(img: Image, cfg) -> Footprint | None:
-    """Footprint row for ``img``'s current position, or None without a full position.
+    """Footprint row for ``img``'s current position, or None without a position and flying height.
 
     Ingest and flight-log GPS sync both derive footprints here, so a synced
     image gets exactly the footprint ingest would have given it at that
@@ -108,6 +108,9 @@ def build_footprint(img: Image, cfg) -> Footprint | None:
     Errors from ``compute_footprint`` propagate; callers decide how to log them.
     """
     if img.latitude is None or img.longitude is None or img.altitude_m is None:
+        return None
+    # Height above sea level says nothing about the ground the photo covers.
+    if img.altitude_is_msl:
         return None
     fp = compute_footprint(
         lat=img.latitude,
@@ -224,6 +227,7 @@ def _image_row(session_id: int, path: Path, filename: str, exif: dict) -> Image:
         latitude=exif.get("latitude"),
         longitude=exif.get("longitude"),
         altitude_m=exif.get("altitude_m"),
+        photo_altitude_is_msl=exif.get("altitude_is_msl"),
         gps_source=exif.get("gps_source", "none"),
         yaw=exif.get("yaw"),
         gimbal_pitch=exif.get("gimbal_pitch"),

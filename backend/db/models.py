@@ -123,6 +123,9 @@ class Image(Base):
     synced_latitude = Column(Float)
     synced_longitude = Column(Float)
     synced_altitude_m = Column(Float)
+    # True: the height the photo came with is above sea level, from the standard GPS tag.
+    # False: it is above take-off. NULL: no height, or imported before this was recorded.
+    photo_altitude_is_msl = Column(Boolean)
     gps_source = Column(String, default="none")
     yaw = Column(Float)
     gimbal_pitch = Column(Float)
@@ -143,6 +146,11 @@ class Image(Base):
     footprint = relationship(
         "Footprint", back_populates="image", uselist=False, cascade="all, delete-orphan"
     )
+
+    @property
+    def altitude_is_msl(self) -> bool:
+        """Whether altitude_m is known to be above sea level, not above take-off."""
+        return bool(self.photo_altitude_is_msl) and self.synced_altitude_m is None
 
     @property
     def timestamp_iso(self) -> str | None:

@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 import logging
-import os
 from collections import Counter
-from functools import lru_cache
 
 from shapely import wkt
 from shapely.ops import unary_union
@@ -11,6 +9,7 @@ from sqlalchemy.orm import Session as DBSession
 
 from backend.db.models import Footprint, Image, Session
 from backend.services.quality import BRIGHT_THRESHOLD, DARK_THRESHOLD, _ingest_thresholds
+from backend.services.reconstruction.georef import mixed_heights_warning
 from drone_video_geotagger.gps_quality import GpsSample, assess_gps_lock
 
 logger = logging.getLogger(__name__)
@@ -18,19 +17,20 @@ logger = logging.getLogger(__name__)
 _DUPLICATE_TIMESTAMP_EPSILON_S = 0.001
 _COVERAGE_MIN_FOOTPRINTS = 3
 _COVERAGE_MIN_OVERLAP_RATIO = 0.15
-_COVERAGE_HIGH_OVERLAP_RATIO = 0.85
+_LOW_OVERLAP = "Low estimated overlap; add more overlapping flight lines or reduce frame spacing"
 _TIMESTAMP_GAP_MULTIPLIER = 3.0
 _TIMESTAMP_GAP_MIN_SECONDS = 2.0
 _LIGHTING_MIN_SAMPLES = 5
 _LIGHTING_P10_P90_SPREAD_THRESHOLD = 60.0
 
-# Match-density diagnostics
-_MATCH_SAMPLE_STRIDE = 10  # only sample every Nth usable image pair
-_MATCH_MIN_INLIERS = 12
-_MATCH_LOW_DENSITY_THRESHOLD = 24  # matches below this flag a weak-texture stretch
-_MATCH_MAX_PAIRS = 30
-_MATCH_WEAK_RATIO_THRESHOLD = 0.3  # fraction of sampled pairs that are low-density
-
+# Each finding carries the verdict it leads to, worst first. "yes" findings are worth
+# knowing but common in flights that turn out well, so they do not lower the verdict.
+_VERDICTS = ("no", "caution", "yes")
+_ACTIONS = {
+    "no": "Make at least 3 good frames usable before reconstructing",
+    "caution": "Review the reasons, then use Quick reconstruction if the frames look acceptable",
+    "yes": "Start reconstruction",
+}
 
 def _pct(part: int, total: int) -> float:
     if total <= 0:
@@ -211,13 +211,7 @@ def _coverage_quality(db: DBSession, images: list[Image]) -> dict:
     if footprint_count < min(_COVERAGE_MIN_FOOTPRINTS, len(images)):
         warnings.append("Not enough footprints to estimate overlap or coverage")
     elif overlap_ratio is not None and overlap_ratio < _COVERAGE_MIN_OVERLAP_RATIO:
-        warnings.append(
-            "Low estimated overlap; add more overlapping flight lines or reduce frame spacing"
-        )
-    elif overlap_ratio is not None and overlap_ratio > _COVERAGE_HIGH_OVERLAP_RATIO:
-        warnings.append(
-            "Very high overlap; consider using fewer frames for a faster reconstruction"
-        )
+        warnings.append(_LOW_OVERLAP)
 
     footprint_pct = _pct(footprint_count, len(images))
     if images and footprint_pct < 80:
@@ -235,195 +229,59 @@ def _coverage_quality(db: DBSession, images: list[Image]) -> dict:
     }
 
 
-def _file_identity(path: str) -> tuple[int, ...] | None:
-    try:
-        st = os.stat(path)
-    except OSError:
-        return None
-    return (st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_ino)
-
-
-# ORB on full-size frames is the slow part of the report and depends only on these
-# arguments. The file identities are unused in the body: they are there so that a
-# changed file misses the cache. Exceptions are not cached.
-@lru_cache(maxsize=1024)
-def _pair_match_count(
-    path_a: str,
-    identity_a: tuple[int, ...] | None,
-    path_b: str,
-    identity_b: tuple[int, ...] | None,
-    min_features: int,
-) -> int | None:
-    """Return the ORB match count, or None if either frame has too few features."""
-    import cv2  # noqa: PLC0415
-
-    gray_a = cv2.imread(path_a, cv2.IMREAD_GRAYSCALE)
-    gray_b = cv2.imread(path_b, cv2.IMREAD_GRAYSCALE)
-    if gray_a is None or gray_b is None:
-        raise ValueError("could not decode an image pair")
-    orb = cv2.ORB_create(nfeatures=800)
-    _, des_a = orb.detectAndCompute(gray_a, None)
-    _, des_b = orb.detectAndCompute(gray_b, None)
-    if (
-        des_a is None
-        or des_b is None
-        or len(des_a) < min_features
-        or len(des_b) < min_features
-    ):
-        return None
-    return len(cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck=True).match(des_a, des_b))
-
-
-def _match_density_diagnostics(images: list[Image]) -> dict | None:
-    """Sample sequential frame pairs for SIFT/ORB match density.
-
-    Returns None when the diagnostic could not run (e.g. missing OpenCV
-    or zero usable images).  Best-effort: individual pair failures
-    (missing file, feature extraction error) are skipped without
-    crashing the whole report.
-    """
-    try:
-        import cv2  # noqa: F401, PLC0415
-    except ImportError:
-        return None
-
-    usable = [img for img in images if img.usable]
-    if len(usable) < 2:
-        return None
-
-    pairs_sampled = 0
-    pairs_failed = 0
-    pairs_low = 0
-    densities: list[float] = []
-
-    # Stride through usable images, spreading sample across the timeline.
-    end = min(len(usable) - 1, _MATCH_SAMPLE_STRIDE * _MATCH_MAX_PAIRS)
-    for i in range(0, end, _MATCH_SAMPLE_STRIDE):
-        img_a = usable[i]
-        img_b = usable[i + 1]
-        try:
-            if not img_a.filepath or not img_b.filepath:
-                pairs_failed += 1
-                continue
-            identity_a = _file_identity(img_a.filepath)
-            identity_b = _file_identity(img_b.filepath)
-            count_matches = _pair_match_count
-            if identity_a is None or identity_b is None:
-                count_matches = _pair_match_count.__wrapped__  # nothing to key on
-            matches = count_matches(
-                img_a.filepath, identity_a, img_b.filepath, identity_b, _MATCH_MIN_INLIERS
-            )
-            if matches is None:
-                pairs_failed += 1
-                continue
-            pairs_sampled += 1
-            densities.append(float(matches))
-            if matches < _MATCH_LOW_DENSITY_THRESHOLD:
-                pairs_low += 1
-        except Exception:
-            logger.warning("Could not match an image pair", exc_info=True)
-            pairs_failed += 1
-            continue
-
-    if pairs_sampled == 0:
-        return None
-
-    weak_ratio = pairs_low / pairs_sampled if pairs_sampled > 0 else 0.0
-    avg_density = sum(densities) / len(densities) if densities else 0.0
-
-    return {
-        "samples": pairs_sampled,
-        "failed_pairs": pairs_failed,
-        "low_count": pairs_low,
-        "weak_ratio": round(weak_ratio, 2),
-        "low_threshold": _MATCH_LOW_DENSITY_THRESHOLD,
-        "avg_matches": round(avg_density, 1),
-    }
-
-
-def _location_findings(usable: int, gps: dict, gps_lock: dict) -> tuple[list[str], int]:
-    """Warnings and points lost for too few frames and for weak GPS."""
-    warnings: list[str] = []
-    penalty = 0
+def _location_findings(usable: int, gps: dict, gps_lock: dict) -> list[tuple[str, str]]:
+    """Findings for too few frames and for weak GPS."""
+    findings = []
     if usable < 3:
-        warnings.append("At least 3 usable frames are recommended before reconstruction")
-        penalty += 45
+        findings.append(("no", "At least 3 usable frames are recommended before reconstruction"))
     if gps["completeness_pct"] < 90:
-        warnings.append(
-            "GPS completeness is low; sync a flight log or remove frames without coordinates"
-        )
-        penalty += 25
-    elif gps["missing"]:
-        warnings.append("Some usable frames are missing GPS coordinates")
-        penalty += 10
-    if gps_lock["warnings"]:
-        warnings.extend(gps_lock["warnings"])
-        penalty += 20
-    return warnings, penalty
-
-
-def _timestamp_findings(timestamps: dict) -> tuple[list[str], int]:
-    warnings: list[str] = []
-    penalty = 0
-    if timestamps["completeness_pct"] < 90:
-        warnings.append("Timestamp completeness is low; inspect EXIF or flight log alignment")
-        penalty += 20
-    elif timestamps["missing"]:
-        warnings.append("Some usable frames are missing timestamps")
-        penalty += 8
-    if timestamps["duplicate_frames"]:
-        warnings.append("Duplicate timestamps found; check for duplicate frames")
-        penalty += min(15, 3 * int(timestamps["duplicate_groups"]))
-    if timestamps["gap_count"]:
-        warnings.append("Timestamp gaps found; verify continuous coverage across the flight")
-        penalty += min(20, 4 * int(timestamps["gap_count"]))
-    return warnings, penalty
-
-
-def _image_findings(
-    quality: dict, coverage: dict, match_density: dict | None
-) -> tuple[list[str], int]:
-    """Warnings and points lost for blur, exposure, lighting, coverage and texture."""
-    warnings: list[str] = []
-    penalty = 0
-    if quality["blur_pct"] >= 20:
-        warnings.append("Many frames are below the blur threshold")
-        penalty += 15
-    if quality["dark_pct"] + quality["bright_pct"] >= 20:
-        warnings.append("Exposure issues detected in a significant share of frames")
-        penalty += 12
-    if quality["lighting"]["inconsistent"]:
-        warnings.append(
-            "Lighting varies substantially across the flight; shadows or changing exposure may "
-            "hurt reconstruction consistency"
-        )
-        penalty += 10
-    if coverage["warnings"]:
-        warnings.extend(coverage["warnings"])
-        penalty += 12
-    if match_density is not None and match_density["weak_ratio"] >= _MATCH_WEAK_RATIO_THRESHOLD:
-        warnings.append(
-            "Weak-texture stretches detected: many frame pairs have low feature-match "
-            "density: may cause COLMAP registration failures on uniform surfaces "
-            "(water, pavement, snow)"
-        )
-        penalty += 15
-    return warnings, penalty
-
-
-def _verdict(score: int) -> tuple[str, str]:
-    """(safe_to_reconstruct, recommended_action) for a readiness score."""
-    if score >= 80:
-        return "yes", "Start reconstruction"
-    if score >= 60:
-        return (
+        findings.append((
             "caution",
-            "Review warnings, then use Quick reconstruction if the dataset looks acceptable",
+            "GPS completeness is low; sync a flight log or remove frames without coordinates",
+        ))
+    elif gps["missing"]:
+        findings.append(("yes", "Some usable frames are missing GPS coordinates"))
+    findings.extend(("caution", warning) for warning in gps_lock["warnings"])
+    return findings
+
+
+def _timestamp_findings(timestamps: dict) -> list[tuple[str, str]]:
+    findings = []
+    if timestamps["completeness_pct"] < 90:
+        findings.append(
+            ("yes", "Timestamp completeness is low; inspect EXIF or flight log alignment")
         )
-    return (
-        "no",
-        "Fix GPS/timestamps, remove poor frames, or capture more overlap before reconstructing",
+    elif timestamps["missing"]:
+        findings.append(("yes", "Some usable frames are missing timestamps"))
+    if timestamps["duplicate_frames"]:
+        findings.append(("yes", "Duplicate timestamps found; check for duplicate frames"))
+    if timestamps["gap_count"]:
+        findings.append(
+            ("yes", "Timestamp gaps found; verify continuous coverage across the flight")
+        )
+    return findings
+
+
+def _image_findings(quality: dict, coverage: dict) -> list[tuple[str, str]]:
+    """Findings for blur, exposure, lighting and coverage."""
+    findings = []
+    if quality["blur_pct"] >= 20:
+        findings.append(("caution", "Many frames are below the blur threshold"))
+    if quality["dark_pct"] + quality["bright_pct"] >= 20:
+        findings.append(
+            ("caution", "Exposure issues detected in a significant share of frames")
+        )
+    if quality["lighting"]["inconsistent"]:
+        findings.append((
+            "yes",
+            "Lighting varies substantially across the flight; shadows or changing exposure may "
+            "hurt reconstruction consistency",
+        ))
+    findings.extend(
+        ("caution" if warning == _LOW_OVERLAP else "yes", warning)
+        for warning in coverage["warnings"]
     )
+    return findings
 
 
 def build_preflight_quality_report(session_id: int, db: DBSession) -> dict:
@@ -439,17 +297,16 @@ def build_preflight_quality_report(session_id: int, db: DBSession) -> dict:
     timestamps = _timestamp_quality(usable_images)
     quality = _image_quality(usable_images)
     coverage = _coverage_quality(db, usable_images)
-    # Optional match-density diagnostics (best-effort)
-    match_density = _match_density_diagnostics(images)
 
-    findings = (
-        _location_findings(len(usable_images), gps, gps_lock),
-        _timestamp_findings(timestamps),
-        _image_findings(quality, coverage, match_density),
+    # The worst finding decides, and comes first in the list.
+    findings = sorted(
+        _location_findings(len(usable_images), gps, gps_lock)
+        + ([("caution", mixed)] if (mixed := mixed_heights_warning(usable_images)) else [])
+        + _timestamp_findings(timestamps)
+        + _image_findings(quality, coverage),
+        key=lambda finding: _VERDICTS.index(finding[0]),
     )
-    warnings = [warning for found, _ in findings for warning in found]
-    score = max(0, min(100, 100 - sum(penalty for _, penalty in findings)))
-    safe, action = _verdict(score)
+    safe = findings[0][0] if findings else "yes"
 
     return {
         "session_id": session_id,
@@ -460,18 +317,12 @@ def build_preflight_quality_report(session_id: int, db: DBSession) -> dict:
         "timestamps": timestamps,
         "quality": quality,
         "coverage": coverage,
-        "warnings": warnings,
+        "warnings": [warning for _, warning in findings],
         "safe_to_reconstruct": safe,
-        "score": score,
-        "recommended_action": action,
-        "match_density": match_density,
+        "recommended_action": _ACTIONS[safe],
     }
 
 
 def build_quick_report(session_id: int, db: DBSession) -> dict:
-    """Compact post-landing QA summary (pass/caution/fail) from preflight checks.
-
-    Returns the full preflight report augmented with match-density diagnostics
-    and a simplified status field suitable for a rapid UI card.
-    """
+    """The preflight report, for the compact post-landing QA card."""
     return build_preflight_quality_report(session_id, db)

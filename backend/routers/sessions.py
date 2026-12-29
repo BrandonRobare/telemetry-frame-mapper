@@ -449,7 +449,6 @@ class QuickReportOut(BaseModel):
     session_id: int
     total_frames: int
     usable_frames: int
-    score: int
     safe_to_reconstruct: str
     recommended_action: str
     warnings: list[str]
@@ -458,8 +457,6 @@ class QuickReportOut(BaseModel):
     blur_pct: float
     exposure_issue_pct: float
     estimated_overlap_pct: float | None
-    match_density_weak_ratio: float | None = None
-    match_density_avg_matches: float | None = None
     lighting_inconsistent: bool = False
     lighting_p10_p90_spread: float | None = None
 
@@ -474,18 +471,10 @@ def get_quick_report(session_id: int, db: DBSession = Depends(get_db)):
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
-    match_density = report.get("match_density")
-    weak_ratio = None
-    avg_matches = None
-    if isinstance(match_density, dict):
-        weak_ratio = match_density.get("weak_ratio")
-        avg_matches = match_density.get("avg_matches")
-
     return QuickReportOut(
         session_id=report["session_id"],
         total_frames=report["total_frames"],
         usable_frames=report["usable_frames"],
-        score=report["score"],
         safe_to_reconstruct=report["safe_to_reconstruct"],
         recommended_action=report["recommended_action"],
         warnings=report["warnings"],
@@ -494,8 +483,6 @@ def get_quick_report(session_id: int, db: DBSession = Depends(get_db)):
         blur_pct=report["quality"]["blur_pct"],
         exposure_issue_pct=report["quality"]["dark_pct"] + report["quality"]["bright_pct"],
         estimated_overlap_pct=report["coverage"]["estimated_overlap_pct"],
-        match_density_weak_ratio=weak_ratio,
-        match_density_avg_matches=avg_matches,
         lighting_inconsistent=report["quality"]["lighting"]["inconsistent"],
         lighting_p10_p90_spread=report["quality"]["lighting"]["p10_p90_spread"],
     )

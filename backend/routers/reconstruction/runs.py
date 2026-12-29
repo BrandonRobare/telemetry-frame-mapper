@@ -129,9 +129,7 @@ class PreflightReportOut(BaseModel):
     coverage: PreflightCoverageOut
     warnings: list[str]
     safe_to_reconstruct: str
-    score: int
     recommended_action: str
-    match_density: dict | None = None
 
 
 class PreflightImageQualityContract(PreflightImageQualityOut):

@@ -14,7 +14,6 @@ import LogoMark from '../../shared/components/LogoMark'
 import { Skeleton, SkeletonText } from '../../shared/components/Skeleton'
 import RapidQACard from '../overview/RapidQACard'
 import { selectJobsForSession, selectRunningJobs } from './jobsSummary'
-import { prioritizeWarnings } from './warningPriority'
 
 function useAllJobs() {
   return useQuery<Job[]>({
@@ -242,16 +241,12 @@ export default function MobileQuickCheck() {
 
             {status.source !== 'tesla' && (
               <>
-              {/* Post-landing quick QA summary — reuses RapidQACard + useQuickReport,
-                  but with GPS-lock warnings surfaced first (tight vertical space). */}
+              {/* The server lists the finding that decided the result first. */}
               <Section title="Quick QA">
                 {reportFailed ? <ReadError /> : reportLoading ? (
                   <SkeletonText lines={3} />
                 ) : quickReport ? (
-                  <RapidQACard
-                    report={{ ...quickReport, warnings: prioritizeWarnings(quickReport.warnings, 4) }}
-                    compact
-                  />
+                  <RapidQACard report={quickReport} compact />
                 ) : (
                   <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0 }}>
                     No quick report available for this session yet.

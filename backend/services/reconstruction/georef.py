@@ -8,7 +8,7 @@ import math
 import re
 from pathlib import Path
 
-from backend.db.models import Reconstruction
+from backend.db.models import Image, Reconstruction
 from backend.services.colmap_io import _pick_best_submodel
 from backend.services.reconstruction.state import _log_rec
 
@@ -39,6 +39,18 @@ def _extract_geo_transform(colmap_dir: Path) -> dict | None:
     return None
 
 
+def mixed_heights_warning(images: list[Image]) -> str | None:
+    """What to say before fitting photos whose heights start from different levels."""
+    placed = [img for img in images if img.latitude is not None and img.altitude_m is not None]
+    above_sea = sum(img.altitude_is_msl for img in placed)
+    if not 0 < above_sea < len(placed):
+        return None
+    return (
+        f"{above_sea} of {len(placed)} photos only have a height above sea level, and the rest "
+        "a height above take-off. Heights and tilt will be wrong."
+    )
+
+
 def _compute_geo_transform(reconstruction_id: int, colmap_dir: Path, images: list) -> dict | None:
     """Solve COLMAP-world -> UTM from camera centres and frame GPS (best effort).
 
@@ -47,6 +59,8 @@ def _compute_geo_transform(reconstruction_id: int, colmap_dir: Path, images: lis
     """
     from backend.services import georeferencing_solve
 
+    if warning := mixed_heights_warning(images):
+        _log_rec(reconstruction_id, f"Georeferencing warning: {warning}")
     sparse_dir = _pick_best_submodel(colmap_dir / "sparse")
     try:
         geo = georeferencing_solve.compute_geo_transform(colmap_dir, sparse_dir, images)

@@ -3469,9 +3469,15 @@ export interface components {
         };
         /** ComparisonDiff */
         ComparisonDiff: {
+            /** Captured A */
+            captured_a: string | null;
+            /** Captured B */
+            captured_b: string | null;
             comparison: components["schemas"]["ComparisonDiffComparison"];
             /** New */
             new: components["schemas"]["ComparisonCell"][];
+            /** Point Source */
+            point_source: ("splat" | "sparse") | null;
             /** Removed */
             removed: components["schemas"]["ComparisonCell"][];
             summary: components["schemas"]["ComparisonDiffSummary"];
@@ -3479,6 +3485,8 @@ export interface components {
             utm_zone: string | null;
             /** Voxel Size M */
             voxel_size_m: number;
+            /** Warning */
+            warning: string;
         };
         /** ComparisonDiffComparison */
         ComparisonDiffComparison: {
@@ -4726,17 +4734,11 @@ export interface components {
         PreflightReportContract: {
             coverage: components["schemas"]["PreflightCoverageOut"];
             gps: components["schemas"]["PreflightCompletenessOut"];
-            /** Match Density */
-            match_density?: {
-                [key: string]: unknown;
-            } | null;
             quality: components["schemas"]["PreflightImageQualityContract"];
             /** Recommended Action */
             recommended_action: string;
             /** Safe To Reconstruct */
             safe_to_reconstruct: string;
-            /** Score */
-            score: number;
             /** Session Id */
             session_id: number;
             timestamps: components["schemas"]["PreflightTimestampOut"];
@@ -4751,17 +4753,11 @@ export interface components {
         PreflightReportOut: {
             coverage: components["schemas"]["PreflightCoverageOut"];
             gps: components["schemas"]["PreflightCompletenessOut"];
-            /** Match Density */
-            match_density?: {
-                [key: string]: unknown;
-            } | null;
             quality: components["schemas"]["PreflightImageQualityOut"];
             /** Recommended Action */
             recommended_action: string;
             /** Safe To Reconstruct */
             safe_to_reconstruct: string;
-            /** Score */
-            score: number;
             /** Session Id */
             session_id: number;
             timestamps: components["schemas"]["PreflightTimestampOut"];
@@ -4948,16 +4944,10 @@ export interface components {
             lighting_inconsistent?: boolean;
             /** Lighting P10 P90 Spread */
             lighting_p10_p90_spread?: number | null;
-            /** Match Density Avg Matches */
-            match_density_avg_matches?: number | null;
-            /** Match Density Weak Ratio */
-            match_density_weak_ratio?: number | null;
             /** Recommended Action */
             recommended_action: string;
             /** Safe To Reconstruct */
             safe_to_reconstruct: string;
-            /** Score */
-            score: number;
             /** Session Id */
             session_id: number;
             /** Timestamp Completeness Pct */
@@ -5946,10 +5936,6 @@ export interface components {
             /** Available */
             available: boolean;
             gps?: components["schemas"]["SurveyReportGps"];
-            /** Match Density */
-            match_density?: {
-                [key: string]: unknown;
-            } | null;
             optical_quality?: components["schemas"]["SurveyReportOpticalQuality"];
             /** Reason */
             reason?: string;
@@ -5957,8 +5943,6 @@ export interface components {
             recommended_action?: string | null;
             /** Safe To Reconstruct */
             safe_to_reconstruct?: string | null;
-            /** Score */
-            score?: number | null;
             timestamps?: components["schemas"]["SurveyReportTimestamps"];
             /** Warnings */
             warnings?: string[];

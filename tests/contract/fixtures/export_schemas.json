@@ -16,6 +16,6 @@
     "measurements": ["created_at", "id", "label", "name", "unit", "value"],
     "comparison_new": ["size", "type"],
     "comparison_removed": ["size", "type"],
-    "comparison_collection": ["comparison", "summary"]
+    "comparison_collection": ["captured_a", "captured_b", "comparison", "point_source", "summary", "warning"]
   }
 }

@@ -4,8 +4,24 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## Unreleased
 
+### Changed
+
+- The check before a run says "Problem found", "Check this" or "No problem found", with the reason first.
+  The score out of 100, the photo-match check and the advice to drop frames from well-flown surveys are
+  gone. In the API, `score` and the `match_density` fields are no longer returned by the quick report,
+  the preflight report and the survey report
+  ([#1212](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1212)).
+- **Compare** always warns that each date was placed by its own GPS, says "possible change", and shows
+  both capture dates; the GeoJSON export carries the same. It no longer compares sparse points with
+  splat centres, and refuses two runs that share neither. Saved comparisons can be opened again
+  ([#1211](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1211)).
+
 ### Fixed
 
+- A photo whose only height is above sea level no longer gets a footprint as if that were its flying
+  height, so coverage is not overstated. The map draws it as a point, and the check before a run and
+  the run log both warn when a run mixes the two kinds of height. Import older sessions again to correct them
+  ([#1210](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1210)).
 - **Frames**: the edit bar says how many photos each button changes, such as **Skip all 26 shown**, and
   offers **Undo**, which gives every photo its earlier mark back. In the API, `PATCH /images/bulk` now
   clears a mark that is sent as `null`; a mark that is left out stays as it is

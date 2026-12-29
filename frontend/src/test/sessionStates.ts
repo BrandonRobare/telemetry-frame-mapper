@@ -130,7 +130,7 @@ export function sessionApi({ inputs, errors = [] }: SessionCase) {
     if (path.endsWith('/flythrough/status')) return jsonResponse({ flythrough_status: null })
     if (path === '/sessions/4/quick-report') {
       return jsonResponse({
-        safe_to_reconstruct: 'yes', score: 90, recommended_action: 'Proceed with full reconstruction',
+        safe_to_reconstruct: 'yes', recommended_action: 'Proceed with full reconstruction',
         total_frames: 32, usable_frames: 25, gps_completeness_pct: 100, timestamp_completeness_pct: 100,
         blur_pct: 0, exposure_issue_pct: 0, estimated_overlap_pct: null, warnings: [],
       })

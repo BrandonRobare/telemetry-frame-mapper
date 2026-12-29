@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import pytest
 
-from backend.db.models import Reconstruction, SessionComparison
+from backend.db.models import Image, Reconstruction, SessionComparison
 from backend.db.models import Session as SessionModel
 from tests.conftest import patch_router_config
 
@@ -219,6 +219,10 @@ def test_get_diff_returns_json(client, tmp_path):
     resp = client.get(f"/comparisons/{comparison.id}/diff")
     assert resp.status_code == 200
     assert resp.json()["summary"]["new_count"] == 1
+    # Saved before the source was recorded; the warning is there all the same.
+    assert resp.json()["point_source"] is None
+    assert "possible change" in resp.json()["warning"]
+    assert (resp.json()["captured_a"], resp.json()["captured_b"]) == (None, None)
 
 
 def test_get_diff_geojson_returns_feature_collection(client, tmp_path):
@@ -249,8 +253,18 @@ def test_get_diff_geojson_returns_feature_collection(client, tmp_path):
     db.commit()
     db.refresh(comparison)
 
+    for session, day in ((session_a, 3), (session_a, 1), (session_b, 9)):
+        db.add(Image(
+            session_id=session.id, filename="a.jpg", filepath="/a.jpg",
+            timestamp=datetime(2026, 6, day, 12),
+        ))
+    db.commit()
+
     resp = client.get(f"/comparisons/{comparison.id}/diff.geojson")
     assert resp.status_code == 200
+    properties = resp.json()["properties"]
+    assert "possible change" in properties["warning"]
+    assert (properties["captured_a"], properties["captured_b"]) == ("2026-06-01", "2026-06-09")
     assert resp.headers["content-type"] == "application/geo+json"
     assert resp.json()["type"] == "FeatureCollection"
 

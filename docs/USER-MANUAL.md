@@ -207,7 +207,7 @@ and the app remembers the last selection in this browser. Old `?tab=` links stil
 | **Session > View, Scene** | Splat Viewer | In-browser gaussian-splat rendering, PSNR/SSIM sparklines, coverage-gap heatmap, GPS-pinned annotations, distance/area/profile/volume measurement with saved distances and areas, flythrough recording, presentation/narration mode. See **View** below |
 | **Session > View, Side by side** | (the Split View button) | The scene and the map together; the map follows the 3D camera. Below 768 px wide they stack |
 | **Session > Export** | Export | WebODM georeferencing CSV-only zip, GeoJSON, LAS point cloud, mesh (GLB/OBJ/MTL) |
-| **Projects, Compare** | Compare | Voxel change detection between two reconstructions of the same site (both must be georeferenced; otherwise the request is refused with `422`), plus a selected-project trend table of existing session quality, coverage, and completed-reconstruction metrics. `—` means a metric has not yet been recorded. **Saved comparisons** lists earlier comparisons and lets you delete ones that block deleting a session, project or reconstruction. |
+| **Projects, Compare** | Compare | Voxel change detection between two reconstructions of the same site (both must be georeferenced; otherwise the request is refused with `422`), plus a selected-project trend table of existing session quality, coverage, and completed-reconstruction metrics. `—` means a metric has not yet been recorded. **Saved comparisons** opens earlier comparisons and lets you delete ones that block deleting a session, project or reconstruction. |
 | **Plan, Mission** | Plan | Target-area drawing, lawnmower plan generation, KML/GPX export, shutter-interval calculator (photo spacing and timed-shot interval from speed, altitude, overlap, and camera FOV); plan validation includes RTH/terrain sanity checks (return-path terrain clearance, cruise-below-terrain, battery-reserve distance) when a DEM is configured |
 | **Plan, Checklist** | Field Checklist | Pre-flight and post-flight operator reminders — checkboxes for defaults (batteries charged, SD card formatted, propellers inspected, firmware/RTH height set, GPS lock, takeoff altitude recorded; video+SRT copied, frames extracted, battery state noted), plus custom items you add/remove and a reset-checks action. Saved to this browser's local storage — no session or backend involved |
 | **Activity** | Jobs | Running jobs with live logs, then history, then the resource monitor (CPU/RAM/GPU). A failed or cancelled run opens to its full error, saved log and **Start again**, which reuses the same photos and preset with your current Settings; job completion/failure fires an in-app toast (and a desktop notification when the tab is hidden and permission is granted) |
@@ -226,6 +226,10 @@ chosen in Reconstruct narrows the photos further.
 
 **Sessions without GPS.** When no photo in a session has a location, **View > Map** explains this
 instead of showing an empty map and links to GPS Sync, Frames and the 3D scene.
+
+**Photos with only a height above sea level.** A footprint needs the height above take-off. DJI
+photos and frames made by the command line carry it. Other photos are drawn as points and do not
+count towards coverage until a flight log adds the height under GPS Sync.
 
 ### View
 
@@ -272,9 +276,8 @@ shell entirely. It shows:
 - Session status: frame/usable counts, coverage %, and which pipeline stage
   is active.
 - The post-landing quick QA summary — the same `RapidQACard` and
-  `/sessions/{id}/quick-report` data as the Post-landing QA card on Overview,
-  with GPS-lock heuristic warnings (frozen fix, no-lock points, implausible
-  jumps — see #384) surfaced ahead of other warnings since space is tight.
+  `/sessions/{id}/quick-report` data as the Post-landing QA card on Overview:
+  "Problem found", "Check this" or "No problem found", with the reason for it first.
 - Running-job progress, both for the selected session and any other session
   with a job in flight.
 
