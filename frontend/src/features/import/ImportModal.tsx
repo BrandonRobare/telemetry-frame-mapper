@@ -314,7 +314,7 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
               aria-label="Close"
               style={{
                 background: 'none', border: 'none', cursor: 'pointer',
-                color: 'var(--text-muted)', fontSize: 18, lineHeight: 1, padding: 4,
+                color: 'var(--text-muted)', fontSize: 'var(--text-lg)', lineHeight: 1, padding: 4,
               }}
             >
               ✕
@@ -345,7 +345,7 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
                     background: 'var(--accent-soft)',
                     borderRadius: 'var(--radius-sm)',
                     fontFamily: 'var(--font-mono)',
-                    fontSize: 11,
+                    fontSize: 'var(--text-xs)',
                     userSelect: 'all',
                   }}
                 >
@@ -405,8 +405,7 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
                 border: '1px solid var(--border)',
                 borderRadius: 'var(--radius-sm)',
                 color: 'var(--text)',
-                fontSize: 13,
-                fontFamily: 'inherit',
+                fontSize: 'var(--text-xs)',
                 opacity: isBusy ? 0.6 : 1,
               }}
             />
@@ -511,8 +510,7 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
                   border: '1px solid var(--border)',
                   borderRadius: 'var(--radius-sm)',
                   color: 'var(--text)',
-                  fontSize: 13,
-                  fontFamily: 'inherit',
+                  fontSize: 'var(--text-xs)',
                   opacity: isBusy ? 0.6 : 1,
                 }}
               />
@@ -626,7 +624,7 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
               <div className="flex items-center justify-between mb-2">
                 <span
                   className="text-xs font-semibold"
-                  style={{ color: 'var(--text)', fontFamily: 'var(--font-display)' }}
+                  style={{ color: 'var(--text)' }}
                 >
                   Import complete — Quick QA
                 </span>
@@ -641,7 +639,7 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
                     border: 'none',
                     cursor: 'pointer',
                     color: 'var(--text-muted)',
-                    fontSize: 14,
+                    fontSize: 'var(--text-sm)',
                     lineHeight: 1,
                     padding: '2px 4px',
                   }}

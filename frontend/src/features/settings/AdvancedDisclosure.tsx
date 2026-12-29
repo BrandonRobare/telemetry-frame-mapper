@@ -22,9 +22,8 @@ export function AdvancedDisclosure({ children, label = 'Advanced' }: AdvancedDis
         className="flex items-center gap-1 cursor-pointer border-none bg-transparent"
         style={{
           padding: '4px 0',
-          fontSize: 12,
+          fontSize: 'var(--text-xs)',
           color: 'var(--text-muted)',
-          fontFamily: 'inherit',
           transition: 'color var(--dur) var(--ease)',
         }}
         onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--text)')}

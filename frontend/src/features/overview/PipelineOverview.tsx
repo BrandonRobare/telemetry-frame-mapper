@@ -76,9 +76,8 @@ export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SO
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: 13,
-                    fontWeight: 500,
+                    fontSize: 'var(--text-xs)',
+                    fontWeight: 600,
                     color: failed ? 'var(--danger)' : filled ? 'var(--on-accent)' : 'var(--text)',
                     background: filled ? 'var(--accent-strong)' : 'var(--surface)',
                     border: `2px solid ${failed ? 'var(--danger-accent)' : filled ? 'var(--accent-strong)' : 'var(--border-strong)'}`,
@@ -90,8 +89,7 @@ export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SO
                 <span
                   className="mt-2"
                   style={{
-                    fontFamily: 'var(--font-display)',
-                    fontSize: 12,
+                    fontSize: 'var(--text-xs)',
                     color: i === focus ? 'var(--text)' : 'var(--text-muted)',
                     fontWeight: current || i === focus ? 500 : 400,
                   }}
@@ -119,24 +117,24 @@ export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SO
         }}
       >
         <div className="flex items-baseline justify-between gap-3">
-          <span style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 13, color: 'var(--text)' }}>
+          <span style={{ fontWeight: 600, fontSize: 'var(--text-xs)', color: 'var(--text)' }}>
             {focus + 1}. {focusStage.name}
           </span>
           <button
             onClick={() => openStage(focusStage)}
             className="cursor-pointer border-none bg-transparent"
-            style={{ fontFamily: 'var(--font-display)', fontSize: 12, color: 'var(--accent-strong)', padding: 0 }}
+            style={{ fontSize: 'var(--text-xs)', color: 'var(--accent-strong)', padding: 0 }}
           >
             Go to {focusStage.name} →
           </button>
         </div>
-        <p className="mt-1" style={{ fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.5, margin: '4px 0 0' }}>
+        <p className="mt-1" style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', lineHeight: 1.5, margin: '4px 0 0' }}>
           {focusStage.description}
         </p>
       </div>
 
       <div className="mt-4 flex items-center gap-2 flex-wrap">
-        <span style={{ fontSize: 11, color: 'var(--text-faint)', fontFamily: 'var(--font-display)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+        <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-faint)' }}>
           Tools
         </span>
         {tools.map((t) => (
@@ -145,8 +143,7 @@ export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SO
             onClick={() => setRequestedTab(t.tab)}
             className="cursor-pointer transition-all duration-150"
             style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: 12,
+              fontSize: 'var(--text-xs)',
               color: 'var(--text-muted)',
               background: 'var(--surface-2)',
               border: '1px solid var(--border)',

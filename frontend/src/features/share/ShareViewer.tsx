@@ -99,7 +99,7 @@ export default function ShareViewer() {
       >
         <h1
           className="text-sm font-semibold"
-          style={{ fontFamily: 'var(--font-display)', margin: 0 }}
+          style={{ margin: 0 }}
         >
           Telemetry Frame Mapper · Shared View
         </h1>
@@ -235,8 +235,8 @@ function ShareError({ status, message }: { status: number; message: string }) {
       style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--text)' }}
     >
       <h1
-        className="text-5xl font-bold"
-        style={{ fontFamily: 'var(--font-display)', color: 'var(--text-muted)', margin: 0 }}
+        className="text-xl font-semibold"
+        style={{ color: 'var(--text-muted)', margin: 0 }}
       >
         {status}
       </h1>

@@ -126,7 +126,6 @@ function StatsBar({ images, activeFlag, onFlagClick, visibleCount, selectedCount
               borderRadius: 'var(--radius-sm)',
               padding: active ? '2px 6px' : '2px 0',
               cursor: 'pointer',
-              fontFamily: 'inherit',
               fontSize: 'inherit',
               opacity: activeFlag && !active ? 0.45 : 1,
             }}
@@ -141,7 +140,7 @@ function StatsBar({ images, activeFlag, onFlagClick, visibleCount, selectedCount
           onClick={() => onFlagClick(activeFlag)}
           style={{
             background: 'none', border: 'none', cursor: 'pointer',
-            color: 'var(--text-muted)', fontSize: 11, fontFamily: 'inherit',
+            color: 'var(--text-muted)', fontSize: 'var(--text-xs)',
             padding: 0, marginLeft: -8,
           }}
         >
@@ -156,7 +155,6 @@ function StatsBar({ images, activeFlag, onFlagClick, visibleCount, selectedCount
           borderRadius: 'var(--radius-sm)',
           padding: '2px 6px',
           cursor: 'pointer',
-          fontFamily: 'inherit',
           fontSize: 'inherit',
           color: sortBy === 'reproj' ? 'var(--text)' : 'var(--text-muted)',
         }}
@@ -165,7 +163,7 @@ function StatsBar({ images, activeFlag, onFlagClick, visibleCount, selectedCount
         ⊕ reproj
       </button>
       <InfoHint text="Reprojection error: how far COLMAP's solved 3D point lands from where the camera actually saw it. Lower is better. Under 1px is good." />
-      <span style={{ marginLeft: 'auto', color: 'var(--text-muted)', fontSize: 12 }}>
+      <span style={{ marginLeft: 'auto', color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}>
         {selectedCount > 0 && (
           <span style={{ color: 'var(--accent-strong)', fontWeight: 600, marginRight: 8 }}>
             {selectedCount} selected for reconstruction
@@ -236,7 +234,7 @@ function ImageCard({ img, sessionId, isSelected, onSelect, onOpen }: CardProps) 
         type="button"
         aria-label={`Enlarge ${img.filename}`}
         onClick={(e) => onOpen(img.id, e.currentTarget)}
-        className="flex items-center justify-center text-sm font-bold"
+        className="flex items-center justify-center text-sm font-semibold"
         style={{
           width: '100%', height: 120, padding: 0, border: 'none', cursor: 'zoom-in',
           background: 'var(--surface-2)', overflow: 'hidden',
@@ -255,13 +253,13 @@ function ImageCard({ img, sessionId, isSelected, onSelect, onOpen }: CardProps) 
                 const fb = document.createElement('div')
                 fb.className = 'initials-fallback'
                 fb.textContent = initials(img.filename)
-                fb.style.cssText = 'font-size:1.5rem;color:var(--text-muted);'
+                fb.style.cssText = 'color:var(--text-muted);'
                 parent.appendChild(fb)
               }
             }}
           />
         ) : (
-          <span style={{ color: 'var(--text-muted)', fontSize: '1.5rem' }}>
+          <span style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xl)' }}>
             {initials(img.filename)}
           </span>
         )}
@@ -288,10 +286,10 @@ function ImageCard({ img, sessionId, isSelected, onSelect, onOpen }: CardProps) 
         disabled={flagMutation.isPending}
         style={{
           position: 'absolute', top: 6, right: 6,
-          padding: '2px 7px', borderRadius: 4, fontSize: 11, fontWeight: 600,
+          padding: '2px 7px', borderRadius: 4, fontSize: 'var(--text-xs)', fontWeight: 600,
           border: 'none', cursor: 'pointer',
           background: 'var(--surface)',
-          opacity: flagMutation.isPending ? 0.6 : 1, fontFamily: 'inherit',
+          opacity: flagMutation.isPending ? 0.6 : 1,
         }}
       >
         <StatusBadge {...badge} />
@@ -300,7 +298,7 @@ function ImageCard({ img, sessionId, isSelected, onSelect, onOpen }: CardProps) 
       {/* filename + scores */}
       <div className="px-2 pt-1.5 text-xs" style={{ color: 'var(--text-muted)' }}>
         <div className="truncate" title={img.filename}>{img.filename}</div>
-        <div className="flex gap-2 mt-0.5" style={{ fontSize: 10 }}>
+        <div className="flex gap-2 mt-0.5" style={{ fontSize: 'var(--text-xs)' }}>
           {img.sharpness_score != null && (
             <span title="Sharpness (Laplacian variance)">◈ {img.sharpness_score.toFixed(0)}</span>
           )}
@@ -329,9 +327,9 @@ function ImageCard({ img, sessionId, isSelected, onSelect, onOpen }: CardProps) 
         className="text-xs cursor-pointer"
         style={{
           margin: '0 8px 8px', padding: '3px 0', borderRadius: 'var(--radius-sm)',
-          fontSize: 11, fontWeight: 600, border: '1px solid var(--border-strong)',
+          fontSize: 'var(--text-xs)', fontWeight: 600, border: '1px solid var(--border-strong)',
           background: showDefectForm ? 'var(--surface-2)' : 'transparent',
-          color: 'var(--text-muted)', fontFamily: 'inherit',
+          color: 'var(--text-muted)',
           width: 'calc(100% - 16px)',
         }}
         aria-expanded={showDefectForm}
@@ -367,7 +365,7 @@ function DefectQuickForm({ isSubmitting, onCancel, onSubmit }: DefectQuickFormPr
 
   const selectStyle: CSSProperties = {
     background: 'var(--surface-2)', border: '1px solid var(--border)', color: 'var(--text)',
-    fontFamily: 'inherit', fontSize: 11, padding: '3px 4px', width: '100%',
+    fontSize: 'var(--text-xs)', padding: '3px 4px', width: '100%',
   }
 
   return (
@@ -410,7 +408,7 @@ function DefectQuickForm({ isSubmitting, onCancel, onSubmit }: DefectQuickFormPr
           className="text-xs cursor-pointer"
           style={{
             flex: 1, padding: '3px 0', border: 'none', borderRadius: 'var(--radius-sm)',
-            background: 'var(--accent-strong)', color: 'var(--on-accent)', fontFamily: 'inherit',
+            background: 'var(--accent-strong)', color: 'var(--on-accent)',
             opacity: isSubmitting ? 0.7 : 1,
           }}
         >
@@ -421,7 +419,7 @@ function DefectQuickForm({ isSubmitting, onCancel, onSubmit }: DefectQuickFormPr
           className="text-xs cursor-pointer"
           style={{
             padding: '3px 8px', border: '1px solid var(--border-strong)', borderRadius: 'var(--radius-sm)',
-            background: 'transparent', color: 'var(--text-muted)', fontFamily: 'inherit',
+            background: 'transparent', color: 'var(--text-muted)',
           }}
         >
           Cancel
@@ -474,10 +472,10 @@ function BatchToolbar({
 
   const btn: CSSProperties = {
     background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)',
-    padding: '3px 9px', cursor: 'pointer', color: 'var(--text)', fontFamily: 'var(--font-display)', fontSize: 12,
+    padding: '3px 9px', cursor: 'pointer', color: 'var(--text)', fontSize: 'var(--text-xs)',
   }
   const groupLabel: CSSProperties = {
-    fontSize: 11, color: 'var(--text-faint)', fontFamily: 'var(--font-mono)', letterSpacing: '0.06em', textTransform: 'uppercase',
+    fontSize: 'var(--text-xs)', color: 'var(--text-faint)',
   }
   const divider = <span aria-hidden="true" style={{ width: 1, height: 14, background: 'var(--border)', margin: '0 2px', flexShrink: 0 }} />
   return (
@@ -503,7 +501,7 @@ function BatchToolbar({
           </button>
         )
       })}
-      <span style={{ marginLeft: 'auto', paddingLeft: 12, fontSize: 11, color: 'var(--text-faint)', fontFamily: 'var(--font-mono)' }}>
+      <span style={{ marginLeft: 'auto', paddingLeft: 12, fontSize: 'var(--text-xs)', color: 'var(--text-faint)' }}>
         {selectedCount} selected · a · u · esc
       </span>
     </div>

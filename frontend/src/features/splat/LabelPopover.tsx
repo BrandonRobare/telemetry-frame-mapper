@@ -30,7 +30,7 @@ export default function LabelPopover({ screenX, screenY, onSave, onCancel }: Lab
         boxShadow: '0 4px 12px rgba(0,0,0,0.4)',
       }}
     >
-      <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text)' }}>New annotation</div>
+      <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text)' }}>New annotation</div>
       <input
         autoFocus
         value={label}
@@ -42,11 +42,11 @@ export default function LabelPopover({ screenX, screenY, onSave, onCancel }: Lab
         placeholder="Label…"
         style={{
           background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 2,
-          color: 'var(--text)', fontSize: 12, padding: '4px 6px', fontFamily: 'inherit',
+          color: 'var(--text)', fontSize: 'var(--text-xs)', padding: '4px 6px',
         }}
       />
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <label style={{ fontSize: 10, color: 'var(--text-muted)', flex: 1 }}>Color</label>
+        <label style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', flex: 1 }}>Color</label>
         <input
           type="color"
           value={color}
@@ -63,7 +63,7 @@ export default function LabelPopover({ screenX, screenY, onSave, onCancel }: Lab
             background: label.trim() ? 'var(--accent-strong)' : 'var(--surface-2)',
             color: label.trim() ? 'var(--on-accent)' : 'var(--text-muted)',
             cursor: label.trim() ? 'pointer' : 'default',
-            fontSize: 11, fontFamily: 'inherit',
+            fontSize: 'var(--text-xs)',
           }}
         >
           Save
@@ -73,7 +73,7 @@ export default function LabelPopover({ screenX, screenY, onSave, onCancel }: Lab
           style={{
             flex: 1, padding: '4px 0', borderRadius: 2,
             border: '1px solid var(--border)', background: 'none',
-            color: 'var(--text-muted)', cursor: 'pointer', fontSize: 11, fontFamily: 'inherit',
+            color: 'var(--text-muted)', cursor: 'pointer', fontSize: 'var(--text-xs)',
           }}
         >
           Cancel

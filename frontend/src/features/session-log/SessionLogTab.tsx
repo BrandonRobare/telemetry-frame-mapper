@@ -68,7 +68,7 @@ export default function SessionLogTab() {
         style={{
           width: '100%',
           borderCollapse: 'collapse',
-          fontSize: 13,
+          fontSize: 'var(--text-xs)',
           color: 'var(--text)',
         }}
       >

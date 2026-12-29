@@ -48,7 +48,7 @@ export class ErrorBoundary extends Component<Props, State> {
               ? 'This screen failed to render. The rest of the app still works'
               : 'Render error. Check console for details'}
           </strong>
-          <pre style={{ marginTop: 12, whiteSpace: 'pre-wrap', fontSize: 13 }}>
+          <pre style={{ marginTop: 12, whiteSpace: 'pre-wrap', fontSize: 'var(--text-xs)' }}>
             {this.state.error.message}
           </pre>
           <div style={{ display: 'flex', gap: 12, marginTop: 16 }}>

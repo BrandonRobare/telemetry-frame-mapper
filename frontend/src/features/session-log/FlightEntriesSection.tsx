@@ -13,8 +13,7 @@ const inputStyle: React.CSSProperties = {
   background: 'var(--surface-2)',
   border: '1px solid var(--border)',
   color: 'var(--text)',
-  fontFamily: 'inherit',
-  fontSize: 12,
+  fontSize: 'var(--text-xs)',
   padding: '5px 8px',
   minWidth: 0,
 }
@@ -85,7 +84,7 @@ export default function FlightEntriesSection({ sessionId }: { sessionId: number 
   return (
     <section style={{ padding: '16px 24px 0' }}>
       <div
-        className="text-xs uppercase tracking-wide"
+        className="text-xs"
         style={{ color: 'var(--text-muted)', marginBottom: 8 }}
       >
         Battery / flight records
@@ -106,7 +105,6 @@ export default function FlightEntriesSection({ sessionId }: { sessionId: number 
             padding: '6px 14px',
             background: 'var(--accent-strong)',
             color: 'var(--on-accent)',
-            fontFamily: 'inherit',
             opacity: createEntry.isPending ? 0.7 : 1,
           }}
         >
@@ -130,7 +128,7 @@ export default function FlightEntriesSection({ sessionId }: { sessionId: number 
       {entries.length > 0 && (
         <div style={{ overflowX: 'auto' }}>
           <table
-            style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, color: 'var(--text)' }}
+            style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-xs)', color: 'var(--text)' }}
           >
             <thead>
               <tr style={{ borderBottom: '1px solid var(--border)' }}>
@@ -148,7 +146,7 @@ export default function FlightEntriesSection({ sessionId }: { sessionId: number 
             <tbody>
               {entries.map((entry) => (
                 <tr key={entry.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                  <td style={{ padding: '8px 12px', fontFamily: 'var(--font-mono)' }}>
+                  <td style={{ padding: '8px 12px' }}>
                     {entry.battery_id ?? '—'}
                   </td>
                   <td style={{ padding: '8px 12px', color: 'var(--text-muted)' }}>

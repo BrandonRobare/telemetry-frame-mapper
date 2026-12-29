@@ -75,7 +75,7 @@ function ResourceBar() {
         style={{
           display: 'flex', gap: 20, padding: '7px 16px',
           background: 'var(--surface)', borderBottom: '1px solid var(--border)',
-          fontSize: 11, color: 'var(--text-muted)', alignItems: 'center', flexShrink: 0,
+          fontSize: 'var(--text-xs)', color: 'var(--text-muted)', alignItems: 'center', flexShrink: 0,
         }}
       >
         <span>CPU <strong style={{ color: 'var(--text)' }}>{res.cpu_pct.toFixed(0)}%</strong></span>
@@ -128,7 +128,7 @@ function ToolStatusCard({ tool }: { tool: SystemTool }) {
           <StatusBadge kind={tool.available ? 'done' : 'failed'} label={tool.available ? 'Available' : 'Unavailable'} />
         </span>
       </div>
-      <div style={{ color: 'var(--text-muted)', fontSize: 11, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
+      <div style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xs)', lineHeight: 1.5, overflowWrap: 'anywhere' }}>
         <div title={tool.path ?? undefined} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           Path: {tool.path ?? 'Not found'}
         </div>
@@ -382,7 +382,7 @@ export default function JobsTab() {
               style={{
                 minWidth: 180, padding: '6px 8px', borderRadius: 'var(--radius-sm)',
                 border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)',
-                fontSize: 12,
+                fontSize: 'var(--text-xs)',
               }}
             />
             <select
@@ -395,7 +395,7 @@ export default function JobsTab() {
               style={{
                 padding: '6px 8px', borderRadius: 'var(--radius-sm)',
                 border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)',
-                fontSize: 12,
+                fontSize: 'var(--text-xs)',
               }}
             >
               <option value="all">All statuses</option>
@@ -408,7 +408,7 @@ export default function JobsTab() {
             </select>
           </div>
           {done.length === 0 ? (
-            <div style={{ padding: '16px 10px', color: 'var(--text-muted)', fontSize: 13 }}>
+            <div style={{ padding: '16px 10px', color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}>
               {/* Widening the window for a search refetches; without this the
                   panel flashes a "no match" that is not yet true. */}
               {isLoadingHistory
@@ -476,7 +476,7 @@ export default function JobsTab() {
               Search covers the {HISTORY_SEARCH_LIMIT} most recent jobs.
             </p>
           )}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, color: 'var(--text-muted)', fontSize: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}>
             <Button
               type="button"
               variant="ghost"

@@ -67,7 +67,6 @@ export function OffsetStepper({
     border: '1px solid var(--border-strong)',
     borderRadius: 'var(--radius-sm)',
     color: 'var(--text)',
-    fontFamily: 'inherit',
     cursor: 'pointer',
   }
 
@@ -90,7 +89,8 @@ export function OffsetStepper({
       </button>
       <span
         aria-live="polite"
-        style={{ minWidth: 84, textAlign: 'center', fontFamily: 'var(--font-mono)', color: 'var(--text)' }}
+        className="fm-number text-sm"
+        style={{ minWidth: 84, textAlign: 'center', color: 'var(--text)' }}
       >
         {value.toFixed(1)} s
       </span>

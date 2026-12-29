@@ -30,8 +30,8 @@ export default function WeatherAdvisorPanel({ lat, lon }: Props) {
   return (
     <div style={{ marginTop: 20 }}>
       <h3
-        className="text-xs font-semibold uppercase"
-        style={{ color: 'var(--text-muted)', letterSpacing: '0.06em', marginBottom: 12 }}
+        className="text-xs font-semibold"
+        style={{ color: 'var(--text-muted)', marginBottom: 12 }}
       >
         Weather Advisor
       </h3>

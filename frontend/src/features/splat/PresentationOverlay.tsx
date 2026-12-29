@@ -37,8 +37,7 @@ export default function PresentationOverlay({
     background: 'var(--surface-2)',
     color: 'var(--text)',
     cursor: 'pointer',
-    fontSize: 11,
-    fontFamily: 'inherit',
+    fontSize: 'var(--text-xs)',
   }
 
   return (
@@ -59,8 +58,8 @@ export default function PresentationOverlay({
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
-          <span style={{ color: 'var(--text)', fontSize: 11, fontWeight: 700 }}>Presenting</span>
-          <span style={{ color: 'var(--text-muted)', fontSize: 10 }}>
+          <span style={{ color: 'var(--text)', fontSize: 'var(--text-xs)', fontWeight: 600 }}>Presenting</span>
+          <span style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}>
             {Math.min(keyframeIndex + 1, keyframeCount)} / {keyframeCount}
           </span>
         </div>
@@ -102,7 +101,7 @@ export default function PresentationOverlay({
           }}
         >
           <span style={{ width: 10, height: 10, borderRadius: 2, background: callout.color, flexShrink: 0 }} />
-          <span style={{ color: 'var(--text)', fontSize: 13, fontWeight: 600 }}>{callout.label}</span>
+          <span style={{ color: 'var(--text)', fontSize: 'var(--text-xs)', fontWeight: 600 }}>{callout.label}</span>
         </div>
       )}
     </>

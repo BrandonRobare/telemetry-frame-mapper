@@ -153,7 +153,7 @@ export default function MapTab({ onImport, secondary = false, follow = false }: 
             height: 36, cursor: 'pointer',
             background: 'var(--surface)', border: '1px solid var(--border)',
             borderRight: 'none', borderRadius: '4px 0 0 4px',
-            color: 'var(--text-muted)', fontSize: 12,
+            color: 'var(--text-muted)', fontSize: 'var(--text-xs)',
           }}
         >›</button>
       )}

@@ -51,7 +51,7 @@ export function ReconstructionLog({ recId, finished = false }: { recId: number; 
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
           className="fm-control"
-          style={{ flex: 1, minWidth: 0, fontSize: 11 }}
+          style={{ flex: 1, minWidth: 0, fontSize: 'var(--text-xs)' }}
         />
         <Button size="sm" variant="ghost" onClick={() => { void copyLog() }} disabled={filteredLines.length === 0}>
           Copy {hasFilter ? 'filtered' : 'log'}

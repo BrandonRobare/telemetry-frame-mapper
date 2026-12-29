@@ -27,8 +27,8 @@ export default function ShutterIntervalPanel({ altitudeFt, forwardOverlapPct }: 
   return (
     <div style={{ marginTop: 20 }}>
       <h3
-        className="text-xs font-semibold uppercase"
-        style={{ color: 'var(--text-muted)', letterSpacing: '0.06em', marginBottom: 12 }}
+        className="text-xs font-semibold"
+        style={{ color: 'var(--text-muted)', marginBottom: 12 }}
       >
         Shutter Interval
       </h3>
@@ -40,7 +40,7 @@ export default function ShutterIntervalPanel({ altitudeFt, forwardOverlapPct }: 
           style={{ color: 'var(--text-muted)', marginBottom: 6 }}
         >
           <span>Flight Speed</span>
-          <span style={{ color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
+          <span style={{ color: 'var(--text)' }}>
             {speedMs.toFixed(1)} m/s
           </span>
         </div>
@@ -97,7 +97,7 @@ export default function ShutterIntervalPanel({ altitudeFt, forwardOverlapPct }: 
             ].map(([label, value]) => (
               <div key={label} className="flex justify-between text-xs" style={{ marginBottom: 6 }}>
                 <span style={{ color: 'var(--text-muted)' }}>{label}</span>
-                <span style={{ color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
+                <span style={{ color: 'var(--text)' }}>
                   {value}
                 </span>
               </div>

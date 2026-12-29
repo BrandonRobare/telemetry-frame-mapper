@@ -88,25 +88,25 @@ export default function SavedMeasurements({
           onSubmit={(e) => { e.preventDefault(); submit() }}
           style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 4 }}
         >
-          <label style={{ fontSize: 10, color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <label style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: 2 }}>
             Name (optional)
             <input className="fm-control" value={name} onChange={(e) => setName(e.target.value)} />
           </label>
           <Button type="submit" size="sm" disabled={save.isPending}>Save</Button>
           {save.error && save.variables?.drawing === drawing && (
-            <p role="alert" style={{ margin: 0, fontSize: 10, color: 'var(--danger)' }}>
+            <p role="alert" style={{ margin: 0, fontSize: 'var(--text-xs)', color: 'var(--danger)' }}>
               Could not save: {save.error.message}
             </p>
           )}
         </form>
       )}
       {onPlane && offered && (
-        <p role="status" style={{ margin: '0 0 4px', fontSize: 10, color: 'var(--danger)' }}>
+        <p role="status" style={{ margin: '0 0 4px', fontSize: 'var(--text-xs)', color: 'var(--danger)' }}>
           This drawing cannot be saved: a point is on the flat plane, not the ground.
         </p>
       )}
       {offered && (
-        <p style={{ margin: '0 0 4px', fontSize: 10, color: 'var(--text-muted)' }}>
+        <p style={{ margin: '0 0 4px', fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
           Profile and volume results cannot be saved.
         </p>
       )}

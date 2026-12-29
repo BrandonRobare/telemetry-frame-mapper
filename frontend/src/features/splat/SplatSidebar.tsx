@@ -121,7 +121,7 @@ export default function SplatSidebar({
                 background: activeId === job.id ? 'var(--accent-soft)' : 'none',
                 border: activeId === job.id ? '1px solid var(--accent)' : '1px solid transparent',
                 borderRadius: 'var(--radius-md)', padding: '8px 10px', cursor: 'pointer',
-                textAlign: 'left', fontFamily: 'inherit',
+                textAlign: 'left',
               }}
             >
               <p className="text-xs font-medium" style={{ color: 'var(--text)', margin: '0 0 2px' }}>
@@ -165,7 +165,7 @@ export default function SplatSidebar({
               display: 'block',
               padding: '4px 8px',
               borderRadius: 'var(--radius-sm)',
-              fontSize: 11,
+              fontSize: 'var(--text-xs)',
               marginTop: 4,
               border: '1px solid var(--accent-soft)',
               background: 'var(--accent-soft)',
@@ -195,8 +195,7 @@ export default function SplatSidebar({
               background: showCoverageGaps ? 'var(--danger-soft)' : 'var(--surface-2)',
               color: showCoverageGaps ? 'var(--danger)' : 'var(--text-muted)',
               cursor: gapsFetching ? 'default' : 'pointer',
-              fontFamily: 'inherit',
-              fontSize: 11,
+              fontSize: 'var(--text-xs)',
               textAlign: 'left',
             }}
           >
@@ -209,7 +208,7 @@ export default function SplatSidebar({
                 { level: 'thin', label: 'thin' },
                 { level: 'very_sparse', label: 'very sparse' },
               ] as const).map(({ level, label }) => (
-                <span key={label} style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: 10, color: 'var(--text-muted)' }}>
+                <span key={label} style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
                   <span style={{ width: 8, height: 8, background: `#${GAP_COLORS[level].toString(16).padStart(6, '0')}`, borderRadius: 1, display: 'inline-block', opacity: 0.7 }} />
                   {label}
                 </span>
@@ -236,7 +235,7 @@ export default function SplatSidebar({
               border: showSemanticOverlay ? '1px solid var(--accent)' : '1px solid var(--border)',
               background: showSemanticOverlay ? 'var(--accent-soft)' : 'var(--surface-2)',
               color: showSemanticOverlay ? 'var(--accent-strong)' : 'var(--text-muted)',
-              cursor: semanticAvailable ? 'pointer' : 'not-allowed', fontFamily: 'inherit', fontSize: 11,
+              cursor: semanticAvailable ? 'pointer' : 'not-allowed', fontSize: 'var(--text-xs)',
               textAlign: 'left', opacity: semanticAvailable ? 1 : 0.55,
             }}
           >
@@ -247,12 +246,12 @@ export default function SplatSidebar({
                 : 'Compute semantic labels'}
           </button>
           {semanticAvailable && semanticStatus?.semantic_status !== 'complete' && (
-            <p style={{ color: 'var(--text-muted)', fontSize: 10, margin: '4px 0 0' }}>
+            <p style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xs)', margin: '4px 0 0' }}>
               Downloads NVIDIA&apos;s SegFormer model on first use. Its licence is for research or evaluation only.
             </p>
           )}
           {semanticStatus?.semantic_error && (
-            <p style={{ color: 'var(--danger)', fontSize: 10, margin: '4px 0 0' }}>{semanticStatus.semantic_error}</p>
+            <p style={{ color: 'var(--danger)', fontSize: 'var(--text-xs)', margin: '4px 0 0' }}>{semanticStatus.semantic_error}</p>
           )}
           {showSemanticOverlay && semanticSummary && (
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
@@ -265,10 +264,10 @@ export default function SplatSidebar({
                     return next
                   })}
                   style={{
-                    display: 'flex', alignItems: 'center', gap: 3, fontSize: 10,
+                    display: 'flex', alignItems: 'center', gap: 3, fontSize: 'var(--text-xs)',
                     border: '1px solid var(--border)', borderRadius: 2, padding: '2px 4px',
                     background: visibleSemanticClasses.has(idx) ? 'var(--surface-2)' : 'transparent',
-                    color: 'var(--text-muted)', cursor: 'pointer', fontFamily: 'inherit',
+                    color: 'var(--text-muted)', cursor: 'pointer',
                   }}
                 >
                   <span style={{ width: 7, height: 7, background: SEMANTIC_CLASS_COLORS[name], display: 'inline-block' }} />

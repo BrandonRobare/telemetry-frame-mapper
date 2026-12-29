@@ -36,8 +36,7 @@ export default function FlythroughControls({
     background: 'var(--surface-2)',
     color: 'var(--text)',
     cursor: 'pointer',
-    fontSize: 11,
-    fontFamily: 'inherit',
+    fontSize: 'var(--text-xs)',
   }
 
   return (
@@ -58,8 +57,8 @@ export default function FlythroughControls({
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <span style={{ color: 'var(--text)', fontSize: 11, fontWeight: 700 }}>Flythrough</span>
-        <span style={{ color: 'var(--text-muted)', fontSize: 10 }}>{keyframeCount} keyframes</span>
+        <span style={{ color: 'var(--text)', fontSize: 'var(--text-xs)', fontWeight: 600 }}>Flythrough</span>
+        <span style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}>{keyframeCount} keyframes</span>
       </div>
       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
         <button type="button" onClick={onAddKeyframe} style={btnStyle}>Add Keyframe</button>
@@ -95,10 +94,10 @@ export default function FlythroughControls({
         </button>
       </div>
       {message && (
-        <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: 10 }}>{message}</p>
+        <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}>{message}</p>
       )}
       {status?.flythrough_status === 'failed' && status.flythrough_error && (
-        <p style={{ margin: 0, color: 'var(--danger)', fontSize: 10 }}>
+        <p style={{ margin: 0, color: 'var(--danger)', fontSize: 'var(--text-xs)' }}>
           {status.flythrough_error}
         </p>
       )}
@@ -106,7 +105,7 @@ export default function FlythroughControls({
         <a
           href={apiUrl(`/reconstruction/${reconstructionId}/flythrough`)}
           download={`flythrough_${reconstructionId}.mp4`}
-          style={{ color: 'var(--accent)', fontSize: 11, textDecoration: 'none' }}
+          style={{ color: 'var(--accent)', fontSize: 'var(--text-xs)', textDecoration: 'none' }}
         >
           Download server MP4
         </a>

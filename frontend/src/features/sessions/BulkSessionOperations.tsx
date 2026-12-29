@@ -18,8 +18,7 @@ const controlStyle: React.CSSProperties = {
   border: '1px solid var(--border)',
   borderRadius: 'var(--radius-sm)',
   color: 'var(--text)',
-  fontFamily: 'inherit',
-  fontSize: 11,
+  fontSize: 'var(--text-xs)',
   padding: '3px 6px',
 }
 
@@ -125,7 +124,7 @@ export default function BulkSessionOperations({ sessions }: Props) {
           boxShadow: 'var(--shadow-2)',
         }}
       >
-        <div className="flex justify-between items-center" style={{ fontSize: 11, marginBottom: 6 }}>
+        <div className="flex justify-between items-center" style={{ fontSize: 'var(--text-xs)', marginBottom: 6 }}>
           <strong>Selected sessions</strong>
           <button onClick={selectAll} disabled={mutation.isPending} style={controlStyle}>
             {selectedVisibleIds.length === visibleIds.length ? 'Clear' : 'All'}
@@ -133,7 +132,7 @@ export default function BulkSessionOperations({ sessions }: Props) {
         </div>
         <div style={{ maxHeight: 130, overflowY: 'auto', borderBottom: '1px solid var(--border)', paddingBottom: 6 }}>
           {sessions.map((session) => (
-            <label key={session.id} className="flex items-center gap-1.5" style={{ fontSize: 11, padding: '2px 0' }}>
+            <label key={session.id} className="flex items-center gap-1.5" style={{ fontSize: 'var(--text-xs)', padding: '2px 0' }}>
               <input
                 type="checkbox"
                 checked={selectedVisibleIds.includes(session.id)}
@@ -200,17 +199,17 @@ export default function BulkSessionOperations({ sessions }: Props) {
           </button>
         </div>
 
-        <div style={{ marginTop: 4, fontSize: 10, color: 'var(--text-muted)' }}>
+        <div style={{ marginTop: 4, fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
           Delete also removes photos uploaded through the browser. Folders imported in place are kept.
         </div>
 
-        <div style={{ minHeight: 17, marginTop: 6, fontSize: 10, color: 'var(--text-muted)' }}>
+        <div style={{ minHeight: 17, marginTop: 6, fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
           {mutation.isPending && 'Applying…'}
           {mutation.isError && <span style={{ color: 'var(--danger)' }}>Bulk operation failed</span>}
           {result && !mutation.isPending && <span>{summarizeBulkResults(result)}</span>}
         </div>
         {result?.outcomes.filter((outcome) => !outcome.ok).map((outcome) => (
-          <div key={outcome.session_id} style={{ fontSize: 10, color: 'var(--danger)' }}>
+          <div key={outcome.session_id} style={{ fontSize: 'var(--text-xs)', color: 'var(--danger)' }}>
             #{outcome.session_id}: {outcome.error}
           </div>
         ))}

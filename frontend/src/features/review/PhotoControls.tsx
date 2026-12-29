@@ -50,11 +50,11 @@ export function UsableButton({ img, sessionId, style }: { img: Image; sessionId:
       disabled={usableMutation.isPending}
       style={{
         padding: '3px 0', borderRadius: 'var(--radius-sm)',
-        fontSize: 11, fontWeight: 600, border: 'none', cursor: 'pointer',
+        fontSize: 'var(--text-xs)', fontWeight: 600, border: 'none', cursor: 'pointer',
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5,
         background: 'var(--surface-2)',
         color: img.usable ? 'var(--text)' : 'var(--text-muted)',
-        opacity: usableMutation.isPending ? 0.6 : 1, fontFamily: 'inherit',
+        opacity: usableMutation.isPending ? 0.6 : 1,
         ...style,
       }}
       aria-pressed={img.usable ?? false}
@@ -79,8 +79,7 @@ export function ReconstructionTick({
     <label
       style={{
         display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer',
-        fontSize: 11, color: checked ? 'var(--accent-strong)' : 'var(--text-muted)',
-        fontFamily: 'inherit',
+        fontSize: 'var(--text-xs)', color: checked ? 'var(--accent-strong)' : 'var(--text-muted)',
         ...style,
       }}
     >

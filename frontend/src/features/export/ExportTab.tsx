@@ -274,7 +274,7 @@ function PotreeExportCard({ job }: { job: Job }) {
 const downloadLinkStyle: CSSProperties = {
   padding: '5px 10px',
   borderRadius: 'var(--radius-sm)',
-  fontSize: 12,
+  fontSize: 'var(--text-xs)',
   background: 'var(--accent-soft)',
   border: '1px solid var(--accent-soft)',
   color: 'var(--accent-strong)',

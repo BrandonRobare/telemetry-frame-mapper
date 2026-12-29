@@ -115,7 +115,7 @@ function Viewer({ sessionId, scene, about, visible }: {
                 show('car', at)
               }}
             />
-            <span style={{ fontVariantNumeric: 'tabular-nums' }}>{formatTime(time)}</span>
+            <span>{formatTime(time)}</span>
             <span role="status" style={{ color: 'var(--text-muted)' }}>{ready ? '' : 'Loading the scene…'}</span>
           </>
         )}

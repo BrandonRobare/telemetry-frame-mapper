@@ -197,7 +197,7 @@ function GcpAccuracyInline({ sessionId }: { sessionId: number }) {
             rows={4}
             style={{
               width: '100%', background: 'var(--surface-2)', border: '1px solid var(--border)',
-              borderRadius: 'var(--radius-sm)', color: 'var(--text)', fontFamily: 'monospace', fontSize: 11,
+              borderRadius: 'var(--radius-sm)', color: 'var(--text)', fontFamily: 'var(--font-mono)', fontSize: 'var(--text-xs)',
             }}
           />
           <Button size="sm" variant="ghost" disabled={mutation.isPending} onClick={() => mutation.mutate()}>
@@ -232,7 +232,7 @@ function PresetPicker({ name, value, onChange }: { name: string; value: Preset; 
     <fieldset className="flex gap-6" style={{ border: 0, margin: 0, padding: 0 }}>
       <legend className="sr-only">Preset</legend>
       {(['quick', 'full'] as const).map((p) => (
-        <label key={p} style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13 }}>
+        <label key={p} style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 'var(--text-xs)' }}>
           <input
             type="radio"
             name={name}
@@ -433,7 +433,7 @@ export default function ReconstructTab() {
           style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 'var(--text-xs)' }}>
               <input
                 type="checkbox"
                 checked={multiSessionMode}
@@ -469,7 +469,7 @@ export default function ReconstructTab() {
                   key={s.id}
                   style={{
                     display: 'flex', alignItems: 'center', gap: 8,
-                    cursor: 'pointer', fontSize: 13,
+                    cursor: 'pointer', fontSize: 'var(--text-xs)',
                     padding: '4px 6px',
                     borderRadius: 'var(--radius-sm)',
                     background: selectedSessionIds.has(s.id) ? 'var(--accent-soft)' : 'transparent',
@@ -642,7 +642,7 @@ export default function ReconstructTab() {
                 size="sm"
                 onClick={() => setConfirmCancelId(activeJob.id)}
                 disabled={cancelMutation.isPending}
-                style={{ borderRadius: 4, fontSize: 12 }}
+                style={{ borderRadius: 4, fontSize: 'var(--text-xs)' }}
               >
                 {cancelMutation.isPending ? 'Cancelling…' : 'Cancel'}
               </Button>
@@ -713,7 +713,7 @@ export default function ReconstructTab() {
                         href={apiUrl(`/reconstruction/${job.id}/splat?lod=full`)}
                         download={`splat_${job.id}.ply`}
                         style={{
-                          padding: '0 10px', borderRadius: 'var(--radius-sm)', fontSize: 12,
+                          padding: '0 10px', borderRadius: 'var(--radius-sm)', fontSize: 'var(--text-xs)',
                           background: 'var(--accent-soft)',
                           border: '1px solid var(--accent-soft)',
                           color: 'var(--accent-strong)', textDecoration: 'none', whiteSpace: 'nowrap',

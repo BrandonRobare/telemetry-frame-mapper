@@ -107,7 +107,7 @@ function DiffOverlay({ cells }: { cells: ComparisonCell[] }) {
       {normalized.length === 0 && (
         <div
           className="flex items-center justify-center"
-          style={{ position: 'absolute', inset: 0, color: 'var(--text-muted)', fontSize: 13 }}
+          style={{ position: 'absolute', inset: 0, color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}
         >
           No diff cells for the selected layers
         </div>
@@ -253,7 +253,7 @@ export default function CompareTab() {
             <div style={{ overflowX: 'auto' }}>
               <table className="w-full text-sm" style={{ borderCollapse: 'collapse', minWidth: 720 }}>
                 <caption className="sr-only">Time-ordered metrics for the selected project</caption>
-                <thead style={{ color: 'var(--text-muted)', fontSize: 12 }}>
+                <thead style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}>
                   <tr>
                     {['Capture', 'Session', 'Usable', 'Coverage', 'Registered', 'PSNR', 'SSIM'].map((label) => (
                       <th key={label} scope="col" className="text-left" style={trendCellStyle}>{label}</th>
@@ -511,8 +511,7 @@ const selectStyle = {
   borderRadius: 'var(--radius-sm)',
   color: 'var(--text)',
   padding: '6px 8px',
-  fontSize: 13,
-  fontFamily: 'inherit',
+  fontSize: 'var(--text-xs)',
 }
 
 const trendCellStyle = { padding: '8px 10px 8px 0', whiteSpace: 'nowrap' as const }

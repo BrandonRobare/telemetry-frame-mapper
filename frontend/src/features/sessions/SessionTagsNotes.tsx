@@ -58,7 +58,7 @@ export default function SessionTagsNotes({ session }: Props) {
 
   return (
     <div className="px-3 py-2" style={{ borderBottom: '1px solid var(--border)' }}>
-      <div className="text-xs uppercase tracking-wide mb-2" style={{ color: 'var(--text-muted)' }}>
+      <div className="text-xs mb-2" style={{ color: 'var(--text-muted)' }}>
         Tags &amp; Notes
       </div>
 
@@ -74,7 +74,7 @@ export default function SessionTagsNotes({ session }: Props) {
                 border: '1px solid var(--border)',
                 borderRadius: 999,
                 padding: '1px 4px 1px 8px',
-                fontSize: 11,
+                fontSize: 'var(--text-xs)',
                 color: 'var(--text)',
               }}
             >
@@ -89,9 +89,8 @@ export default function SessionTagsNotes({ session }: Props) {
                   border: 'none',
                   cursor: 'pointer',
                   color: 'var(--text-muted)',
-                  fontSize: 11,
+                  fontSize: 'var(--text-xs)',
                   padding: '0 2px',
-                  fontFamily: 'inherit',
                 }}
               >
                 ✕
@@ -121,8 +120,7 @@ export default function SessionTagsNotes({ session }: Props) {
             border: '1px solid var(--border)',
             borderRadius: 'var(--radius-sm)',
             color: 'var(--text)',
-            fontSize: 11,
-            fontFamily: 'inherit',
+            fontSize: 'var(--text-xs)',
             padding: '3px 6px',
           }}
         />
@@ -134,8 +132,7 @@ export default function SessionTagsNotes({ session }: Props) {
             border: '1px solid var(--border-strong)',
             borderRadius: 'var(--radius-sm)',
             color: 'var(--text)',
-            fontSize: 11,
-            fontFamily: 'inherit',
+            fontSize: 'var(--text-xs)',
             padding: '3px 8px',
             cursor: 'pointer',
             opacity: parseTagInput(tagInput).length === 0 ? 0.5 : 1,
@@ -159,18 +156,17 @@ export default function SessionTagsNotes({ session }: Props) {
           border: '1px solid var(--border)',
           borderRadius: 'var(--radius-sm)',
           color: 'var(--text)',
-          fontSize: 11,
-          fontFamily: 'inherit',
+          fontSize: 'var(--text-xs)',
           padding: '4px 6px',
           resize: 'vertical',
         }}
       />
       <div className="flex justify-between items-center" style={{ minHeight: 16 }}>
-        <span style={{ fontSize: 10, color: 'var(--text-faint)' }}>
+        <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-faint)' }}>
           {mutation.isPending ? 'Saving…' : notesDirty ? 'Unsaved — click away to save' : ''}
         </span>
         {mutation.isError && (
-          <span style={{ fontSize: 10, color: 'var(--danger)' }}>Save failed</span>
+          <span style={{ fontSize: 'var(--text-xs)', color: 'var(--danger)' }}>Save failed</span>
         )}
       </div>
     </div>

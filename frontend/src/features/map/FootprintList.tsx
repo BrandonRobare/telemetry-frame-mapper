@@ -27,7 +27,7 @@ export default function FootprintList({ sessionId, footprints, selected, onSelec
 
   return (
     <div className="px-3 py-2" style={{ borderBottom: '1px solid var(--border)' }}>
-      <div className="text-xs uppercase tracking-wide mb-2" style={{ color: 'var(--text-muted)' }}>Footprints</div>
+      <div className="text-xs mb-2" style={{ color: 'var(--text-muted)' }}>Footprints</div>
       <ul aria-label="Footprints" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
         {shown.map((fp) => (
           <li key={fp.id}>
@@ -37,7 +37,7 @@ export default function FootprintList({ sessionId, footprints, selected, onSelec
               aria-pressed={fp.id === selected}
               onClick={() => onSelect(fp.id)}
               style={{
-                width: '100%', textAlign: 'left', padding: '2px 4px', overflowWrap: 'anywhere', fontFamily: 'inherit',
+                width: '100%', textAlign: 'left', padding: '2px 4px', overflowWrap: 'anywhere',
                 border: `1px solid ${fp.id === selected ? 'var(--accent)' : 'transparent'}`,
                 background: fp.id === selected ? 'var(--accent-soft)' : 'transparent', color: 'var(--text)',
               }}

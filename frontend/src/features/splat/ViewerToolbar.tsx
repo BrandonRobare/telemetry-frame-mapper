@@ -30,12 +30,11 @@ export default function ViewerToolbar({
         title={blockedReason ?? title}
         onClick={() => onToolChange(active ? 'none' : tool)}
         style={{
-          padding: '4px 8px', borderRadius: 2, fontSize: 11,
+          padding: '4px 8px', borderRadius: 2, fontSize: 'var(--text-xs)',
           border: active ? '1px solid var(--accent)' : '1px solid var(--border)',
           background: active ? 'var(--accent-soft)' : 'var(--surface-2)',
           color: active ? 'var(--accent-strong)' : 'var(--text-muted)',
           cursor: enabled ? 'pointer' : 'not-allowed',
-          fontFamily: 'inherit',
           opacity: enabled ? 1 : 0.5,
         }}
         disabled={!enabled}
@@ -58,9 +57,9 @@ export default function ViewerToolbar({
         <button
           onClick={onClearMeasure}
           style={{
-            padding: '4px 8px', borderRadius: 'var(--radius-sm)', fontSize: 11,
+            padding: '4px 8px', borderRadius: 'var(--radius-sm)', fontSize: 'var(--text-xs)',
             border: '1px solid var(--border)', background: 'var(--surface-2)',
-            color: 'var(--text-muted)', cursor: 'pointer', fontFamily: 'inherit',
+            color: 'var(--text-muted)', cursor: 'pointer',
           }}
           title="Clear measurements"
         >
@@ -68,7 +67,7 @@ export default function ViewerToolbar({
         </button>
       )}
       {surfaceToolsUnavailableReason && (
-        <p style={{ flexBasis: '100%', margin: '2px 0 0', fontSize: 10, color: 'var(--text-muted)' }}>
+        <p style={{ flexBasis: '100%', margin: '2px 0 0', fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
           {surfaceToolsUnavailableReason}
         </p>
       )}
@@ -76,7 +75,7 @@ export default function ViewerToolbar({
         <p
           role={surfaceStatus.kind === 'error' ? 'alert' : 'status'}
           style={{
-            flexBasis: '100%', margin: '2px 0 0', fontSize: 10,
+            flexBasis: '100%', margin: '2px 0 0', fontSize: 'var(--text-xs)',
             color: surfaceStatus.kind === 'error' ? 'var(--danger)' : 'var(--text-muted)',
           }}
         >

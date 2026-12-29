@@ -16,12 +16,12 @@ interface EmptyStateProps {
 export function EmptyState({ title, description, actionLabel, onAction, heading: Heading = 'h1' }: EmptyStateProps) {
   return (
     <div className="flex-1 flex flex-col items-center justify-center" style={{ padding: 32 }}>
-      <Heading style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 16, color: 'var(--text)', margin: 0 }}>
+      <Heading style={{ fontWeight: 600, fontSize: 'var(--text-sm)', color: 'var(--text)', margin: 0 }}>
         {title}
       </Heading>
       <p
         className="text-center"
-        style={{ fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.55, margin: '6px 0 0', maxWidth: 360 }}
+        style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', lineHeight: 1.55, margin: '6px 0 0', maxWidth: 360 }}
       >
         {description}
       </p>

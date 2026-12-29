@@ -90,10 +90,9 @@ export default function SettingsTab() {
           }}
         >
           <h1
-            className="text-xs font-semibold uppercase"
+            className="text-xs font-semibold"
             style={{
               color: 'var(--text-faint)',
-              letterSpacing: '0.07em',
               padding: '0 16px 10px',
               margin: 0,
             }}
@@ -116,8 +115,7 @@ export default function SettingsTab() {
                     background: isActive ? 'var(--accent-soft)' : 'transparent',
                     color: isActive ? 'var(--accent-strong)' : 'var(--text-muted)',
                     borderLeft: isActive ? '2px solid var(--accent)' : '2px solid transparent',
-                    fontSize: 13,
-                    fontFamily: 'inherit',
+                    fontSize: 'var(--text-xs)',
                     fontWeight: isActive ? 500 : 400,
                     transition: 'background var(--dur) var(--ease), color var(--dur) var(--ease)',
                   }}
@@ -151,8 +149,7 @@ export default function SettingsTab() {
                 padding: '7px 10px',
                 background: 'transparent',
                 color: 'var(--danger)',
-                fontSize: 12,
-                fontFamily: 'inherit',
+                fontSize: 'var(--text-xs)',
                 opacity: resetMutation.isPending ? 0.5 : 1,
               }}
               onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--danger-soft)')}

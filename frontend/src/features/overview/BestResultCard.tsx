@@ -31,13 +31,13 @@ export default function BestResultCard({ status }: { status: PipelineStatus }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="text-xs" style={{ color: 'var(--text-muted)' }}>Best result so far</div>
-          <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 22, color: 'var(--text)' }}>
+          <div style={{ fontWeight: 600, fontSize: 'var(--text-lg)', color: 'var(--text)' }}>
             {title}
           </div>
         </div>
         {tab && <Button onClick={() => setRequestedTab(tab)}>{open}</Button>}
       </div>
-      <p className="mt-2" style={{ fontSize: 13, color: 'var(--text-muted)', margin: '8px 0 0' }}>
+      <p className="mt-2" style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '8px 0 0' }}>
         <SessionStateLine status={status} />
       </p>
       {error && (

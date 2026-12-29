@@ -14,8 +14,7 @@ const inputStyle: React.CSSProperties = {
   background: 'var(--surface-2)',
   border: '1px solid var(--border)',
   color: 'var(--text)',
-  fontFamily: 'inherit',
-  fontSize: 12,
+  fontSize: 'var(--text-xs)',
   padding: '5px 8px',
 }
 
@@ -37,11 +36,11 @@ function ChecklistGroupSection({ group, items }: { group: ChecklistGroup; items:
       <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
         <h2
           className="text-sm font-semibold"
-          style={{ color: 'var(--text)', margin: 0, fontFamily: 'var(--font-display)' }}
+          style={{ color: 'var(--text)', margin: 0 }}
         >
           {GROUP_LABELS[group]}
         </h2>
-        <span className="text-xs" style={{ color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
+        <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
           {progress.completed}/{progress.total}
         </span>
       </div>

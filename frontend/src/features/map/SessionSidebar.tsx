@@ -26,10 +26,10 @@ interface Props {
 function StatCard({ label, value, color }: { label: string; value: React.ReactNode; color?: string }) {
   return (
     <div className="p-2" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
-      <div className="text-xs" style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-display)' }}>{label}</div>
+      <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{label}</div>
       <div
-        className="text-base font-semibold mt-0.5"
-        style={{ color: color ?? 'var(--accent-strong)', fontFamily: 'var(--font-mono)' }}
+        className="fm-number text-lg"
+        style={{ color: color ?? 'var(--text)' }}
       >
         {value}
       </div>
@@ -117,7 +117,7 @@ export default function SessionSidebar({
     >
       {/* Session header */}
       <div className="p-3" style={{ borderBottom: '1px solid var(--border)' }}>
-        <div className="text-xs uppercase tracking-wide mb-2" style={{ color: 'var(--text-muted)' }}>
+        <div className="text-xs mb-2" style={{ color: 'var(--text-muted)' }}>
           Session
         </div>
         <div className="text-sm font-semibold" style={{ color: 'var(--text)' }}>{session.name}</div>
@@ -165,7 +165,7 @@ export default function SessionSidebar({
 
       {/* Quality flags */}
       <div className="px-3 py-2 flex-1" style={{ borderBottom: '1px solid var(--border)' }}>
-        <div className="text-xs uppercase tracking-wide mb-2" style={{ color: 'var(--text-muted)' }}>
+        <div className="text-xs mb-2" style={{ color: 'var(--text-muted)' }}>
           Quality Flags
         </div>
         <div className="space-y-1">
@@ -182,7 +182,7 @@ export default function SessionSidebar({
 
       {/* Downloads */}
       <div className="px-3 py-2" style={{ borderBottom: '1px solid var(--border)' }}>
-        <div className="text-xs uppercase tracking-wide mb-2" style={{ color: 'var(--text-muted)' }}>
+        <div className="text-xs mb-2" style={{ color: 'var(--text-muted)' }}>
           Downloads
         </div>
         <div className="grid gap-1.5" style={{ gridTemplateColumns: 'max-content 1fr 1fr' }}>
@@ -250,7 +250,6 @@ export default function SessionSidebar({
                   border: '1px solid var(--border)',
                   borderRadius: 'var(--radius-sm)',
                   color: 'var(--text)',
-                  fontFamily: 'inherit',
                 }}
               >
                 {areas.map((ta) => (
@@ -270,7 +269,6 @@ export default function SessionSidebar({
                 padding: '8px',
                 background: disabled ? 'var(--border-strong)' : 'var(--accent-strong)',
                 color: disabled ? 'var(--text)' : 'var(--on-accent)',
-                fontFamily: 'inherit',
                 opacity: disabled ? 0.7 : 1,
               }}
             >

@@ -29,7 +29,7 @@ function SliderRow({ label, value, min, max, step, format, onChange, disabled }:
     <div style={{ marginBottom: 16 }}>
       <div className="flex justify-between text-xs" style={{ color: 'var(--text-muted)', marginBottom: 6 }}>
         <span>{label}</span>
-        <span style={{ color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>{format(value)}</span>
+        <span style={{ color: 'var(--text)' }}>{format(value)}</span>
       </div>
       <input
         type="range"
@@ -52,7 +52,7 @@ export default function FlightSettingsPanel({ settings, onChange, disabled }: Pr
 
   return (
     <div>
-      <h3 className="text-xs font-semibold uppercase" style={{ color: 'var(--text-muted)', letterSpacing: '0.06em', marginBottom: 12 }}>
+      <h3 className="text-xs font-semibold" style={{ color: 'var(--text-muted)', marginBottom: 12 }}>
         Flight Settings
       </h3>
       <SliderRow

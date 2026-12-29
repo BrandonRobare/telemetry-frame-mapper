@@ -17,7 +17,7 @@ export default function TrainingStill({ runId, onOpen }: { runId: number; onOpen
           style={{ maxWidth: '100%', maxHeight: 512, minHeight: 0, objectFit: 'contain' }}
         />
       )}
-      <p style={{ margin: 0, fontSize: 13, textAlign: 'center' }}>
+      <p style={{ margin: 0, fontSize: 'var(--text-xs)', textAlign: 'center' }}>
         Training is using the GPU, so the 3D scene is not loaded.
       </p>
       <Button variant="ghost" size="sm" onClick={onOpen}>Open the scene anyway</Button>

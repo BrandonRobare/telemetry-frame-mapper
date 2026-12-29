@@ -27,8 +27,8 @@ export default function LayerControls({ noCoverage, slopeError }: Props) {
       }}
     >
       <div
-        className="text-xs uppercase tracking-wide mb-2"
-        style={{ color: 'var(--text-muted)', letterSpacing: '0.06em', fontFamily: 'var(--font-display)' }}
+        className="text-xs mb-2"
+        style={{ color: 'var(--text-muted)' }}
       >
         Layers
       </div>

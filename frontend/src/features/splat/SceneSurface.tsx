@@ -11,7 +11,7 @@ const OUTLINE_CORNERS: Partial<Record<ActiveTool, number>> = {
 const overlay = { position: 'absolute', zIndex: 20 } as const
 const note = {
   margin: 0, maxWidth: 320, padding: '6px 10px', borderRadius: 'var(--radius-md)',
-  background: 'var(--surface)', border: '1px solid var(--border)', fontSize: 11,
+  background: 'var(--surface)', border: '1px solid var(--border)', fontSize: 'var(--text-xs)',
 } as const
 
 /** The canvas as one keyboard stop, with what a tool needs on top of it. */
@@ -71,7 +71,7 @@ export default function SceneSurface({
           aria-hidden="true"
           style={{
             ...overlay, left: '50%', top: '50%', transform: 'translate(-50%, -50%)', pointerEvents: 'none',
-            color: 'var(--accent)', fontSize: 22, lineHeight: 1,
+            color: 'var(--accent)', fontSize: 'var(--text-lg)', lineHeight: 1,
           }}
         >
           +
@@ -98,7 +98,7 @@ export default function SceneSurface({
           }}
           style={{
             ...overlay, ...note, right: 12, top: 12, cursor: corners < needed ? 'not-allowed' : 'pointer',
-            color: 'var(--text)', fontFamily: 'inherit', opacity: corners < needed ? 0.6 : 1,
+            color: 'var(--text)', opacity: corners < needed ? 0.6 : 1,
           }}
         >
           Finish

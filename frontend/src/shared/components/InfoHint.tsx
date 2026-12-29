@@ -43,13 +43,12 @@ export function InfoHint({ text, label = 'More info' }: InfoHintProps) {
             border: '1px solid var(--border-strong)',
             background: 'var(--surface-2)',
             color: 'var(--text-muted)',
-            fontSize: 10,
+            fontSize: 'var(--text-xs)',
             fontWeight: 600,
             lineHeight: 1,
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
-            fontFamily: 'var(--font-display)',
           }}
         >
           ?
@@ -67,17 +66,14 @@ export function InfoHint({ text, label = 'More info' }: InfoHintProps) {
             maxWidth: 240,
             background: 'var(--text)',
             color: 'var(--surface)',
-            fontSize: 11.5,
+            fontSize: 'var(--text-xs)',
             lineHeight: 1.45,
             padding: '7px 10px',
             borderRadius: 'var(--radius-sm)',
             boxShadow: 'var(--shadow-2)',
             zIndex: 60,
             pointerEvents: 'none',
-            fontFamily: 'var(--font-sans)',
             fontWeight: 400,
-            textTransform: 'none',
-            letterSpacing: 'normal',
           }}
         >
           {text}

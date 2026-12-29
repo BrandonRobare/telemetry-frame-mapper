@@ -165,7 +165,7 @@ function LifecyclePolicy() {
               value={rule.target}
               onChange={(e) => updateRule(i, { target: e.target.value })}
               style={{
-                padding: '4px 8px', fontSize: 12, borderRadius: 'var(--radius-sm)',
+                padding: '4px 8px', fontSize: 'var(--text-xs)', borderRadius: 'var(--radius-sm)',
                 background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)',
               }}
             >
@@ -192,7 +192,7 @@ function LifecyclePolicy() {
               disabled={rule.disk_pct !== null}
               onChange={(e) => updateRule(i, { age_days: e.target.value ? Number(e.target.value) : null, disk_pct: null })}
               style={{
-                width: 64, padding: '4px 6px', fontSize: 12,
+                width: 64, padding: '4px 6px', fontSize: 'var(--text-xs)',
                 borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)',
                 background: 'var(--surface)', color: 'var(--text)',
               }}
@@ -215,14 +215,14 @@ function LifecyclePolicy() {
               disabled={rule.age_days !== null}
               onChange={(e) => updateRule(i, { age_days: null, disk_pct: e.target.value ? Number(e.target.value) : null })}
               style={{
-                width: 56, padding: '4px 6px', fontSize: 12,
+                width: 56, padding: '4px 6px', fontSize: 'var(--text-xs)',
                 borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)',
                 background: 'var(--surface)', color: 'var(--text)',
               }}
             />
 
             {rules.length > 1 && (
-              <Button variant="danger" size="sm" onClick={() => removeRule(i)} style={{ fontSize: 11, marginLeft: 'auto' }}>
+              <Button variant="danger" size="sm" onClick={() => removeRule(i)} style={{ fontSize: 'var(--text-xs)', marginLeft: 'auto' }}>
                 Remove
               </Button>
             )}
@@ -231,7 +231,7 @@ function LifecyclePolicy() {
       ))}
 
       <div className="flex items-center gap-2 flex-wrap">
-        <Button variant="ghost" size="sm" onClick={addRule} disabled={policyMutation.isPending} style={{ fontSize: 12 }}>
+        <Button variant="ghost" size="sm" onClick={addRule} disabled={policyMutation.isPending} style={{ fontSize: 'var(--text-xs)' }}>
           + Add Rule
         </Button>
 
@@ -240,7 +240,7 @@ function LifecyclePolicy() {
           size="sm"
           onClick={() => policyMutation.mutate(undefined)}
           disabled={policyMutation.isPending || !ready}
-          style={{ fontSize: 12, marginLeft: 'auto' }}
+          style={{ fontSize: 'var(--text-xs)', marginLeft: 'auto' }}
         >
           {policyMutation.isPending ? 'Running...' : 'Dry Run'}
         </Button>
@@ -250,7 +250,7 @@ function LifecyclePolicy() {
           size="sm"
           onClick={() => setShowConfirm(true)}
           disabled={policyMutation.isPending || !preview}
-          style={{ fontSize: 12 }}
+          style={{ fontSize: 'var(--text-xs)' }}
         >
           Execute
         </Button>
@@ -276,7 +276,7 @@ function LifecyclePolicy() {
           </div>
 
           {result.candidates.length > 0 && (
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-xs)' }}>
               <thead>
                 <tr style={{ color: 'var(--text-muted)', textAlign: 'left' }}>
                   <th style={{ padding: '3px 6px', borderBottom: '1px solid var(--border)', fontWeight: 500 }}>Path</th>
@@ -290,7 +290,7 @@ function LifecyclePolicy() {
                     <td style={{ padding: '3px 6px', color: 'var(--text)', maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={c.path}>
                       {c.path}
                     </td>
-                    <td style={{ padding: '3px 6px', color: 'var(--text)', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                    <td style={{ padding: '3px 6px', color: 'var(--text)', textAlign: 'right' }}>
                       {formatBytes(c.bytes)}
                     </td>
                     <td style={{ padding: '3px 6px', color: c.action === 'delete' ? 'var(--danger)' : 'var(--warning)' }}>
@@ -432,18 +432,18 @@ function FileBrowser() {
             size="sm"
             key={d}
             onClick={() => setDir(d)}
-            style={{ borderRadius: 'var(--radius-sm)', fontSize: 12 }}
+            style={{ borderRadius: 'var(--radius-sm)', fontSize: 'var(--text-xs)' }}
           >
             {d}
           </Button>
         ))}
       </div>
       {isLoading ? (
-        <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>Loading...</div>
+        <div style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}>Loading...</div>
       ) : isLoadingError ? <ReadError /> : (data?.files ?? []).length === 0 ? (
-        <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>No files in {dir}.</div>
+        <div style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}>No files in {dir}.</div>
       ) : (
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-xs)' }}>
           <thead>
             <tr style={{ color: 'var(--text-muted)', textAlign: 'left' }}>
               <th style={{ padding: '4px 8px', borderBottom: '1px solid var(--border)', fontWeight: 500 }}>Name</th>
@@ -473,7 +473,7 @@ function FileBrowser() {
                     onClick={() => setFileToDelete(f)}
                     loading={deleting === f.path}
                     disabled={deleting !== null}
-                    style={{ borderRadius: 'var(--radius-sm)', fontSize: 11 }}
+                    style={{ borderRadius: 'var(--radius-sm)', fontSize: 'var(--text-xs)' }}
                   >
                     Delete
                   </Button>
@@ -554,7 +554,7 @@ export default function StorageTab() {
                 Updated {new Date(dataUpdatedAt).toLocaleTimeString()}
               </span>
             </div>
-            <p className="text-2xl font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
+            <p className="text-xl font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
               {formatBytes(data.total_bytes)}
             </p>
             {data.errors.length > 0 && (
@@ -617,7 +617,7 @@ export default function StorageTab() {
                         <span className="text-xs" style={{ color: 'var(--text-muted)' }}>{meta.description}</span>
                       )}
                     </div>
-                    <span className="text-sm" style={{ color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
+                    <span className="text-sm" style={{ color: 'var(--text)' }}>
                       {formatBytes(bytes)}
                     </span>
                   </div>
@@ -657,7 +657,7 @@ export default function StorageTab() {
                   Processed session folders ranked by disk usage.
                 </p>
               </div>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-xs)' }}>
                 <thead>
                   <tr style={{ color: 'var(--text-muted)', textAlign: 'left' }}>
                     <th style={{ padding: '6px 12px', borderBottom: '1px solid var(--border)', fontWeight: 500 }}>
@@ -677,7 +677,7 @@ export default function StorageTab() {
                         <td style={{ padding: '6px 12px', color: 'var(--text)' }}>
                           Session {session.session_id}
                         </td>
-                        <td style={{ padding: '6px 12px', color: 'var(--text)', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                        <td style={{ padding: '6px 12px', color: 'var(--text)', textAlign: 'right' }}>
                           {formatBytes(session.bytes)}
                         </td>
                       </tr>

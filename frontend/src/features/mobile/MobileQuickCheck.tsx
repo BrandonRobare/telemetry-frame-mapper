@@ -31,11 +31,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
     <section style={{ marginTop: 16 }}>
       <h2
         style={{
-          fontFamily: 'var(--font-display)',
           fontWeight: 600,
-          fontSize: 12,
-          letterSpacing: '0.04em',
-          textTransform: 'uppercase',
+          fontSize: 'var(--text-xs)',
           color: 'var(--text-faint)',
           margin: '0 0 8px',
         }}
@@ -59,8 +56,8 @@ function StatChip({ label, value, tone }: { label: string; value: string | numbe
         padding: '6px 10px',
       }}
     >
-      <div style={{ fontSize: 10, color: 'var(--text-muted)', fontFamily: 'var(--font-display)' }}>{label}</div>
-      <div style={{ fontFamily: 'var(--font-mono)', fontSize: 15, fontWeight: 600, color: tone ?? 'var(--accent-strong)' }}>
+      <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>{label}</div>
+      <div className="fm-number text-lg" style={{ color: tone ?? 'var(--text)' }}>
         {value}
       </div>
     </div>
@@ -81,15 +78,14 @@ function JobRow({ job }: { job: Job }) {
       }}
     >
       <div className="flex items-center justify-between" style={{ marginBottom: 6 }}>
-        <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+        <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
           Session {job.session_id} · #{job.id}
         </span>
         <span
           style={{
-            fontSize: 11,
+            fontSize: 'var(--text-xs)',
             fontWeight: 600,
             color: failed ? 'var(--danger)' : 'var(--accent-strong)',
-            fontFamily: 'var(--font-display)',
           }}
         >
           {label}
@@ -106,7 +102,7 @@ function JobRow({ job }: { job: Job }) {
           }}
         />
       </div>
-      <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: '6px 0 0' }}>
+      <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '6px 0 0' }}>
         {job.progress_pct.toFixed(0)}% · {job.step || 'Initializing…'}
       </p>
     </div>
@@ -168,7 +164,7 @@ export default function MobileQuickCheck() {
         }}
       >
         <LogoMark />
-        <h1 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 14, margin: 0 }}>
+        <h1 style={{ fontWeight: 600, fontSize: 'var(--text-sm)', margin: 0 }}>
           Quick Check
         </h1>
         <a
@@ -186,7 +182,7 @@ export default function MobileQuickCheck() {
           {sessionsFailed ? <ReadError /> : sessionsLoading ? (
             <Skeleton height={36} radius="var(--radius-sm)" />
           ) : !sessions || sessions.length === 0 ? (
-            <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0 }}>
+            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: 0 }}>
               No sessions imported yet. Use the full app to import a capture.
             </p>
           ) : (
@@ -201,7 +197,7 @@ export default function MobileQuickCheck() {
                 border: '1px solid var(--border)',
                 background: 'var(--surface)',
                 color: 'var(--text)',
-                fontSize: 14,
+                fontSize: 'var(--text-sm)',
               }}
             >
               {sessions.map((s) => (
@@ -231,7 +227,7 @@ export default function MobileQuickCheck() {
                 )}
                 <StatChip label="Progress" value={`${status.progress}%`} />
               </div>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
                 Stage {stageIndex}/{status.stageList.length} ·{' '}
                 <SessionStateLine status={status} />
               </div>
@@ -246,7 +242,7 @@ export default function MobileQuickCheck() {
                 ) : quickReport ? (
                   <RapidQACard report={quickReport} compact />
                 ) : (
-                  <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0 }}>
+                  <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: 0 }}>
                     No quick report available for this session yet.
                   </p>
                 )}
@@ -257,7 +253,7 @@ export default function MobileQuickCheck() {
             {/* This session's jobs */}
             <Section title="This session's jobs">
               {jobsLoading ? <SkeletonText lines={2} /> : !jobsFailed && sessionJobs.length === 0 ? (
-                <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0 }}>No jobs run yet.</p>
+                <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: 0 }}>No jobs run yet.</p>
               ) : (
                 sessionJobs.slice(0, 5).map((job) => <JobRow key={job.id} job={job} />)
               )}

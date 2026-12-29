@@ -50,8 +50,8 @@ const sizeClasses: Record<ButtonSize, string> = {
 const TARGET_FLOOR = { minHeight: 24, minWidth: 24 } as const;
 
 const sizeStyles: Record<ButtonSize, React.CSSProperties> = {
-  sm: { fontSize: 'var(--text-xs)', lineHeight: 'var(--leading-normal)', ...TARGET_FLOOR },
-  md: { fontSize: 'var(--text-sm)', lineHeight: 'var(--leading-normal)', ...TARGET_FLOOR },
+  sm: { fontSize: 'var(--text-xs)', ...TARGET_FLOOR },
+  md: { fontSize: 'var(--text-sm)', ...TARGET_FLOOR },
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -87,7 +87,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         color: v.color,
         border: v.border,
         borderRadius: 'var(--edge)',
-        fontFamily: 'var(--font-display)',
         ...sizeStyles[size],
         ...style,
       }}

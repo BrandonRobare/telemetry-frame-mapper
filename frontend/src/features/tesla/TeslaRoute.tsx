@@ -79,7 +79,7 @@ function Drawing({ segments, at, time, follow }: { segments: Segment[]; at: Samp
   const bar = round125(size / 4)
   const first = all[0]!
   const last = all[all.length - 1]!
-  const text = { fontSize: unit * 3.5, fill: 'var(--text)' }
+  const text = { fontSize: unit * 4, fill: 'var(--text)' }
   return (
     <svg
       role="img"

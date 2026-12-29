@@ -109,10 +109,10 @@ export function ConfirmDialog({
           color: 'var(--text)',
         }}
       >
-        <h2 id={titleId} className="font-semibold" style={{ fontSize: 'var(--text-lg)', lineHeight: 'var(--leading-tight)', margin: 0 }}>
+        <h2 id={titleId} className="font-semibold" style={{ fontSize: 'var(--text-lg)', margin: 0 }}>
           {title}
         </h2>
-        <div id={descriptionId} className="mt-2" style={{ color: 'var(--text-muted)', fontSize: 'var(--text-sm)', lineHeight: 'var(--leading-normal)' }}>
+        <div id={descriptionId} className="mt-2" style={{ color: 'var(--text-muted)', fontSize: 'var(--text-sm)' }}>
           {description}
         </div>
         <div className="mt-5 flex justify-end gap-2">

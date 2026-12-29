@@ -14,7 +14,7 @@ export interface SceneEntry {
 
 const rowButton = {
   background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)',
-  fontSize: 11, padding: '0 2px', lineHeight: 1, fontFamily: 'inherit',
+  fontSize: 'var(--text-xs)', padding: '0 2px', lineHeight: 1,
 } as const
 
 /** Saved things in a scene, as text: show one, delete one, export them all. */
@@ -42,7 +42,7 @@ export default function SceneList({ title, noun, entries, path, queryKey, onShow
 
   return (
     <div style={{ marginTop: 8 }}>
-      <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 4 }}>
+      <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 4 }}>
         {title} ({entries.length})
       </div>
       {children}
@@ -57,7 +57,7 @@ export default function SceneList({ title, noun, entries, path, queryKey, onShow
             }}
           >
             {entry.color && <span style={{ width: 8, height: 8, borderRadius: 2, background: entry.color, flexShrink: 0 }} />}
-            <span style={{ flex: 1, fontSize: 10, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <span style={{ flex: 1, fontSize: 'var(--text-xs)', color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {entry.name}
             </span>
             {onShow && (
@@ -75,7 +75,7 @@ export default function SceneList({ title, noun, entries, path, queryKey, onShow
               ×
             </button>
             {entry.detail && (
-              <span style={{ flexBasis: '100%', fontSize: 10, color: 'var(--text-muted)' }}>{entry.detail}</span>
+              <span style={{ flexBasis: '100%', fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>{entry.detail}</span>
             )}
           </li>
         ))}
@@ -85,7 +85,7 @@ export default function SceneList({ title, noun, entries, path, queryKey, onShow
           key={href}
           href={apiUrl(href)}
           download={download}
-          style={{ display: 'block', marginTop: 6, fontSize: 10, color: 'var(--accent-strong)', textDecoration: 'none' }}
+          style={{ display: 'block', marginTop: 6, fontSize: 'var(--text-xs)', color: 'var(--accent-strong)', textDecoration: 'none' }}
         >
           {text}
         </a>

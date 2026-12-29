@@ -23,8 +23,8 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
         padding: '10px 14px',
       }}
     >
-      <div className="text-xs" style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-display)' }}>{label}</div>
-      <div className="font-semibold" style={{ fontFamily: 'var(--font-mono)', fontSize: 18, color: 'var(--accent-strong)', marginTop: 2 }}>
+      <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{label}</div>
+      <div className="fm-number text-lg">
         {value}
       </div>
     </div>
@@ -56,7 +56,7 @@ export default function OverviewTab({ onImport }: Props) {
             <LogoMark size={56} />
             <div>
               <p style={{ fontWeight: 600, fontSize: 'var(--text-xl)', lineHeight: 1.2, margin: 0 }}>Telemetry Frame Mapper</p>
-              <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '4px 0 0' }}>
+              <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '4px 0 0' }}>
                 A capture becomes a measurable, explorable 3D site. One pipeline, end to end.
               </p>
             </div>
@@ -80,10 +80,10 @@ export default function OverviewTab({ onImport }: Props) {
         {/* The pipeline */}
         <div className="mt-5" style={{ padding: '20px 22px', background: 'var(--surface)', border: '1px solid var(--border)' }}>
           <div className="flex items-baseline justify-between mb-4">
-            <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 16, color: 'var(--text)', margin: 0 }}>
+            <h2 style={{ fontWeight: 600, fontSize: 'var(--text-sm)', color: 'var(--text)', margin: 0 }}>
               The pipeline
             </h2>
-            <span style={{ fontSize: 12, color: 'var(--text-faint)' }}>
+            <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-faint)' }}>
               {session ? `Session · ${session.name}` : selectedSessionId === null ? 'No session yet' : 'Loading session…'}
             </span>
           </div>
@@ -112,16 +112,16 @@ export default function OverviewTab({ onImport }: Props) {
             style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '18px 20px' }}
           >
             <div>
-              <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 14, color: 'var(--text)' }}>
+              <div style={{ fontWeight: 600, fontSize: 'var(--text-sm)', color: 'var(--text)' }}>
                 Start with a capture
               </div>
-              <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2 }}>
+              <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginTop: 2 }}>
                 Import a DJI video + frames to light up the pipeline.
               </div>
             </div>
             <div className="fm-overview-cta-actions flex items-center gap-3 shrink-0">
               <Button onClick={onImport}>Import a capture</Button>
-              <span style={{ fontSize: 11, color: 'var(--text-faint)', fontFamily: 'var(--font-mono)' }}>.jpg frames in a folder</span>
+              <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-faint)' }}>.jpg frames in a folder</span>
             </div>
           </div>
         )}

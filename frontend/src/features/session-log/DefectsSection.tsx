@@ -46,7 +46,7 @@ export default function DefectsSection({ sessionId }: { sessionId: number }) {
   return (
     <section style={{ padding: '16px 24px 0' }}>
       <div
-        className="text-xs uppercase tracking-wide"
+        className="text-xs"
         style={{ color: 'var(--text-muted)', marginBottom: 8 }}
       >
         Defects ({defects.length})
@@ -64,7 +64,7 @@ export default function DefectsSection({ sessionId }: { sessionId: number }) {
       {defects.length > 0 && (
         <div style={{ overflowX: 'auto' }}>
           <table
-            style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, color: 'var(--text)' }}
+            style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-xs)', color: 'var(--text)' }}
           >
             <thead>
               <tr style={{ borderBottom: '1px solid var(--border)' }}>
@@ -82,7 +82,7 @@ export default function DefectsSection({ sessionId }: { sessionId: number }) {
             <tbody>
               {defects.map((defect) => (
                 <tr key={defect.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                  <td style={{ padding: '8px 12px', fontFamily: 'var(--font-mono)' }}>
+                  <td style={{ padding: '8px 12px' }}>
                     {formatCategoryLabel(defect.category)}
                   </td>
                   <td style={{ padding: '8px 12px' }}>
@@ -120,7 +120,7 @@ export default function DefectsSection({ sessionId }: { sessionId: number }) {
                               overflow: 'hidden',
                               background: 'var(--surface-2)',
                               border: '1px solid var(--border)',
-                              fontSize: 10,
+                              fontSize: 'var(--text-xs)',
                               color: 'var(--text-muted)',
                             }}
                           >

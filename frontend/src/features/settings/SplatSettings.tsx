@@ -61,8 +61,8 @@ export default function SplatSettings({ settings }: { settings: AppSettings }) {
         return (
           <section key={name}>
             <h3
-              className="text-xs font-semibold uppercase"
-              style={{ color: 'var(--text-muted)', letterSpacing: '0.06em', margin: '0 0 12px' }}
+              className="text-xs font-semibold"
+              style={{ color: 'var(--text-muted)', margin: '0 0 12px' }}
             >
               {name} preset
             </h3>

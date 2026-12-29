@@ -335,7 +335,7 @@ export default function PlanTab() {
             ].map(([label, value]) => (
               <div key={String(label)} className="flex justify-between text-xs" style={{ marginBottom: 6 }}>
                 <span style={{ color: 'var(--text-muted)' }}>{label}</span>
-                <span style={{ color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>{String(value)}</span>
+                <span style={{ color: 'var(--text)' }}>{String(value)}</span>
               </div>
             ))}
 
@@ -510,7 +510,7 @@ export default function PlanTab() {
               >
                 <div className="flex justify-between text-xs" style={{ marginBottom: 4 }}>
                   <span style={{ color: 'var(--text-muted)' }}>Segment {seg.index + 1}</span>
-                  <span style={{ color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
+                  <span style={{ color: 'var(--text)' }}>
                     Lanes {seg.from_lane + 1}–{seg.to_lane + 1}
                   </span>
                 </div>
@@ -532,7 +532,7 @@ export default function PlanTab() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      style={{ flex: 1, fontSize: '0.7rem' }}
+                      style={{ flex: 1, fontSize: 'var(--text-xs)' }}
                       onClick={() => downloadFile(apiUrl(`/plans/${plan?.id}/segments/${seg.index}/kml`))}
                     >
                       KML ↓
@@ -542,7 +542,7 @@ export default function PlanTab() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      style={{ flex: 1, fontSize: '0.7rem' }}
+                      style={{ flex: 1, fontSize: 'var(--text-xs)' }}
                       onClick={() => downloadFile(apiUrl(`/plans/${plan?.id}/segments/${seg.index}/gpx`))}
                     >
                       GPX ↓

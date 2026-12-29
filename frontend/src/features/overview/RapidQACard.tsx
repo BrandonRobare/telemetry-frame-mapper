@@ -31,7 +31,7 @@ export default function RapidQACard({ report, compact = false, nextStep, overlap
         className="flex items-baseline justify-between gap-3"
         style={{ marginBottom: compact ? 8 : 12 }}
       >
-        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 13, color: 'var(--text)' }}>
+        <div style={{ fontWeight: 600, fontSize: 'var(--text-xs)', color: 'var(--text)' }}>
           Post-landing QA
         </div>
         <StatusBadge {...checkBadge(report.safe_to_reconstruct)} />
@@ -121,18 +121,10 @@ function Metric({
         textAlign: 'center',
       }}
     >
-      <div className="text-xs" style={{ fontSize: 10, color: 'var(--text-muted)', fontFamily: 'var(--font-display)' }}>
+      <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
         {label}
       </div>
-      <div
-        style={{
-          color: 'var(--text)',
-          fontFamily: 'var(--font-mono)',
-          fontSize: 13,
-          fontWeight: 600,
-          lineHeight: '18px',
-        }}
-      >
+      <div className="fm-number text-sm">
         {caution ? <StatusBadge kind="caution" label={String(value)} /> : value}
       </div>
     </div>

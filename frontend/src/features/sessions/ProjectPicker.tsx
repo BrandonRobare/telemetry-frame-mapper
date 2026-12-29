@@ -15,8 +15,7 @@ const SELECT_STYLE: React.CSSProperties = {
   border: '1px solid var(--border)',
   borderRadius: 'var(--radius-sm)',
   color: 'var(--text)',
-  fontSize: 12,
-  fontFamily: 'inherit',
+  fontSize: 'var(--text-xs)',
   padding: '3px 8px',
   cursor: 'pointer',
   maxWidth: 200,
@@ -126,14 +125,14 @@ export default function ProjectPicker() {
           onClick={submit}
           disabled={createProject.isPending}
           className="text-xs cursor-pointer border-none bg-transparent"
-          style={{ color: 'var(--accent-strong)', fontFamily: 'inherit' }}
+          style={{ color: 'var(--accent-strong)' }}
         >
           {createProject.isPending ? 'Creating…' : 'Create'}
         </button>
         <button
           onClick={cancel}
           className="text-xs cursor-pointer border-none bg-transparent"
-          style={{ color: 'var(--text-muted)', fontFamily: 'inherit' }}
+          style={{ color: 'var(--text-muted)' }}
         >
           Cancel
         </button>
@@ -181,7 +180,7 @@ export default function ProjectPicker() {
           title="Delete selected project"
           disabled={!selected}
           className="text-xs cursor-pointer border-none bg-transparent"
-          style={{ color: 'var(--danger)', fontFamily: 'inherit' }}
+          style={{ color: 'var(--danger)' }}
         >
           Delete
         </button>
@@ -201,7 +200,7 @@ export default function ProjectPicker() {
               type="button"
               onClick={() => { closeDelete(); setRequestedTab('compare') }}
               className="text-xs cursor-pointer border-none bg-transparent"
-              style={{ color: 'var(--accent-strong)', fontFamily: 'inherit', padding: 0, marginTop: 4 }}
+              style={{ color: 'var(--accent-strong)', padding: 0, marginTop: 4 }}
             >
               Open Compare
             </button>
