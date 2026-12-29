@@ -2,6 +2,12 @@ import { create } from 'zustand'
 
 export type Theme = 'dark' | 'light'
 export type BasemapId = string
+/** null means no scope has been chosen yet. */
+export type ProjectScope = number | 'all' | 'none' | null
+
+export function projectIdForApi(scope: ProjectScope): number | null {
+  return typeof scope === 'number' ? scope : null
+}
 
 interface ActiveLayers {
   footprints: boolean
@@ -17,7 +23,7 @@ interface SyncedViewport {
 }
 
 interface MapStore {
-  selectedProjectId: number | null
+  selectedProjectId: ProjectScope
   selectedSessionId: number | null
   activeLayers: ActiveLayers
   theme: Theme
@@ -26,7 +32,7 @@ interface MapStore {
   slopeOpacity: number
   setBasemapId: (id: BasemapId) => void
   setSlopeOpacity: (opacity: number) => void
-  setProject: (id: number | null) => void
+  setProject: (id: ProjectScope) => void
   setSession: (id: number | null) => void
   toggleLayer: (key: keyof ActiveLayers) => void
   toggleTheme: () => void

@@ -1,12 +1,17 @@
 import { useQuery } from '@tanstack/react-query'
 import type { Session } from '../../types/api'
 import { ApiError, get } from '../../shared/api/client'
+import { projectIdForApi, type ProjectScope } from '../../shared/stores/mapStore'
 
-export function useSessions(projectId: number | null, refetchOnMount?: 'always', enabled = true) {
+const unassigned = (sessions: Session[]) => sessions.filter((s) => s.project_id == null)
+
+export function useSessions(scope: ProjectScope, refetchOnMount?: 'always', enabled = true) {
+  const projectId = projectIdForApi(scope)
   const endpoint = projectId !== null ? `/projects/${projectId}/sessions` : '/sessions'
   return useQuery<Session[]>({
     queryKey: ['sessions', projectId],
     queryFn: () => get<Session[]>(endpoint),
+    select: scope === 'none' ? unassigned : undefined,
     staleTime: 30_000,
     refetchOnMount,
     enabled,

@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, waitFor } from '@testing-library/react'
 import { restoreSelection, useSelection } from './useSelection'
-import { useMapStore } from '../stores/mapStore'
+import { type ProjectScope, useMapStore } from '../stores/mapStore'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 
 afterEach(() => {
@@ -20,6 +20,7 @@ const SESSIONS = [
   { id: 12, project_id: 1 },
   { id: 11, project_id: 1 },
   { id: 31, project_id: 3 },
+  { id: 41, project_id: null },
 ]
 const PROJECT_THREE = { id: 3, name: 'Empty of nothing' }
 
@@ -41,7 +42,7 @@ function Harness() {
   return null
 }
 
-function load(url = '/', stored?: { project: number | null; session: number | null }) {
+function load(url = '/', stored?: { project: ProjectScope; session: number | null }) {
   if (stored) localStorage.setItem('fm-selection', JSON.stringify(stored))
   window.history.replaceState(null, '', url)
   restoreSelection()
@@ -53,7 +54,7 @@ const selection = () => {
   return { project, session }
 }
 
-async function expectSelection(project: number | null, session: number | null) {
+async function expectSelection(project: ProjectScope, session: number | null) {
   await waitFor(() => expect(selection()).toEqual({ project, session }))
   await waitFor(() => {
     const params = new URLSearchParams(window.location.search)
@@ -73,6 +74,23 @@ describe('selection', () => {
     mockApi((url) => reply(url))
     load('/', { project: 1, session: 11 })
     await expectSelection(1, 11)
+  })
+
+  it.each(['all', 'none'] as const)('keeps %s when choosing a session and reloading', async (project) => {
+    mockApi((url) => reply(url))
+    const session = project === 'all' ? 22 : 41
+    const view = load(`/?project=${project}`, { project: 1, session: 11 })
+    await expectSelection(project, session)
+    view.unmount()
+    useMapStore.setState({ selectedProjectId: null, selectedSessionId: null })
+    load()
+    await expectSelection(project, session)
+  })
+
+  it('finds the unassigned scope from a legacy session-only link', async () => {
+    mockApi((url) => reply(url))
+    load('/?session=41', { project: 2, session: 21 })
+    await expectSelection('none', 41)
   })
 
   it('takes the address over what was stored', async () => {

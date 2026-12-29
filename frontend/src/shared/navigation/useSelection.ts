@@ -6,7 +6,7 @@ import { useSessions } from '../../features/sessions/useSessions'
 import type { Session } from '../../types/api'
 import { ApiError, get } from '../api/client'
 import { getUrlParam, setUrlParam } from '../hooks/useUrlState'
-import { useMapStore } from '../stores/mapStore'
+import { type ProjectScope, useMapStore } from '../stores/mapStore'
 
 const STORAGE_KEY = 'fm-selection'
 
@@ -15,10 +15,14 @@ function parseId(value: unknown): number | null {
   return /^[1-9]\d*$/.test(text) ? Number(text) : null
 }
 
-function savedSelection(): { project: number | null; session: number | null } {
+function parseProject(value: unknown): ProjectScope {
+  return value === 'all' || value === 'none' ? value : parseId(value)
+}
+
+function savedSelection(): { project: ProjectScope; session: number | null } {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as Record<string, unknown> | null
-    return { project: parseId(saved?.project), session: parseId(saved?.session) }
+    return { project: parseProject(saved?.project), session: parseId(saved?.session) }
   } catch {
     return { project: null, session: null }
   }
@@ -26,7 +30,7 @@ function savedSelection(): { project: number | null; session: number | null } {
 
 /** Puts the remembered ids in the store: the address's, else the last ones used here. */
 export function restoreSelection(): void {
-  let project = parseId(getUrlParam('project'))
+  let project = parseProject(getUrlParam('project'))
   let session = parseId(getUrlParam('session'))
   // Never mix the two: a stored session would overrule the project a link names.
   if (project === null && session === null) ({ project, session } = savedSelection())
@@ -58,12 +62,16 @@ export function useSelection(): void {
   useEffect(() => {
     if (sessionId !== null) {
       if (!listed && isGone(lookup.error)) setSession(null)
-      else if (owner?.project_id !== undefined && owner.project_id !== projectId) setProject(owner.project_id)
+      // An explicit All projects view can hold any session.
+      else if (projectId !== 'all' && owner?.project_id !== undefined) {
+        const scope = owner.project_id ?? 'none'
+        if (scope !== projectId) setProject(scope)
+      }
       return
     }
     if (!projects) return
     const newest = projects[0]?.id ?? null
-    if (projectId === null ? newest !== null : isGone(listError)) setProject(newest)
+    if (projectId === null ? newest !== null : typeof projectId === 'number' && isGone(listError)) setProject(newest)
     else if (sessions?.[0]) setSession(sessions[0].id)
   }, [projects, sessions, listError, lookup.error, listed, owner, projectId, sessionId, setProject, setSession])
 

@@ -93,7 +93,7 @@ export default function ProjectPicker() {
       setCreating(true)
       return
     }
-    setProject(parseInt(value, 10))
+    setProject(value === 'all' || value === 'none' ? value : Number(value))
     // Clear session selection when switching projects to avoid stale state.
     setSession(null)
   }
@@ -146,29 +146,23 @@ export default function ProjectPicker() {
     )
   }
 
-  // No projects yet — a bare button reads better than a one-option select.
-  if (!projects || projects.length === 0) {
-    return (
-      <button
-        onClick={() => setCreating(true)}
-        className="text-xs cursor-pointer border-none bg-transparent"
-        style={{ color: 'var(--accent-strong)', padding: '0 8px', fontFamily: 'inherit' }}
-      >
-        + New Project
-      </button>
-    )
-  }
+  const selected = projects?.find((p) => p.id === selectedProjectId)
 
   return (
     <>
       <div className="flex items-center gap-1" style={{ padding: '0 8px' }}>
         <select
-          value={selectedProjectId ?? ''}
+          value={selectedProjectId ?? 'all'}
           onChange={(e) => handleChange(e.target.value)}
           style={SELECT_STYLE}
           title="Select project"
         >
-          {projects.map((p) => {
+          <option value="all">All projects</option>
+          <option value="none">No project</option>
+          {typeof selectedProjectId === 'number' && !selected && (
+            <option value={selectedProjectId}>Project #{selectedProjectId}</option>
+          )}
+          {projects?.map((p) => {
             const date = p.created_at
               ? new Date(p.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
               : null
@@ -182,10 +176,10 @@ export default function ProjectPicker() {
           <option value={NEW_PROJECT}>+ New project…</option>
         </select>
         <button
-          onClick={() => setProjectToDelete(projects.find((project) => project.id === selectedProjectId) ?? null)}
+          onClick={() => setProjectToDelete(selected ?? null)}
           aria-label="Delete selected project"
           title="Delete selected project"
-          disabled={selectedProjectId === null}
+          disabled={!selected}
           className="text-xs cursor-pointer border-none bg-transparent"
           style={{ color: 'var(--danger)', fontFamily: 'inherit' }}
         >

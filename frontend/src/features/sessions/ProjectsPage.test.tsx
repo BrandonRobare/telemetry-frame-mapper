@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
 import ProjectsPage from './ProjectsPage'
 import { useSelection } from '../../shared/navigation/useSelection'
-import { useMapStore } from '../../shared/stores/mapStore'
+import { type ProjectScope, useMapStore } from '../../shared/stores/mapStore'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 
 afterEach(() => {
@@ -23,7 +23,7 @@ const SESSIONS = [session(4, 'Bridge', ['roof']), session(3, 'Quarry', [])]
 function api(sessions = SESSIONS) {
   return mockApi((url) => {
     if (url === '/projects') return jsonResponse([{ id: 1, name: 'North' }])
-    if (url === '/projects/1/sessions') return jsonResponse(sessions)
+    if (url === '/projects/1/sessions' || url === '/sessions') return jsonResponse(sessions)
     if (url.startsWith('/sessions/search')) return jsonResponse([{ id: 9, name: 'Dam', project_id: 2, matches: [] }])
     throw new Error(`Unexpected request: ${url}`)
   })
@@ -80,7 +80,7 @@ function SelectingPage() {
 /** Projects 1 (Bridge, Quarry) and 2 (empty), where a bulk request really moves or deletes. */
 function bulkApi() {
   let all = SESSIONS
-  const seen: (number | null)[] = []
+  const seen: ProjectScope[] = []
   const stop = useMapStore.subscribe((s) => { seen.push(s.selectedProjectId) })
   mockApi((url, init) => {
     if (url === '/projects') return jsonResponse([{ id: 1, name: 'North' }, { id: 2, name: 'South' }])
@@ -103,7 +103,7 @@ async function pickBridge() {
   useMapStore.setState({ selectedProjectId: 1, selectedSessionId: 4 })
   renderWithQuery(<SelectingPage />)
   await userEvent.click(await screen.findByText('Bulk'))
-  await userEvent.click(screen.getByRole('checkbox', { name: 'Bridge' }))
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Bridge · North' }))
 }
 
 it('stays in the project when the selected session is moved to another one', async () => {
@@ -122,7 +122,7 @@ it('keeps the selection when the session is assigned to the project it is in', a
   useMapStore.setState({ selectedProjectId: 1, selectedSessionId: 3 })
   renderWithQuery(<SelectingPage />)
   await userEvent.click(await screen.findByText('Bulk'))
-  await userEvent.click(screen.getByRole('checkbox', { name: 'Quarry' }))
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Quarry · North' }))
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Assign selected sessions to project' }), '1')
   await userEvent.click(screen.getByRole('button', { name: 'Assign' }))
   await screen.findByText('1 completed')
@@ -138,6 +138,7 @@ it('picks another session after the selected one is deleted', async () => {
   await userEvent.type(screen.getByRole('textbox', { name: 'Confirm bulk delete' }), 'DELETE')
   picked.length = 0
   await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Delete sessions' }))
   await waitFor(() => expect(useMapStore.getState().selectedSessionId).toBe(3))
   stop()
   stopPicked()
@@ -158,6 +159,90 @@ it('offers to import when the project has no sessions', async () => {
   api([])
   const onImport = vi.fn()
   show(onImport)
-  await userEvent.click(await screen.findByRole('button', { name: 'Import your first session →' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Import a session →' }))
   expect(onImport).toHaveBeenCalled()
+})
+
+it('links an empty first project to earlier imports and keeps All projects selected', async () => {
+  const flight = { ...session(8, 'First flight', []), project_id: null }
+  const project = { id: 1, name: 'North' }
+  let created = false
+  mockApi((url, init) => {
+    if (url === '/projects/' && init.method === 'POST') {
+      created = true
+      return jsonResponse(project)
+    }
+    if (url === '/projects') return jsonResponse(created ? [project] : [])
+    if (url === '/sessions') return jsonResponse([flight])
+    if (url === '/projects/1/sessions') return jsonResponse([])
+    throw new Error(`Unexpected request: ${url}`)
+  })
+  renderWithQuery(<SelectingPage />)
+  await screen.findByRole('button', { name: /First flight.*No project/ })
+  await userEvent.selectOptions(screen.getByTitle('Select project'), '__new__')
+  await userEvent.type(screen.getByLabelText('New project name'), 'North{Enter}')
+  const link = await screen.findByRole('button', { name: /1 session without a project/ })
+  const picker = screen.getByTitle('Select project') as HTMLSelectElement
+  expect(picker.value).toBe('1')
+  await userEvent.click(link)
+  expect(picker.value).toBe('none')
+  expect((screen.getByLabelText('Delete selected project') as HTMLButtonElement).disabled).toBe(true)
+  await screen.findByRole('button', { name: /First flight.*No project/ })
+  await userEvent.selectOptions(picker, 'all')
+  await waitFor(() => expect(useMapStore.getState().selectedSessionId).toBe(8))
+  expect(picker.value).toBe('all')
+})
+
+/** No project holds the given flights; project 1 holds Bridge and Quarry. */
+async function bulkOnUnassigned(...ids: number[]) {
+  let all = [...ids.map((id) => ({ ...session(id, `Flight ${id}`, []), project_id: null as number | null })), ...SESSIONS]
+  mockApi((url, init) => {
+    if (url === '/projects') return jsonResponse([{ id: 1, name: 'North' }])
+    if (url === '/sessions') return jsonResponse(all)
+    if (url === '/projects/1/sessions') return jsonResponse(all.filter((s) => s.project_id === 1))
+    if (url === '/sessions/bulk') {
+      const body = JSON.parse(String(init.body)) as { operation: string; session_ids: number[] }
+      all = body.operation === 'delete'
+        ? all.filter((s) => !body.session_ids.includes(s.id))
+        : all.map((s) => (body.session_ids.includes(s.id) ? { ...s, project_id: 1 } : s))
+      return jsonResponse({ operation: body.operation, outcomes: body.session_ids.map((id) => ({ session_id: id, ok: true })) })
+    }
+    const one = all.find((s) => url === `/sessions/${s.id}`)
+    return one ? jsonResponse(one) : jsonResponse({ detail: 'Session not found' }, 404)
+  })
+  useMapStore.setState({ selectedProjectId: 'none', selectedSessionId: 8 })
+  renderWithQuery(<SelectingPage />)
+  await userEvent.click(await screen.findByText('Bulk'))
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Flight 8 · No project' }))
+}
+
+async function assignToNorth() {
+  await userEvent.selectOptions(screen.getByLabelText('Assign selected sessions to project'), '1')
+  await userEvent.click(screen.getByRole('button', { name: 'Assign' }))
+}
+
+it('follows the last unassigned session into its project', async () => {
+  await bulkOnUnassigned(8)
+  await assignToNorth()
+  await screen.findByRole('button', { name: /^Flight 8.*North/ })
+  expect(useMapStore.getState()).toMatchObject({ selectedProjectId: 1, selectedSessionId: 8 })
+  await userEvent.selectOptions(screen.getByTitle('Select project'), 'all')
+  await screen.findByRole('button', { name: /^Flight 8.*North/ })
+  expect(screen.getByRole('button', { name: /^Bridge.*North/ })).toBeTruthy()
+})
+
+it('stays in No project while it still has sessions', async () => {
+  await bulkOnUnassigned(8, 7)
+  await assignToNorth()
+  await waitFor(() => expect(useMapStore.getState().selectedSessionId).toBe(7))
+  expect(useMapStore.getState().selectedProjectId).toBe('none')
+  expect(screen.queryByRole('button', { name: /^Flight 8/ })).toBeNull()
+})
+
+it('returns to a project after the last unassigned session is deleted', async () => {
+  await bulkOnUnassigned(8)
+  await userEvent.type(screen.getByRole('textbox', { name: 'Confirm bulk delete' }), 'DELETE')
+  await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Delete sessions' }))
+  await waitFor(() => expect(useMapStore.getState()).toMatchObject({ selectedProjectId: 1, selectedSessionId: 4 }))
 })

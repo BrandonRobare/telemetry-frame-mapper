@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { post } from '../../shared/api/client'
 import { useToast } from '../../shared/hooks/useToast'
-import { useMapStore } from '../../shared/stores/mapStore'
+import ConfirmDialog from '../../shared/components/ConfirmDialog'
+import { projectIdForApi, useMapStore } from '../../shared/stores/mapStore'
 import type { BulkSessionOperation, BulkSessionResponse, Session } from '../../types/api'
 import { buildBulkRequest, canDelete, summarizeBulkResults } from './bulkSession'
 import { parseTagInput } from './sessionTags'
-import { useProjects } from './useProjects'
+import { projectName, useProjects } from './useProjects'
 
 interface Props {
   sessions: Session[]
@@ -22,15 +23,27 @@ const controlStyle: React.CSSProperties = {
   padding: '3px 6px',
 }
 
+function deleteTitle(sessions: Session[]) {
+  const assigned = sessions.flatMap((s) => s.project_id == null ? [] : [s.project_id])
+  const unassigned = sessions.length - assigned.length
+  const count = new Set(assigned).size
+  const projects = `${count} project${count === 1 ? '' : 's'}`
+  const question = `Delete ${sessions.length} session${sessions.length === 1 ? '' : 's'}`
+  if (!assigned.length) return `${question} without a project?`
+  if (!unassigned) return `${question} from ${projects}?`
+  return `${question} (${assigned.length} from ${projects}, ${unassigned} without a project)?`
+}
+
 export default function BulkSessionOperations({ sessions }: Props) {
   const qc = useQueryClient()
   const { addToast } = useToast()
   const { data: projects } = useProjects()
-  const { selectedProjectId, selectedSessionId, setSession, setRequestedTab } = useMapStore()
+  const { selectedProjectId, selectedSessionId, setProject, setSession, setRequestedTab } = useMapStore()
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [projectId, setProjectId] = useState('')
   const [tagInput, setTagInput] = useState('')
   const [deleteConfirm, setDeleteConfirm] = useState('')
+  const [toDelete, setToDelete] = useState<Session[]>([])
   const [result, setResult] = useState<BulkSessionResponse | null>(null)
   const visibleIds = sessions.map((session) => session.id)
   const selectedVisibleIds = selectedIds.filter((id) => visibleIds.includes(id))
@@ -40,13 +53,26 @@ export default function BulkSessionOperations({ sessions }: Props) {
       post<BulkSessionResponse>('/sessions/bulk', body),
     onSuccess: (data, body) => {
       setResult(data)
+      const project = projectIdForApi(selectedProjectId)
       const left = data.operation === 'delete'
-        || (data.operation === 'assign_project' && selectedProjectId !== null && body.project_id !== selectedProjectId)
+        || (data.operation === 'assign_project' && (selectedProjectId === 'none'
+          || (project !== null && body.project_id !== project)))
       if (left) {
         const gone = data.outcomes.filter((outcome) => outcome.ok).map((outcome) => outcome.session_id)
         // Taken off the list before the selection is cleared, or the next pick could be one of them.
-        qc.setQueryData<Session[]>(['sessions', selectedProjectId], (list) => list?.filter((s) => !gone.includes(s.id)))
-        if (selectedSessionId !== null && gone.includes(selectedSessionId)) setSession(null)
+        qc.setQueryData<Session[]>(['sessions', project], (list) => {
+          if (selectedProjectId === 'none' && body.project_id !== undefined) {
+            // No project shares its cache with All projects. A move keeps the session in All.
+            return list?.map((s) => gone.includes(s.id) ? { ...s, project_id: body.project_id } : s)
+          }
+          return list?.filter((s) => !gone.includes(s.id))
+        })
+        // An emptied No project would look like an app without sessions. Follow a move, else use the default project.
+        const emptied = selectedProjectId === 'none' && gone.length > 0
+          && !qc.getQueryData<Session[]>(['sessions', project])?.some((s) => s.project_id == null)
+        if (emptied) setProject(body.project_id ?? null)
+        const followed = emptied && body.project_id !== undefined
+        if (!followed && selectedSessionId !== null && gone.includes(selectedSessionId)) setSession(null)
       }
       setSelectedIds((ids) => ids.filter((id) => !data.outcomes.some(
         (outcome) => outcome.session_id === id && outcome.ok,
@@ -69,7 +95,7 @@ export default function BulkSessionOperations({ sessions }: Props) {
 
   function run(
     operation: BulkSessionOperation,
-    options: { projectId?: number; tags?: string[]; confirm?: string } = {},
+    options: { projectId?: number; tags?: string[] } = {},
   ) {
     if (selectedVisibleIds.length === 0) return
     mutation.mutate(buildBulkRequest(operation, selectedVisibleIds, options))
@@ -114,7 +140,7 @@ export default function BulkSessionOperations({ sessions }: Props) {
                 disabled={mutation.isPending}
                 onChange={() => toggle(session.id)}
               />
-              <span className="truncate">{session.name}</span>
+              <span className="truncate">{session.name} · {projectName(projects, session.project_id)}</span>
             </label>
           ))}
         </div>
@@ -149,8 +175,7 @@ export default function BulkSessionOperations({ sessions }: Props) {
           <button onClick={() => run('add_tags', { tags })} disabled={actionDisabled || !tags.length} style={controlStyle}>Add</button>
           <button
             onClick={() => run('replace_tags', { tags })}
-            disabled={actionDisabled}
-            title={tags.length ? 'Replace tags' : 'Clear all tags'}
+            disabled={actionDisabled || !tags.length}
             style={controlStyle}
           >
             Replace
@@ -167,7 +192,7 @@ export default function BulkSessionOperations({ sessions }: Props) {
             style={{ ...controlStyle, flex: 1, minWidth: 0 }}
           />
           <button
-            onClick={() => run('delete', { confirm: deleteConfirm })}
+            onClick={() => setToDelete(sessions.filter((s) => selectedVisibleIds.includes(s.id)))}
             disabled={mutation.isPending || !canDelete(deleteConfirm, selectedVisibleIds.length)}
             style={{ ...controlStyle, color: 'var(--danger)' }}
           >
@@ -195,6 +220,26 @@ export default function BulkSessionOperations({ sessions }: Props) {
           </button>
         )}
       </div>
+      <ConfirmDialog
+        open={toDelete.length > 0}
+        title={deleteTitle(toDelete)}
+        description={<>
+          <ul style={{ maxHeight: '40vh', overflowY: 'auto', overflowWrap: 'anywhere' }}>
+            {toDelete.map((session) => (
+              <li key={session.id}>{session.name} · {projectName(projects, session.project_id)}</li>
+            ))}
+          </ul>
+          Photos uploaded through the browser will also be deleted. Folders imported in place are kept.
+        </>}
+        confirmLabel="Delete sessions"
+        danger
+        onCancel={() => { setToDelete([]); setDeleteConfirm('') }}
+        onConfirm={() => {
+          mutation.mutate(buildBulkRequest('delete', toDelete.map((s) => s.id), { confirm: deleteConfirm }))
+          setToDelete([])
+          setDeleteConfirm('')
+        }}
+      />
     </details>
   )
 }

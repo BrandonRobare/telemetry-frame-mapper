@@ -8,7 +8,7 @@ import {
   type BrowserUploadFilePlan,
   type BrowserUploadProgress,
 } from '../../shared/api/browserUpload'
-import { useMapStore } from '../../shared/stores/mapStore'
+import { projectIdForApi, useMapStore } from '../../shared/stores/mapStore'
 import { useQuickReport } from '../map/hooks/useQuickReport'
 import RapidQACard from '../overview/RapidQACard'
 import { Button } from '../../shared/components/Button'
@@ -90,7 +90,8 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
   const uploadAbortRef = useRef<AbortController | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { mutate, isPending, isImporting, progress, data: importedSession, isError, error, reset } = useImportSession()
-  const { selectedProjectId, setSession } = useMapStore()
+  const selectedProjectId = useMapStore((s) => projectIdForApi(s.selectedProjectId))
+  const { setSession } = useMapStore()
   const queryClient = useQueryClient()
   const nameRef = useRef<HTMLInputElement>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
