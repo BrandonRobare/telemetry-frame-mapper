@@ -82,11 +82,10 @@ def _compute_geo_transform(reconstruction_id: int, colmap_dir: Path, images: lis
             f"Georeferencing: aligned to UTM {geo['utm_zone']} (scale {geo['scale']:.4g})",
         )
         for session_id, move in geo.get("height_moves_m", {}).items():
-            _log_rec(
-                reconstruction_id,
-                f"Georeferencing: heights of session {session_id} moved by {move:+.1f} m to the "
-                "take-off level of the largest session",
-            )
+            what = f"moved by {move:+.1f} m" if move else "set the level"
+            _log_rec(reconstruction_id, f"Georeferencing: heights of session {session_id} {what}")
+        if "warning" in geo:
+            _log_rec(reconstruction_id, f"Georeferencing warning: {geo['warning']}")
     return geo
 
 

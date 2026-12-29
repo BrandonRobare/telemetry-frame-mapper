@@ -17,6 +17,7 @@ import pytest
 from backend.services import colmap_io
 from backend.services.geometry import utm_crs_for
 from backend.services.georeferencing_solve import (
+    NOT_LEVELLED,
     _correspondences,
     _solve_with_trim,
     _utm_zone_str,
@@ -339,7 +340,7 @@ def test_neighbouring_flights_with_other_take_off_heights_stay_level(tmp_path):
     )
 
     assert _tilt_deg(geo) < 0.2
-    assert geo["height_moves_m"] == {4: pytest.approx(10.0, abs=0.1)}  # 9 is the larger one
+    assert geo["height_moves_m"] == {9: 0.0, 4: pytest.approx(10.0, abs=0.1)}  # 9 is larger
     assert geo["rmse_m"] < 0.1
 
 
@@ -357,12 +358,21 @@ def test_one_flight_keeps_its_heights(tmp_path):
     )
 
 
-def test_a_straight_largest_flight_moves_nothing(tmp_path):
-    """Its roll is a guess, so it cannot say how high its neighbour is."""
+def test_a_straight_pass_is_levelled_by_the_smaller_grid_beside_it(tmp_path):
+    """The roll of the pass is a guess, so it cannot say how high its neighbour is."""
     geo = compute_geo_transform(
-        *_flights(tmp_path, (1, _grid(0, lanes=1, photos=40), 0.0), (2, _grid(30, 2, 5), 10.0))
+        *_flights(tmp_path, (1, _grid(0, lanes=1, photos=40), 0.0), (2, _grid(30, 3), 10.0))
     )
+    assert _tilt_deg(geo) < 0.2
+    assert geo["height_moves_m"] == {2: 0.0, 1: pytest.approx(-10.0, abs=0.2)}
+    assert "warning" not in geo
+
+
+def test_two_straight_passes_cannot_be_levelled_and_say_so(tmp_path):
+    passes = [(sid, _grid(30 * sid, lanes=1, photos=20), 10.0 * sid) for sid in (1, 2)]
+    geo = compute_geo_transform(*_flights(tmp_path, *passes))
     assert "height_moves_m" not in geo
+    assert geo["warning"] == NOT_LEVELLED
 
 
 def _utm(images):

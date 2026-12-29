@@ -4152,6 +4152,8 @@ export interface components {
             ];
             /** Utm Zone */
             utm_zone: string;
+            /** Warning */
+            warning?: string;
         };
         /** HistogramBin */
         HistogramBin: {

@@ -19,8 +19,8 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Fixed
 
 - Merging flights that took off at different heights no longer tilts the scene. The heights of each
-  session are first moved to the take-off level of the largest one, and the run log says by how much.
-  A run of one session is placed exactly as before
+  session are first moved to the take-off level of one of them, and the run log says by how much. It
+  warns when no session is wide enough to compare them. A run of one session is placed as before
   ([#1207](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1207)).
 - Closing the app during a drone run also ends COLMAP, and the run says that the app closed. If the app
   is killed, its next start ends the COLMAP it left running. A run on a remote worker goes on. A drone

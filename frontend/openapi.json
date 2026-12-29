@@ -2909,6 +2909,10 @@
           "utm_zone": {
             "title": "Utm Zone",
             "type": "string"
+          },
+          "warning": {
+            "title": "Warning",
+            "type": "string"
           }
         },
         "required": [

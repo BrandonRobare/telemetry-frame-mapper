@@ -15,7 +15,7 @@ Altitude note: DJI frames store *relative* altitude (above take-off), so the
 solved Z origin is take-off level rather than MSL. Umeyama absorbs that constant
 offset into the translation; horizontal placement and metric scale are correct.
 A run that merges flights has one such offset per flight, which would tilt the fit,
-so the heights are first brought to the take-off level of the largest one (#1207).
+so the heights are first brought to the take-off level of one of them (#1207).
 """
 
 from __future__ import annotations
@@ -42,6 +42,10 @@ _TRIM_SIGMA = 3.0
 # How far a photo's GPS can be off. Cameras spread less than this to the side of the flight
 # line say nothing about roll: noise would choose it.
 GPS_ERROR_M = 3.0
+NOT_LEVELLED = (
+    "No session of this merge is wide enough to compare the take-off heights, so the scene may be "
+    "tilted. Heights and volumes may be wrong."
+)
 
 
 def umeyama(src: np.ndarray, dst: np.ndarray) -> tuple[float, np.ndarray, np.ndarray] | None:
@@ -110,29 +114,28 @@ def _sideways_spread_m(centres: np.ndarray, scale: float) -> float:
 
 
 def _level_heights(centres: np.ndarray, dst: np.ndarray, sessions: np.ndarray) -> dict[int, float]:
-    """Move each session's heights in ``dst`` to the level of the largest; return the moves.
+    """Move the heights in ``dst`` to the level of one session; return each session's move.
 
-    Every flight counts from its own take-off. Moves nothing if the largest is too narrow to
-    say how high the others are.
+    Every flight counts from its own take-off. The largest session that is wide enough to say
+    how high the others are sets the level, and its move is 0. Without one, nothing is moved.
     """
     ids, counts = np.unique(sessions, return_counts=True)
-    if len(ids) < 2:
-        return {}
-    largest = ids[counts.argmax()]
-    own = sessions == largest
-    solved = _solve_with_trim(centres[own], dst[own])
-    if solved is None:
-        return {}
-    (scale, rotation, translation), _ = solved
-    if _sideways_spread_m(centres[own], scale) < GPS_ERROR_M:
-        return {}
-    height = scale * (centres @ rotation[2]) + translation[2]
-    moves = {}
-    for sid in ids[ids != largest]:
-        photos = sessions == sid
-        moves[int(sid)] = float(np.median(height[photos] - dst[photos, 2]))
-        dst[photos, 2] += moves[int(sid)]
-    return moves
+    for level in ids[np.argsort(-counts, kind="stable")]:
+        own = sessions == level
+        solved = _solve_with_trim(centres[own], dst[own])
+        if solved is None:
+            continue
+        (scale, rotation, translation), _ = solved
+        if _sideways_spread_m(centres[own], scale) < GPS_ERROR_M:
+            continue
+        height = scale * (centres @ rotation[2]) + translation[2]
+        moves = {int(level): 0.0}
+        for sid in ids[ids != level]:
+            photos = sessions == sid
+            moves[int(sid)] = float(np.median(height[photos] - dst[photos, 2]))
+            dst[photos, 2] += moves[int(sid)]
+        return moves
+    return {}
 
 
 def _utm_zone_str(lon: float, lat: float) -> tuple[str, pyproj.Transformer]:
@@ -203,7 +206,8 @@ def compute_geo_transform(colmap_dir: Path, sparse_dir: Path, images: list) -> d
     origin_n = float(np.mean(northing))
     dst = np.column_stack([easting - origin_e, northing - origin_n, lonlatalt[:, 2]])
 
-    moves = _level_heights(centres, dst, sessions)
+    merged = len(set(sessions.tolist())) > 1
+    moves = _level_heights(centres, dst, sessions) if merged else {}
     solved = _solve_with_trim(centres, dst)
     if solved is None:
         logger.warning("Georeferencing failed: degenerate camera-centre geometry")
@@ -224,5 +228,7 @@ def compute_geo_transform(colmap_dir: Path, sparse_dir: Path, images: list) -> d
     }
     if moves:
         geo["height_moves_m"] = moves
+    elif merged:
+        geo["warning"] = NOT_LEVELLED
     (colmap_dir / "geo_transform.json").write_text(json.dumps(geo, indent=2), encoding="utf-8")
     return geo
