@@ -1,3 +1,4 @@
+import ReadError from '../../shared/components/ReadError'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { Session, CoverageResult, Footprint } from '../../types/api'
@@ -16,6 +17,7 @@ interface Props {
   coverage: CoverageResult | null | undefined
   frameCount: number
   isLoading?: boolean
+  readFailed?: boolean
   footprints?: Footprint[]
   selected?: number | null
   onSelect?: (id: number) => void
@@ -59,7 +61,7 @@ function SidebarSkeleton() {
 }
 
 export default function SessionSidebar({
-  session, coverage, frameCount, isLoading, footprints = [], selected = null, onSelect = () => {},
+  session, coverage, frameCount, isLoading, readFailed, footprints = [], selected = null, onSelect = () => {},
 }: Props) {
   const { sidebarOpen, toggleSidebar } = useMapStore()
   const [targetAreaId, setTargetAreaId] = useState<number | null>(null)
@@ -84,22 +86,17 @@ export default function SessionSidebar({
     )
   }
 
-  if (isLoading && !session) {
+  if (!readFailed && isLoading && !session) {
     return <SidebarSkeleton />
   }
 
-  if (!session) {
+  if (readFailed || !session) {
     return (
       <aside
         className="fm-session-sidebar shrink-0 flex flex-col items-center justify-center gap-2"
         style={{ width: 200, background: 'var(--surface)', borderLeft: '1px solid var(--border)', padding: 16 }}
       >
-        <p className="text-sm text-center" style={{ color: 'var(--text-muted)' }}>
-          No session selected
-        </p>
-        <p className="text-xs text-center" style={{ color: 'var(--text-muted)' }}>
-          Import a capture to get started.
-        </p>
+        <ReadError />
       </aside>
     )
   }

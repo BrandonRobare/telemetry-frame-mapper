@@ -37,14 +37,14 @@ export function restoreSelection(): void {
 
 const isGone = (error: unknown) => error instanceof ApiError && error.status === 404
 
-/** Newest project, newest session, and a selected session always decides the project. */
-export function useSelection(): void {
+/** Default to the newest project and session. */
+export function useSelection() {
   const projectId = useMapStore((s) => s.selectedProjectId)
   const sessionId = useMapStore((s) => s.selectedSessionId)
   const setProject = useMapStore((s) => s.setProject)
   const setSession = useMapStore((s) => s.setSession)
-  const { data: projects } = useProjects()
-  const { data: sessions, error: listError } = useSessions(projectId)
+  const { data: projects, isLoadingError: projectsFailed } = useProjects()
+  const { data: sessions, error: listError, isLoadingError: sessionsFailed } = useSessions(projectId)
   const listed = sessions?.find((s) => s.id === sessionId)
   // Only asked about a session the list does not hold: deleted, or in another project.
   const lookup = useQuery<Session>({
@@ -76,4 +76,9 @@ export function useSelection(): void {
       // Storage can be unavailable; the address still carries the selection.
     }
   }, [projectId, sessionId])
+
+  return {
+    loading: projects === undefined || sessions === undefined,
+    failed: projectsFailed || sessionsFailed,
+  }
 }

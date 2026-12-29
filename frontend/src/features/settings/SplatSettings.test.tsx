@@ -23,7 +23,7 @@ function renderSplatSettings() {
   })
   return render(
     <QueryClientProvider client={queryClient}>
-      <SplatSettings />
+      <SplatSettings settings={settingsFixture} />
     </QueryClientProvider>,
   )
 }

@@ -1,3 +1,4 @@
+import ReadError from '../../shared/components/ReadError'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { useQuickReport } from '../map/hooks/useQuickReport'
 import { usePipelineStatus } from '../../shared/pipeline/usePipelineStatus'
@@ -40,15 +41,17 @@ function runLabel(latest: { status: string } | null | undefined): string {
 
 export default function OverviewTab({ onImport }: Props) {
   const selectedSessionId = useMapStore((s) => s.selectedSessionId)
-  const { data: quickReport } = useQuickReport(selectedSessionId)
+  const { data: quickReport, isLoadingError: reportFailed } = useQuickReport(selectedSessionId)
   const status = usePipelineStatus(selectedSessionId)
   const { session, coverage, latest, states } = status
+  if (!session && status.readFailed) return <ReadError />
   const covPct = coverage?.coverage_pct ?? null
 
   return (
     <div className="flex-1 overflow-y-auto" style={{ background: 'var(--bg)' }}>
       <div className="fm-overview-shell" style={{ maxWidth: 920, margin: '0 auto', padding: '24px 24px 48px' }}>
         <h1 className="sr-only">Overview</h1>
+        {(status.readFailed || reportFailed) && <ReadError />}
         {/* The banner introduces the app; with a session open, its result comes first. */}
         {selectedSessionId === null && (
           <div
@@ -92,7 +95,7 @@ export default function OverviewTab({ onImport }: Props) {
               The pipeline
             </h2>
             <span style={{ fontSize: 12, color: 'var(--text-faint)' }}>
-              {session ? `Session · ${session.name}` : 'No session yet'}
+              {session ? `Session · ${session.name}` : selectedSessionId === null ? 'No session yet' : 'Loading session…'}
             </span>
           </div>
           {/* Keyed so the described stage follows the session and its progress. */}
@@ -114,7 +117,7 @@ export default function OverviewTab({ onImport }: Props) {
             )}
             <Stat label="Reconstruction" value={runLabel(latest)} />
           </div>
-        ) : (
+        ) : selectedSessionId === null && (
           <div
             className="fm-overview-cta mt-5 flex items-center justify-between gap-4"
             style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '18px 20px' }}

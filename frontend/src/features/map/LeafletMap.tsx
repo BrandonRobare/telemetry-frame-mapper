@@ -1,3 +1,4 @@
+import ReadError from '../../shared/components/ReadError'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { MapContainer, TileLayer, GeoJSON, ImageOverlay, ZoomControl, useMap } from 'react-leaflet'
@@ -85,23 +86,7 @@ export default function LeafletMapView({
     return parseRenderableGeoJSON(coverage?.gap_geojson)
   }, [coverage])
 
-  if (error) {
-    return (
-      <div className="flex-1 flex items-center justify-center">
-        <div
-          className="px-4 py-3 text-sm"
-          style={{
-            background: 'var(--danger-soft)',
-            border: '1px solid var(--danger-accent)',
-            borderRadius: 'var(--radius-md)',
-            color: 'var(--danger)',
-          }}
-        >
-          Couldn't load the map. Check that the backend is running, then reload.
-        </div>
-      </div>
-    )
-  }
+  if (error) return <ReadError />
 
   function onEachFootprint(feature: { properties?: { id?: number } | null }, layer: Layer) {
     layer.on('click', () => {

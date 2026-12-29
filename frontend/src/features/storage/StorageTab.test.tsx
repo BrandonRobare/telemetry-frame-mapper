@@ -167,3 +167,18 @@ describe('StorageTab deleting a file', () => {
     expect(await screen.findByText(/the record could not be/)).toBeTruthy()
   })
 })
+
+it('distinguishes an unavailable directory from an empty one', async () => {
+  let down = true
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url === '/storage/summary') return jsonResponse(storageSummary)
+    if (url === '/storage/backup-schedule') return jsonResponse({ enabled: false })
+    return down ? new Response('unavailable', { status: 503 }) : jsonResponse({ directory: 'imports', files: [] })
+  }))
+  renderStorageTab()
+  const retry = await screen.findByRole('button', { name: 'Try again' })
+  expect(screen.queryByText('No files in imports.')).toBeNull()
+  down = false
+  await userEvent.click(retry)
+  expect(await screen.findByText('No files in imports.')).toBeTruthy()
+})

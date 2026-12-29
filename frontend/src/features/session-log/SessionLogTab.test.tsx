@@ -38,5 +38,5 @@ it('renders a failed log request', async () => {
   useMapStore.setState({ selectedSessionId: 4 })
   mockApi((url) => jsonResponse(url.startsWith('/session-log') ? { detail: 'Unavailable' } : [], url.startsWith('/session-log') ? 503 : 200))
   renderWithQuery(<SessionLogTab />)
-  expect(await screen.findByText('Failed to load session log.')).toBeTruthy()
+  expect(await screen.findByText('Could not load this. Is the app running?')).toBeTruthy()
 })

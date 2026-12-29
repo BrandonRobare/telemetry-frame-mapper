@@ -20,6 +20,8 @@ export interface PipelineStatus extends Omit<SessionStatus, 'stages'> {
   /** The current stage, or null once the session is finished. */
   activeStage: PipelineStage | null
   failed: boolean
+  sessionFailed: boolean
+  readFailed: boolean
   /** Whole-pipeline completion, 0..100. */
   progress: number
 }
@@ -50,8 +52,8 @@ function useExported(reconstructionId: number | null): boolean {
 /* The one place screens get a session's state from. react-query dedupes the
    shared keys, so several callers cost no extra requests. */
 export function usePipelineStatus(sessionId: number | null): PipelineStatus {
-  const { data: session } = useSession(sessionId)
-  const { data: coverage } = useCoverageResult(sessionId)
+  const { data: session, isLoadingError: sessionFailed } = useSession(sessionId)
+  const { data: coverage, isLoadingError: coverageFailed } = useCoverageResult(sessionId)
   const known = useSourceOf(sessionId)
   const source = known ?? 'drone'
   const capture = useTeslaCapture(known === 'tesla' ? sessionId : null)
@@ -60,8 +62,8 @@ export function usePipelineStatus(sessionId: number | null): PipelineStatus {
     known === 'tesla' ? sessionId : null,
     found?.manifest_state === 'ready' ? found.digest : null,
   )
-  const { data: scenes } = useTeslaScenes(known === 'tesla' ? sessionId : null)
-  const { data: jobs } = useQuery<Job[]>({
+  const { data: scenes, isLoadingError: scenesFailed } = useTeslaScenes(known === 'tesla' ? sessionId : null)
+  const { data: jobs, isLoadingError: jobsFailed } = useQuery<Job[]>({
     queryKey: ['jobs'],
     queryFn: () => get<Job[]>('/jobs/'),
     refetchInterval: (q) => {
@@ -73,7 +75,7 @@ export function usePipelineStatus(sessionId: number | null): PipelineStatus {
   const scene = latestScene(sessionJobs ?? [])
   // Under the session's key, so refreshing the session refreshes the verdict too.
   // It compares photos, so skip it once a scene makes the answer irrelevant.
-  const { data: preflight } = useQuery<PreflightQualityReport>({
+  const { data: preflight, isLoadingError: preflightFailed } = useQuery<PreflightQualityReport>({
     queryKey: ['session', sessionId, 'preflight'],
     queryFn: () => get<PreflightQualityReport>(`/reconstruction/preflight/${sessionId}`),
     enabled: sessionId !== null && known === 'drone' && sessionJobs !== undefined && !scene,
@@ -113,6 +115,8 @@ export function usePipelineStatus(sessionId: number | null): PipelineStatus {
       : sessionJobs && (sessionJobs[0] ?? null),
     states: stages,
     activeStage,
+    sessionFailed,
+    readFailed: sessionFailed || coverageFailed || (source === 'tesla' ? scenesFailed : jobsFailed || (!scene && preflightFailed)),
     failed: status.state === 'failed',
     progress: Math.round((done / status.stageList.length) * 100),
   }

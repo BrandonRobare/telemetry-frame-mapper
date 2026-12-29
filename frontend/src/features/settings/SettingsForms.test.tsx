@@ -22,7 +22,7 @@ it.each([
   { name: 'Splat', Component: SplatSettings, current: '1250', invalid: '0', error: 'Iterations must be greater than 0', advanced: false },
 ])('$name shows a validation error and blocks PATCH for invalid input', async ({ Component, current, invalid, error, advanced }) => {
   const fetchMock = mockApi(() => jsonResponse(settingsFixture))
-  renderWithQuery(<Component />)
+  renderWithQuery(<Component settings={settingsFixture} />)
   if (advanced) await userEvent.click(screen.getByRole('button', { name: 'Advanced' }))
   const input = await screen.findByDisplayValue(current)
   await userEvent.clear(input)
@@ -42,14 +42,14 @@ it.each([
   { name: 'Splat', Component: SplatSettings, advanced: false, controls: ['Iterations'] },
 ])('$name names every control with its label', async ({ Component, advanced, controls }) => {
   mockApi(() => jsonResponse(settingsFixture))
-  renderWithQuery(<Component />)
+  renderWithQuery(<Component settings={settingsFixture} />)
   if (advanced) await userEvent.click(screen.getByRole('button', { name: 'Advanced' }))
   for (const label of controls) expect((await screen.findAllByLabelText(label)).length).toBeGreaterThan(0)
 })
 
 it('ties a validation error and hint to the control', async () => {
   mockApi(() => jsonResponse(settingsFixture))
-  renderWithQuery(<MissionPlanningSettings />)
+  renderWithQuery(<MissionPlanningSettings settings={settingsFixture} />)
   const input = await screen.findByLabelText('Side Overlap')
   await userEvent.clear(input)
   await userEvent.type(input, '2')
@@ -110,7 +110,7 @@ it.each([
   },
 ])('$name saves what each control was set to', async ({ Component, section, advanced, values, keys }) => {
   const fetchMock = mockApi(() => jsonResponse(settingsFixture))
-  renderWithQuery(<Component />)
+  renderWithQuery(<Component settings={settingsFixture} />)
   if (advanced) await userEvent.click(screen.getByRole('button', { name: 'Advanced' }))
   for (const [label, value] of Object.entries(values)) {
     fireEvent.change(await screen.findByLabelText(label), { target: { value } })
@@ -123,7 +123,7 @@ it.each([
 
 it('saves the ingest checkbox, the display preferences and every splat field', async () => {
   const fetchMock = mockApi(() => jsonResponse(settingsFixture))
-  renderWithQuery(<><GeneralSettings /><IngestSettings /><SplatSettings /></>)
+  renderWithQuery(<><GeneralSettings settings={settingsFixture} /><IngestSettings settings={settingsFixture} /><SplatSettings settings={settingsFixture} /></>)
   await userEvent.click(screen.getByLabelText('Units'))
   await userEvent.selectOptions(screen.getByLabelText('Units'), 'meters')
   await userEvent.selectOptions(screen.getByLabelText('Default Landing Tab'), 'jobs')

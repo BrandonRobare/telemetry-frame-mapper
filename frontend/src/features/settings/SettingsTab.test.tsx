@@ -1,6 +1,6 @@
 // level: component; area: platform-ops
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import SettingsTab from './SettingsTab'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
@@ -25,8 +25,7 @@ it('shows invalid ingest input and does not PATCH it, then saves a corrected val
   window.history.replaceState({}, '', '/?section=ingest')
   const fetchMock = mockApi(() => jsonResponse(settingsFixture))
   renderWithQuery(<SettingsTab />)
-  // This form's numeric field has no programmatic label yet; use its native role.
-  const size = screen.getByRole('spinbutton')
+  const size = await screen.findByLabelText('Thumbnail Size (px)')
   await userEvent.clear(size)
   await userEvent.type(size, '0')
   expect(screen.getByText('Thumbnail size must be greater than 0')).toBeTruthy()
@@ -52,4 +51,42 @@ it('marks the open section and leaves the page landmark to the app', async () =>
   await userEvent.click(screen.getByRole('button', { name: 'Splat Training' }))
   expect(general.getAttribute('aria-current')).toBeNull()
   expect(await screen.findByRole('heading', { level: 3, name: 'quick preset' })).toBeTruthy()
+})
+
+it('offers only retry until saved settings arrive, and keeps the form on a failed refresh', async () => {
+  const saved = { ...settingsFixture, general: { ...settingsFixture.general, target_crs: 'EPSG:32618', exports_dir: 'exports-client' } }
+  let down = true
+  mockApi(() => down ? jsonResponse({}, 503) : jsonResponse(saved))
+  const { client } = renderWithQuery(<SettingsTab />)
+  expect(screen.queryByLabelText('Target CRS')).toBeNull()
+  const retry = await screen.findByRole('button', { name: 'Try again' })
+  expect(screen.queryByLabelText('Default Basemap')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull()
+  expect((screen.getByRole('button', { name: 'Reset all to defaults' }) as HTMLButtonElement).disabled).toBe(true)
+  down = false
+  await userEvent.click(retry)
+  expect(await screen.findByDisplayValue('EPSG:32618')).toBeTruthy()
+  await userEvent.selectOptions(screen.getByLabelText('Default Basemap'), 'osm')
+
+  down = true
+  await client.invalidateQueries({ queryKey: ['settings'] })
+  await screen.findByRole('button', { name: 'Try again' })
+  expect(screen.getByDisplayValue('exports-client')).toBeTruthy()
+  expect(screen.getByDisplayValue('OpenStreetMap')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Save changes' }).matches(':disabled')).toBe(true)
+})
+
+it.each([
+  ['general', 'Default Basemap', 'osm', { default_basemap: 'osm' }],
+  ['ingest', 'Thumbnail Size (px)', '320', { thumbnail_size_px: 320 }],
+  ['mission', 'Default Altitude (ft)', '160', { altitude_ft: 160 }],
+  ['render', 'Flythrough FPS', '24', { flythrough_fps: 24 }],
+] as const)('sends only the changed %s field', async (section, label, value, patch) => {
+  window.history.replaceState({}, '', '/?section=' + section)
+  const fetchMock = mockApi(() => jsonResponse(settingsFixture))
+  renderWithQuery(<SettingsTab />)
+  fireEvent.change(await screen.findByLabelText(label), { target: { value } })
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+  const request = fetchMock.mock.calls.find(([, init]) => init?.method === 'PATCH')
+  expect(JSON.parse(String(request?.[1]?.body))).toEqual({ [section]: patch })
 })

@@ -2,31 +2,17 @@ import { useState } from 'react'
 import { Button } from '../../shared/components/Button'
 import { Field } from '../../shared/components/Field'
 import { AdvancedDisclosure } from './AdvancedDisclosure'
-import { useSettings, useUpdateSettings } from './api'
+import { useUpdateSettings, type AppSettings } from './api'
 import type { ReconstructionSettings as ReconstructionSettingsType } from './api'
 import { hasValidationErrors, validateReconstructionSettings } from './settingsValidation'
 
-const DEFAULT: ReconstructionSettingsType = {
-  default_preset: 'quick',
-  colmap_threads: 8,
-  sift_max_features: 8192,
-  matcher: 'exhaustive',
-  camera_model: 'PINHOLE',
-  presets: {
-    quick: { iterations: 1000, max_gaussians: 350000, sh_degree: 1, downscale_factor: 4 },
-    full:  { iterations: 30000, max_gaussians: 1000000, sh_degree: 2, downscale_factor: 2 },
-  },
-}
-
-export default function ReconstructionSettings() {
-  const { data: settings } = useSettings()
+export default function ReconstructionSettings({ settings }: { settings: AppSettings }) {
   const updateMutation = useUpdateSettings()
 
   const [edits, setEdits] = useState<Partial<Omit<ReconstructionSettingsType, 'presets'>>>({})
   const dirty = Object.keys(edits).length > 0
 
-  const server = settings?.reconstruction ?? DEFAULT
-  const form: ReconstructionSettingsType = { ...server, ...edits }
+  const form: ReconstructionSettingsType = { ...settings.reconstruction, ...edits }
   const presetKeys = Object.keys(form.presets)
   const validationErrors = validateReconstructionSettings(form)
   const hasErrors = hasValidationErrors(validationErrors)

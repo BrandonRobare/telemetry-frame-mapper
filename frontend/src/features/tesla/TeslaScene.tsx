@@ -1,3 +1,4 @@
+import ReadError from '../../shared/components/ReadError'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiUrl, del, get } from '../../shared/api/client'
@@ -156,7 +157,7 @@ export default function TeslaScene({ visible }: { visible: boolean }) {
   const wanted = useMapStore((s) => s.teslaSceneId)
   const setTeslaSceneId = useMapStore((s) => s.setTeslaSceneId)
   const setRequestedTab = useMapStore((s) => s.setRequestedTab)
-  const { data: scenes, error } = useTeslaScenes(sessionId)
+  const { data: scenes, isLoadingError } = useTeslaScenes(sessionId)
   const qc = useQueryClient()
   const [doomed, setDoomed] = useState<Scene | null>(null)
   const remove = useMutation({
@@ -180,8 +181,8 @@ export default function TeslaScene({ visible }: { visible: boolean }) {
   return (
     <div className="flex flex-col flex-1" style={{ minHeight: 0, minWidth: 0 }}>
       <h1 className="sr-only">Scene</h1>
-      {error ? (
-        <p role="alert" className="p-4" style={{ color: 'var(--danger)' }}>{error.message}</p>
+      {isLoadingError ? (
+        <ReadError />
       ) : !scenes ? (
         <p className="p-4" style={{ color: 'var(--text-muted)' }}>Loading…</p>
       ) : !scene ? (

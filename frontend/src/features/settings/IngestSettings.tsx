@@ -2,22 +2,11 @@ import { useState } from 'react'
 import { Button } from '../../shared/components/Button'
 import { Field } from '../../shared/components/Field'
 import { AdvancedDisclosure } from './AdvancedDisclosure'
-import { useSettings, useUpdateSettings } from './api'
+import { useUpdateSettings, type AppSettings } from './api'
 import type { IngestSettings as IngestSettingsType } from './api'
 import { hasValidationErrors, validateIngestSettings } from './settingsValidation'
 
-const DEFAULT: IngestSettingsType = {
-  thumbnail_size_px: 200,
-  thumbnail_jpeg_quality: 75,
-  accepted_extensions: ['.jpg', '.jpeg'],
-  blur_threshold: 100.0,
-  dark_threshold: 50.0,
-  bright_threshold: 210.0,
-  filter_zero_gps: true,
-}
-
-export default function IngestSettings() {
-  const { data: settings } = useSettings()
+export default function IngestSettings({ settings }: { settings: AppSettings }) {
   const updateMutation = useUpdateSettings()
 
   // Local edits on top of server data — only tracks changed fields
@@ -26,8 +15,7 @@ export default function IngestSettings() {
   const [extStr, setExtStr] = useState<string | null>(null)
   const dirty = Object.keys(edits).length > 0 || extStr !== null
 
-  const server = settings?.ingest ?? DEFAULT
-  const form: IngestSettingsType = { ...server, ...edits }
+  const form: IngestSettingsType = { ...settings.ingest, ...edits }
   const validationErrors = validateIngestSettings(form)
   const hasErrors = hasValidationErrors(validationErrors)
 
@@ -50,7 +38,7 @@ export default function IngestSettings() {
   function handleSave() {
     if (hasErrors) return
     updateMutation.mutate(
-      { ingest: form },
+      { ingest: edits },
       {
         onSuccess: () => {
           setEdits({})

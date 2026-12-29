@@ -1,3 +1,4 @@
+import ReadError from '../../shared/components/ReadError'
 import { useState } from 'react'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { del, get, post } from '../../shared/api/client'
@@ -353,7 +354,7 @@ function FileBrowser() {
   const [dir, setDir] = useState<Directory>('imports')
   const [deleting, setDeleting] = useState<string | null>(null)
   const [fileToDelete, setFileToDelete] = useState<StorageFileItem | null>(null)
-  const { data, isLoading } = useStorageFiles(dir)
+  const { data, isLoading, isLoadingError } = useStorageFiles(dir)
 
   async function handleDelete(file: StorageFileItem) {
     setDeleting(file.path)
@@ -388,7 +389,7 @@ function FileBrowser() {
       </div>
       {isLoading ? (
         <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>Loading...</div>
-      ) : (data?.files ?? []).length === 0 ? (
+      ) : isLoadingError ? <ReadError /> : (data?.files ?? []).length === 0 ? (
         <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>No files in {dir}.</div>
       ) : (
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
@@ -458,7 +459,7 @@ const DIR_META: Record<string, { label: string; color: string; description: stri
 }
 
 export default function StorageTab() {
-  const { data, isLoading, error, dataUpdatedAt } = useStorageSummary()
+  const { data, isLoading, dataUpdatedAt } = useStorageSummary()
 
   if (isLoading) {
     return (
@@ -469,11 +470,11 @@ export default function StorageTab() {
     )
   }
 
-  if (error || !data) {
+  if (!data) {
     return (
       <div className="flex-1 flex items-center justify-center" style={{ color: 'var(--danger)' }}>
         <h1 className="sr-only">Storage</h1>
-        Couldn't load storage usage. Reload to try again.
+        <ReadError />
       </div>
     )
   }

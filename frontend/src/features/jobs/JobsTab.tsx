@@ -1,3 +1,4 @@
+import ReadError from '../../shared/components/ReadError'
 import { Fragment, useCallback, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { get } from '../../shared/api/client'
@@ -219,11 +220,11 @@ export default function JobsTab() {
   const [search, setSearch] = useState('')
   const [sseConnectedIds, setSseConnectedIds] = useState<ReadonlySet<number>>(new Set())
   const searchNeedle = search.trim().toLowerCase()
-  const { data: activeJobs, isLoading: isLoadingActive } = useJobs(0, 50, 'all', sseConnectedIds)
+  const { data: activeJobs, isLoading: isLoadingActive, isLoadingError: activeFailed } = useJobs(0, 50, 'all', sseConnectedIds)
   // A search loads one window from the top of history and pages through it
   // client-side. Filtering a single ten-row page reported "no match" for jobs
   // that were only a page away.
-  const { data: historyJobs, isLoading: isLoadingHistory } = useJobs(
+  const { data: historyJobs, isLoading: isLoadingHistory, isLoadingError: historyFailed } = useJobs(
     searchNeedle ? 0 : historyPage * HISTORY_PAGE_SIZE,
     searchNeedle ? HISTORY_SEARCH_LIMIT : HISTORY_PAGE_SIZE + 1,
     statusFilter,
@@ -233,7 +234,7 @@ export default function JobsTab() {
   const isLoading = isLoadingActive && isLoadingHistory
   const selectedSessionId = useMapStore((s) => s.selectedSessionId)
   const sessionStatus = usePipelineStatus(selectedSessionId)
-  const { data: builds = [] } = useTeslaBuilds()
+  const { data: builds = [], isLoadingError: buildsFailed, isLoading: buildsLoading } = useTeslaBuilds()
   const [openId, setOpenId] = useState<number | null>(null)
   const [startedId, setStartedId] = useState<number | null>(null)
   // A restart is clicked down in History; bring the new run's card into view.
@@ -262,6 +263,7 @@ export default function JobsTab() {
   // COLMAP/torch/gsplat were found, plus the install commands. Returning early
   // here hid the first-run diagnostic screen until after a job had succeeded —
   // exactly when it is no longer needed.
+  const readFailed = activeFailed || historyFailed || buildsFailed
   const noRuns =
     activeList.length === 0 && historyPageJobs.length === 0 && !searchNeedle && statusFilter === 'all'
 
@@ -305,7 +307,8 @@ export default function JobsTab() {
           </p>
         )}
 
-        {noRuns && builds.length === 0 && (
+        {readFailed && <ReadError />}
+        {noRuns && builds.length === 0 && !readFailed && !isLoadingActive && !isLoadingHistory && !buildsLoading && (
           <div
             className="flex items-center justify-center"
             style={{ color: 'var(--text-muted)', padding: '48px 0' }}
@@ -365,7 +368,7 @@ export default function JobsTab() {
           </section>
         )}
 
-        <section style={noRuns ? { display: 'none' } : undefined}>
+        <section style={noRuns || historyFailed ? { display: 'none' } : undefined}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
             <h2 className="text-sm font-semibold" style={{ color: 'var(--text)', margin: 0, marginRight: 'auto' }}>
               History

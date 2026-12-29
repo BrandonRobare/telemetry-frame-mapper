@@ -1,3 +1,4 @@
+import ReadError from '../../shared/components/ReadError'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiUrl, del, get } from '../../shared/api/client'
@@ -29,7 +30,7 @@ function thumbUrl(img: Pick<Image, 'id' | 'thumb_path'>): string | null {
 export default function DefectsSection({ sessionId }: { sessionId: number }) {
   const queryClient = useQueryClient()
   const { addToast } = useToast()
-  const { data: defects = [] } = useDefects(sessionId)
+  const { data: defects = [], isLoadingError, isLoading } = useDefects(sessionId)
   const [defectToDelete, setDefectToDelete] = useState<Defect | null>(null)
 
   const deleteDefect = useMutation({
@@ -38,6 +39,9 @@ export default function DefectsSection({ sessionId }: { sessionId: number }) {
     onError: (err: Error) => addToast(err.message || 'Delete failed', 'error'),
     onSettled: () => setDefectToDelete(null),
   })
+
+  if (isLoadingError) return <ReadError />
+  if (isLoading) return null
 
   return (
     <section style={{ padding: '16px 24px 0' }}>

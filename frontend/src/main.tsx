@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { queryClient } from './shared/api/queryClient'
 import { MotionConfig } from 'framer-motion'
 import '@fontsource-variable/space-grotesk/wght.css'
 import '@fontsource/ibm-plex-mono/latin-400.css'
@@ -13,10 +14,6 @@ if (import.meta.env.DEV) {
   ;(window as unknown as Record<string, unknown>).setSession =
     (id: number) => useMapStore.getState().setSession(id)
 }
-
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
-})
 
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>

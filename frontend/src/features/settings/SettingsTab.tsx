@@ -7,7 +7,8 @@ import MissionPlanningSettings from './MissionPlanningSettings'
 import ReconstructionSettings from './ReconstructionSettings'
 import SplatSettings from './SplatSettings'
 import RenderExportSettings from './RenderExportSettings'
-import { useResetSettings } from './api'
+import { useResetSettings, useSettings, type AppSettings } from './api'
+import ReadError from '../../shared/components/ReadError'
 import { useToast } from '../../shared/hooks/useToast'
 import { getUrlParam, setUrlParam } from '../../shared/hooks/useUrlState'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
@@ -39,14 +40,14 @@ const SECTIONS: SectionEntry[] = [
   { id: 'render',         label: 'Rendering & Export',   description: 'Flythrough, LOD, thumbnail output' },
 ]
 
-function renderSection(id: SettingsSection) {
+function renderSection(id: SettingsSection, settings: AppSettings) {
   switch (id) {
-    case 'general':        return <GeneralSettings />
-    case 'ingest':         return <IngestSettings />
-    case 'mission':        return <MissionPlanningSettings />
-    case 'reconstruction': return <ReconstructionSettings />
-    case 'splat':          return <SplatSettings />
-    case 'render':         return <RenderExportSettings />
+    case 'general':        return <GeneralSettings settings={settings} />
+    case 'ingest':         return <IngestSettings settings={settings} />
+    case 'mission':        return <MissionPlanningSettings settings={settings} />
+    case 'reconstruction': return <ReconstructionSettings settings={settings} />
+    case 'splat':          return <SplatSettings settings={settings} />
+    case 'render':         return <RenderExportSettings settings={settings} />
   }
 }
 
@@ -59,6 +60,7 @@ export default function SettingsTab() {
     const fromUrl = getUrlParam('section')
     return SECTIONS.some((s) => s.id === fromUrl) ? (fromUrl as SettingsSection) : 'general'
   })
+  const { data: settings, isError } = useSettings()
   const resetMutation = useResetSettings()
   const { addToast } = useToast()
   const [confirmResetOpen, setConfirmResetOpen] = useState(false)
@@ -144,7 +146,7 @@ export default function SettingsTab() {
             <button
               type="button"
               onClick={() => setConfirmResetOpen(true)}
-              disabled={resetMutation.isPending}
+              disabled={!settings || isError || resetMutation.isPending}
               className="text-left cursor-pointer border-none w-full"
               style={{
                 padding: '7px 10px',
@@ -188,7 +190,13 @@ export default function SettingsTab() {
 
                 <Panel>
                   <div style={{ padding: 20 }}>
-                    {renderSection(active)}
+                    {isError && <ReadError />}
+                    {!settings && !isError && <p role="status">Loading settings…</p>}
+                    {settings && (
+                      <fieldset disabled={isError} className="min-w-0 border-none p-0">
+                        {renderSection(active, settings)}
+                      </fieldset>
+                    )}
                   </div>
                 </Panel>
               </motion.div>

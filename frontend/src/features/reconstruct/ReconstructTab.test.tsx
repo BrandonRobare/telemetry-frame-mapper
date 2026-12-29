@@ -2,7 +2,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { queryClient as appClient } from '../../shared/api/queryClient'
 import ReconstructTab from './ReconstructTab'
 import { useMapStore } from '../../shared/stores/mapStore'
 import type { Job } from '../../types/api'
@@ -178,4 +179,31 @@ describe('ReconstructTab result links', () => {
     expect(screen.getByRole('button', { name: /View result/ })).toBeTruthy()
     expect(screen.getByRole('link', { name: /Download/ })).toBeTruthy()
   })
+})
+
+it('loads runs and starts one immediately while the browser is offline', async () => {
+  useMapStore.setState({ selectedSessionId: 42 })
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === '/sessions') return jsonResponse([{ id: 42, name: 'Site A' }])
+    if (url.startsWith('/reconstruction/frame-selection/')) return jsonResponse({ image_ids: [] })
+    if (init?.method === 'POST') return jsonResponse({ id: 7 })
+    return jsonResponse(url.startsWith('/reconstruction/preflight/') ? null : [])
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  appClient.mount()
+  try {
+    window.dispatchEvent(new Event('offline'))
+    expect(onlineManager.isOnline()).toBe(false)
+    render(<QueryClientProvider client={appClient}><ReconstructTab /></QueryClientProvider>)
+    await screen.findByText('No reconstructions yet.')
+    expect(fetchMock.mock.calls.some(([url]) => url === '/jobs/')).toBe(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Start Reconstruction' }))
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url, init]) =>
+      url === '/reconstruction/start' && init?.method === 'POST')).toHaveLength(1))
+  } finally {
+    cleanup()
+    appClient.clear()
+    appClient.unmount()
+    onlineManager.setOnline(true)
+  }
 })

@@ -1,3 +1,4 @@
+import ReadError from '../components/ReadError'
 import { useCallback, useEffect, useState, lazy, Suspense } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ErrorBoundary } from '../../ErrorBoundary'
@@ -77,11 +78,14 @@ export default function Shell() {
   const sessionId = useMapStore((s) => s.selectedSessionId)
   const setLastActiveTab = useSettingsStore((s) => s.setLastActiveTab)
   const status = usePipelineStatus(sessionId)
-  useSelection()
+  const selection = useSelection()
+  const findingSession = isSessionScreen(screen) && sessionId === null && selection.loading
+  const readFailed = ((findingSession || screen === 'projects') && selection.failed)
+    || (isSessionScreen(screen) && status.sessionFailed)
   const source = useSessionSource()
   // A link or a saved screen can name one the session's source does not have.
   // Until the source is known the screen stays as asked, so its address is not rewritten.
-  const shown = source === undefined ? screen : availableScreen(screen, status.source)
+  const shown = source === undefined || status.sessionFailed ? screen : availableScreen(screen, status.source)
 
   const show = useCallback((next: ScreenId) => {
     setScreen(next)
@@ -127,7 +131,7 @@ export default function Shell() {
   return (
     <div className="fm-app flex flex-col" style={{ height: '100vh', background: 'var(--bg)' }}>
       <TopBar screen={shown} sessionScreen={sessionScreen} status={status} onSelect={select} onImport={openImport} />
-      {isSessionScreen(shown) && (
+      {isSessionScreen(shown) && !findingSession && (
         <SessionHeader screen={shown} status={status} onSelect={select} onImport={openImport} />
       )}
 
@@ -153,7 +157,7 @@ export default function Shell() {
               {/* Inside the keyed boundary (#594), so a chunk-load failure stays in it. */}
               <Suspense fallback={<ScreenLoading />}>
                 {/* A session screen waits for the source, so it asks only for what that has. */}
-                {source === undefined && isSessionScreen(shown)
+                {readFailed ? <ReadError /> : findingSession || (source === undefined && isSessionScreen(shown))
                   ? <ScreenLoading />
                   : renderScreen(shown, source, openImport)}
               </Suspense>

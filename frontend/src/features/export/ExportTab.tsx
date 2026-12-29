@@ -1,3 +1,4 @@
+import ReadError from '../../shared/components/ReadError'
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { isLiveJobStatus } from '../../shared/jobs/status'
@@ -479,11 +480,11 @@ export default function ExportTab() {
   const { selectedSessionId, setRequestedTab } = useMapStore()
   const { addToast } = useToast()
 
-  const { data: session, isLoading: sessionLoading } = useSession(selectedSessionId)
+  const { data: session, isLoading: sessionLoading, isLoadingError: sessionFailed } = useSession(selectedSessionId)
   const { data: coverage } = useCoverageResult(selectedSessionId)
   const tesla = useSessionSource() === 'tesla'
   const noLocation = useHasLocatedPhoto(tesla ? null : selectedSessionId) === false
-  const { data: completedReconstructions, isLoading: reconstructionsLoading } =
+  const { data: completedReconstructions, isLoading: reconstructionsLoading, isLoadingError: runsFailed } =
     useCompletedReconstructions(selectedSessionId)
 
   // WebODM georeferencing CSV-only export state
@@ -570,6 +571,8 @@ export default function ExportTab() {
       />
     )
   }
+
+  if (sessionFailed || (!tesla && runsFailed)) return <ReadError />
 
   // ---- guard: loading session ----
   if (sessionLoading) {

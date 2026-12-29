@@ -1,3 +1,4 @@
+import ReadError from '../../shared/components/ReadError'
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { isLiveJobStatus } from '../../shared/jobs/status'
@@ -122,8 +123,8 @@ export default function CompareTab() {
   const { selectedProjectId, selectedSessionId, setSession, setTargetReconstructionId, setRequestedTab } = useMapStore()
   const { addToast } = useToast()
   const qc = useQueryClient()
-  const { data: sessions = [] } = useSessions()
-  const { data: jobs = [], isLoading } = useJobs()
+  const { data: sessions = [], isLoadingError: sessionsFailed } = useSessions()
+  const { data: jobs = [], isLoading, isLoadingError: jobsFailed } = useJobs()
   const [reconstructionAId, setReconstructionAId] = useState<number | null>(null)
   const [reconstructionBId, setReconstructionBId] = useState<number | null>(null)
   const [reconstructionCId, setReconstructionCId] = useState<number | null>(null)
@@ -143,9 +144,9 @@ export default function CompareTab() {
   const recA = completedJobs.find((job) => job.id === reconstructionAId) ?? null
   const recB = completedJobs.find((job) => job.id === reconstructionBId) ?? null
   const gridJobs = comparisonGridJobs(completedJobs, [reconstructionAId, reconstructionBId, reconstructionCId, reconstructionDId])
-  const { data: comparison } = useComparison(comparisonId)
-  const { data: diff } = useComparisonDiff(comparisonId, comparison?.status === 'complete')
-  const { data: trends, isLoading: trendsLoading } = useProjectTrends(selectedProjectId)
+  const { data: comparison, isLoadingError: comparisonFailed } = useComparison(comparisonId)
+  const { data: diff, isLoadingError: diffFailed } = useComparisonDiff(comparisonId, comparison?.status === 'complete')
+  const { data: trends, isLoading: trendsLoading, isLoadingError: trendsFailed } = useProjectTrends(selectedProjectId)
 
   useEffect(() => {
     if (reconstructionAId !== null) return
@@ -181,7 +182,7 @@ export default function CompareTab() {
     onError: (err: Error) => addToast(err.message, 'error'),
   })
 
-  const { data: saved = [], isError: savedFailed } = useQuery<SessionComparison[]>({
+  const { data: saved = [], isLoadingError: savedFailed, isLoading: savedLoading } = useQuery<SessionComparison[]>({
     queryKey: ['comparisons'],
     queryFn: () => get<SessionComparison[]>('/comparisons'),
     // Delete stays disabled while a job is active, so poll until it finishes.
@@ -198,6 +199,8 @@ export default function CompareTab() {
     },
     onError: (err: Error) => addToast(err.message, 'error'),
   })
+
+  if (sessionsFailed || jobsFailed) return <ReadError />
 
   const visibleCells = visibleComparisonCells(diff, showNew, showRemoved)
   const canCompare = !!recA && !!recB && recA.id !== recB.id
@@ -238,6 +241,7 @@ export default function CompareTab() {
               Loading site trend…
             </p>
           )}
+          {trendsFailed && <ReadError />}
           {trends && trends.points.length === 0 && (
             <p className="text-sm" style={{ color: 'var(--text-muted)', margin: 0 }}>
               No sessions have been imported for this project.
@@ -431,7 +435,7 @@ export default function CompareTab() {
             </p>
           )}
 
-          <DiffOverlay cells={visibleCells} />
+          {comparisonFailed || diffFailed ? <ReadError /> : <DiffOverlay cells={visibleCells} />}
         </section>
 
         <section
@@ -441,9 +445,9 @@ export default function CompareTab() {
           <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
             Saved comparisons
           </h2>
-          {saved.length === 0 && (
+          {savedFailed ? <ReadError /> : !savedLoading && saved.length === 0 && (
             <p className="text-sm" style={{ color: 'var(--text-muted)', margin: 0 }}>
-              {savedFailed ? 'Could not load saved comparisons.' : 'No saved comparisons.'}
+              No saved comparisons.
             </p>
           )}
           {saved.map((row) => (

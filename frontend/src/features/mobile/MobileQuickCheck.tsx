@@ -1,3 +1,4 @@
+import ReadError from '../../shared/components/ReadError'
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useMapStore } from '../../shared/stores/mapStore'
@@ -122,13 +123,13 @@ function JobRow({ job }: { job: Job }) {
    ShareViewer bypasses it for /view/share/. Reuses the same hooks/queries as
    the desktop Overview and Jobs tabs — no new endpoints. */
 export default function MobileQuickCheck() {
-  const { data: sessions, isLoading: sessionsLoading } = useSessions(null)
+  const { data: sessions, isLoading: sessionsLoading, isLoadingError: sessionsFailed } = useSessions(null)
   const selectedSessionId = useMapStore((s) => s.selectedSessionId)
   const setSession = useMapStore((s) => s.setSession)
   const { data: session } = useSession(selectedSessionId)
-  const { data: quickReport, isLoading: reportLoading } = useQuickReport(selectedSessionId)
+  const { data: quickReport, isLoading: reportLoading, isLoadingError: reportFailed } = useQuickReport(selectedSessionId)
   const status = usePipelineStatus(selectedSessionId)
-  const { data: allJobs = [] } = useAllJobs()
+  const { data: allJobs = [], isLoading: jobsLoading, isLoadingError: jobsFailed } = useAllJobs()
 
   // Auto-select a session so the field operator isn't left staring at an empty
   // page — mirrors SessionPicker's behavior on the desktop shell (#364).
@@ -185,7 +186,7 @@ export default function MobileQuickCheck() {
       <main id="main" tabIndex={-1} className="flex-1" style={{ padding: '14px 14px 32px', maxWidth: 480, margin: '0 auto', width: '100%' }}>
         {/* Session picker — compact, single select */}
         <Section title="Session">
-          {sessionsLoading ? (
+          {sessionsFailed ? <ReadError /> : sessionsLoading ? (
             <Skeleton height={36} radius="var(--radius-sm)" />
           ) : !sessions || sessions.length === 0 ? (
             <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0 }}>
@@ -215,6 +216,7 @@ export default function MobileQuickCheck() {
           )}
         </Section>
 
+        {!sessionsFailed && (status.readFailed || jobsFailed) && <ReadError />}
         {selectedSessionId !== null && session && (
           <>
             {/* Session status: import progress, photo/usable counts, pipeline stage */}
@@ -243,7 +245,7 @@ export default function MobileQuickCheck() {
               {/* Post-landing quick QA summary — reuses RapidQACard + useQuickReport,
                   but with GPS-lock warnings surfaced first (tight vertical space). */}
               <Section title="Quick QA">
-                {reportLoading ? (
+                {reportFailed ? <ReadError /> : reportLoading ? (
                   <SkeletonText lines={3} />
                 ) : quickReport ? (
                   <RapidQACard
@@ -261,7 +263,7 @@ export default function MobileQuickCheck() {
 
             {/* This session's jobs */}
             <Section title="This session's jobs">
-              {sessionJobs.length === 0 ? (
+              {jobsLoading ? <SkeletonText lines={2} /> : !jobsFailed && sessionJobs.length === 0 ? (
                 <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0 }}>No jobs run yet.</p>
               ) : (
                 sessionJobs.slice(0, 5).map((job) => <JobRow key={job.id} job={job} />)

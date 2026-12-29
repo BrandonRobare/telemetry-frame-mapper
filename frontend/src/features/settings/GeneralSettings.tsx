@@ -3,7 +3,7 @@ import { Button } from '../../shared/components/Button'
 import { Field } from '../../shared/components/Field'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { useSettingsStore } from './settingsStore'
-import { useSettings, useUpdateSettings } from './api'
+import { useUpdateSettings, type AppSettings } from './api'
 import type { GeneralSettings as GeneralSettingsType } from './api'
 import type { SettingsTab, Units, CoordFormat } from './settingsStore'
 import { SCREENS, screenLabel } from '../../shared/navigation/screens'
@@ -21,23 +21,13 @@ const BASEMAPS = [
   { id: 'mapbox_streets', label: 'Mapbox Streets' },
 ]
 
-const GENERAL_DEFAULTS: GeneralSettingsType = {
-  default_basemap: 'esri_satellite',
-  target_crs: 'EPSG:32617',
-  imports_dir: './imports',
-  processed_dir: './processed',
-  exports_dir: './exports',
-  data_dir: './data',
-}
-
-export default function GeneralSettings() {
+export default function GeneralSettings({ settings }: { settings: AppSettings }) {
   const {
     defaultTab, units, coordFormat, coordPrecision, reducedMotion,
     setDefaultTab, setUnits, setCoordFormat, setCoordPrecision, setReducedMotion,
   } = useSettingsStore()
   const { theme, toggleTheme } = useMapStore()
 
-  const { data: settings } = useSettings()
   const updateMutation = useUpdateSettings()
 
   // Local edits on top of the server data — only tracks what the user has changed.
@@ -45,8 +35,7 @@ export default function GeneralSettings() {
   const dirty = Object.keys(edits).length > 0
 
   // Effective form value: server data merged with local edits
-  const server = settings?.general ?? GENERAL_DEFAULTS
-  const form: GeneralSettingsType = { ...server, ...edits }
+  const form: GeneralSettingsType = { ...settings.general, ...edits }
   const validationErrors = validateGeneralSettings(form)
   const hasErrors = hasValidationErrors(validationErrors)
 
@@ -57,7 +46,7 @@ export default function GeneralSettings() {
   function handleSave() {
     if (hasErrors) return
     updateMutation.mutate(
-      { general: form },
+      { general: edits },
       { onSuccess: () => setEdits({}) }
     )
   }
