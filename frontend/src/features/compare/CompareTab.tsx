@@ -5,7 +5,7 @@ import { apiUrl, del, get, post } from '../../shared/api/client'
 import { Button } from '../../shared/components/Button'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import { useToast } from '../../shared/hooks/useToast'
-import { useMapStore } from '../../shared/stores/mapStore'
+import { projectIdForApi, useMapStore } from '../../shared/stores/mapStore'
 import type {
   ComparisonCell,
   ComparisonDiff,
@@ -119,7 +119,8 @@ function optionLabel(job: Job, sessionsById: Map<number, string>) {
 }
 
 export default function CompareTab() {
-  const { selectedProjectId, selectedSessionId, setSession, setTargetReconstructionId, setRequestedTab } = useMapStore()
+  const selectedProjectId = useMapStore((s) => projectIdForApi(s.selectedProjectId))
+  const { selectedSessionId, setSession, setTargetReconstructionId, setRequestedTab } = useMapStore()
   const { addToast } = useToast()
   const qc = useQueryClient()
   const { data: sessions = [] } = useSessions()

@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ApiError, post } from '../../shared/api/client'
 import { addImportedSession } from '../../shared/api/mutations'
 import Button from '../../shared/components/Button'
-import { useMapStore } from '../../shared/stores/mapStore'
+import { projectIdForApi, useMapStore } from '../../shared/stores/mapStore'
 import type { Session } from '../../types/api'
 import { useSettings } from '../settings/api'
 import { teslaCaptureKey } from './useTeslaCapture'
@@ -33,7 +33,7 @@ export default function TeslaImportForm({ name, onNameChange, backendDown, onBus
   // State lags a second click; this does not.
   const running = useRef(false)
   const queryClient = useQueryClient()
-  const projectId = useMapStore((s) => s.selectedProjectId)
+  const projectId = useMapStore((s) => projectIdForApi(s.selectedProjectId))
   const setSession = useMapStore((s) => s.setSession)
   const setRequestedTab = useMapStore((s) => s.setRequestedTab)
 

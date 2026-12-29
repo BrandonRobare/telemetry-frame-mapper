@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { projectName, useProjects } from './useProjects'
 import { Skeleton } from '../../shared/components/Skeleton'
 import TabHeader from '../../shared/components/TabHeader'
 import { useMapStore } from '../../shared/stores/mapStore'
@@ -10,8 +11,26 @@ import { useSessions } from './useSessions'
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 
+function EmptyProject({ onImport }: { onImport: () => void }) {
+  const { data: unassigned } = useSessions('none')
+  const { setProject, setSession } = useMapStore()
+  return (
+    <>
+      {!!unassigned?.length && (
+        <button type="button" className="fm-link self-start" onClick={() => { setProject('none'); setSession(null) }}>
+          View {unassigned.length} {unassigned.length === 1 ? 'session' : 'sessions'} without a project →
+        </button>
+      )}
+      <button type="button" onClick={onImport} className="fm-link self-start">
+        Import a session →
+      </button>
+    </>
+  )
+}
+
 /** Everything about the collection of sessions: project, search, tags, bulk edits and the list. */
 export default function ProjectsPage({ onImport }: { onImport: () => void }) {
+  const { data: projects } = useProjects()
   const projectId = useMapStore((s) => s.selectedProjectId)
   const selectedId = useMapStore((s) => s.selectedSessionId)
   const setProject = useMapStore((s) => s.setProject)
@@ -39,17 +58,13 @@ export default function ProjectsPage({ onImport }: { onImport: () => void }) {
           <div className="flex"><ProjectPicker /></div>
           <div className="fm-session-search flex">
             <SessionSearch onSelect={(found) => {
-              setProject(found.project_id ?? null)
+              setProject(found.project_id ?? 'none')
               open(found.id)
             }} />
           </div>
 
           {isLoading && <Skeleton width={220} height={24} radius="var(--radius-sm)" />}
-          {sessions?.length === 0 && (
-            <button type="button" onClick={onImport} className="fm-link self-start">
-              Import your first session →
-            </button>
-          )}
+          {sessions?.length === 0 && <EmptyProject onImport={onImport} />}
           {!!sessions?.length && (
             <>
               <div className="flex flex-wrap items-center gap-2">
@@ -74,6 +89,7 @@ export default function ProjectsPage({ onImport }: { onImport: () => void }) {
                       <strong>{s.name}</strong>
                       <span>
                         {[
+                          projectName(projects, s.project_id),
                           s.imported_at && day(s.imported_at),
                           s.source === 'tesla' ? 'Tesla Dashcam' : `${s.photo_count} frames`,
                           ...(s.tags ?? []).map((tag) => `#${tag}`),
