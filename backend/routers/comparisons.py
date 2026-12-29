@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session as DBSession
 
 from ..core.config import get_config
 from ..db.database import get_db
-from ..db.models import Image, JobQueueEntry, SessionComparison
+from ..db.models import Image, JobQueueEntry, Reconstruction, SessionComparison
 from ..response_schemas import ComparisonDiff
 from ..services.artifact_cleanup import remove_artifacts
 from ..services.delete_guard import commit_delete
@@ -22,6 +22,7 @@ from ..services.reconstruction.comparisons import (
     diff_to_geojson,
     start_session_comparison,
 )
+from ..services.reconstruction.georef import placement_warning
 
 router = APIRouter(prefix="/comparisons", tags=["comparisons"])
 
@@ -75,11 +76,15 @@ def _load_complete_diff(comparison: SessionComparison, db: DBSession) -> dict:
     path = Path(comparison.diff_path)
     if not path.exists():
         raise HTTPException(status_code=404, detail="Comparison diff file not found on disk")
+    tilt = placement_warning(
+        db.get(Reconstruction, comparison.reconstruction_a_id),
+        db.get(Reconstruction, comparison.reconstruction_b_id),
+    )
     # Added on reading, so that comparisons saved before these existed have them too.
     return {
         "point_source": None,
         **json.loads(path.read_text(encoding="utf-8")),
-        "warning": ALIGNMENT_WARNING,
+        "warning": f"{ALIGNMENT_WARNING} {tilt}" if tilt else ALIGNMENT_WARNING,
         "captured_a": _capture_date(comparison.session_a_id, db),
         "captured_b": _capture_date(comparison.session_b_id, db),
     }

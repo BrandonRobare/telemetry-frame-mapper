@@ -9,11 +9,13 @@ import type { ProfileSample } from './measurementMath'
 
 interface ProfilePanelProps {
   samples: ProfileSample[]
+  /** Why the heights may be wrong; goes into the CSV. */
+  warning?: string
   onClear: () => void
 }
 
-export default function ProfilePanel({ samples, onClear }: ProfilePanelProps) {
-  const csvContent = useMemo(() => buildCsv(samples), [samples])
+export default function ProfilePanel({ samples, warning, onClear }: ProfilePanelProps) {
+  const csvContent = useMemo(() => buildCsv(samples, warning), [samples, warning])
 
   if (samples.length === 0) return null
 
@@ -252,8 +254,8 @@ function inlineCssVariables(svgString: string, source: Element): string {
 // CSV builder
 // ---------------------------------------------------------------------------
 
-function buildCsv(samples: ProfileSample[]): string {
-  const header = 'distance_m,x,z,elevation_m,lat,lon'
+function buildCsv(samples: ProfileSample[], warning = ''): string {
+  const header = 'distance_m,x,z,elevation_m,lat,lon,placement_warning'
   const rows = samples.map((s) => {
     return [
       s.distance_m.toFixed(2),
@@ -262,6 +264,7 @@ function buildCsv(samples: ProfileSample[]): string {
       s.elevation !== null ? s.elevation.toFixed(3) : '',
       s.lat !== null ? s.lat.toFixed(7) : '',
       s.lon !== null ? s.lon.toFixed(7) : '',
+      warning && `"${warning}"`,
     ].join(',')
   })
   return [header, ...rows].join('\n')

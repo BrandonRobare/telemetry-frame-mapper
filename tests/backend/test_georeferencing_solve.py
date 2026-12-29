@@ -18,6 +18,7 @@ from backend.services import colmap_io
 from backend.services.geometry import utm_crs_for
 from backend.services.georeferencing_solve import (
     NOT_LEVELLED,
+    GeoreferencingError,
     _correspondences,
     _solve_with_trim,
     _utm_zone_str,
@@ -257,7 +258,7 @@ def test_compute_geo_transform_recovers_nontrivial_scale_and_rotation(tmp_path):
     np.testing.assert_allclose(geo["rotation"], rot_true, atol=1e-6)
 
 
-def test_compute_geo_transform_too_few_gps_returns_none_no_file(tmp_path):
+def test_compute_geo_transform_too_few_gps_says_so_and_writes_no_file(tmp_path):
     gps = {"f1.jpg": (-80.843, 35.227, 210.0), "f2.jpg": (-80.842, 35.227, 212.0)}
     _zone, transformer = _utm_zone_str(-80.8425, 35.227)
     centres = {}
@@ -275,7 +276,8 @@ def test_compute_geo_transform_too_few_gps_returns_none_no_file(tmp_path):
     _write_sparse_model(sparse_dir, centres)
     images = [_image(name, lon, lat, alt) for name, (lon, lat, alt) in gps.items()]
 
-    assert compute_geo_transform(colmap_dir, sparse_dir, images) is None
+    with pytest.raises(GeoreferencingError, match="at least 3 are needed"):
+        compute_geo_transform(colmap_dir, sparse_dir, images)
     assert not (colmap_dir / "geo_transform.json").exists()
 
 
@@ -296,14 +298,16 @@ def test_compute_geo_transform_missing_altitude_excluded(tmp_path):
         _image("b.jpg", -80.83, 35.22, None),
         _image("c.jpg", -80.84, 35.23, None),
     ]
-    assert compute_geo_transform(colmap_dir, sparse_dir, images) is None
+    with pytest.raises(GeoreferencingError, match="1 of the placed photos"):
+        compute_geo_transform(colmap_dir, sparse_dir, images)
 
 
-def test_compute_geo_transform_missing_model_returns_none(tmp_path):
+def test_compute_geo_transform_missing_model_says_so(tmp_path):
     colmap_dir = tmp_path / "colmap"
     sparse_dir = colmap_dir / "sparse" / "0"  # never created
     images = [_image("a.jpg", -80.84, 35.22, 210.0)]
-    assert compute_geo_transform(colmap_dir, sparse_dir, images) is None
+    with pytest.raises(GeoreferencingError, match="could not be read"):
+        compute_geo_transform(colmap_dir, sparse_dir, images)
 
 
 def _flights(tmp_path, *blocks):
@@ -373,6 +377,28 @@ def test_two_straight_passes_cannot_be_levelled_and_say_so(tmp_path):
     geo = compute_geo_transform(*_flights(tmp_path, *passes))
     assert "height_moves_m" not in geo
     assert geo["warning"] == NOT_LEVELLED
+
+
+@pytest.mark.parametrize(
+    ("block", "flagged"), [(_grid(0, lanes=1, photos=40), True), (_grid(0), False)]
+)
+def test_a_straight_pass_is_flagged_and_a_grid_is_not(tmp_path, block, flagged):
+    geo = compute_geo_transform(*_flights(tmp_path, (1, block, 0.0)))
+    assert ("warning" in geo) is flagged
+    if flagged:
+        assert "0.3 m to the side of the flight line" in geo["warning"]
+
+
+@pytest.mark.parametrize(
+    ("missing", "why"),
+    [("altitude_m", "GPS positions but no heights"), ("latitude", "no GPS positions")],
+)
+def test_a_scene_that_cannot_be_placed_names_what_the_photos_lack(tmp_path, missing, why):
+    folder, sparse_dir, images = _flights(tmp_path, (1, _grid(0), 0.0))
+    for image in images:
+        setattr(image, missing, None)
+    with pytest.raises(GeoreferencingError, match=why):
+        compute_geo_transform(folder, sparse_dir, images)
 
 
 def _utm(images):

@@ -146,8 +146,11 @@ def build_tileset(
     if content_uri:
         root["content"] = {"uri": content_uri}
 
+    asset: dict = {"version": "1.1"}
+    if warning := geo.get("warning"):
+        asset["extras"] = {"placement_warning": warning}
     return {
-        "asset": {"version": "1.1"},
+        "asset": asset,
         "geometricError": geometric_error,
         "root": root,
     }

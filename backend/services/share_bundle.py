@@ -40,7 +40,11 @@ def _artifact_sources(rec: Reconstruction) -> dict[str, str]:
 def build_share_manifest(rec: Reconstruction) -> dict:
     """Bundle metadata. ``artifacts`` is filled with bundle-relative paths as files are
     bundled; server filesystem paths never enter a bundle that leaves this machine."""
-    from backend.services.reconstruction.georef import NotGeoreferencedError, _require_geo_transform
+    from backend.services.reconstruction.georef import (
+        NotGeoreferencedError,
+        _require_geo_transform,
+        placement_warning,
+    )
 
     cesium: dict = {
         "tileset_json": "tileset.json",
@@ -61,6 +65,7 @@ def build_share_manifest(rec: Reconstruction) -> dict:
         "session_id": rec.session_id,
         "status": rec.status,
         "cesium": cesium,
+        "placement_warning": placement_warning(rec),
         "artifacts": {},
     }
 

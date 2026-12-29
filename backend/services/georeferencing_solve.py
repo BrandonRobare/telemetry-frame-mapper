@@ -21,7 +21,6 @@ so the heights are first brought to the take-off level of one of them (#1207).
 from __future__ import annotations
 
 import json
-import logging
 from pathlib import Path
 
 import numpy as np
@@ -29,8 +28,6 @@ import pyproj
 
 from backend.services import colmap_io
 from backend.services.geometry import utm_crs_for
-
-logger = logging.getLogger(__name__)
 
 # Reject a fit whose source camera centres do not span a plane: a single
 # straight flight line (rank-1 spread) cannot constrain roll about the track.
@@ -46,6 +43,10 @@ NOT_LEVELLED = (
     "No session of this merge is wide enough to compare the take-off heights, so the scene may be "
     "tilted. Heights and volumes may be wrong."
 )
+
+
+class GeoreferencingError(ValueError):
+    """The scene cannot be placed on the map; the message says why."""
 
 
 def umeyama(src: np.ndarray, dst: np.ndarray) -> tuple[float, np.ndarray, np.ndarray] | None:
@@ -146,7 +147,7 @@ def _utm_zone_str(lon: float, lat: float) -> tuple[str, pyproj.Transformer]:
 
 def _correspondences(
     sparse_dir: Path, images: list
-) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Build (camera_centres, gps_lonlatalt, session_ids) for registered, GPS-tagged frames."""
     gps = {
         name: ((img.longitude, img.latitude, img.altitude_m), img.session_id)
@@ -154,12 +155,15 @@ def _correspondences(
         if img.latitude is not None and img.longitude is not None and img.altitude_m is not None
     }
     if not gps:
-        return None
+        placed = any(img.latitude is not None and img.longitude is not None for img in images)
+        raise GeoreferencingError(
+            "the photos have GPS positions but no heights" if placed
+            else "the photos have no GPS positions"
+        )
     try:
         model = colmap_io.read_model(sparse_dir)
     except (RuntimeError, OSError, ValueError) as exc:
-        logger.warning("Georeferencing: sparse model unreadable at %s: %s", sparse_dir, exc)
-        return None
+        raise GeoreferencingError(f"the camera positions could not be read: {exc}") from exc
 
     centres: list[np.ndarray] = []
     lonlatalt: list[tuple[float, float, float]] = []
@@ -172,7 +176,10 @@ def _correspondences(
         lonlatalt.append(coords)
         sessions.append(session_id)
     if len(centres) < _MIN_CORRESPONDENCES:
-        return None
+        raise GeoreferencingError(
+            f"{len(centres)} of the placed photos have both a GPS position and a height, and at "
+            f"least {_MIN_CORRESPONDENCES} are needed"
+        )
     return (
         np.array(centres, dtype=np.float64),
         np.array(lonlatalt, dtype=np.float64),
@@ -180,23 +187,16 @@ def _correspondences(
     )
 
 
-def compute_geo_transform(colmap_dir: Path, sparse_dir: Path, images: list) -> dict | None:
+def compute_geo_transform(colmap_dir: Path, sparse_dir: Path, images: list) -> dict:
     """Solve COLMAP-world -> UTM and write ``geo_transform.json``.
 
     ``images`` are the DB ``Image`` rows for the reconstruction (need
     ``session_id``, ``filename``, ``latitude``, ``longitude``, ``altitude_m``);
     model images are matched to them by workspace name. Returns the
-    transform dict on success (and writes the file); returns ``None`` on any
-    failure without writing, logging the reason at WARNING.
+    transform dict and writes the file. Raises GeoreferencingError, without writing,
+    if the scene cannot be placed. A ``warning`` in the dict says why its tilt is unreliable.
     """
-    built = _correspondences(sparse_dir, images)
-    if built is None:
-        logger.warning(
-            "Georeferencing failed: fewer than %d GPS-tagged registered frames",
-            _MIN_CORRESPONDENCES,
-        )
-        return None
-    centres, lonlatalt, sessions = built
+    centres, lonlatalt, sessions = _correspondences(sparse_dir, images)
 
     mean_lon = float(lonlatalt[:, 0].mean())
     mean_lat = float(lonlatalt[:, 1].mean())
@@ -210,8 +210,7 @@ def compute_geo_transform(colmap_dir: Path, sparse_dir: Path, images: list) -> d
     moves = _level_heights(centres, dst, sessions) if merged else {}
     solved = _solve_with_trim(centres, dst)
     if solved is None:
-        logger.warning("Georeferencing failed: degenerate camera-centre geometry")
-        return None
+        raise GeoreferencingError("the placed photos lie on one straight line")
     solution, trimmed_point_count = solved
     scale, rotation, translation = solution
     predicted = scale * (centres @ rotation.T) + translation
@@ -230,5 +229,12 @@ def compute_geo_transform(colmap_dir: Path, sparse_dir: Path, images: list) -> d
         geo["height_moves_m"] = moves
     elif merged:
         geo["warning"] = NOT_LEVELLED
+    spread_m = _sideways_spread_m(centres, scale)
+    if spread_m < GPS_ERROR_M and "warning" not in geo:
+        geo["warning"] = (
+            f"The photos spread only {spread_m:.1f} m to the side of the flight line, less than "
+            f"GPS can be off ({GPS_ERROR_M:.0f} m), so the scene may be tilted. Heights, volumes "
+            "and positions beside the line may be wrong."
+        )
     (colmap_dir / "geo_transform.json").write_text(json.dumps(geo, indent=2), encoding="utf-8")
     return geo

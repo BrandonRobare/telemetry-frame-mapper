@@ -166,7 +166,7 @@ def _rasterize_to_orthomosaic(
 
 
 def _write_geotiff(output_path: Path, image, geotransform: tuple,
-                    crs_wkt: str | None) -> Path:
+                    crs_wkt: str | None, warning: str | None = None) -> Path:
     """Write a GeoTIFF file.
 
     Requires rasterio; raises ImportError if absent with a clear message.
@@ -201,6 +201,8 @@ def _write_geotiff(output_path: Path, image, geotransform: tuple,
         ) as dst:
             for b in range(image.shape[2]):
                 dst.write(image[:, :, b], b + 1)
+            if warning:
+                dst.update_tags(TIFFTAG_IMAGEDESCRIPTION=warning)
         os.replace(temporary_path, output_path)
     except BaseException:
         # Covers the rename too: on Windows it fails while a download holds the
@@ -304,7 +306,7 @@ def _run_ortho_job(entry, db, cancel: threading.Event) -> None:
             return
 
         output_path = _reconstruction_export_dir(rec.id) / "orthomosaic.tif"
-        _write_geotiff(output_path, image, geotransform, crs_wkt)
+        _write_geotiff(output_path, image, geotransform, crs_wkt, geo.get("warning"))
 
         rec.ortho_path = str(output_path)
         rec.ortho_status = "complete"

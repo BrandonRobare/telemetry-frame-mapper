@@ -69,23 +69,23 @@ def _compute_geo_transform(reconstruction_id: int, colmap_dir: Path, images: lis
     sparse_dir = _pick_best_submodel(colmap_dir / "sparse")
     try:
         geo = georeferencing_solve.compute_geo_transform(colmap_dir, sparse_dir, images)
+    except georeferencing_solve.GeoreferencingError as exc:
+        _log_rec(reconstruction_id, f"Georeferencing: not georeferenced, because {exc}")
+        return None
     except Exception as exc:  # best-effort: a solve failure must not fail the pipeline
         logger.warning("Georeferencing solve raised for reconstruction %s: %s",
                        reconstruction_id, exc, exc_info=True)
         _log_rec(reconstruction_id, f"Georeferencing failed: {exc}")
         return None
-    if geo is None:
-        _log_rec(reconstruction_id, "Georeferencing: not georeferenced (alignment failed)")
-    else:
-        _log_rec(
-            reconstruction_id,
-            f"Georeferencing: aligned to UTM {geo['utm_zone']} (scale {geo['scale']:.4g})",
-        )
-        for session_id, move in geo.get("height_moves_m", {}).items():
-            what = f"moved by {move:+.1f} m" if move else "set the level"
-            _log_rec(reconstruction_id, f"Georeferencing: heights of session {session_id} {what}")
-        if "warning" in geo:
-            _log_rec(reconstruction_id, f"Georeferencing warning: {geo['warning']}")
+    _log_rec(
+        reconstruction_id,
+        f"Georeferencing: aligned to UTM {geo['utm_zone']} (scale {geo['scale']:.4g})",
+    )
+    for session_id, move in geo.get("height_moves_m", {}).items():
+        what = f"moved by {move:+.1f} m" if move else "set the level"
+        _log_rec(reconstruction_id, f"Georeferencing: heights of session {session_id} {what}")
+    if "warning" in geo:
+        _log_rec(reconstruction_id, f"Georeferencing warning: {geo['warning']}")
     return geo
 
 
@@ -142,6 +142,21 @@ def _parse_geo_transform(raw: str | bytes | dict) -> dict:
     if not usable:
         raise DamagedGeoTransformError(_DAMAGED_MESSAGE)
     return geo
+
+
+def placement_warning(*recs: Reconstruction | None) -> str | None:
+    """Why a scene may be tilted on the map, for whatever is measured or exported from *recs*."""
+    warnings: list[str] = []
+    for rec in recs:
+        if rec is None or not rec.geo_transform:
+            continue
+        try:
+            warning = _parse_geo_transform(rec.geo_transform).get("warning")
+        except DamagedGeoTransformError:
+            continue
+        if warning and warning not in warnings:
+            warnings.append(warning)
+    return " ".join(warnings) or None
 
 
 def _world_points_to_utm(points_xyz, geo: dict | None):

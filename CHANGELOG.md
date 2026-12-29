@@ -18,6 +18,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- A scene flown in one straight pass is now marked as possibly tilted. If the photos spread less than
+  3 m to the side, GPS noise decides how far the scene leans. The run log and the Scene page say so,
+  and measurement files, GeoPackages, GeoTIFFs, point clouds, share bundles and 3D Tiles carry the
+  warning. If a scene cannot be placed on the map, the run log names the cause, such as photos without
+  heights ([#1207](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1207)).
 - Merging flights that took off at different heights no longer tilts the scene. The heights of each
   session are first moved to the take-off level of one of them, and the run log says by how much. It
   warns when no session is wide enough to compare them. A run of one session is placed as before

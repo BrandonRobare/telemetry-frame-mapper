@@ -54,7 +54,9 @@ def test_export_measurements_csv_empty(client):
     resp = client.get(f"/export/reconstructions/{rec.id}/measurements.csv")
     assert resp.status_code == 200
     rows = list(csv.reader(io.StringIO(resp.text)))
-    assert rows[0] == ["id", "kind", "label", "value", "unit", "created_at", "points"]
+    assert rows[0] == [
+        "id", "kind", "label", "value", "unit", "created_at", "points", "placement_warning"
+    ]
     assert len(rows) == 1
 
 

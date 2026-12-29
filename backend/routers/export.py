@@ -39,6 +39,7 @@ from ..db.models import Session as SessionModel
 from ..response_schemas import CreatedShareLink, ShareLinkState, SurveyReport
 from ..services.errors import AlreadyRunningError
 from ..services.geometry_exports import feature_collection, geometry_feature
+from ..services.reconstruction.georef import placement_warning
 from ._errors import unexpected_error
 
 router = APIRouter(prefix="/export", tags=["export"])
@@ -299,6 +300,7 @@ def _geopackage_layers(
     layers.append(("coverage_gaps", coverage_records, coverage_crs))
 
     measurement_records = []
+    warning = placement_warning(reconstruction)
     measurements = (
         db.query(Measurement)
         .filter(Measurement.reconstruction_id == reconstruction.id)
@@ -318,6 +320,7 @@ def _geopackage_layers(
             "value": measurement.value,
             "unit": measurement.unit,
             "created_at": measurement.created_at.isoformat(),
+            "placement_warning": warning,
             "geometry": shape(geometry),
         })
     layers.append(("measurements", measurement_records, "EPSG:4326"))
@@ -370,6 +373,7 @@ def _coverage_gap_records(reconstruction: Reconstruction) -> tuple[list[dict], s
             "reconstruction_id": reconstruction.id,
             "level": cell.get("level"),
             "size_m": cell["size"],
+            "placement_warning": geo_transform.get("warning"),
             "geometry": Point(x, y, z),
         }
         for cell, (x, y, z) in zip(valid_cells, utm_points, strict=True)
@@ -400,6 +404,10 @@ def _comparison_records(
     except (OSError, TypeError, ValueError, json.JSONDecodeError):
         return [], "EPSG:4326"
 
+    warning = placement_warning(
+        db.get(Reconstruction, comparison.reconstruction_a_id),
+        db.get(Reconstruction, comparison.reconstruction_b_id),
+    )
     records = []
     for change_type in ("new", "removed"):
         for cell in diff.get(change_type, []):
@@ -409,6 +417,7 @@ def _comparison_records(
                 "comparison_id": comparison.id,
                 "change_type": change_type,
                 "size_m": cell["size"],
+                "placement_warning": warning,
                 "geometry": Point(cell["x"], cell["y"], cell["z"]),
             })
     return records, f"EPSG:{epsg}"
@@ -592,7 +601,8 @@ def export_elevation(
         if not pointcloud_path.exists():
             raise ValueError("LAS point cloud file not found on disk")
         return export_elevation_geotiff(
-            pointcloud_path, output_path, product=product, resolution_m=resolution_m
+            pointcloud_path, output_path, product=product, resolution_m=resolution_m,
+            warning=placement_warning(rec),
         )
     except (ValueError, ImportError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -964,14 +974,17 @@ def _get_measurements(reconstruction_id: int, db: DBSession) -> list[Measurement
 def export_measurements_csv(reconstruction_id: int, db: DBSession = Depends(get_db)):
     """Export a reconstruction's persisted measurements as a flat CSV, one row per measurement."""
     measurements = _get_measurements(reconstruction_id, db)
+    warning = placement_warning(db.get(Reconstruction, reconstruction_id))
     buf = io.StringIO()
     writer = csv.writer(buf)
-    writer.writerow(["id", "kind", "label", "value", "unit", "created_at", "points"])
+    writer.writerow([
+        "id", "kind", "label", "value", "unit", "created_at", "points", "placement_warning"
+    ])
     for m in measurements:
         writer.writerow(
             [
                 m.id, m.kind, csv_safe(m.label or ""), m.value, csv_safe(m.unit or ""),
-                m.created_at.isoformat(), csv_safe(m.points_json),
+                m.created_at.isoformat(), csv_safe(m.points_json), warning or "",
             ]
         )
     filename = f"measurements_{reconstruction_id}.csv"
@@ -1005,6 +1018,7 @@ def _measurement_geometry(kind: str, points: list[dict]) -> dict | None:
 def export_measurements_geojson(reconstruction_id: int, db: DBSession = Depends(get_db)):
     """Export a reconstruction's persisted measurements as a GeoJSON FeatureCollection."""
     measurements = _get_measurements(reconstruction_id, db)
+    warning = placement_warning(db.get(Reconstruction, reconstruction_id))
     features = []
     for m in measurements:
         geometry = _measurement_geometry(m.kind, json.loads(m.points_json))
@@ -1017,6 +1031,7 @@ def export_measurements_geojson(reconstruction_id: int, db: DBSession = Depends(
                 "value": m.value,
                 "unit": m.unit,
                 "created_at": m.created_at.isoformat(),
+                "placement_warning": warning,
             },
         )
         if feature:
