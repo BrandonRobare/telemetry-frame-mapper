@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Button } from '../../shared/components/Button'
 import { Field } from '../../shared/components/Field'
 import { useMapStore } from '../../shared/stores/mapStore'
+import type { Theme } from '../../shared/stores/mapStore'
 import { useSettingsStore } from './settingsStore'
 import { useUpdateSettings, type AppSettings } from './api'
 import type { GeneralSettings as GeneralSettingsType } from './api'
@@ -26,7 +27,7 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
     defaultTab, units, coordFormat, coordPrecision, reducedMotion,
     setDefaultTab, setUnits, setCoordFormat, setCoordPrecision, setReducedMotion,
   } = useSettingsStore()
-  const { theme, toggleTheme } = useMapStore()
+  const { theme, setTheme } = useMapStore()
 
   const updateMutation = useUpdateSettings()
 
@@ -59,29 +60,20 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
           Display
         </h3>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <Field label="Theme">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span className="text-sm" style={{ color: 'var(--text)' }}>
-                {theme === 'light' ? 'Light' : 'Dark'}
-              </span>
-              <button
-                type="button"
-                onClick={toggleTheme}
-                className="text-xs cursor-pointer rounded"
-                style={{
-                  padding: '4px 10px',
-                  background: 'var(--surface-2)',
-                  border: '1px solid var(--border)',
-                  color: 'var(--text-muted)',
-                  fontFamily: 'inherit',
-                }}
+          <Field label="Theme" hint="Saved on this device">
+            {(control) => (
+              <select
+                {...control}
+                value={theme}
+                onChange={(e) => setTheme(e.target.value as Theme)}
+                className="fm-control"
+                style={{ width: '100%', maxWidth: 260 }}
               >
-                Switch to {theme === 'light' ? 'dark' : 'light'}
-              </button>
-              <span className="text-xs" style={{ color: 'var(--text-faint)' }}>
-                Saved on this device
-              </span>
-            </div>
+                <option value="dark">Dark</option>
+                <option value="light">Light</option>
+                <option value="system">As computer</option>
+              </select>
+            )}
           </Field>
 
           <Field label="Reduced Motion" hint="Disables animation transitions throughout the app">

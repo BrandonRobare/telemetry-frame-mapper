@@ -28,33 +28,44 @@ describe('mapStore theme preference', () => {
     documentMock.documentElement.dataset = {}
   })
 
-  it('initializes from a saved dark theme and applies it to the document', async () => {
-    localStorageMock.setItem('theme', 'dark')
+  // What is stored, what the computer uses, what the page shows.
+  it.each([
+    [null, 'light', 'dark'],
+    ['dark', 'light', 'dark'],
+    ['light', 'dark', 'light'],
+    ['system', 'light', 'light'],
+    ['system', 'dark', 'dark'],
+    ['solarized', 'light', 'dark'],
+  ])('stored %s on a %s computer starts %s, before the first paint too', async (stored, computer, shown) => {
+    if (stored) localStorageMock.setItem('theme', stored)
+    vi.stubGlobal('matchMedia', () => ({ matches: computer === 'light', addEventListener() {} }))
 
-    const { useMapStore } = await loadMapStore()
+    const page = readFileSync(new URL('../../../index.html', import.meta.url), 'utf8')
+    new Function(page.match(/<script>([^]*?)<\/script>/)![1]!)()
+    expect(documentMock.documentElement.dataset.theme).toBe(shown)
 
-    expect(useMapStore.getState().theme).toBe('dark')
-    expect(documentMock.documentElement.dataset.theme).toBe('dark')
+    documentMock.documentElement.dataset = {}
+    await loadMapStore()
+    expect(documentMock.documentElement.dataset.theme).toBe(shown)
   })
 
-  it('falls back to light when saved theme is invalid', async () => {
-    localStorageMock.setItem('theme', 'solarized')
-
-    const { getSavedTheme, useMapStore } = await loadMapStore()
-
-    expect(getSavedTheme()).toBe('light')
-    expect(useMapStore.getState().theme).toBe('light')
-    expect(localStorageMock.getItem('theme')).toBe('light')
-  })
-
-  it('toggleTheme updates state, document theme, and localStorage', async () => {
+  it('keeps the choice, and follows the computer only while that is chosen', async () => {
+    const computer = { matches: false, change: () => {}, addEventListener(_: string, run: () => void) { this.change = run } }
+    vi.stubGlobal('matchMedia', () => computer)
     const { useMapStore } = await loadMapStore()
 
-    useMapStore.getState().toggleTheme()
-
-    expect(useMapStore.getState().theme).toBe('dark')
+    useMapStore.getState().setTheme('system')
+    expect(useMapStore.getState().theme).toBe('system')
+    expect(localStorageMock.getItem('theme')).toBe('system')
     expect(documentMock.documentElement.dataset.theme).toBe('dark')
-    expect(localStorageMock.getItem('theme')).toBe('dark')
+
+    computer.matches = true
+    computer.change()
+    expect(documentMock.documentElement.dataset.theme).toBe('light')
+
+    useMapStore.getState().setTheme('dark')
+    computer.change()
+    expect(documentMock.documentElement.dataset.theme).toBe('dark')
   })
 })
 
