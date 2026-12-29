@@ -509,15 +509,55 @@ jobs:
           )
           PY
 
+      # Compiling OpenCV takes over ten minutes. setup-uv's cache is saved only when the whole
+      # job passes and is dropped on any dependency change, so OpenCV gets a cache of its own.
+      # Tags skip it: a release is always compiled from source.
+      - name: Work out the OpenCV cache key
+        id: opencv-key
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        run: |
+          {
+            grep -E 'opencv_python_headless-[^/]+\.tar\.gz' uv.lock
+            grep -E '^build-constraints = .*"scikit-build"' uv.lock
+            cat packaging/macos/build.sh
+            .venv/bin/python --version
+            uv --version
+            uname -m
+            sw_vers
+            xcodebuild -version
+          } > "$RUNNER_TEMP/opencv-key.txt"
+          cat "$RUNNER_TEMP/opencv-key.txt"
+          echo "key=opencv-macos-$(shasum -a 256 "$RUNNER_TEMP/opencv-key.txt" | cut -c 1-64)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore compiled OpenCV
+        id: opencv-cache
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/opencv-uv-cache
+          key: ${{ steps.opencv-key.outputs.key }}
+
       - name: Build macOS bundle
+        env:
+          UV_CACHE_DIR: ${{ runner.temp }}/opencv-uv-cache
         run: |
           set -o pipefail
           uv run --frozen --no-sync bash packaging/macos/build.sh 2>&1 | tee macos-build.log
+          # Keeps what was compiled here and drops what was downloaded.
+          uv cache prune --ci
 
       - name: Smoke macOS bundle
         run: |
           set -o pipefail
           uv run --frozen --no-sync bash packaging/macos/smoke.sh 2>&1 | tee macos-smoke.log
+
+      # Saved here, after the smoke check, so a failure in a later step does not lose it.
+      - name: Save compiled OpenCV
+        if: ${{ steps.opencv-cache.outcome == 'success' && steps.opencv-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/opencv-uv-cache
+          key: ${{ steps.opencv-key.outputs.key }}
 
       - name: Package macOS evidence
         run: |
