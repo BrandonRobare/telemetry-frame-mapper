@@ -16,7 +16,7 @@ from ..core.config import get_backup_config, get_config
 from ..core.paths import confine_path
 from ..db.database import get_db
 from ..response_schemas import BackupScheduleStatus, PolicyResult, StorageFileList, StorageStats
-from ..services.storage_lifecycle import list_orphaned_uploads
+from ..services.storage_lifecycle import database_files, list_orphaned_uploads, protects_database
 from ..services.storage_summary_cache import _cache, invalidate_storage_summary_cache
 
 router = APIRouter(prefix="/storage", tags=["storage"])
@@ -91,7 +91,7 @@ def _compute_summary(db: DBSession) -> dict:
     }
 
 
-VALID_DIRECTORIES = {"imports", "processed", "exports", "data"}
+VALID_DIRECTORIES = {"imports", "processed", "exports"}
 
 
 def _invalid_directory_error() -> HTTPException:
@@ -102,6 +102,8 @@ def _invalid_directory_error() -> HTTPException:
 
 
 def _storage_base(directory: str) -> Path:
+    if directory == "data":
+        raise HTTPException(status_code=422, detail="Data is reserved for the application database")
     if directory not in VALID_DIRECTORIES:
         raise _invalid_directory_error()
 
@@ -110,11 +112,7 @@ def _storage_base(directory: str) -> Path:
         return Path(cfg.imports_dir).resolve()
     if directory == "processed":
         return Path(cfg.processed_dir).resolve()
-    if directory == "exports":
-        return Path(cfg.exports_dir).resolve()
-    if directory == "data":
-        return Path(cfg.data_dir).resolve()
-    raise _invalid_directory_error()
+    return Path(cfg.exports_dir).resolve()
 
 
 def _validate_filename(filename: str) -> None:
@@ -138,9 +136,10 @@ def list_files(directory: str = Query("imports")):
     base = _storage_base(directory)
     if not base.exists():
         return {"directory": directory, "files": []}
+    protected = database_files()
     files = []
     for f in sorted(base.iterdir()):
-        if f.is_file():
+        if f.is_file() and not protects_database(f.resolve(), protected):
             stat = f.stat()
             files.append(
                 {
@@ -176,6 +175,10 @@ def delete_file(
             ) from exc
         if not resolved.is_file():
             raise HTTPException(status_code=400, detail="Path is not a file")
+        if protects_database(resolved, database_files()):
+            raise HTTPException(
+                status_code=403, detail="Application database and SQLite files are protected"
+            )
         resolved.unlink()
         invalidate_storage_summary_cache()
         return {"deleted": str(resolved)}
@@ -201,6 +204,7 @@ class PolicyRuleInput(BaseModel):
 class ApplyPolicyRequest(BaseModel):
     rules: list[PolicyRuleInput]
     execute: bool = False
+    preview_id: str | None = None
 
 
 class BackupRequest(BaseModel):
@@ -219,7 +223,8 @@ def apply_storage_policy(body: ApplyPolicyRequest):
     listing of every candidate file/directory with ``path``, ``bytes``,
     ``reason``, and ``action``.
 
-    **Execute** (``execute=true``): performs the actions. Only paths inside
+    **Execute** (``execute=true``): pass the dry run’s ``preview_id`` to reject changes
+    to the candidates before performing the actions. Only paths inside
     the configured storage roots (imports_dir, processed_dir, exports_dir,
     data_dir) are ever touched. Prefers delete for COLMAP intermediates,
     archive for raw frames and reconstruction artifacts when age-based.
@@ -230,7 +235,7 @@ def apply_storage_policy(body: ApplyPolicyRequest):
     rules = [r.model_dump() for r in body.rules]
     db = SessionLocal()
     try:
-        result = apply_policy(rules, execute=body.execute, db=db)
+        result = apply_policy(rules, execute=body.execute, preview_id=body.preview_id, db=db)
     finally:
         db.close()
     if "error" in result:

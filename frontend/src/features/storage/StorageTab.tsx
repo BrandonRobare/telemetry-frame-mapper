@@ -25,7 +25,7 @@ function useBackupSchedule() {
   })
 }
 
-const DIRECTORIES = ['imports', 'processed', 'exports', 'data'] as const
+const DIRECTORIES = ['imports', 'processed', 'exports'] as const
 type Directory = (typeof DIRECTORIES)[number]
 
 function useStorageFiles(directory: Directory) {
@@ -44,30 +44,65 @@ interface PolicyRuleInput {
 }
 
 const TARGETS = [
-  { value: 'raw_frames', label: 'Raw Frames (imports/)' },
+  { value: 'raw_frames', label: 'Original photos' },
   { value: 'colmap_intermediates', label: 'COLMAP feature databases (finished runs only)' },
   { value: 'reconstruction_artifacts', label: 'Reconstruction Artifacts (splats, meshes, LAS)' },
 ]
+
+const emptyRule: PolicyRuleInput = { target: '', age_days: null, disk_pct: null }
+
+function PolicyConfirmation({ result }: { result: PolicyResult }) {
+  return (
+    <div style={{ maxHeight: '50vh', overflowY: 'auto', overflowWrap: 'anywhere' }}>
+      {['delete', 'archive'].map((action) => {
+        const items = result.candidates.filter((item) => item.action === action)
+        if (!items.length) return null
+        const sessions = items.filter((item) => item.session_id != null)
+        const others = items.length - sessions.length
+        const verb = action === 'delete' ? 'Delete' : 'Move'
+        return (
+          <div key={action}>
+            {sessions.length > 0 && (
+              <>
+                {verb} the original photos of {sessions.length} {sessions.length === 1 ? 'session' : 'sessions'}?
+                <ul className="list-disc pl-5">
+                  {sessions.map((item) => (
+                    <li key={item.path}>{item.session_name} (#{item.session_id})</li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {others > 0 && <div>{verb} {others} {others === 1 ? 'item' : 'items'} from finished runs?</div>}
+            {action === 'delete'
+              ? <strong>Deletion cannot be undone.</strong>
+              : <div>Files move to exports/storage_archive. Moving frees no space if exports is on the same disk.</div>}
+          </div>
+        )
+      })}
+      <div>Total size: {formatBytes(result.summary.total_bytes)}</div>
+    </div>
+  )
+}
 
 function LifecyclePolicy() {
   const { addToast } = useToast()
   const qc = useQueryClient()
 
-  const [rules, setRules] = useState<PolicyRuleInput[]>([
-    { target: 'raw_frames', age_days: 30, disk_pct: null },
-  ])
+  const [rules, setRules] = useState([emptyRule])
   const [result, setResult] = useState<PolicyResult | null>(null)
   const [showConfirm, setShowConfirm] = useState(false)
 
   const policyMutation = useMutation({
-    mutationFn: (execute: boolean) =>
-      post<PolicyResult>('/storage/apply-policy', { rules, execute }),
+    mutationFn: (preview_id: string | undefined) =>
+      post<PolicyResult>('/storage/apply-policy', { rules, execute: preview_id !== undefined, preview_id }),
+    onMutate: () => setResult(null),
     onSuccess: (data) => {
       setResult(data)
-      if (data.mode === 'execute') {
+      if (data.executed) {
+        const { removed, archived, failed } = data.executed
         addToast(
-          `Policy applied: ${data.summary.removed_items ?? 0} removed, ${data.summary.failed_items ?? 0} failed`,
-          'success',
+          `Policy applied: ${removed.length} deleted, ${archived.length} moved, ${failed.length} failed`,
+          failed.length ? 'error' : 'success',
         )
         void qc.invalidateQueries({ queryKey: ['storage-summary'] })
         void qc.invalidateQueries({ queryKey: ['storage-files'] })
@@ -78,7 +113,7 @@ function LifecyclePolicy() {
 
   function addRule() {
     setResult(null)
-    setRules((prev) => [...prev, { target: 'raw_frames', age_days: 30, disk_pct: null }])
+    setRules((prev) => [...prev, emptyRule])
   }
 
   function removeRule(index: number) {
@@ -93,7 +128,12 @@ function LifecyclePolicy() {
     )
   }
 
-  const totalSize = result ? formatBytes(result.summary.total_bytes) : '--'
+  const ready = rules.every((rule) => rule.target && (
+    rule.age_days !== null
+      ? Number.isInteger(rule.age_days) && rule.age_days >= 0 && rule.age_days <= 365
+      : rule.disk_pct !== null && rule.disk_pct >= 1 && rule.disk_pct <= 99
+  ))
+  const preview = result?.mode === 'dry-run' && result.candidates.length > 0 ? result : null
 
   return (
     <section
@@ -111,13 +151,15 @@ function LifecyclePolicy() {
       </div>
 
       {rules.map((rule, i) => (
-        <div
+        <fieldset
           key={i}
+          disabled={policyMutation.isPending}
           className="flex flex-col gap-2 p-3"
           style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}
         >
           <div className="flex items-center gap-2 flex-wrap">
             <select
+              aria-label={`Rule ${i + 1} target`}
               value={rule.target}
               onChange={(e) => updateRule(i, { target: e.target.value })}
               style={{
@@ -125,6 +167,7 @@ function LifecyclePolicy() {
                 background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)',
               }}
             >
+              <option value="">Choose what to clean up</option>
               {TARGETS.map((t) => (
                 <option key={t.value} value={t.value}>{t.label}</option>
               ))}
@@ -141,9 +184,10 @@ function LifecyclePolicy() {
             <input
               type="number"
               min={0}
+              aria-label="Age in days"
               max={365}
               value={rule.age_days ?? ''}
-              disabled={rule.age_days === null}
+              disabled={rule.disk_pct !== null}
               onChange={(e) => updateRule(i, { age_days: e.target.value ? Number(e.target.value) : null, disk_pct: null })}
               style={{
                 width: 64, padding: '4px 6px', fontSize: 12,
@@ -163,9 +207,10 @@ function LifecyclePolicy() {
             <input
               type="number"
               min={1}
+              aria-label="Disk usage percentage"
               max={99}
               value={rule.disk_pct ?? ''}
-              disabled={rule.disk_pct === null}
+              disabled={rule.age_days !== null}
               onChange={(e) => updateRule(i, { age_days: null, disk_pct: e.target.value ? Number(e.target.value) : null })}
               style={{
                 width: 56, padding: '4px 6px', fontSize: 12,
@@ -180,19 +225,19 @@ function LifecyclePolicy() {
               </Button>
             )}
           </div>
-        </div>
+        </fieldset>
       ))}
 
       <div className="flex items-center gap-2 flex-wrap">
-        <Button variant="ghost" size="sm" onClick={addRule} style={{ fontSize: 12 }}>
+        <Button variant="ghost" size="sm" onClick={addRule} disabled={policyMutation.isPending} style={{ fontSize: 12 }}>
           + Add Rule
         </Button>
 
         <Button
           variant="primary"
           size="sm"
-          onClick={() => policyMutation.mutate(false)}
-          disabled={policyMutation.isPending}
+          onClick={() => policyMutation.mutate(undefined)}
+          disabled={policyMutation.isPending || !ready}
           style={{ fontSize: 12, marginLeft: 'auto' }}
         >
           {policyMutation.isPending ? 'Running...' : 'Dry Run'}
@@ -202,7 +247,7 @@ function LifecyclePolicy() {
           variant="danger"
           size="sm"
           onClick={() => setShowConfirm(true)}
-          disabled={policyMutation.isPending || result === null}
+          disabled={policyMutation.isPending || !preview}
           style={{ fontSize: 12 }}
         >
           Execute
@@ -222,9 +267,9 @@ function LifecyclePolicy() {
             {result.mode === 'dry-run' ? 'Dry Run Result' : 'Execute Result'}
           </div>
           <div style={{ color: 'var(--text-muted)' }}>
-            {result.summary.total_items} candidates · {totalSize}
+            {result.summary.total_items} candidates · {formatBytes(result.summary.total_bytes)}
             {result.summary.actions && (
-              <span> · {Object.entries(result.summary.actions).map(([k, v]) => `${v} ${k}`).join(', ')}</span>
+              <span> · {Object.entries(result.summary.actions).map(([k, v]) => `${v} ${k === 'archive' ? 'move' : k}`).join(', ')}</span>
             )}
           </div>
 
@@ -247,7 +292,7 @@ function LifecyclePolicy() {
                       {formatBytes(c.bytes)}
                     </td>
                     <td style={{ padding: '3px 6px', color: c.action === 'delete' ? 'var(--danger)' : 'var(--warning)' }}>
-                      {c.action}
+                      {c.action === 'archive' ? 'Move' : 'Delete'}
                     </td>
                   </tr>
                 ))}
@@ -263,7 +308,17 @@ function LifecyclePolicy() {
 
           {result.executed && (
             <div style={{ color: 'var(--success)', marginTop: 4 }}>
-              Removed: {result.executed.removed.length} files
+              Deleted: {result.executed.removed.length}
+              {result.executed.archived.length > 0 && (
+                <>
+                  <div>Moved: {result.executed.archived.length}</div>
+                  <ul style={{ overflowWrap: 'anywhere' }}>
+                    {result.executed.archived.map((item) => (
+                      <li key={item.path}>{item.archive_path}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
               {result.executed.unrecorded?.length > 0 && (
                 <span style={{ color: 'var(--danger)' }}>
                   {' '}{result.executed.unrecorded.length} deleted, but the record could not be
@@ -281,21 +336,16 @@ function LifecyclePolicy() {
       )}
 
       <ConfirmDialog
-        open={showConfirm}
-        title="Execute lifecycle policy?"
-        description={
-          <>
-            This will {result?.summary.actions ? Object.entries(result.summary.actions).map(([k, v]) => `${k} ${v} ${k === 'delete' ? 'files/directories' : 'items'}`).join(', ') : 'process'}{' '}
-            ({totalSize}). This action <strong>cannot be undone</strong>.
-          </>
-        }
+        open={showConfirm && !!preview}
+        title="Confirm cleanup"
+        description={preview && <PolicyConfirmation result={preview} />}
         confirmLabel="Execute policy"
         danger
         loading={policyMutation.isPending}
         onCancel={() => setShowConfirm(false)}
         onConfirm={() => {
           setShowConfirm(false)
-          policyMutation.mutate(true)
+          if (preview) policyMutation.mutate(preview.preview_id)
         }}
       />
     </section>

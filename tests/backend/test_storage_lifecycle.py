@@ -1166,3 +1166,47 @@ def test_an_unrecorded_photo_delete_reaches_the_session_log_on_the_next_run(
     assert first["failed"] == []
     [entry] = db_session.query(SessionLogEntry).all()
     assert entry.event_type == "raw_frames_deleted"
+
+
+def test_policy_skips_session_containing_live_database(tmp_path, db_session, monkeypatch):
+    cfg = _root_cfg(tmp_path)
+    folder = tmp_path / "imports" / "old"
+    folder.mkdir()
+    database = folder / "custom.sqlite"
+    database.write_bytes(b"protected")
+    _old_session(db_session, folder)
+    monkeypatch.setattr("backend.services.storage_lifecycle.sqlite_database_path", lambda: database)
+    rules = [{"target": "raw_frames", "disk_pct": 0}]
+
+    for execute in (False, True):
+        result = apply_policy(rules, cfg=cfg, db=db_session, execute=execute)
+        assert result["candidates"] == []
+    assert database.read_bytes() == b"protected"
+
+
+def test_policy_rejects_changed_sessions_before_deleting(client, db_session, tmp_path, monkeypatch):
+    cfg = _root_cfg(tmp_path)
+    monkeypatch.setattr("backend.core.config.get_config", lambda: cfg)
+    folder = tmp_path / "imports" / "first"
+    folder.mkdir()
+    (folder / "photo.jpg").write_bytes(b"x")
+    _old_session(db_session, folder)
+    body = {"rules": [{"target": "raw_frames", "disk_pct": 0}]}
+    preview = client.post("/storage/apply-policy", json=body).json()
+    [candidate] = preview["candidates"]
+    assert candidate["session_name"] == "old" and candidate["session_id"]
+
+    extra = tmp_path / "imports" / "second"
+    extra.mkdir()
+    (extra / "photo.jpg").write_bytes(b"y")
+    _old_session(db_session, extra)
+    body.update(execute=True, preview_id=preview["preview_id"])
+    response = client.post("/storage/apply-policy", json=body)
+    assert response.status_code == 422 and "changed" in response.json()["detail"]
+    assert folder.exists() and extra.exists()
+
+    fresh = client.post("/storage/apply-policy", json={"rules": body["rules"]}).json()
+    body["preview_id"] = fresh["preview_id"]
+    result = client.post("/storage/apply-policy", json=body).json()
+    assert len(result["executed"]["removed"]) == 2
+    assert not folder.exists() and not extra.exists()

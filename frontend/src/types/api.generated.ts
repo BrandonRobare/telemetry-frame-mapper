@@ -2801,7 +2801,8 @@ export interface paths {
          *     listing of every candidate file/directory with ``path``, ``bytes``,
          *     ``reason``, and ``action``.
          *
-         *     **Execute** (``execute=true``): performs the actions. Only paths inside
+         *     **Execute** (``execute=true``): pass the dry run’s ``preview_id`` to reject changes
+         *     to the candidates before performing the actions. Only paths inside
          *     the configured storage roots (imports_dir, processed_dir, exports_dir,
          *     data_dir) are ever touched. Prefers delete for COLMAP intermediates,
          *     archive for raw frames and reconstruction artifacts when age-based.
@@ -3235,6 +3236,8 @@ export interface components {
              * @default false
              */
             execute?: boolean;
+            /** Preview Id */
+            preview_id?: string | null;
             /** Rules */
             rules: components["schemas"]["PolicyRuleInput"][];
         };
@@ -4536,6 +4539,13 @@ export interface components {
             /** Total Distance M */
             total_distance_m: number | null;
         };
+        /** PolicyArchiveEntry */
+        PolicyArchiveEntry: {
+            /** Archive Path */
+            archive_path: string;
+            /** Path */
+            path: string;
+        };
         /** PolicyCandidate */
         PolicyCandidate: {
             /** Action */
@@ -4548,6 +4558,10 @@ export interface components {
             path: string;
             /** Reason */
             reason: string;
+            /** Session Id */
+            session_id?: number | null;
+            /** Session Name */
+            session_name?: string | null;
         };
         /** PolicyResult */
         PolicyResult: {
@@ -4559,10 +4573,14 @@ export interface components {
              * @enum {string}
              */
             mode: "dry-run" | "execute";
+            /** Preview Id */
+            preview_id: string;
             summary: components["schemas"]["PolicySummary"];
         };
         /** PolicyResultExecuted */
         PolicyResultExecuted: {
+            /** Archived */
+            archived: components["schemas"]["PolicyArchiveEntry"][];
             /** Failed */
             failed: components["schemas"]["PolicyResultExecutedFailed"][];
             /** Removed */
