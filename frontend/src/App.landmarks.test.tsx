@@ -15,11 +15,13 @@ afterEach(() => {
   window.history.replaceState(null, '', '/')
 })
 
-function renderAt(url: string) {
+const EMPTY_STORAGE = { total_bytes: 0, by_type: {}, by_session: [], errors: [] }
+
+function renderAt(url: string, storage: object = EMPTY_STORAGE) {
   mockApi((path) => jsonResponse(
     path === '/system/resources' ? { tools: [], workflows: [] }
       : path === '/settings' ? settingsFixture
-      : path === '/storage/summary' ? { total_bytes: 0, by_type: {}, by_session: [], errors: [] }
+      : path === '/storage/summary' ? storage
         : [],
   ))
   localStorage.removeItem('fm-selection')
@@ -134,6 +136,16 @@ describe('landmarks and headings', () => {
     await userEvent.click(within(screen.getByRole('main')).getByRole('button', { name: back }))
     expect(await screen.findByRole('heading', { level: 1, name: back }, { timeout: 5000 })).toBeTruthy()
     expect(window.location.search).not.toContain('panel=')
+  }, 15_000)
+
+  it('keeps the rest of Settings when Storage cannot be drawn', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderAt('/?tab=storage', { total_bytes: 1 })
+    await screen.findByText(/This screen failed to render/, undefined, { timeout: 5000 })
+    await userEvent.click(screen.getByTestId('settings-nav-general'))
+    expect(await screen.findByRole('heading', { level: 2, name: 'General' })).toBeTruthy()
+    expect(screen.queryByText(/This screen failed to render/)).toBeNull()
+    logged.mockRestore()
   }, 15_000)
 
   it('keeps Storage in the list of Settings', async () => {

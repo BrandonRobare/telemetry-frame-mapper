@@ -95,6 +95,25 @@ test('reach every place, section and panel by keyboard', async ({ page, app }) =
   }
 })
 
+test('the menu gives focus back after Import and closes in a wide window', async ({ page, app }) => {
+  await importCapture(page, app)
+  await page.setViewportSize({ width: 1024, height: 800 })
+  const menu = page.getByRole('button', { name: 'Menu' })
+  const open = page.locator('#fm-menu:popover-open')
+  await press(page, menu)
+  await press(page, await placeButton(page, 'Import'))
+  await expect(page.getByLabel('Session name')).toBeFocused()
+  await expect(open).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeFocused()
+
+  await menu.click()
+  await expect(open).toHaveCount(1)
+  await page.setViewportSize({ width: 1400, height: 800 })
+  await expect(open).toHaveCount(0)
+  await expectUsableLayout(page, 'widened with the menu open')
+})
+
 test('enlarge a photo and close it by keyboard', async ({ page, app }) => {
   await importCapture(page, app)
   await selectTab(page, 'Frames')

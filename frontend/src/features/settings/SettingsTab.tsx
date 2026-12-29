@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { ErrorBoundary } from '../../ErrorBoundary'
 import StorageTab from '../storage/StorageTab'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { Button } from '../../shared/components/Button'
@@ -169,7 +170,7 @@ export default function SettingsTab({ storage = false }: { storage?: boolean }) 
               </p>
             </div>
 
-            {storage ? <StorageTab /> : <div className="fm-panel">
+            {storage ? <ErrorBoundary inline><StorageTab /></ErrorBoundary> : <div className="fm-panel">
               <div style={{ padding: 20 }}>
                 {isError && <ReadError />}
                 {!settings && !isError && <p role="status">Loading settings…</p>}

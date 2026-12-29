@@ -270,7 +270,8 @@ export const shortStep = (label: string) => SHORT_STEPS[label] ?? label
 
 type Run = { status: string; step?: string | null; progress_pct?: number }
 
-/** What a session has come to, in a few words. The newest run that still counts decides. */
+/** What a session has come to, in a few words. The newest run that still counts decides,
+    but one that only placed the cameras does not hide an earlier scene. */
 export function sessionCondition({ source, session, runs }: {
   source: CaptureSource
   session: SessionInputs['session']
@@ -285,7 +286,9 @@ export function sessionCondition({ source, session, runs }: {
     if (source === 'drone' && !session.usable_count) return 'No usable photos'
     return 'No run yet'
   }
-  if (run.status === 'complete') return run.step === 'colmap_only' ? 'Camera positions only' : 'Scene ready'
+  if (run.status === 'complete') {
+    return runs.some((r) => r.status === 'complete' && r.step !== 'colmap_only') ? 'Scene ready' : 'Camera positions only'
+  }
   if (run.status === 'failed' || run.status === 'interrupted') return 'Last run failed'
   // The scene builds of a drive are only ever `running`.
   const doing = (RECONSTRUCTION_ACTIVITY_LABELS as Record<string, string>)[run.status] ?? 'Building the scene'

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useRef, useSyncExternalStore } from 'react'
 import { useSessions } from '../../features/sessions/useSessions'
 import Button from '../components/Button'
 import { Icon, type IconName } from '../components/Icon'
@@ -36,6 +36,9 @@ function usePhone() {
   }, () => phone?.matches ?? false)
 }
 
+// Where the app's places fit in the bar, a menu left open would lie on top of it.
+globalThis.matchMedia?.('(max-width: 1240px)').addEventListener('change', () => document.getElementById('fm-menu')?.hidePopover())
+
 /** The one bar: the session, its five places, the app's places and the next step. */
 export function TopBar({ screen, status, findingSession = false, onSelect, onImport }: Props) {
   const projectId = useMapStore((s) => s.selectedProjectId)
@@ -44,6 +47,7 @@ export function TopBar({ screen, status, findingSession = false, onSelect, onImp
   const { data: sessions = [] } = useSessions(projectId)
   const { source, session, condition } = status
   const short = usePhone()
+  const menu = useRef<HTMLButtonElement>(null)
   // Without a session the step is the import, which is no screen.
   const next = findingSession ? null : nextStepOn(sessionId === null ? 'overview' : screen, status)
 
@@ -89,13 +93,23 @@ export function TopBar({ screen, status, findingSession = false, onSelect, onImp
         {SESSION_PLACES.map((place) => link(place, placeLabel(place, source), openingScreen(place, status)))}
       </nav>
 
-      <button type="button" className="fm-nav-item fm-menu-button" aria-label="Menu" popoverTarget="fm-menu">
+      <button ref={menu} type="button" className="fm-nav-item fm-menu-button" aria-label="Menu" popoverTarget="fm-menu">
         <Icon name="menu" />
         <span>Menu</span>
       </button>
       <nav id="fm-menu" popover="auto" aria-label="Main" className="fm-app-places">
         {APP_PLACES.map((place) => link(place, PLACES[place].label, screensIn(place)[0]!))}
-        <button type="button" className="fm-nav-item fm-import" onClick={onImport} popoverTarget="fm-menu" popoverTargetAction="hide">
+        <button
+          type="button"
+          className="fm-nav-item fm-import"
+          onClick={() => {
+            // The import window gives focus back to where it was, and this button hides with the menu.
+            menu.current?.focus()
+            onImport()
+          }}
+          popoverTarget="fm-menu"
+          popoverTargetAction="hide"
+        >
           <Icon name="plus" />
           Import
         </button>

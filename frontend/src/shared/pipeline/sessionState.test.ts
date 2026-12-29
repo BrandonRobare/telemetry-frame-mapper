@@ -94,6 +94,13 @@ it.each([
   expect(sessionCondition({ source: 'tesla', session: { photo_count: 0, usable_count: 0 }, runs })).toBe(words)
 })
 
+it('still has its scene after a run that only placed the cameras', () => {
+  const session = { photo_count: 9, usable_count: 9 }
+  const positions = { status: 'complete', step: 'colmap_only' }
+  expect(sessionCondition({ source: 'drone', session, runs: [positions, { status: 'complete', step: 'done' }] })).toBe('Scene ready')
+  expect(sessionCondition({ source: 'drone', session, runs: [positions, { status: 'failed' }] })).toBe('Camera positions only')
+})
+
 // Every label a session can lead to, read from the source, so that a new one cannot be forgotten.
 it('has a short form of every next step for a phone', () => {
   const source = readFileSync(new URL('./stages.ts', import.meta.url), 'utf8')
