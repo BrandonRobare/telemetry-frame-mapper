@@ -21,6 +21,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- The line around the control the keyboard is on now also shows on tabs, on the map and on a selected
+  photo. On a phone, the photo list beside the map scrolls to its end. The form for an annotation stays
+  inside the scene; opened near the edge, it used to push the picture out of its frame.
 - **Reconstruct** says above Start what a run will give: a 3D scene, camera positions only, or that it
   cannot start because COLMAP is missing, with the install command. It warns when there is too little
   memory for the pictures. After a failure, the error, the log and **Start again** are at the top of the screen.

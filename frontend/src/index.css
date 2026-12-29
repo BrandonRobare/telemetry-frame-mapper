@@ -286,7 +286,7 @@ textarea {
   }
 }
 
-/* Safari gives a list a minimum height of its own, 23 px. */
+/* Safari ignores min-height on a list and draws it 23 px high. */
 select {
   height: var(--control);
 }
