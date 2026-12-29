@@ -68,7 +68,7 @@ When the import finishes, the modal shows a Quick QA card. Alongside completenes
 ## 5. Review on the map, plan, and flag
 
 - **View > Map** — footprint polygons and the coverage overlay on ESRI satellite imagery. The sidebar shows session stats, coverage %, quality flags, and editable session tags and operator notes; "Run coverage analysis" recomputes coverage. **Projects** can filter the session list by tag, and its **Bulk** menu can archive, assign a project, add/replace tags, or delete selected visible sessions. Type `DELETE` to enable a bulk delete.
-- **Frames > Review** — thumbnail grid; cycle per-image flags (good / blurry / no_gps / dark / bright; import sets `unscored` when scoring failed), and toggle which frames feed reconstruction. After a reconstruction has run, per-frame COLMAP reprojection-error badges appear here — sort by them to find weak frames.
+- **Frames > Review** — thumbnail grid; cycle per-image flags (good / blurry / no_gps / dark / bright; import sets `unscored` when scoring failed), and toggle which frames feed reconstruction. The edit bar changes every photo the filter shows; each button says how many, and **Undo** restores the earlier marks. After a reconstruction has run, per-frame COLMAP reprojection-error badges appear here — sort by them to find weak frames.
 
 ### Dense rerun for weak registration
 
@@ -85,7 +85,7 @@ session's saved frame selection or overwrites the original reconstruction. It re
 COLMAP did not produce per-frame error data, no span meets the threshold, or no denser viable
 selection exists; it returns 409 while an earlier dense child is still running.
 - **Plan > Mission** — draw a target-area polygon, set altitude/overlap, generate a lawnmower flight plan, export KML/GPX (written under `exports/`). The Shutter Interval panel converts the current altitude/overlap plus a flight speed and camera preset into the photo spacing (m) and timed-shot interval (s) to dial into the DJI controller, and warns when the interval drops below the ~2 s DJI minimum. The Weather Advisor panel fetches the current + next few hours' forecast for the drawn area from Open-Meteo (no API key needed) and shows a GO / CAUTION / NO-GO signal based on sustained wind, gusts, precipitation chance, and temperature — it lists the specific factor(s) driving the verdict, and reports "weather unavailable" instead of failing if the request can't complete (e.g. offline).
-- **Frames > GPS Sync** — optionally match a DJI FlightRecord CSV against the session to refine timestamps.
+- **Frames > GPS Sync** — optionally match a DJI FlightRecord CSV against the session to give photos a position. Matched "No GPS" photos are checked again, and the good ones become usable.
 
 ## 6. Reconstruct: COLMAP → gaussian splat
 

@@ -57,7 +57,7 @@ Install COLMAP (INSTALL.md) and restart the backend so the new PATH is picked up
 Common causes: too few overlapping frames (extract at a higher fps or fly with more overlap), texture-poor scenes (water, uniform fields), or mixed cameras in one session. Try the `quick` preset on a 40–80 frame subset to isolate. Note: in a headless service process COLMAP's SiftGPU may silently fall back to CPU (no OpenGL context) — feature extraction taking minutes per few dozen 4K frames is that, not a hang.
 
 **Status ends `complete` but step says `colmap_only` — no splat in the viewer.**
-Training dependencies are missing; the log will show `Gaussian Splatting skipped: …` with guidance ending in "The reconstruction will complete with COLMAP sparse cloud only." Install torch + gsplat per [SETUP.md](SETUP.md). You still have the sparse cloud, LAS export, and coverage data.
+Training dependencies are missing, and the app says "Photos placed, but no 3D scene: no splat trainer is installed." The log will show `Gaussian Splatting skipped: …` with guidance ending in "The reconstruction will complete with COLMAP sparse cloud only." Install torch + gsplat per [SETUP.md](SETUP.md). You still have the sparse cloud, LAS export, and coverage data.
 
 **`GPU ran out of memory — switch to 'quick' preset or reduce frame count`**
 Exactly that. 4 GB cards: use `quick`, reduce the frame selection under **Frames > Review**, or crop to a target area. Close other GPU apps (browsers with WebGL tabs count).
