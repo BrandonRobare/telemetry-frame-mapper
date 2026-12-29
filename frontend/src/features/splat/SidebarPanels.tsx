@@ -11,7 +11,7 @@ export function RunningCard({ job }: { job: Job }) {
         <span style={{ color: 'var(--text)', fontWeight: 600 }}>
           #{job.id} · {job.preset}
         </span>
-        <span style={{ color: 'var(--accent-strong)' }}>{job.progress_pct.toFixed(0)}%</span>
+        <span style={{ color: 'var(--accent)' }}>{job.progress_pct.toFixed(0)}%</span>
       </div>
       <Progress label={`Run #${job.id} progress`} value={job.progress_pct} />
       <div style={{ marginTop: 5, fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>{label}</div>
@@ -85,19 +85,19 @@ export function TrainingMetricsPanel({ metrics }: { metrics: TrainingMetricPoint
             </span>
           </div>
           <svg viewBox="0 0 72 28" style={{ width: '100%', height: 28, display: 'block' }}>
-            {toPolyline(psnrVals, 'var(--accent-strong)')}
+            {toPolyline(psnrVals, 'var(--accent)')}
           </svg>
           <div style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xs)', textAlign: 'center' }}>pixel accuracy</div>
         </div>
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 2 }}>
             <span style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}>SSIM</span>
-            <span style={{ color: 'var(--accent-strong)', fontSize: 'var(--text-xs)', fontWeight: 600 }}>
+            <span style={{ color: 'var(--accent)', fontSize: 'var(--text-xs)', fontWeight: 600 }}>
               {finalSsim.toFixed(2)}
             </span>
           </div>
           <svg viewBox="0 0 72 28" style={{ width: '100%', height: 28, display: 'block' }}>
-            {toPolyline(ssimVals, 'var(--accent-strong)')}
+            {toPolyline(ssimVals, 'var(--accent)')}
           </svg>
           <div style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xs)', textAlign: 'center' }}>looks-like score</div>
         </div>

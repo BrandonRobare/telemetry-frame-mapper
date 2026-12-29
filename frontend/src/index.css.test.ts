@@ -12,8 +12,7 @@ const declarations = (selector: string) => {
   return Object.fromEntries([...block.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]!.trim()]))
 }
 
-const older = declarations(':root, [data-theme="dark"]')
-const light = { ...declarations(':root'), ...older }
+const light = declarations(':root')
 const themes = { light, dark: { ...light, ...declarations('[data-theme="dark"]') } }
 
 type Rgb = [number, number, number]
@@ -50,8 +49,7 @@ const on = (backgrounds: string[], min: number, ...tops: string[]): Pair[] =>
   tops.flatMap((top) => backgrounds.map((background): Pair => [top, background, min]))
 
 const pairs: Pair[] = [
-  ...on(grounds, 4.5, '--text', '--text-muted', '--text-faint', '--accent', '--accent-hover', '--danger',
-    '--accent-strong', '--success', '--warning', '--tan-text'),
+  ...on(grounds, 4.5, '--text', '--text-muted', '--text-faint', '--accent', '--accent-hover', '--danger'),
   // The least important text, red text and edges miss the minimum here, so they may not stand on it.
   ...on([selected], 4.5, '--text', '--text-muted', '--accent'),
   // The strong button: normal, under the pointer, pressed. Then the pressed Delete button.
@@ -115,4 +113,27 @@ it('defines every CSS variable the app reads', () => {
       .map((m) => `${file}: ${m[1]}`),
   )
   expect([...new Set(missing)]).toEqual([])
+})
+
+// The look is set in index.css. What a component sets by hand does not follow it.
+const byHand: [what: string, pattern: RegExp, except?: RegExp][] = [
+  ['text size', /font-?size['"]?[=:]\s*\{?['"]?[\d.]|\btext-(\[|\dxl)/i],
+  ['colour', /#([\da-f]{3}){1,2}\b|\b(rgb|hsl)a?\(\s*[\d.]|colou?r['"]?:\s*['"]?(white|black|gr[ae]y|red|green|blue|yellow|orange)\b/i, /^(shared\/marks|types\/api)\.ts$/],
+  ['corner', /border-?radius['"]?:\s*['"]?(?!0\b|50%|999px)[\d.]|\brounded\b/i],
+  ['panel edge', /\bborder['"]?:\s*['"`]?1px/i, /^index\.css$/],
+  ['shadow', /(box|text|drop)-?shadow|\bshadow-/i, /^index\.css$/],
+  ['capitals, wide letters or heavy type', /\buppercase\b|text-?transform|\btracking-|letter-?spacing|\bbold\b|font-?weight['"]?:\s*['"]?[7-9]00/i, /^index\.css$/],
+  ['font', /font-?family['"]?:(?!\s*['"]?var\()|sans-serif|monospace/i],
+  // Arrows left, up and right stay: between two values, and for the keys of that name.
+  ['sign where an icon belongs', /[\u2193-\u21ff\u2300-\u27bf\u2b00-\u2bff\u3030]/],
+]
+
+it.each(byHand)('sets no %s by hand', (_, pattern, except) => {
+  const found = Object.entries(sources).flatMap(([file, source]) =>
+    source
+      .replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, (comment) => comment.replace(/[^\n]/g, ''))
+      .split('\n')
+      .flatMap((line, i) => (!except?.test(file) && !/^\s*--/.test(line) && pattern.test(line) ? [`${file}:${i + 1} ${line.trim()}`] : [])),
+  )
+  expect(found).toEqual([])
 })

@@ -72,7 +72,7 @@ function JobRow({ job }: { job: Job }) {
           style={{
             fontSize: 'var(--text-xs)',
             fontWeight: 600,
-            color: failed ? 'var(--danger)' : 'var(--accent-strong)',
+            color: failed ? 'var(--danger)' : 'var(--accent)',
           }}
         >
           {label}

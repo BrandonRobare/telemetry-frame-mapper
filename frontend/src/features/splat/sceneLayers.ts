@@ -32,7 +32,7 @@ function makeLabelTexture(text: string): HTMLCanvasElement {
   ctx.roundRect(2, 2, canvas.width - 4, canvas.height - 4, 6)
   ctx.fill()
   ctx.fillStyle = PLAIN_MARK
-  ctx.font = 'bold 22px sans-serif'
+  ctx.font = '600 22px Barlow'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillText(text, canvas.width / 2, canvas.height / 2)
@@ -266,7 +266,7 @@ export function useAnnotationLayer({ viewerRef, viewerReady, onLoadError, annota
         ctx.roundRect(4, 4, canvas.width - 8, canvas.height - 8, 8)
         ctx.fill()
         ctx.fillStyle = inkOn(ann.color)
-        ctx.font = 'bold 24px sans-serif'
+        ctx.font = '600 24px Barlow'
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
         ctx.fillText(ann.label, canvas.width / 2, canvas.height / 2)

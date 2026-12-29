@@ -51,12 +51,12 @@ export function Strip({ minutes, duration, from, to }: { minutes: Minute[]; dura
               ...place(m.start_us, m.end_us),
               borderLeft: '1px solid var(--border-strong)',
               background: unaligned.includes(m)
-                ? 'repeating-linear-gradient(45deg, var(--warning-accent) 0 3px, transparent 3px 7px)'
+                ? 'repeating-linear-gradient(45deg, var(--border-strong) 0 3px, transparent 3px 7px)'
                 : 'var(--surface-2)',
             }}
           />
         ))}
-        {gaps.map(([a, b]) => <div key={a} style={{ ...place(a, b), background: 'var(--danger-accent)' }} />)}
+        {gaps.map(([a, b]) => <div key={a} style={{ ...place(a, b), background: 'var(--danger)' }} />)}
         {from !== null && to !== null && to > from && (
           <div style={{ ...place(from, to), border: '3px solid var(--mark)', outline: '1px solid var(--mark-line)' }} />
         )}

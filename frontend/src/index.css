@@ -82,23 +82,6 @@
   --data-removed: #F0A18D;
 }
 
-/* Older names, which follow the ones above. Declared on both, so that they also change
-   inside a dark panel. Each goes when nothing uses it any more. */
-:root, [data-theme="dark"] {
-  --accent-strong: var(--accent);
-  --danger-accent: var(--danger);
-  --danger-soft: var(--surface-2);
-  --success: var(--text);
-  --success-soft: var(--surface-2);
-  --warning: var(--text);
-  --warning-accent: var(--border-strong);
-  --warning-soft: var(--surface-2);
-  --sage: var(--border-strong);
-  --tan: var(--border-strong);
-  --tan-text: var(--text);
-  --tan-soft: var(--surface-2);
-}
-
 /* Ticks, sliders and inherited text also follow inside a dark panel. */
 :root, [data-theme="dark"] {
   color: var(--text);
@@ -613,18 +596,15 @@ main:focus-visible {
     }
   }
 
-  /* The drawing tools are dark pictures on white; turned round, the grounds are --surface
+  /* The drawing tools are dark pictures on white. Turned round, these grounds are --surface
      and --surface-2. */
   .leaflet-draw-toolbar a {
-    background-color: #DFDDDB;
+    --turned: #DFDDDB;
+    background-color: var(--turned);
     filter: invert(1);
 
-    &:is(:hover, :focus) {
-      background-color: #D1CECB;
-    }
-
-    &.leaflet-disabled {
-      background-color: #DFDDDB;
+    &:not(.leaflet-disabled):is(:hover, :focus) {
+      --turned: #D1CECB;
     }
   }
 }

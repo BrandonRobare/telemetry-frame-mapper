@@ -138,7 +138,7 @@ export default function MapTab({ onImport, secondary = false, follow = false }: 
           onClick={toggleSidebar}
           title="Collapse sidebar"
           className="fm-square"
-          style={{ position: 'absolute', right: sidebarWidth, top: '50%', transform: 'translateY(-50%)', zIndex: 500, width: 24, borderRight: 'none', borderRadius: '4px 0 0 4px' }}
+          style={{ position: 'absolute', right: sidebarWidth, top: '50%', transform: 'translateY(-50%)', zIndex: 500, width: 24, borderRight: 'none', borderRadius: 'var(--radius-sm) 0 0 var(--radius-sm)' }}
         >
           ›
         </Button>

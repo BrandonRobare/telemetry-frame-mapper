@@ -316,14 +316,8 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
         {/* Backend health warning */}
         {backendStatus !== 'ok' && (
           <div
-            className="text-xs rounded"
-            style={{
-              padding: '8px 12px',
-              marginBottom: 16,
-              background: backendDown ? 'var(--danger-soft)' : 'var(--surface-2)',
-              border: `1px solid ${backendDown ? 'var(--danger-accent)' : 'var(--border)'}`,
-              color: backendDown ? 'var(--danger)' : 'var(--text-muted)',
-            }}
+            className={`text-xs ${backendDown ? 'fm-error' : 'fm-box'}`}
+            style={{ padding: '8px 12px', marginBottom: 16 }}
           >
             {backendDown ? (
               <>
@@ -539,13 +533,8 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
           {/* Error */}
           {errorMessage && (
             <div
-              className="text-xs rounded"
-              style={{
-                padding: '8px 12px', marginBottom: 16,
-                background: 'var(--danger-soft)',
-                border: '1px solid var(--danger-accent)',
-                color: 'var(--danger)',
-              }}
+              className="fm-error text-xs"
+              style={{ padding: '8px 12px', marginBottom: 16 }}
             >
               {errorMessage}
             </div>

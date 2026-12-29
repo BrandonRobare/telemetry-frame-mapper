@@ -322,7 +322,7 @@ export default function GpsSyncTab() {
                         style={{
                           height,
                           minWidth: 8,
-                          background: active ? 'var(--accent-strong)' : 'var(--accent)',
+                          background: 'var(--accent)',
                           opacity: active ? 1 : 0.55,
                         }}
                       />

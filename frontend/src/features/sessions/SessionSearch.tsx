@@ -60,7 +60,7 @@ export default function SessionSearch({ onSelect }: Props) {
               <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600 }}>{result.name}</div>
               {result.matches.map((match, index) => (
                 <div key={`${match.source}-${index}`} style={{ marginTop: 2, fontSize: 'var(--text-xs)', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  <span style={{ color: 'var(--accent-strong)' }}>{sourceLabel(match.source)}:</span> {match.snippet}
+                  <span style={{ color: 'var(--accent)' }}>{sourceLabel(match.source)}:</span> {match.snippet}
                 </div>
               ))}
             </button>

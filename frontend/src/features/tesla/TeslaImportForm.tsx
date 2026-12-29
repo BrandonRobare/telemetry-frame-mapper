@@ -147,10 +147,7 @@ export default function TeslaImportForm({ name, onNameChange, backendDown, onBus
       )}
 
       {error && (
-        <p role="alert" className="rounded" style={{
-          margin: 0, padding: '8px 12px', background: 'var(--danger-soft)',
-          border: '1px solid var(--danger-accent)', color: 'var(--danger)',
-        }}>
+        <p role="alert" className="fm-error" style={{ margin: 0, padding: '8px 12px' }}>
           {error}
         </p>
       )}

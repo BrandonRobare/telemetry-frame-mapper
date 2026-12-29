@@ -459,7 +459,7 @@ export default function ReconstructTab() {
           </h2>
 
           {selectedCount > 0 && (
-            <p className="text-xs" style={{ color: 'var(--accent-strong)', margin: 0 }}>
+            <p className="text-xs" style={{ color: 'var(--accent)', margin: 0 }}>
               {selectedCount} frames manually selected (under Frames). Only these frames will be used.
             </p>
           )}

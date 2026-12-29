@@ -132,7 +132,7 @@ describe('PlanTab outside transits', () => {
     expect(route.features[0].geometry.coordinates).toEqual(coordinates.flat())
     expect(route.features[1].properties.outside).toBe(true)
     expect(route.features[1].geometry.coordinates).toEqual([[[3, 1], [5, 1]]])
-    expect(screen.getByRole('button', { name: 'KML ↓' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'KML' })).toBeTruthy()
 
     await userEvent.click(screen.getByRole('button', { name: 'Draw area' }))
     await screen.findByText(/Target area saved/)
@@ -161,8 +161,8 @@ describe('PlanTab segment downloads', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Segments' }))
     await screen.findByText('Battery Segments (2)')
 
-    const kmlButtons = screen.getAllByRole('button', { name: 'KML ↓' })
-    const gpxButtons = screen.getAllByRole('button', { name: 'GPX ↓' })
+    const kmlButtons = screen.getAllByRole('button', { name: 'KML' })
+    const gpxButtons = screen.getAllByRole('button', { name: 'GPX' })
     await userEvent.click(kmlButtons[1]!)
     await userEvent.click(gpxButtons[2]!)
 
@@ -226,7 +226,7 @@ describe('PlanTab terrain following', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Generate Plan' }))
 
     expect((await screen.findByRole('alert')).textContent).toMatch(/no elevation/)
-    expect(screen.queryByRole('button', { name: 'KML ↓' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'KML' })).toBeNull()
   })
 })
 

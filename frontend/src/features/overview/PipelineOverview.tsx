@@ -80,8 +80,8 @@ export default function PipelineOverview({ stageStates, stageList = STAGES_BY_SO
                     fontSize: 'var(--text-xs)',
                     fontWeight: 600,
                     color: failed ? 'var(--danger)' : filled ? 'var(--on-accent)' : 'var(--text)',
-                    background: filled ? 'var(--accent-strong)' : 'var(--surface)',
-                    border: `2px solid ${failed ? 'var(--danger-accent)' : filled ? 'var(--accent-strong)' : 'var(--border-strong)'}`,
+                    background: filled ? 'var(--accent)' : 'var(--surface)',
+                    border: `2px solid ${failed ? 'var(--danger)' : filled ? 'var(--accent)' : 'var(--border-strong)'}`,
                   }}
                 >
                   {failed ? <Icon name="warn" size={16} /> : done ? <Icon name="check" size={16} /> : i + 1}

@@ -63,7 +63,7 @@ export default function RapidQACard({ report, compact = false, nextStep, overlap
           className="fm-box text-xs"
           style={{ marginTop: 8, padding: '6px 10px', color: 'var(--text)', lineHeight: 1.45 }}
         >
-          <span style={{ fontWeight: 600, color: 'var(--accent-strong)' }}>
+          <span style={{ fontWeight: 600, color: 'var(--accent)' }}>
             Recommended:{' '}
           </span>
           {nextStep ?? report.recommended_action}

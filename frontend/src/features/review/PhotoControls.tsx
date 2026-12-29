@@ -73,7 +73,7 @@ export function ReconstructionTick({
     <label
       style={{
         display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer',
-        fontSize: 'var(--text-xs)', color: checked ? 'var(--accent-strong)' : 'var(--text-muted)',
+        fontSize: 'var(--text-xs)', color: checked ? 'var(--accent)' : 'var(--text-muted)',
         ...style,
       }}
     >

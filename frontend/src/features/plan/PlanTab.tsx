@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { apiUrl, post, get } from '../../shared/api/client'
 import { useToast } from '../../shared/hooks/useToast'
+import { Icon } from '../../shared/components/Icon'
 import { Button } from '../../shared/components/Button'
 import { Caution, StatusBadge } from '../../shared/components/Badge'
 import TabHeader from '../../shared/components/TabHeader'
@@ -374,7 +375,8 @@ export default function PlanTab() {
                 disabled={!plan.kml_path}
                 onClick={() => downloadFile(apiUrl(`/plans/${plan.id}/kml`))}
               >
-                KML ↓
+                <Icon name="download" />
+                KML
               </Button>
               <Button
                 variant="ghost"
@@ -382,7 +384,8 @@ export default function PlanTab() {
                 disabled={!plan.gpx_path}
                 onClick={() => downloadFile(apiUrl(`/plans/${plan.id}/gpx`))}
               >
-                GPX ↓
+                <Icon name="download" />
+                GPX
               </Button>
             </div>
 
@@ -410,12 +413,8 @@ export default function PlanTab() {
         {/* Validation results */}
         {validation && (
           <div
-            style={{
-              marginTop: 12,
-              padding: '12px 14px',
-              background: validation.valid ? 'var(--surface-2)' : 'var(--danger-soft)',
-              border: `1px solid ${validation.valid ? 'var(--border)' : 'var(--danger-accent)'}`,
-            }}
+            className="fm-box"
+            style={{ marginTop: 12, padding: '12px 14px', ...(!validation.valid && { borderColor: 'var(--danger)' }) }}
           >
             <h4 className="text-xs font-semibold" style={{ color: 'var(--text)', marginBottom: 10 }}>
               {validation.valid
@@ -493,7 +492,8 @@ export default function PlanTab() {
                       style={{ flex: 1 }}
                       onClick={() => downloadFile(apiUrl(`/plans/${plan?.id}/segments/${seg.index}/kml`))}
                     >
-                      KML ↓
+                      <Icon name="download" />
+                      KML
                     </Button>
                   )}
                   {seg.gpx_path && (
@@ -502,7 +502,8 @@ export default function PlanTab() {
                       style={{ flex: 1 }}
                       onClick={() => downloadFile(apiUrl(`/plans/${plan?.id}/segments/${seg.index}/gpx`))}
                     >
-                      GPX ↓
+                      <Icon name="download" />
+                      GPX
                     </Button>
                   )}
                 </div>

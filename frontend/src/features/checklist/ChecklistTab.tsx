@@ -46,7 +46,7 @@ function ChecklistGroupSection({ group, items }: { group: ChecklistGroup; items:
           style={{
             height: '100%',
             width: `${progress.pct}%`,
-            background: 'var(--accent-strong)',
+            background: 'var(--accent)',
           }}
         />
       </div>

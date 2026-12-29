@@ -107,7 +107,7 @@ export default function ProfilePanel({ samples, warning, onClear }: ProfilePanel
       clone.setAttribute('height', String(svgHeight + 36))
     }
     const serializer = new XMLSerializer()
-    // The gridlines/axes/path all reference var(--border|text-muted|accent-strong|bg)
+    // The gridlines/axes/path all reference var(--border|text-muted|accent|bg)
     // so the on-screen chart tracks theme changes live. CSS custom properties only
     // resolve against the document though, so once this clone is serialized and
     // detached it has nothing to resolve against and every stroke/fill silently
@@ -187,7 +187,7 @@ export default function ProfilePanel({ samples, warning, onClear }: ProfilePanel
             // A lone sample is drawn as a dot: a zero-length line with round caps.
             points={(run.length === 1 ? [run[0], run[0]] : run).join(' ')}
             fill="none"
-            stroke="var(--accent-strong)"
+            stroke="var(--accent)"
             strokeWidth="1.5"
             strokeLinecap="round"
             strokeLinejoin="round"

@@ -17,7 +17,7 @@ vi.mock('../../shared/utils/downloadBlob', () => ({ downloadBlob }))
 
 afterEach(() => {
   cleanup()
-  document.documentElement.style.removeProperty('--accent-strong')
+  document.documentElement.style.removeProperty('--accent')
   document.documentElement.style.removeProperty('--text-muted')
   document.documentElement.style.removeProperty('--border')
   document.documentElement.style.removeProperty('--bg')
@@ -46,7 +46,7 @@ async function clickSvgDownloadAndCaptureAnchor(): Promise<HTMLAnchorElement> {
 describe('ProfilePanel SVG export', () => {
   it('resolves every CSS custom property to a concrete value before serializing', async () => {
     // Mirrors real index.css tokens so the resolved colors are checkable.
-    document.documentElement.style.setProperty('--accent-strong', '#9A5E32')
+    document.documentElement.style.setProperty('--accent', '#9A5E32')
     document.documentElement.style.setProperty('--text-muted', '#6B6456')
     document.documentElement.style.setProperty('--border', '#E4D8C2')
     document.documentElement.style.setProperty('--bg', '#F7F1DE')
@@ -80,7 +80,7 @@ describe('ProfilePanel SVG export', () => {
     render(<ProfilePanel samples={samples} onClear={() => {}} />)
 
     const liveSvg = document.getElementById('elevation-profile-svg')
-    expect(liveSvg?.innerHTML).toContain('var(--accent-strong)')
+    expect(liveSvg?.innerHTML).toContain('var(--accent)')
   })
 })
 

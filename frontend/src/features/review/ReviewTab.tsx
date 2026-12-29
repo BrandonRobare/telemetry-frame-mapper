@@ -140,7 +140,7 @@ function StatsBar({ images, activeFlag, onFlagClick, visibleCount, selectedCount
       <InfoHint text="Reprojection error: how far COLMAP's solved 3D point lands from where the camera actually saw it. Lower is better. Under 1px is good." />
       <span style={{ marginLeft: 'auto', color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}>
         {selectedCount > 0 && (
-          <span style={{ color: 'var(--accent-strong)', fontWeight: 600, marginRight: 8 }}>
+          <span style={{ color: 'var(--accent)', fontWeight: 600, marginRight: 8 }}>
             {selectedCount} selected for reconstruction
           </span>
         )}
