@@ -78,7 +78,7 @@ export function useSelection() {
   }, [projectId, sessionId])
 
   return {
-    loading: projects === undefined || sessions === undefined,
+    loading: projects === undefined || sessions === undefined || !!sessions?.length,
     failed: projectsFailed || sessionsFailed,
   }
 }

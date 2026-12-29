@@ -6,6 +6,8 @@ import Shell from './Shell'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import { useMapStore } from '../stores/mapStore'
 
+vi.mock('../../features/hero/ReconstructionLogo3D', () => ({ default: () => null }))
+
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()

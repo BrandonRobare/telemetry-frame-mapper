@@ -131,8 +131,8 @@ export default function Shell() {
   return (
     <div className="fm-app flex flex-col" style={{ height: '100vh', background: 'var(--bg)' }}>
       <TopBar screen={shown} sessionScreen={sessionScreen} status={status} onSelect={select} onImport={openImport} />
-      {isSessionScreen(shown) && !findingSession && (
-        <SessionHeader screen={shown} status={status} onSelect={select} onImport={openImport} />
+      {isSessionScreen(shown) && (
+        <SessionHeader findingSession={findingSession} screen={shown} status={status} onSelect={select} onImport={openImport} />
       )}
 
       <main id="main" tabIndex={-1} className="flex flex-col flex-1 min-h-0 overflow-hidden">
