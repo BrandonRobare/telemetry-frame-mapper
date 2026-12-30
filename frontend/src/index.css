@@ -710,7 +710,9 @@ select {
   flex: 1 1 320px;
   align-content: start;
   gap: 4px;
-  max-height: calc(3 * var(--control) + 8px);
+  max-height: calc(3 * var(--control) + 16px);
+  margin: -4px;
+  padding: 4px; /* room for the focus line */
   overflow: auto;
   scrollbar-width: thin;
   font-weight: 500;
@@ -734,7 +736,7 @@ select {
   top: 0;
   z-index: 3;
   flex: none;
-  padding: 6px 20px;
+  padding: 6px 8px 6px 20px;
   background: var(--surface);
   border-block: 1px solid var(--border);
 }
@@ -754,6 +756,10 @@ select {
   > input {
     width: 100%;
     padding-left: 34px;
+  }
+
+  ::-webkit-search-cancel-button {
+    filter: grayscale(1);
   }
 }
 
@@ -795,6 +801,10 @@ select {
 
     > :is(strong, .fm-state) {
       margin-top: 8px;
+    }
+
+    > .fm-state {
+      font-size: inherit;
     }
 
     &:hover > strong {
@@ -882,6 +892,11 @@ select {
 
   p {
     margin: 0;
+  }
+
+  /* Nothing to say yet: no gap either. */
+  p:empty {
+    margin-top: -16px;
   }
 
   ul {

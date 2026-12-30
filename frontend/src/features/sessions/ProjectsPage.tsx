@@ -125,8 +125,8 @@ export default function ProjectsPage({ onImport }: { onImport: () => void }) {
 
       {ticked && (
         <div className="fm-selection">
-          <span role="status">{chosen.length ? `${chosen.length} of ${shown.length} selected` : 'Tick the sessions to change'}</span>
-          <Button variant="ghost" disabled={!chosen.length} onClick={() => setChanging(chosen)}>Change selected</Button>
+          <span role="status">{chosen.length ? `${chosen.length} selected` : 'Tick sessions'}</span>
+          <Button variant="ghost" disabled={!chosen.length} onClick={() => setChanging(chosen)}>Change</Button>
           <Button variant="quiet" onClick={() => setTicked(chosen.length === shown.length ? [] : shown.map((s) => s.id))}>
             {chosen.length === shown.length ? 'Select none' : 'Select all'}
           </Button>
