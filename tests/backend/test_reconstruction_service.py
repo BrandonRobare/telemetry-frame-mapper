@@ -17,6 +17,7 @@ from backend.core.config import get_reconstruction_config
 from backend.db.models import Reconstruction, ReconstructionFrame, SessionComparison
 from backend.db.models import Session as SessionModel
 from backend.services.errors import AlreadyRunningError
+from backend.services.reconstruction import state as recon_state
 from backend.services.splat_backends import TrainerUnavailableError
 from tests.conftest import patch_reconstruction_config, set_reconstruction_config
 
@@ -1188,123 +1189,6 @@ def test_filter_images_all_outside_returns_empty():
 
 
 # ---------------------------------------------------------------------------
-# Thumbnail generation tests
-# ---------------------------------------------------------------------------
-
-def test_generate_thumbnail_delegates_to_trainer(tmp_path):
-    from unittest.mock import MagicMock, patch
-
-    from backend.services.reconstruction.splat_artifacts import _generate_thumbnail
-
-    splat = tmp_path / "splat.ply"
-    splat.write_bytes(b"ply data")
-    out = tmp_path / "thumb.jpg"
-
-    mock_render = MagicMock(return_value=out)
-    with patch(
-             "backend.services.reconstruction.splat_artifacts.splat_trainer.render_thumbnail",
-             mock_render
-         ):
-        result = _generate_thumbnail(splat, out)
-
-    mock_render.assert_called_once_with(splat, out, width=512, height=512, quality=85)
-    assert result == out
-
-
-def test_generate_thumbnail_creates_parent_dir(tmp_path):
-    from unittest.mock import MagicMock, patch
-
-    from backend.services.reconstruction.splat_artifacts import _generate_thumbnail
-
-    splat = tmp_path / "splat.ply"
-    splat.write_bytes(b"ply data")
-    out = tmp_path / "nested" / "dir" / "thumb.jpg"
-
-    mock_render = MagicMock(return_value=out)
-    with patch(
-             "backend.services.reconstruction.splat_artifacts.splat_trainer.render_thumbnail",
-             mock_render
-         ):
-        _generate_thumbnail(splat, out)
-
-    assert out.parent.is_dir()
-
-
-def test_generate_thumbnail_no_gpu_stack_is_silent(tmp_path):
-    import sys
-    from unittest.mock import patch
-
-    from backend.services.reconstruction.splat_artifacts import _generate_thumbnail
-
-    splat = tmp_path / "splat.ply"
-    splat.write_bytes(b"ply data")
-    out = tmp_path / "thumb.jpg"
-
-    # Blocking the GPU stack (None entries make import raise) proves the real
-    # trainer render_thumbnail degrades to None without raising — regardless of
-    # whether torch is installed on the machine running the suite.
-    with patch.dict(sys.modules, {"torch": None, "gsplat": None}):
-        result = _generate_thumbnail(splat, out)
-
-    assert result is None
-
-
-# ---------------------------------------------------------------------------
-# Integration test: _run_pipeline calls _generate_thumbnail
-# ---------------------------------------------------------------------------
-
-def test_run_pipeline_calls_generate_thumbnail(setup_test_db):
-    import tempfile
-    from unittest.mock import MagicMock, patch
-
-    from backend.db.models import Image as ImageModel
-    from backend.main import app
-
-    db = app.state.test_db_session
-    s = _make_session(db)
-    img = ImageModel(session_id=s.id, filename="f.jpg", filepath="/tmp/f.jpg", usable=True,
-                     latitude=35.0, longitude=-80.0, altitude_m=100.0)
-    db.add(img)
-    db.commit()
-    db.refresh(img)
-
-    with tempfile.TemporaryDirectory() as tmp:
-        colmap_dir = Path(tmp) / "colmap"
-        colmap_dir.mkdir()
-
-        mock_workspace = MagicMock()
-        mock_colmap = MagicMock(return_value=1)
-        mock_gsplat = MagicMock(return_value={"gaussian_count": 100, "psnr": 25.0, "ssim": 0.9})
-        mock_lod = MagicMock(return_value=(Path(tmp) / "p.ply", Path(tmp) / "m.ply"))
-        mock_thumb = MagicMock(return_value=None)
-
-        with patch(
-                 "backend.services.reconstruction.pipeline._write_colmap_workspace", mock_workspace
-             ), \
-             patch("backend.services.reconstruction.pipeline._run_colmap", mock_colmap), \
-             patch("backend.services.reconstruction.pipeline._run_gsplat", mock_gsplat), \
-             patch("backend.services.reconstruction.pipeline._generate_lod", mock_lod), \
-             patch("backend.services.reconstruction.pipeline._generate_thumbnail", mock_thumb), \
-             patch_reconstruction_config() as mock_cfg:
-
-            mock_cfg.return_value.data_dir = tmp
-            mock_cfg.return_value.exports_dir = tmp
-            mock_cfg.return_value.processed_dir = tmp
-
-            import threading
-            cancel = threading.Event()
-            _run_pipeline(999, "quick", colmap_dir, [img.id], cancel)
-
-        mock_thumb.assert_called_once()
-
-        # After _run_pipeline completes, check DB state
-        from backend.db.models import Reconstruction as ReconModel
-        rec_check = db.query(ReconModel).filter(ReconModel.session_id == s.id).first()
-        if rec_check:
-            assert rec_check.thumb_path is None
-
-
-# ---------------------------------------------------------------------------
 # Pipeline training-branch tests (T4 wiring contracts)
 # ---------------------------------------------------------------------------
 
@@ -1432,10 +1316,6 @@ def test_run_pipeline_records_the_effective_metal_training_settings(setup_test_d
                 MagicMock(return_value=(Path(tmp) / "p.ply", Path(tmp) / "m.ply")),
             ),
             patch(
-                "backend.services.reconstruction.pipeline._generate_thumbnail",
-                MagicMock(return_value=None),
-            ),
-            patch(
                 "backend.services.reconstruction.pipeline.accelerator.detect",
                 return_value=SimpleNamespace(kind="metal", device="mps"),
             ),
@@ -1544,6 +1424,36 @@ def test_run_pipeline_cancel_during_training_marks_cancelled(setup_test_db):
     assert rec.step == "cancelled"
 
 
+@pytest.mark.parametrize("drawn", [True, False])
+def test_a_run_is_complete_with_or_without_a_picture_of_its_scene(setup_test_db, drawn):
+    from backend.main import app
+
+    db = app.state.test_db_session
+    with tempfile.TemporaryDirectory() as tmp:
+        rec, img, colmap_dir = _pipeline_fixture(db, tmp)
+        picture = Path(tmp) / "thumbs" / f"splat_{rec.id}.jpg"
+        picture.parent.mkdir()
+        picture.write_bytes(b"of an earlier attempt")
+
+        def train(_colmap_dir, _output_path, _config, _progress, _cancel, where):
+            assert where == picture
+            assert not picture.exists()  # never mistaken for this scene's
+            if drawn:
+                picture.write_bytes(b"jpeg")
+            return {"gaussian_count": 4}
+
+        with patch(
+            "backend.services.reconstruction.pipeline._generate_lod",
+            return_value=(Path("preview.ply"), Path("medium.ply")),
+        ):
+            _run_pipeline_with_gsplat(db, tmp, rec, img, colmap_dir, train)
+
+    assert (rec.status, rec.step) == ("complete", "done")
+    assert rec.thumb_path == (str(picture) if drawn else None)
+    said = "Scene picture: saved" if drawn else "Scene picture: could not be drawn"
+    assert any(said in line for line in recon_state._rec_logs[rec.id])
+
+
 def test_run_pipeline_cancel_during_training_persists_checkpoint_path(setup_test_db):
     from backend.main import app
     from backend.services.splat_trainer import ReconstructionCancelled
@@ -1552,7 +1462,7 @@ def test_run_pipeline_cancel_during_training_persists_checkpoint_path(setup_test
     with tempfile.TemporaryDirectory() as tmp:
         rec, img, colmap_dir = _pipeline_fixture(db, tmp)
 
-        def cancel_after_checkpoint(_colmap_dir, output_path, _preset_cfg, _progress_cb, _cancel):
+        def cancel_after_checkpoint(_colmap_dir, output_path, *_args):
             output_path.parent.mkdir(parents=True, exist_ok=True)
             output_path.write_bytes(b"checkpoint ply")
             output_path.with_suffix(output_path.suffix + ".checkpoint.json").write_text(
@@ -1715,7 +1625,7 @@ def test_run_pipeline_trainer_result_persisted_and_lod_generated(setup_test_db):
         {"iter": 1000, "psnr": 25.5, "ssim": 0.91},
     ]
 
-    def fake_train(colmap_dir, output_path, config, progress_cb, cancel):
+    def fake_train(colmap_dir, output_path, config, progress_cb, cancel, *, picture):
         assert config.iterations == 1000  # quick preset flowed through from_preset
         cloud = ply_io.GaussianCloud(
             means=np.arange(12, dtype=np.float32).reshape(4, 3),
@@ -1757,6 +1667,7 @@ def test_run_pipeline_trainer_result_persisted_and_lod_generated(setup_test_db):
         assert rec.psnr == 25.5
         assert rec.ssim == 0.91
         assert json.loads(rec.training_metrics) == metrics
+        assert rec.thumb_path is None  # nothing was drawn
 
         # The real _generate_lod ran ply_io.prune_by_opacity on the real PLY.
         splat_path = Path(tmp) / str(rec.id) / "splat.ply"
@@ -3140,7 +3051,7 @@ def test_write_colmap_workspace_simple_pinhole_writes_3_params():
 
 
 # ---------------------------------------------------------------------------
-# Fix 2: render config is consumed by _generate_lod and _generate_thumbnail
+# Fix 2: render config is consumed by _generate_lod
 # ---------------------------------------------------------------------------
 
 def test_generate_lod_uses_configured_ratios(tmp_path):
@@ -3166,29 +3077,6 @@ def test_generate_lod_uses_configured_ratios(tmp_path):
     assert calls[0] == call(splat, preview, keep_ratio=0.05)
     # Second call: medium with 0.30
     assert calls[1] == call(splat, medium, keep_ratio=0.30)
-
-
-def test_generate_thumbnail_uses_configured_size_and_quality(tmp_path):
-    """_generate_thumbnail reads thumbnail_size_px and thumbnail_quality from render config."""
-    from unittest.mock import patch
-
-    from backend.services.reconstruction.splat_artifacts import _generate_thumbnail
-
-    splat = tmp_path / "splat.ply"
-    splat.write_bytes(b"ply data")
-    out = tmp_path / "thumb.jpg"
-
-    mock_render = MagicMock(return_value=out)
-    with patch("backend.services.reconstruction.splat_artifacts.get_render_config",
-               return_value={"thumbnail_size_px": 256, "thumbnail_quality": 70}), \
-         patch(
-             "backend.services.reconstruction.splat_artifacts.splat_trainer.render_thumbnail",
-             mock_render
-         ):
-        result = _generate_thumbnail(splat, out)
-
-    mock_render.assert_called_once_with(splat, out, width=256, height=256, quality=70)
-    assert result == out
 
 
 def test_new_model_columns_include_semantic_fields(setup_test_db):

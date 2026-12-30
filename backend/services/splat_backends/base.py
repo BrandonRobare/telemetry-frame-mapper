@@ -102,7 +102,11 @@ class SplatTrainerBackend(Protocol):
         config: TrainerConfig,
         progress_cb: ProgressCallback,
         cancel: threading.Event,
-    ) -> TrainingResult: ...
+        *,
+        picture: Path | None = None,
+    ) -> TrainingResult:
+        """``picture`` is where to draw the finished scene. Failing at that never fails the run."""
+        ...
 
 
 class SplatRendererBackend(Protocol):

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gc
 import json
+import logging
 import math
 import platform
 import shutil
@@ -20,13 +21,16 @@ from typing import Any
 
 import cv2
 import numpy as np
+from PIL import Image
 
 from backend.services.colmap_io import (
     ColmapCamera,
     ColmapImage,
     _pick_best_submodel,
+    camera_center,
     read_cameras_bin,
     read_images_bin,
+    read_model,
     read_points3d_bin,
 )
 from backend.services.ply_io import GaussianCloud, read_3dgs_ply
@@ -38,6 +42,9 @@ from backend.services.splat_backends.base import (
     TrainerUnavailableError,
     TrainingResult,
 )
+from backend.services.splat_backends.scene_view import HEIGHT, WIDTH, scene_view
+
+logger = logging.getLogger(__name__)
 
 _PROGRESS_START = 40.0
 _PROGRESS_END = 99.0
@@ -366,6 +373,62 @@ def _next_step_can_densify(trainer: Any, dataset: Any, config: TrainerConfig) ->
     )
 
 
+def save_picture(rendered: Any, path: Path) -> None:
+    """Save what a trainer rendered (rows of RGB from 0 to 1) as a JPEG."""
+    pixels = (np.asarray(rendered).clip(0, 1) * 255).round().astype(np.uint8)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(pixels).save(path, "JPEG", quality=88)
+
+
+def _write_one_camera(folder: Path, focal: float) -> None:
+    """A model with only the picture's camera, and the photo and the few points msplat needs."""
+    (folder / "images").mkdir()
+    Image.new("RGB", (WIDTH, HEIGHT)).save(folder / "images" / "picture.png")
+    lens = focal, focal, WIDTH / 2, HEIGHT / 2
+    (folder / "cameras.bin").write_bytes(struct.pack("<QiiQQ4d", 1, 1, 1, WIDTH, HEIGHT, *lens))
+    pose = struct.pack("<Qi7di", 1, 1, 1, 0, 0, 0, 0, 0, 0, 1)
+    (folder / "images.bin").write_bytes(pose + b"picture.png\0" + struct.pack("<Q", 0))
+    places = np.random.default_rng(0).normal(size=(16, 3))
+    points = [struct.pack("<Q3d3BdQ", i, *p, 0, 0, 0, 0, 0) for i, p in enumerate(places, 1)]
+    (folder / "points3D.bin").write_bytes(struct.pack("<Q", len(points)) + b"".join(points))
+
+
+def _draw(
+    runtime: Any,
+    checkpoint: Path,
+    loaded: np.ndarray,
+    config: TrainerConfig,
+    colmap_dir: Path,
+    picture: Path,
+) -> None:
+    """Draw a trained scene from the place ``scene_view`` names. ``loaded``: where msplat put the
+    photos.
+
+    msplat only draws at the size and through the lens of a camera it has loaded. So a second
+    trainer loads a model with one such camera and takes the scene from the checkpoint.
+    """
+    model = read_model(_pick_best_submodel(colmap_dir / "sparse"))
+    view, focal = scene_view(model)
+    pose = np.linalg.inv(view)
+    pose[:3, 1:3] *= -1  # msplat's cameras have y up and look along -z
+    # msplat moves and scales a model when it loads it.
+    places = np.array([camera_center(image) for image in model.images])
+    if places.shape != loaded.shape:
+        raise ValueError(f"msplat loaded {len(loaded)} of {len(places)} photos")
+    middle, loaded_middle = places.mean(axis=0), loaded.mean(axis=0)
+    scale = np.linalg.norm(loaded - loaded_middle) / np.linalg.norm(places - middle)
+    pose[:3, 3] = scale * (pose[:3, 3] - middle) + loaded_middle
+    with tempfile.TemporaryDirectory(prefix="metal-picture-") as folder:
+        _write_one_camera(Path(folder), focal)
+        camera = runtime.load_dataset(folder, downscale_factor=1.0, eval_mode=False)
+    config = replace(config, downscale_factor=1)
+    trainer = runtime.GaussianTrainer(camera, _native_config(runtime, config, picture))
+    trainer.load_checkpoint(str(checkpoint))
+    rendered = np.asarray(trainer.render_from_pose(pose.astype(np.float32), 0))
+    runtime.sync()
+    save_picture(rendered, picture)
+
+
 def _train(
     runtime: Any,
     colmap_dir: Path,
@@ -374,6 +437,7 @@ def _train(
     progress_cb: ProgressCallback,
     cancel: threading.Event,
     finished: Callable[[Any], None] | None = None,
+    picture: Path | None = None,
 ) -> TrainingResult:
     progress = _ProgressThrottle(progress_cb)
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -482,11 +546,26 @@ def _train(
     # A structurally valid but non-finite PLY must never be recorded as
     # successful Metal output (#849/#851). Validate through the same parser the
     # rest of the pipeline consumes; the failed job retains the artifact.
-    validate_exported_ply(output_path, expected_count=int(trainer.splat_count))
+    count = int(trainer.splat_count)
+    validate_exported_ply(output_path, expected_count=count)
     if finished is not None:
         finished(trainer)
+    if picture is not None:
+        checkpoint = output_path.with_suffix(".ply.picture.msplat")
+        try:
+            poses = [dataset.camera_pose(i) for i in range(int(dataset.num_train))]
+            trainer.save_checkpoint(str(checkpoint))
+            runtime.sync()
+            # Two trainers at once could need more memory than the training did.
+            trainer = None
+            gc.collect()
+            _draw(runtime, checkpoint, np.array(poses)[:, :3, 3], config, colmap_dir, picture)
+        except Exception:  # noqa: BLE001 - the scene is finished, with or without a picture
+            logger.warning("Could not draw a picture of the scene", exc_info=True)
+        finally:
+            checkpoint.unlink(missing_ok=True)
     return {
-        "gaussian_count": int(trainer.splat_count),
+        "gaussian_count": count,
         "psnr": None,
         "ssim": None,
         "training_metrics": None,
@@ -507,6 +586,8 @@ class MetalMsplatBackend:
         progress_cb: ProgressCallback,
         cancel: threading.Event,
         finished: Callable[[Any], None] | None = None,
+        *,
+        picture: Path | None = None,
     ) -> TrainingResult:
         """``finished`` gets the trainer once it is done, such as to render held-out pictures."""
         try:
@@ -517,7 +598,9 @@ class MetalMsplatBackend:
                 "complete with COLMAP sparse cloud only."
             ) from exc
         with _GPU_LOCK:
-            return _train(runtime, colmap_dir, output_path, config, progress_cb, cancel, finished)
+            return _train(
+                runtime, colmap_dir, output_path, config, progress_cb, cancel, finished, picture
+            )
 
 
 METAL_MSPLAT_BACKEND = MetalMsplatBackend()

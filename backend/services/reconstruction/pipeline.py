@@ -48,7 +48,7 @@ from backend.services.reconstruction.diagnostics import _store_reprojection_erro
 from backend.services.reconstruction.georef import _compute_geo_transform
 from backend.services.reconstruction.paths import _splat_output_path, _splat_thumbnail_path
 from backend.services.reconstruction.remote import _run_remote_pipeline
-from backend.services.reconstruction.splat_artifacts import _generate_lod, _generate_thumbnail
+from backend.services.reconstruction.splat_artifacts import _generate_lod
 from backend.services.reconstruction.state import (
     _ERROR_MSG_MAX_CHARS,
     _log_rec,
@@ -87,8 +87,12 @@ def _run_gsplat(
     preset_cfg: dict | TrainerConfig,
     progress_cb,
     cancel: threading.Event,
+    picture: Path | None = None,
 ) -> dict:
-    """Train a Gaussian splat. Returns {gaussian_count, psnr, ssim, training_metrics}."""
+    """Train a Gaussian splat. Returns {gaussian_count, psnr, ssim, training_metrics}.
+
+    ``picture`` is where to draw the finished scene; no file there means it could not be drawn.
+    """
     backend = get_training_backend()
     if not backend.is_available():
         raise TrainerUnavailableError(
@@ -106,7 +110,7 @@ def _run_gsplat(
         colmap_process.check_space(output_path.parent)
         progress_cb(step, pct)
 
-    return backend.train(colmap_dir, output_path, config, on_step, cancel)
+    return backend.train(colmap_dir, output_path, config, on_step, cancel, picture=picture)
 
 
 def images_for_run(
@@ -408,19 +412,25 @@ def _run_pipeline(entry, db, cancel: threading.Event) -> None:
 
         splat_path = _splat_output_path(reconstruction_id)
         splat_path.parent.mkdir(parents=True, exist_ok=True)
+        picture = _splat_thumbnail_path(reconstruction_id)
 
         try:
-            result = _run_gsplat(colmap_dir, splat_path, trainer_config, progress_cb, cancel)
+            picture.unlink(missing_ok=True)  # an earlier, deleted run can have had this number
+            result = _run_gsplat(
+                colmap_dir, splat_path, trainer_config, progress_cb, cancel, picture
+            )
             training_metrics = result.get("training_metrics")
             _log_rec(reconstruction_id, "Gaussian Splatting: complete")
             _log_rec(reconstruction_id, "LOD generation: starting")
             preview, medium = _generate_lod(splat_path)
             _log_rec(reconstruction_id, "LOD generation: complete")
 
-            _log_rec(reconstruction_id, "Thumbnail generation: starting")
-            thumb_candidate = _splat_thumbnail_path(reconstruction_id)
-            generated_thumb = _generate_thumbnail(splat_path, thumb_candidate)
-            _log_rec(reconstruction_id, "Thumbnail generation: complete")
+            drawn = picture.is_file()
+            _log_rec(
+                reconstruction_id,
+                "Scene picture: saved" if drawn else "Scene picture: could not be drawn. "
+                "The scene itself is complete.",
+            )
 
             completed_at = datetime.now(UTC)
             _update_rec(
@@ -431,7 +441,7 @@ def _run_pipeline(entry, db, cancel: threading.Event) -> None:
                 splat_path=str(splat_path),
                 splat_preview_path=str(preview),
                 splat_medium_path=str(medium),
-                thumb_path=str(generated_thumb) if generated_thumb else None,
+                thumb_path=str(picture) if drawn else None,
                 gaussian_count=result.get("gaussian_count"),
                 psnr=result.get("psnr"),
                 ssim=result.get("ssim"),
