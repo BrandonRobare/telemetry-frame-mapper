@@ -1,25 +1,18 @@
 import ReadError from '../../shared/components/ReadError'
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { apiUrl, del, get } from '../../shared/api/client'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { apiUrl, del } from '../../shared/api/client'
 import { Icon } from '../../shared/components/Icon'
 import { Button } from '../../shared/components/Button'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import { useToast } from '../../shared/hooks/useToast'
 import type { Defect, DefectSeverity, Image } from '../../types/api'
 import { StatusBadge } from '../../shared/components/Badge'
-import { formatCategoryLabel, SEVERITY_LABELS } from './defects'
+import { formatCategoryLabel, SEVERITY_LABELS, useDefects } from './defects'
 
 /** Names the specific row a delete button acts on. */
 function defectLabel(defect: Defect): string {
   return `${formatCategoryLabel(defect.category)} defect${defect.note ? `: ${defect.note}` : ''}`
-}
-
-function useDefects(sessionId: number) {
-  return useQuery<Defect[]>({
-    queryKey: ['defects', sessionId],
-    queryFn: () => get<Defect[]>(`/sessions/${sessionId}/defects`),
-  })
 }
 
 function thumbUrl(img: Pick<Image, 'id' | 'thumb_path'>): string | null {

@@ -14,10 +14,10 @@ describe('deriveSessionState', () => {
       next: result.nextAction.label,
       result: result.result,
     }).toEqual(expected)
-    const { session, jobs } = inputs
+    const { session, jobs, importing } = inputs
     const runs = jobs && [...jobs].sort((a, b) => b.id - a.id).map((job) => ({ ...job, progress_pct: 40 }))
     // The function cannot tell a failed request from one on its way.
-    if (condition !== 'Could not load') expect(sessionCondition({ source: 'drone', session, runs })).toBe(condition)
+    if (condition !== 'Could not load') expect(sessionCondition({ source: 'drone', session, runs, importing })).toBe(condition)
     const states = Object.values(result.stages)
     expect(states.every((s) => s === 'done')).toBe(expected.state === 'finished')
   })
@@ -96,12 +96,12 @@ it.each([
 
 // The server's session list goes through the same cases (test_session_list.py).
 const CASES = JSON.parse(readFileSync(new URL('../../../../tests/session_states.json', import.meta.url), 'utf8')) as {
-  name: string; source: 'drone' | 'tesla'; photos: number; usable: number
+  name: string; source: 'drone' | 'tesla'; photos: number; usable: number; importing?: boolean
   runs: { status: string; step?: string }[]; state: keyof typeof CONDITIONS
 }[]
 
-it.each(CASES)('says the same as the server’s lists: $name', ({ source, photos, usable, runs, state }) => {
-  const input = { source, session: { photo_count: photos, usable_count: usable }, runs }
+it.each(CASES)('says the same as the server’s lists: $name', ({ source, photos, usable, runs, importing, state }) => {
+  const input = { source, session: { photo_count: photos, usable_count: usable }, runs, importing: importing ? { processed: 0, total: 0 } : null }
   expect(conditionOf(input)).toBe(state)
   if (state !== 'running') expect(sessionCondition(input)).toBe(CONDITIONS[state].label)
 })
@@ -111,6 +111,6 @@ it('has a short form of every next step for a phone', () => {
   const source = readFileSync(new URL('./stages.ts', import.meta.url), 'utf8')
   const rules = source.slice(source.indexOf('const AFTER_INSPECTION'), source.indexOf('const SHORT_STEPS'))
   const labels = [...rules.matchAll(/'([A-Z][a-z]+ [a-zA-Z0-9 ]+)'/g)].map((m) => m[1]!)
-  expect(labels).toContain('Run reconstruction again')
+  expect(labels).toContain('Run again')
   expect(labels.filter((label) => shortStep(label).length > 16 && label !== 'Waiting for session data')).toEqual([])
 })

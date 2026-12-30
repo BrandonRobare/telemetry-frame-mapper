@@ -27,7 +27,7 @@ it.each([
     if (url === '/projects') return jsonResponse([{ id: 2, name: 'North' }])
     if (url.endsWith('/sessions')) return jsonResponse([session])
     if (url === '/sessions/4') return jsonResponse(session)
-    if (url === '/jobs/') return jsonResponse([])
+    if (url === '/jobs/' || url.startsWith('/images')) return jsonResponse([])
     return jsonResponse(null)
   })
   renderWithQuery(<Shell />)
@@ -36,5 +36,5 @@ it.each([
   down = false
   await userEvent.click(retry)
   if (address === 'projects') await screen.findByRole('button', { name: /^Survey/ })
-  else await screen.findByText('Drone · Survey')
+  else await screen.findByRole('heading', { level: 1, name: 'Survey' })
 })

@@ -42,7 +42,6 @@ async function expectLine(testCase: SessionCase) {
 }
 
 describe.each([
-  { screenName: 'Overview', ui: () => <OverviewTab />, cases: SESSION_CASES },
   { screenName: 'phone page', ui: () => <MobileQuickCheck />, cases: LOADED },
   { screenName: 'Activity', ui: () => <JobsTab />, cases: WITH_JOBS },
 ])('$screenName', ({ ui, cases }) => {
@@ -52,26 +51,36 @@ describe.each([
   })
 })
 
+async function expectStep({ step }: SessionCase) {
+  await waitFor(() => {
+    const now = screen.getAllByRole('button').filter((b) => b.dataset.state && !['done', 'pending'].includes(b.dataset.state))
+    expect(now.map((b) => b.lastElementChild!.textContent)).toEqual(step == null ? [] : [step])
+  })
+}
+
+describe('Overview', () => {
+  it.each(LOADED)('$name', async (testCase) => {
+    show(testCase, <OverviewTab />)
+    await expectStep(testCase)
+    // The check's advice only speaks for itself when the photos are what needs attention.
+    await screen.findByRole('region', { name: 'Photo check' })
+    expect(!!screen.queryByText('Proceed with full reconstruction')).toBe(testCase.expected.state === 'needs_review')
+  })
+
+  it('shows no steps while the session is on its way', () => {
+    show(SESSION_CASES.find((c) => c.name === 'session loading')!, <OverviewTab />)
+    expect(screen.getByText('Loading…')).toBeTruthy()
+    expect(screen.queryByRole('list')).toBeNull()
+  })
+})
+
 describe('bar', () => {
   it.each(SESSION_CASES)('$name', async (testCase) => {
     show(testCase, <Hud />)
     await waitFor(() => expect(screen.getByTestId('session-condition').textContent).toBe(testCase.expected.condition))
-    const next = testCase.expected.state === 'unknown' ? null : testCase.expected.next
+    // Overview itself shows how far an import is.
+    const next = testCase.expected.state === 'unknown' || testCase.inputs.importing ? null : testCase.expected.next
     await waitFor(() => expect(document.querySelector('.fm-next')?.textContent ?? null).toBe(next))
-  })
-})
-
-describe('quality card', () => {
-  it.each(LOADED)('$name', async (testCase) => {
-    show(testCase, <OverviewTab />)
-    await expectLine(testCase)
-    // Its recommendation only speaks for itself when the frames are what needs attention.
-    const advice = testCase.expected.state === 'needs_review'
-      ? 'Proceed with full reconstruction'
-      : testCase.expected.next
-    await waitFor(() =>
-      expect(screen.getByText('Recommended:').parentElement!.textContent).toBe(`Recommended: ${advice}`),
-    )
   })
 })
 
@@ -80,12 +89,12 @@ describe('preflight', () => {
 
   it('is asked for again whenever the session is refreshed', async () => {
     const { client } = show(find('preflight caution'), <OverviewTab />)
-    await expectLine(find('preflight caution'))
+    await expectStep(find('preflight caution'))
 
     mockApi(sessionApi(find('ready to run')))
     await client.invalidateQueries({ queryKey: ['session', 4] })
 
-    await expectLine(find('ready to run'))
+    await expectStep(find('ready to run'))
   })
 
   it('is not run for a session that already has a 3D scene', async () => {
@@ -93,18 +102,8 @@ describe('preflight', () => {
     const fetchMock = mockApi(sessionApi(testCase))
     useMapStore.setState({ selectedSessionId: 4 })
     renderWithQuery(<OverviewTab />)
-    await expectLine(testCase)
+    await expectStep(testCase)
 
     expect(fetchMock.mock.calls.map(([url]) => url)).not.toContain('/reconstruction/preflight/4')
   })
-})
-
-it('describes the current stage on Overview once it is known', async () => {
-  const testCase = SESSION_CASES.find((c) => c.name === 'no usable frames')!
-  show(testCase, <OverviewTab />)
-  expect(screen.getByText('1. Import')).toBeTruthy()
-
-  await expectLine(testCase)
-
-  expect(screen.getByText('2. Review')).toBeTruthy()
 })

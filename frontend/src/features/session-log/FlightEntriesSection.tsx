@@ -1,13 +1,13 @@
 import ReadError from '../../shared/components/ReadError'
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { del, get, post } from '../../shared/api/client'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { del, post } from '../../shared/api/client'
 import { Icon } from '../../shared/components/Icon'
 import { Button } from '../../shared/components/Button'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import { useToast } from '../../shared/hooks/useToast'
 import type { FlightEntry } from '../../types/api'
-import { formatDurationS, parseFlightEntryForm } from './flightEntries'
+import { formatDurationS, parseFlightEntryForm, useFlightEntries } from './flightEntries'
 
 const EMPTY_FORM = { batteryId: '', startPct: '', endPct: '', durationMin: '', notes: '' }
 
@@ -17,13 +17,6 @@ function entryLabel(entry: FlightEntry): string {
   return entry.battery_id
     ? `battery ${entry.battery_id}`
     : `flight recorded ${new Date(entry.created_at).toLocaleString()}`
-}
-
-function useFlightEntries(sessionId: number) {
-  return useQuery<FlightEntry[]>({
-    queryKey: ['flight-entries', sessionId],
-    queryFn: () => get<FlightEntry[]>(`/sessions/${sessionId}/flight-entries`),
-  })
 }
 
 export default function FlightEntriesSection({ sessionId }: { sessionId: number }) {

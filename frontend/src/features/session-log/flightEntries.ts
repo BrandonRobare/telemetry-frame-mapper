@@ -1,4 +1,7 @@
-// Pure helpers for the battery/flight entries section (session field records).
+// The batteries flown in a session: reading them, and the form for a new one.
+import { useQuery } from '@tanstack/react-query'
+import { get } from '../../shared/api/client'
+import type { FlightEntry } from '../../types/api'
 
 export interface FlightEntryPayload {
   battery_id: string
@@ -76,4 +79,13 @@ export function parseFlightEntryForm(values: FlightEntryFormValues): ParseResult
       notes: notes === '' ? null : notes,
     },
   }
+}
+
+/** null asks nothing. */
+export function useFlightEntries(sessionId: number | null) {
+  return useQuery<FlightEntry[]>({
+    queryKey: ['flight-entries', sessionId],
+    queryFn: () => get<FlightEntry[]>(`/sessions/${sessionId}/flight-entries`),
+    enabled: sessionId !== null,
+  })
 }

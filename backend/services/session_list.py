@@ -13,11 +13,13 @@ from sqlalchemy.orm import Session as DBSession
 
 from backend.db.models import Image, JobQueueEntry, Reconstruction, TeslaScene
 from backend.db.models import Session as SessionModel
+from backend.services.ingest_orchestrator import get_progress
 from backend.services.reconstruction.paths import scene_picture
 from backend.services.tesla import scene_job
 
 SessionState = Literal[
-    "no_photos", "no_usable_photos", "no_run", "running", "failed", "positions_only", "ready"
+    "importing", "no_photos", "no_usable_photos", "no_run", "running", "failed", "positions_only",
+    "ready",
 ]
 
 
@@ -41,7 +43,9 @@ class Details:
     taken_at: datetime.datetime | None  # when that photo was taken; without a zone if unknown
 
 
-def session_state(source: str, photos: int, usable: int, runs: Iterable[Run]) -> SessionState:
+def session_state(
+    source: str, photos: int, usable: int, runs: Iterable[Run], importing: bool = False
+) -> SessionState:
     """``runs`` start with the newest. The newest that still counts decides, but one that only
     placed the photos does not hide an earlier scene.
 
@@ -51,7 +55,7 @@ def session_state(source: str, photos: int, usable: int, runs: Iterable[Run]) ->
     counted = [run for run in runs if run.status not in ("cancelled", "archived")]
     if not counted:
         if source == "drone" and not photos:
-            return "no_photos"
+            return "importing" if importing else "no_photos"
         if source == "drone" and not usable:
             return "no_usable_photos"
         return "no_run"
@@ -117,7 +121,8 @@ def details(db: DBSession, sessions: Sequence[SessionModel]) -> dict[int, Detail
         scene = next((run for run in runs[session.id] if run.has_scene), None)
         found[session.id] = Details(
             session_state(
-                session.source, session.photo_count, session.usable_count, runs[session.id]
+                session.source, session.photo_count, session.usable_count, runs[session.id],
+                importing=get_progress(session.id)["status"] in ("pending", "running"),
             ),
             (scene and scene.picture) or (photo and f"/images/{photo}/thumb") or None,
             taken_at,

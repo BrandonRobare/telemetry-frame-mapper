@@ -5501,7 +5501,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "no_photos" | "no_usable_photos" | "no_run" | "running" | "failed" | "positions_only" | "ready";
+            state: "importing" | "no_photos" | "no_usable_photos" | "no_run" | "running" | "failed" | "positions_only" | "ready";
             /**
              * Tags
              * @default []

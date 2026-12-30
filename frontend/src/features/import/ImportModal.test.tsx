@@ -1,7 +1,7 @@
 // level: component; area: ingest-import
 import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, screen, waitFor } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import OverviewTab from '../overview/OverviewTab'
 import ImportModal from './ImportModal'
@@ -122,6 +122,7 @@ it.each([
   ['browser', true, 'Check this'],
   ['browser', false, 'Problem found'],
 ] as const)('updates Overview after a %s import (done on first poll: %s)', async (mode, immediate, verdict) => {
+  useMapStore.setState({ selectedProjectId: null, selectedSessionId: null })
   let complete = false
   let release = () => {}
   const held = new Promise<void>((resolve) => { release = resolve })
@@ -137,14 +138,14 @@ it.each([
     if (url === '/sessions/7') return jsonResponse(complete ? { ...session, photo_count: 75, usable_count: usable } : session)
     if (url === '/sessions/7/progress') {
       if (immediate) await held
-      return jsonResponse({ status: complete ? 'done' : 'running', processed: complete ? 75 : 0, total: 75 })
+      return jsonResponse({ status: complete ? 'done' : 'running', processed: complete ? 75 : 12, total: 75 })
     }
     if (url === '/sessions/7/quick-report') return jsonResponse({
       safe_to_reconstruct: complete && good ? 'caution' : 'no',
       total_frames: complete ? 75 : 0, usable_frames: complete ? usable : 0, gps_completeness_pct: complete ? 100 : 0,
-      timestamp_completeness_pct: 100, blur_pct: good ? 0 : 100, exposure_issue_pct: 0, warnings: [],
+      timestamp_completeness_pct: 100, blur_pct: good ? 0 : 100, blurry_frames: 4, exposure_issue_pct: 0, warnings: [],
     })
-    if (url === '/jobs/') return jsonResponse([])
+    if (url === '/jobs/' || url.startsWith('/images')) return jsonResponse([])
     return jsonResponse(null)
   })
   function Harness() {
@@ -161,13 +162,13 @@ it.each([
   } else {
     await userEvent.click(screen.getByRole('button', { name: 'Server path' }))
     await userEvent.type(screen.getByLabelText(/folder/i), 'card')
-    await userEvent.click(screen.getByRole('button', { name: 'Import' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Import' }))
   }
-  await screen.findByText('Problem found')
+  await (immediate ? screen.findByText('No photos yet') : screen.findByText('12 of 75 so far. You can leave this page.'))
+  expect(screen.queryByText('Problem found')).toBeNull()
   complete = true
   release()
-  const cards = mode === 'server' ? 2 : 1
-  await waitFor(() => expect(screen.getAllByText('75')).toHaveLength(cards + 1), { timeout: 4000 })
-  expect(screen.getAllByText(verdict)).toHaveLength(cards)
-  if (good) expect(screen.getAllByText('71')).toHaveLength(cards + 1)
+  expect(await screen.findByRole('button', { name: 'Import 75 photos', hidden: true }, { timeout: 4000 })).toBeTruthy()
+  // The import window shows the check of a server import too.
+  await waitFor(() => expect(screen.getAllByText(verdict)).toHaveLength(mode === 'server' ? 2 : 1))
 }, 10000)

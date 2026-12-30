@@ -1,5 +1,5 @@
 // Source of truth for a session's stages, its state, and the stage colors.
-import type { Session, ListedSession, Job, CoverageResult, PreflightQualityReport, SystemResources } from '../../types/api'
+import type { Session, SessionProgress, ListedSession, Job, CoverageResult, PreflightQualityReport, SystemResources } from '../../types/api'
 import { isLiveReconstructionStatus } from '../api/reconstructionStatusEvents'
 import type { StateKind } from '../components/Badge'
 import { RECONSTRUCTION_ACTIVITY_LABELS } from '../jobs/status'
@@ -14,7 +14,6 @@ export type CaptureSource = 'drone' | 'tesla'
 export interface PipelineStage {
   key: StageKey
   name: string
-  icon: string // Tabler icon name WITHOUT the 'ti-' prefix, e.g. 'upload'
   description: string // one sentence: what this step does
   tab: string
 }
@@ -25,44 +24,38 @@ const DRONE_STAGES: StageList = [
   {
     key: 'import',
     name: 'Import',
-    icon: 'upload',
     tab: 'map',
-    description: 'Ingest geotagged frames from a DJI flight; read GPS and altitude per frame.',
+    description: 'Add the photos of a flight. The app reads when and where each was taken.',
   },
   {
     key: 'review',
     name: 'Review',
-    icon: 'checks',
     tab: 'review',
-    description: 'Flag blurry, dark, or no-GPS frames and pick the usable set.',
+    description: 'See which photos are blurry, dark or without GPS, and choose which to use.',
   },
   {
     key: 'align',
     name: 'Align',
-    icon: 'affiliate',
     tab: 'reconstruct',
-    description: "COLMAP structure-from-motion solves each frame's camera pose.",
+    description: 'The app works out where each photo was taken from.',
   },
   {
     key: 'train',
     name: 'Train',
-    icon: 'box',
     tab: 'reconstruct',
-    description: 'Gaussian-splat training builds the 3D reconstruction.',
+    description: 'The app builds the 3D scene from the placed photos.',
   },
   {
     key: 'view',
     name: 'View',
-    icon: 'eye',
     tab: 'splat',
-    description: 'Explore the reconstruction in 3D; measure, annotate, and find coverage gaps.',
+    description: 'Look around in the scene, measure, and add notes.',
   },
   {
     key: 'export',
     name: 'Export',
-    icon: 'download',
     tab: 'export',
-    description: 'Output an orthophoto, point cloud, mesh, or flythrough video.',
+    description: 'Make files for other programs, a report, or a link to share.',
   },
 ]
 
@@ -71,10 +64,10 @@ const DRONE_STAGES: StageList = [
 const TESLA_DESCRIPTIONS: Record<StageKey, string> = {
   import: 'Add the clips of a drive.',
   review: 'Check which cameras recorded each minute and whether the clips can be used.',
-  align: "Work out each frame's camera pose.",
-  train: 'Build the 3D scene from the posed frames.',
-  view: 'Explore the 3D scene.',
-  export: 'Download what was built.',
+  align: 'The app works out where each picture was taken from.',
+  train: 'The app builds the 3D scene from the placed pictures.',
+  view: 'Look around in the scene.',
+  export: 'A drive cannot be exported yet.',
 }
 
 const TESLA_STAGES = DRONE_STAGES.map((stage) => ({
@@ -107,6 +100,8 @@ export interface SessionInputs {
   source?: CaptureSource
   /** null: no session is selected. undefined: not loaded. */
   session?: Pick<Session, 'photo_count' | 'usable_count'> | null
+  /** The import that goes on, if there is one. Its photos are not counted yet. */
+  importing?: Pick<SessionProgress, 'processed' | 'total'> | null
   /** This session's runs. undefined: not loaded. */
   jobs?: (Pick<Job, 'id' | 'status'> & { step?: string })[]
   coverage?: CoverageResult | null
@@ -200,7 +195,7 @@ export function deriveSessionState(input: SessionInputs): SessionStatus {
   }
   const unknown = (stage: StageKey) => at(stage, 'unknown', 'Waiting for session data')
 
-  if (session === null) return at('import', 'active', 'Import frames')
+  if (session === null) return at('import', 'active', 'Import photos')
   if (session === undefined) return unknown('import')
 
   if (source === 'tesla') {
@@ -227,29 +222,30 @@ export function deriveSessionState(input: SessionInputs): SessionStatus {
   if (latest?.status === 'failed') return at('align', 'failed', 'Check the failed run')
 
   if (scene) {
-    if (input.stale) return at('align', 'stale', 'Run reconstruction again')
+    if (input.stale) return at('align', 'stale', 'Run again')
     return at('view', input.exported ? 'finished' : 'active', 'Open the scene')
   }
   if (jobs.some((job) => job.status === 'complete')) {
     if (!tools) return unknown('train')
     return tools.accelerator.splat_backend_available || tools.remote_worker_enabled
-      ? at('train', 'active', 'Run reconstruction again')
+      ? at('train', 'active', 'Run again')
       : at('train', 'blocked', 'Install a splat trainer', 'jobs')
   }
 
-  if (!session.photo_count) return at('import', 'active', 'Import frames')
-  if (!session.usable_count) return at('review', 'blocked', 'Review frames')
+  if (!session.photo_count) {
+    return input.importing ? at('import', 'active', 'Watch the import', 'overview') : at('import', 'active', 'Import photos')
+  }
+  if (!session.usable_count) return at('review', 'blocked', 'Review photos')
   if (tools && !tools.colmap_available && !tools.remote_worker_enabled) return at('align', 'blocked', 'Install COLMAP', 'jobs')
   if (!tools || !preflight) return unknown('align')
   if (preflight.safe_to_reconstruct !== 'yes') {
-    return at('align', 'needs_review', 'Check frame quality', 'review')
+    return at('align', 'needs_review', 'Check the photos', 'review')
   }
-  return at('align', 'active', 'Start reconstruction')
+  return at('align', 'active', 'Start a run')
 }
 
 /* The next step on a phone, where there is no room for more than 16 characters. */
 const SHORT_STEPS: Record<string, string> = {
-  'Check frame quality': 'Check frames',
   'Check the failed build': 'Check build',
   'Check the failed run': 'Check run',
   'Inspect the clips': 'Inspect clips',
@@ -258,11 +254,11 @@ const SHORT_STEPS: Record<string, string> = {
   'Look at the clips': 'Open clips',
   'Measure the drive again': 'Measure again',
   'Open the scene': 'Open scene',
-  'Run reconstruction again': 'Run again',
-  'Start reconstruction': 'Start run',
+  'Start a run': 'Start run',
   'Wait for the run to stop': 'Progress',
   'Watch progress': 'Progress',
   'Watch the build': 'Progress',
+  'Watch the import': 'Progress',
   'Watch the inspection': 'Progress',
   'Watch the measurement': 'Progress',
 }
@@ -273,6 +269,7 @@ type Run = { status: string; step?: string | null; progress_pct?: number }
 
 /** The words every screen uses for what a session has come to. */
 export const CONDITIONS: Record<ListedSession['state'], { label: string; kind: StateKind }> = {
+  importing: { label: 'Importing', kind: 'plain' },
   no_photos: { label: 'No photos', kind: 'plain' },
   no_usable_photos: { label: 'No usable photos', kind: 'plain' },
   no_run: { label: 'No run yet', kind: 'plain' },
@@ -282,19 +279,21 @@ export const CONDITIONS: Record<ListedSession['state'], { label: string; kind: S
   ready: { label: 'Scene ready', kind: 'done' },
 }
 
-const counts = (run: Run) => run.status !== 'cancelled' && run.status !== 'archived'
+/** The newest run that still counts. `runs` start with the newest. */
+export const lastRun = <T extends { status: string }>(runs: T[]) => runs.find((run) => run.status !== 'cancelled' && run.status !== 'archived')
 
 /** What a session has come to. The newest run that still counts decides, but one that only
     placed the cameras does not hide an earlier scene. The server's lists follow the same rule
     (session_list.py); tests/session_states.json holds the cases for both. */
-export function conditionOf({ source, session, runs }: {
+export function conditionOf({ source, session, runs, importing }: {
   source: CaptureSource
   session: Pick<Session, 'photo_count' | 'usable_count'>
   runs: Run[]
+  importing?: SessionInputs['importing']
 }): ListedSession['state'] {
-  const run = runs.find(counts)
+  const run = lastRun(runs)
   if (!run) {
-    if (source === 'drone' && !session.photo_count) return 'no_photos'
+    if (source === 'drone' && !session.photo_count) return importing ? 'importing' : 'no_photos'
     if (source === 'drone' && !session.usable_count) return 'no_usable_photos'
     return 'no_run'
   }
@@ -304,18 +303,20 @@ export function conditionOf({ source, session, runs }: {
   return run.status === 'failed' || run.status === 'interrupted' ? 'failed' : 'running'
 }
 
-/** The same in a few words, with how far a run is. */
-export function sessionCondition({ source, session, runs }: {
+/** The same in a few words, with how far a run or an import is. */
+export function sessionCondition({ source, session, runs, importing }: {
   source: CaptureSource
   session: SessionInputs['session']
+  importing?: SessionInputs['importing']
   /** This session's runs or scene builds, the newest first. undefined: not loaded. */
   runs: Run[] | undefined
 }): string {
   if (session === null) return 'No session yet'
   if (session === undefined || runs === undefined) return 'Loading…'
-  const condition = conditionOf({ source, session, runs })
+  const condition = conditionOf({ source, session, runs, importing })
+  if (condition === 'importing' && importing!.total) return `Importing, ${importing!.processed} of ${importing!.total}`
   if (condition !== 'running') return CONDITIONS[condition].label
-  const run = runs.find(counts)!
+  const run = lastRun(runs)!
   // The scene builds of a drive are only ever `running`.
   const doing = (RECONSTRUCTION_ACTIVITY_LABELS as Record<string, string>)[run.status] ?? 'Building the scene'
   return run.status === 'pending' || run.progress_pct === undefined ? doing : `${doing}, ${Math.floor(run.progress_pct)}%`
@@ -333,10 +334,5 @@ const STATE_LABELS: Record<Exclude<SessionState, 'active'>, string> = {
 /** The words every screen uses for a session's state. */
 export function describeState({ stageList, stage, state }: Pick<SessionStatus, 'stageList' | 'stage' | 'state'>): string {
   return state === 'active' ? stageList.find((s) => s.key === stage)!.name : STATE_LABELS[state]
-}
-
-/** One step's state in a word. */
-export function describeStage(state: StageState): string {
-  return { ...STATE_LABELS, pending: 'Not started', active: 'Current', done: 'Done' }[state]
 }
 

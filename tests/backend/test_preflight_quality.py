@@ -291,7 +291,7 @@ def test_the_worst_finding_decides(client, monkeypatch, overrides, safe, warning
     assert report["safe_to_reconstruct"] == safe
     assert len(report["warnings"]) == len(warnings)
     assert all(got.startswith(want) for got, want in zip(report["warnings"], warnings, strict=True))
-    action = {"yes": "Start a run", "caution": "Read the reasons", "no": "Make at"}[safe]
+    action = {"yes": "Start a run", "caution": "If the photos look good", "no": "Make at"}[safe]
     assert report["recommended_action"].startswith(action)
 
 

@@ -1,5 +1,6 @@
 [
   { "name": "no photos", "source": "drone", "photos": 0, "usable": 0, "runs": [], "state": "no_photos" },
+  { "name": "an import that goes on", "source": "drone", "photos": 0, "usable": 0, "importing": true, "runs": [], "state": "importing" },
   { "name": "no usable photos", "source": "drone", "photos": 9, "usable": 0, "runs": [], "state": "no_usable_photos" },
   { "name": "photos only", "source": "drone", "photos": 9, "usable": 8, "runs": [], "state": "no_run" },
   { "name": "only a cancelled run", "source": "drone", "photos": 9, "usable": 8, "runs": [{ "status": "cancelled" }], "state": "no_run" },

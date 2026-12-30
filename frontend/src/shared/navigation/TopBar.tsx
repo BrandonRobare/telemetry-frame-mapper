@@ -48,7 +48,6 @@ export function TopBar({ screen, status, findingSession = false, onSelect, onImp
   const { source, session, condition } = status
   const short = usePhone()
   const menu = useRef<HTMLButtonElement>(null)
-  // Without a session the step is the import, which is no screen.
   const next = findingSession ? null : nextStepOn(sessionId === null ? 'overview' : screen, status)
 
   const link = (place: Place, label: string, open: ScreenId) => (
@@ -119,7 +118,7 @@ export function TopBar({ screen, status, findingSession = false, onSelect, onImp
         <Button
           className="fm-next"
           variant={OUTLINED.includes(screen) ? 'ghost' : 'primary'}
-          onClick={() => (sessionId === null ? onImport() : onSelect(next.tab))}
+          onClick={() => (status.stage === 'import' && !status.importing ? onImport() : onSelect(next.tab))}
         >
           {short ? next.short : <>{next.label}<Icon name="arrow" /></>}
         </Button>

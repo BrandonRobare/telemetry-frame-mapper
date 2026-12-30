@@ -25,6 +25,8 @@ function renderAt(url: string, { storage = EMPTY_STORAGE as object, sessions = [
       : path === '/settings' ? settingsFixture
       : path === '/storage/summary' ? storage
       : path === '/sessions' ? sessions
+      : path === '/sessions/1' ? sessions[0]
+      : ['/sessions/1/quick-report', '/coverage/results?session_id=1', '/reconstruction/preflight/1'].includes(path) ? null
         : [],
   ))
   localStorage.removeItem('fm-selection')
@@ -134,18 +136,18 @@ describe('landmarks and headings', () => {
   }, 15_000)
 
   it.each([
-    ['overview', 'Open the log', 'Log', 'panel=session-log', 'Overview'],
-    ['overview', 'Compare with another session', 'Compare', 'view=projects&panel=compare', 'Projects'],
+    ['overview', 'Open the log', 'Log', 'panel=session-log', 'Overview', 'Barn roof'],
+    ['overview', 'Compare with another session', 'Compare', 'panel=compare', 'Projects'],
     ['projects', 'Compare', 'Compare', 'panel=compare', 'Projects'],
     ['plan', 'Checklist', 'Checklist', 'panel=checklist', 'Plan'],
-  ])('opens a second screen from %s by "%s", and leads back', async (tab, button, title, address, back) => {
-    renderAt(`/?tab=${tab}`, { sessions: tab === 'projects' ? [listed(1, 'Barn roof', { project_id: null })] : [] })
+  ])('opens a second screen from %s by "%s", and leads back', async (tab, button, title, address, back, heading = back) => {
+    renderAt(`/?tab=${tab}`, { sessions: tab === 'plan' ? [] : [listed(1, 'Barn roof', { project_id: null })] })
     await userEvent.click(await within(screen.getByRole('main')).findByRole('button', { name: button }, { timeout: 5000 }))
     expect(await screen.findByRole('heading', { level: 1, name: title }, { timeout: 5000 })).toBeTruthy()
     expect(window.location.search).toContain(address)
     await expectOneMainAndHeading()
     await userEvent.click(within(screen.getByRole('main')).getByRole('button', { name: back }))
-    expect(await screen.findByRole('heading', { level: 1, name: back }, { timeout: 5000 })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: heading }, { timeout: 5000 })).toBeTruthy()
     expect(window.location.search).not.toContain('panel=')
   }, 15_000)
 

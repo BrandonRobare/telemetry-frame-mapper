@@ -32,7 +32,7 @@ function api() {
   mockApi((url) => {
     if (url === '/sessions/4') return jsonResponse(SESSION)
     if (url.startsWith('/sessions/4/tesla/capture')) return jsonResponse({
-      inspection_state: 'complete', manifest_state: 'ready', digest: 'd', total_groups: 1, offset: 0, groups: [{}],
+      inspection_state: 'complete', manifest_state: 'ready', digest: 'd', total_groups: 1, complete_groups: 1, offset: 0, groups: [{}],
     })
     if (url.endsWith('/sessions')) return jsonResponse([SESSION])
     if (url === '/sessions/4/tesla/drives') return jsonResponse({ drives: [] })
@@ -60,11 +60,11 @@ it('badges the session, names Clips and shows no drone-only control', async () =
   window.history.replaceState(null, '', '/?view=overview&session=4&project=1')
   api()
   renderWithQuery(<Shell />)
-  expect(await screen.findByText('Tesla Dashcam · Drive')).toBeTruthy()
+  expect(await screen.findByText('Tesla Dashcam.')).toBeTruthy()
   const sections = screen.getByRole('navigation', { name: 'Session' })
   expect(within(sections).getAllByRole('button').map((b) => b.textContent))
     .toEqual(['Overview', 'Clips', 'Reconstruct', 'View', 'Export'])
-  await screen.findByRole('heading', { level: 2, name: 'The pipeline' })
+  await screen.findByRole('button', { name: 'Inspect Next: look at the clips' })
   for (const name of ['Plan', 'GPS Sync']) {
     expect(within(screen.getByRole('main')).queryByRole('button', { name })).toBeNull()
   }
@@ -75,9 +75,8 @@ it('badges the session, names Clips and shows no drone-only control', async () =
 it('shows no photo or coverage figure in Overview', async () => {
   api()
   renderWithQuery(<OverviewTab />)
-  expect(await screen.findByText('Inspected clips')).toBeTruthy()
-  expect(screen.getByTestId('session-state').textContent).toBe('Inspect · Next: Look at the clips')
-  for (const label of ['Frames', 'Usable', 'Coverage', 'Overlap']) expect(screen.queryByText(label)).toBeNull()
+  expect(await screen.findByRole('button', { name: 'Import 1 minute of clips' })).toBeTruthy()
+  for (const words of [/photo/i, /Coverage/, /Overlap/]) expect(screen.queryByText(words)).toBeNull()
 })
 
 it('offers no export for a Tesla session', async () => {

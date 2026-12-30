@@ -30,7 +30,7 @@ _LIGHTING_P10_P90_SPREAD_THRESHOLD = 60.0
 _VERDICTS = ("no", "caution", "yes")
 _ACTIONS = {
     "no": "Make at least 3 good photos usable first.",
-    "caution": "Read the reasons. If the photos look good, try a quick run.",
+    "caution": "If the photos look good, try a quick run.",
     "yes": "Start a run.",
 }
 

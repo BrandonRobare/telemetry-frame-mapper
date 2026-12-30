@@ -16,6 +16,7 @@ from backend.db.models import (
     TeslaScene,
 )
 from backend.db.models import Session as SessionModel
+from backend.services import session_list
 from backend.services.tesla import scene_job
 from tests.conftest import test_engine
 from tests.sql_statements import recorded_statements
@@ -75,8 +76,11 @@ def _listed(client, session) -> dict:
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case["name"])
-def test_the_state_of_a_session(client, db, case):
+def test_the_state_of_a_session(client, db, monkeypatch, case):
     """The browser's rule goes through the same cases (sessionState.test.ts)."""
+    monkeypatch.setattr(session_list, "get_progress", lambda session_id: {
+        "status": "running" if case.get("importing") else "unknown"
+    })
     session = _session(
         db, source=case["source"], photo_count=case["photos"], usable_count=case["usable"]
     )

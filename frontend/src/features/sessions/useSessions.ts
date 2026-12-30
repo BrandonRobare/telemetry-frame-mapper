@@ -10,7 +10,7 @@ const unassigned = (sessions: ListedSession[]) => sessions.filter((s) => inScope
 
 interface Options {
   enabled?: boolean
-  /** For a screen that shows counts, states and pictures: ask again when it opens, and while a run goes on. */
+  /** For a screen that shows counts, states and pictures: ask again when it opens, and while a run or an import goes on. */
   live?: boolean
 }
 
@@ -23,7 +23,7 @@ export function useSessions(scope: ProjectScope, { enabled = true, live = false 
     select: scope === 'none' ? unassigned : undefined,
     staleTime: 30_000,
     refetchOnMount: live ? 'always' : true,
-    refetchInterval: (query) => (live && query.state.data?.some((s) => s.state === 'running') ? 5000 : false),
+    refetchInterval: (query) => (live && query.state.data?.some((s) => s.state === 'running' || s.state === 'importing') ? 5000 : false),
     enabled,
     // A deleted project stays deleted.
     retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 3,

@@ -7681,6 +7681,7 @@
           },
           "state": {
             "enum": [
+              "importing",
               "no_photos",
               "no_usable_photos",
               "no_run",

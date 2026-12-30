@@ -44,6 +44,9 @@ export const RECONSTRUCTION_STEP_LABELS: Partial<Record<Job['status'], string>> 
   running_gsplat: 'Gaussian Splatting',
 }
 
+export const runTitle = (id: number) => `Run ${id}`
+export const runName = ({ id, preset }: Pick<Job, 'id' | 'preset'>) => `${runTitle(id)}, ${preset}`
+
 /** Time from start to end, or to now while the job is still running. */
 export function formatDuration(start: string, end: string | null): string {
   const startMs = new Date(start).getTime()

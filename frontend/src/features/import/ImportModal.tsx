@@ -11,7 +11,8 @@ import {
 } from '../../shared/api/browserUpload'
 import { projectIdForApi, useMapStore } from '../../shared/stores/mapStore'
 import { useQuickReport } from '../map/hooks/useQuickReport'
-import RapidQACard from '../overview/RapidQACard'
+import PhotoCheck from '../overview/PhotoCheck'
+import { countOf } from '../../shared/utils/count'
 import { Progress } from '../../shared/components/Progress'
 import { Icon } from '../../shared/components/Icon'
 import { Caution } from '../../shared/components/Badge'
@@ -540,12 +541,12 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
             </div>
           )}
 
-          {/* Post-import QA card */}
+          {/* What came in, and what the check found */}
           {importDoneSessionId && quickReport && !postImportDismissed && !isBusy && (
             <div style={{ marginBottom: 16 }}>
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-semibold" style={{ color: 'var(--text)' }}>
-                  Import complete — Quick QA
+                  {countOf(quickReport.total_frames, 'photo')} imported
                 </span>
                 <Button
                   variant="quiet"
@@ -559,7 +560,9 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
                   <Icon name="close" />
                 </Button>
               </div>
-              <RapidQACard report={quickReport} compact />
+              <div className="fm-panel" style={{ padding: '10px 14px' }}>
+                <PhotoCheck report={quickReport} />
+              </div>
             </div>
           )}
 
