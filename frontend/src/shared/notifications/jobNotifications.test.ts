@@ -103,26 +103,17 @@ describe('detectJobTransitions', () => {
 })
 
 describe('formatJobNotification', () => {
-  it('formats a succeeded job', () => {
-    const job = makeJob({ id: 42, status: 'complete', session_id: 3, preset: 'high-quality' })
-    const result = formatJobNotification(job, 'succeeded')
-    expect(result.toastType).toBe('success')
-    expect(result.title).toContain('42')
-    expect(result.body).toContain('3')
-  })
+  const opensActivity = { label: 'Open Activity', onClick: expect.any(Function) as () => void }
 
-  it('formats a failed job including the error message', () => {
-    const job = makeJob({ id: 42, status: 'failed', error_msg: 'Out of memory' })
-    const result = formatJobNotification(job, 'failed')
-    expect(result.toastType).toBe('error')
-    expect(result.body).toContain('Out of memory')
-  })
-
-  it('formats a cancelled job', () => {
-    const job = makeJob({ id: 42, status: 'cancelled' })
-    const result = formatJobNotification(job, 'cancelled')
-    expect(result.toastType).toBe('info')
-    expect(result.title).toContain('cancelled')
+  it.each([
+    ['succeeded', { status: 'complete' }, { title: 'Barn roof: run 42 complete', body: 'Quick, 14 photos.', toastType: 'success' }],
+    ['cancelled', {}, { title: 'Barn roof: run 42 cancelled', body: 'Quick, 14 photos.', toastType: 'info' }],
+    ['failed', {}, { title: 'Barn roof: run 42 failed', body: 'Quick, 14 photos.', toastType: 'error', action: opensActivity }],
+    ['failed', { error_msg: ' Out of memory ' }, {
+      title: 'Barn roof: run 42 failed', body: 'Quick, 14 photos. Out of memory', toastType: 'error', action: opensActivity,
+    }],
+  ] as const)('names the session of a run that %s', (outcome, over, expected) => {
+    expect(formatJobNotification(makeJob({ id: 42, preset: 'quick', frames_used: 14, ...over }), outcome, 'Barn roof')).toEqual(expected)
   })
 })
 
@@ -149,7 +140,7 @@ it('keeps camera alignment successful and points to Activity for a missing train
   const job = makeJob({ status: 'complete', step: 'colmap_only' })
   const transitions = detectJobTransitions(new Map([[job.id, 'running_colmap']]), [job])
   expect(transitions).toEqual([{ job, outcome: 'succeeded' }])
-  const content = formatJobNotification(job, 'succeeded')
+  const content = formatJobNotification(job, 'succeeded', 'Barn roof')
   expect(content.toastType).toBe('info')
   expect(content.body).toBe('Photos placed, but no 3D scene: no splat trainer is installed.')
   content.action?.onClick()
@@ -159,8 +150,8 @@ it('keeps camera alignment successful and points to Activity for a missing train
 
 it('does not announce plain success for a merge that lost a session', () => {
   const content = formatJobNotification(
-    makeJob({ id: 9, status: 'complete', step: 'done', source_session_ids: [1, 2], sessions_left_out: [2] }), 'succeeded',
+    makeJob({ id: 9, status: 'complete', step: 'done', source_session_ids: [1, 2], sessions_left_out: [2] }), 'succeeded', 'Barn roof',
   )
-  expect(content.title).toBe('Reconstruction #9 partly complete')
+  expect(content.title).toBe('Barn roof and 1 more: run 9 partly complete')
   expect(content.toastType).toBe('info')
 })

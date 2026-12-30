@@ -288,18 +288,21 @@ it('lists scene builds in Activity, with the step of a running one, and cancels 
     created_at: null, started_at: '2026-01-02T04:00:00Z', completed_at: '2026-01-02T04:15:20Z', remote_job_id: null, ...over,
   })
   const { posts } = api({
-    scenes: [scene(1, { state: 'running', step: 'training', progress_pct: 40 })],
-    queue: [entry(21, 'running', { completed_at: null }), entry(20, 'failed', { error_msg: 'The clips moved.' }), entry(19, 'completed')],
+    scenes: [scene(1, { state: 'running', step: 'training', progress_pct: 40.6 }), scene(0, { picture: '/scenes/0/picture' })],
+    queue: [entry(21, 'running', { completed_at: null }), entry(20, 'completed'), entry(19, 'failed', { error_msg: 'The clips moved.' })],
   })
   renderWithQuery(<JobsTab />)
-  const table = await screen.findByRole('table', { name: 'Tesla scene builds' })
-  expect(screen.queryByText(/No jobs yet/)).toBeNull()
-  const [running, failed, done] = within(table).getAllByRole('row').slice(1)
-  expect(await within(running!).findByText('40% · training')).toBeTruthy()
-  expect(failed!.textContent).toContain('The clips moved.')
-  expect(done!.textContent).toContain('Complete')
-  expect(done!.textContent).toContain('15m 20s')
-  expect(within(table).getAllByRole('button')).toHaveLength(1)
-  await userEvent.click(within(running!).getByRole('button', { name: 'Cancel' }))
+  expect(await screen.findByText('40%, building')).toBeTruthy()
+  expect(screen.queryByText(/No run yet/)).toBeNull()
+  const [running, done, gone] = screen.getAllByRole('row').slice(1)
+  const [name, ...cells] = within(done!).getAllByRole('cell').map((cell) => cell.textContent)
+  expect(name).toContain('Dashcam scene 0')
+  expect(cells.filter((_, i) => i !== 2)).toEqual(['Complete', '1026', '15 min'])
+  expect(done!.querySelector('img')!.src).toContain('/scenes/0/picture')
+  expect(gone!.textContent).toMatch(/Dashcam scene .*Failed/) // a deleted scene has no number any more
+
+  await userEvent.click(within(running!).getByRole('button'))
+  expect(screen.getByText('Training')).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(posts).toEqual(['/jobs/queue/21/cancel'])
 })

@@ -55,8 +55,8 @@ def run_step(name: str, argv: list[str], logs: Path, check: Callable[[], None]) 
                 process = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=out, stderr=err)
             except FileNotFoundError as exc:
                 raise RuntimeError(
-                    "COLMAP executable not found: colmap. Install COLMAP and ensure it is on PATH "
-                    "before starting reconstruction."
+                    "COLMAP is not installed. It works out where each photo was taken. "
+                    "Activity shows how to install it."
                 ) from exc
             note = _remember(process.pid)
             while process.poll() is None:

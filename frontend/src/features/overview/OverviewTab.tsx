@@ -8,6 +8,7 @@ import { SOURCES } from '../../shared/navigation/screens'
 import type { PipelineStage, StageState } from '../../shared/pipeline/stages'
 import { usePipelineStatus, type PipelineStatus } from '../../shared/pipeline/usePipelineStatus'
 import { useMapStore } from '../../shared/stores/mapStore'
+import { capital } from '../../shared/utils/capital'
 import { countOf } from '../../shared/utils/count'
 import { formatDay } from '../../shared/utils/day'
 import type { Image, Session } from '../../types/api'
@@ -47,7 +48,7 @@ const firstPhoto = (photos: Image[]) =>
 function dates({ imported_at }: Session, source: PipelineStatus['source'], taken: string | null | undefined): string {
   const imported = imported_at && `imported ${formatDay(imported_at)}`
   const parts = [taken && `${source === 'tesla' ? 'recorded' : 'photos taken'} ${formatDay(taken)}`, imported].filter(Boolean).join(', ')
-  return `${SOURCES[source].badge}.${parts && ` ${parts[0]!.toUpperCase()}${parts.slice(1)}.`}`
+  return `${SOURCES[source].badge}.${parts && ` ${capital(parts)}.`}`
 }
 
 /** The selected session: its scene or a photo, large, and beside it what it has come to. */

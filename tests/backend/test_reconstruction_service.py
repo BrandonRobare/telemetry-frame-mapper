@@ -510,7 +510,7 @@ def test_run_colmap_missing_binary_reports_install_guidance(tmp_path):
              "backend.services.colmap_process.subprocess.Popen",
              side_effect=FileNotFoundError
          ):
-        with pytest.raises(RuntimeError, match="COLMAP executable not found"):
+        with pytest.raises(RuntimeError, match="COLMAP is not installed"):
             _run_colmap(tmp_path / "colmap", lambda *_args: None, threading.Event())
 
 

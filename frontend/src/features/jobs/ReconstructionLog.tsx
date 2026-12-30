@@ -33,12 +33,12 @@ export function ReconstructionLog({ recId, finished = false }: { recId: number; 
   }
 
   if (finished && data && lines.length === 0) {
-    return <p className="text-xs" style={{ color: 'var(--text-muted)', margin: 0 }}>No log was saved for this run.</p>
+    return <p className="fm-muted">No log was saved for this run.</p>
   }
 
   return (
     <LogPanel
-      label={`Job #${recId} log`}
+      label={`Log of run ${recId}`}
       lines={filteredLines}
       total={lines.length}
       emptyText={lines.length === 0 ? 'No log entries yet.' : `No log entries match “${filter}”.`}
@@ -46,8 +46,8 @@ export function ReconstructionLog({ recId, finished = false }: { recId: number; 
     >
       <div style={{ display: 'flex', gap: 8, marginTop: 4, alignItems: 'center' }}>
         <input
-          aria-label="Filter reconstruction log"
-          placeholder="Filter log..."
+          aria-label="Filter the log"
+          placeholder="Filter the log"
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
           style={{ flex: 1, minWidth: 0 }}

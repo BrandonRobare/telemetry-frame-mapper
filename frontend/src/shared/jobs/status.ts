@@ -1,5 +1,6 @@
 import type { Job, LiveJobStatus } from '../../types/api'
 import type { StateKind } from '../components/Badge'
+import { capital } from '../utils/capital'
 
 // Keyed by the generated types, so a status added or removed in the backend fails the
 // type check here until it is handled.
@@ -47,15 +48,24 @@ export const RECONSTRUCTION_STEP_LABELS: Partial<Record<Job['status'], string>> 
 export const runTitle = (id: number) => `Run ${id}`
 export const runName = ({ id, preset }: Pick<Job, 'id' | 'preset'>) => `${runTitle(id)}, ${preset}`
 
-/** Time from start to end, or to now while the job is still running. */
-export function formatDuration(start: string, end: string | null): string {
-  const startMs = new Date(start).getTime()
-  const endMs = end ? new Date(end).getTime() : Date.now()
-  const sec = Math.max(0, Math.round((endMs - startMs) / 1000))
-  if (sec < 60) return `${sec}s`
-  if (sec >= 3600) return `${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}m`
-  return `${Math.floor(sec / 60)}m ${sec % 60}s`
+/** The session a run is of. A merged run has more than one. */
+export const runSession = (name: string, { source_session_ids: all }: Pick<Job, 'source_session_ids'>) =>
+  all && all.length > 1 ? `${name} and ${all.length - 1} more` : name
+
+/** What a run says it is doing: "iter 775/1250" is "Iteration 775 of 1250". */
+export const stepText = (step: string) => capital(step).replace(/^Iter (\d+)\/(\d+)$/, 'Iteration $1 of $2')
+
+/** "42 s", "9 min", "1 h 20 min" */
+export function formatSeconds(seconds: number): string {
+  const sec = Math.max(0, Math.round(seconds))
+  if (sec < 60) return `${sec} s`
+  const min = Math.round(sec / 60)
+  return [min >= 60 && `${Math.floor(min / 60)} h`, min % 60 > 0 && `${min % 60} min`].filter(Boolean).join(' ')
 }
+
+/** Time from start to end, or to now while the job is still running. */
+export const formatDuration = (start: string, end: string | null) =>
+  formatSeconds(((end ? Date.parse(end) : Date.now()) - Date.parse(start)) / 1000)
 
 /** The words every screen uses for the check before a run. */
 export function checkBadge(safe: string | null | undefined): StatusBadge {

@@ -1018,6 +1018,262 @@ select {
   }
 }
 
+/* The main part beside an .fm-about. What a list in it shows depends on its width. */
+.fm-main {
+  flex: 1 1 560px;
+  min-width: 0;
+  padding: 18px 24px 24px;
+  overflow-y: auto;
+  container-type: inline-size;
+
+  > :is(p, .fm-button) {
+    margin: 16px 0 0;
+  }
+
+  @media (max-width: 820px) {
+    padding: 12px 16px 16px;
+    overflow: visible;
+  }
+}
+
+.fm-main-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 8px;
+
+  > h1 {
+    flex: 1;
+    margin: 0;
+    font-size: var(--text-xl);
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  @container (max-width: 560px) {
+    > .fm-tools {
+      flex: 1 1 100%;
+    }
+  }
+}
+
+/* Activity: a run is a row, and opens to what is known about it. */
+.fm-run {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 0 10px 0 0;
+
+  > .fm-picture {
+    flex: none;
+    width: 92px;
+    aspect-ratio: 4 / 3;
+  }
+
+  > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--text-muted);
+  }
+
+  strong {
+    display: block;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  svg {
+    display: inline;
+    vertical-align: -2px;
+  }
+}
+
+.fm-run-facts {
+  display: none;
+}
+
+.fm-main .fm-table {
+  font-size: var(--text-sm);
+
+  .fm-state {
+    display: flex;
+    font-size: inherit;
+    font-weight: 600;
+  }
+
+  th {
+    padding: 6px 16px 6px 0;
+  }
+
+  td {
+    padding: 10px 16px 10px 0;
+    color: var(--text);
+    white-space: nowrap;
+
+    &:first-child {
+      width: 50%;
+      white-space: normal;
+    }
+
+    > [role='progressbar'] {
+      min-width: 96px;
+      max-width: 156px;
+      margin-top: 8px;
+    }
+  }
+
+  tr:has(+ .fm-run-details) {
+    border-bottom: none;
+  }
+
+  .fm-run-details > td {
+    padding: 0 0 16px 108px;
+
+    > * {
+      margin: 0;
+    }
+
+    > * + * {
+      margin-top: 10px;
+    }
+
+    > .fm-button[data-variant='quiet'] {
+      margin-left: -13px; /* its text in line with the rest */
+    }
+  }
+
+  @container (max-width: 560px) {
+    thead {
+      display: none;
+    }
+
+    tr,
+    td {
+      display: block;
+    }
+
+    tr {
+      padding-block: 10px;
+    }
+
+    .fm-run-details {
+      padding-top: 0;
+    }
+
+    td {
+      padding: 0;
+
+      &:first-child {
+        width: auto;
+      }
+
+      &:nth-child(2) {
+        margin: 4px 0 0 108px;
+      }
+
+      &:nth-child(n + 3) {
+        display: none;
+      }
+
+      > [role='progressbar'] {
+        max-width: none;
+      }
+    }
+
+    .fm-run {
+      align-items: start;
+    }
+
+    .fm-run-facts {
+      display: block;
+    }
+
+    .fm-run-details > td {
+      padding: 0 0 6px;
+    }
+  }
+}
+
+.fm-restart {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.fm-run-error {
+  max-height: 240px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+/* This computer: a bar for each load, then the programs. */
+.fm-loads {
+  display: grid;
+  gap: 12px;
+  margin: 4px 0 12px;
+
+  > div {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px 16px;
+
+    > div {
+      grid-column: 1 / -1;
+    }
+  }
+
+  dt {
+    color: var(--text-muted);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+.fm-programs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 10px;
+    padding-block: 7px;
+  }
+
+  li > span + span {
+    color: var(--text-muted);
+  }
+
+  li[data-missing] > :is(svg, span + span) {
+    font-weight: 600;
+    color: var(--danger);
+  }
+
+  p {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 2 / -1;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0;
+    color: var(--text-muted);
+  }
+
+  .fm-button {
+    margin-right: -12px;
+  }
+}
+
 /* Overview: the picture takes what the photos below it leave. */
 .fm-overview-main {
   display: flex;

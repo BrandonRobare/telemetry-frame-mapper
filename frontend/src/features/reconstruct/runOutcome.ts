@@ -1,5 +1,4 @@
 import type { SystemResources } from '../../types/api'
-import { formatInstallCommands } from '../jobs/systemHealth'
 
 export interface RunOutcome {
   text: string
@@ -18,7 +17,7 @@ export function runOutcome(tools: SystemResources | undefined): RunOutcome | nul
     const colmap = tools.tools.find((tool) => tool.key === 'colmap')
     return {
       text: 'Cannot start: COLMAP not found.',
-      install: colmap && formatInstallCommands(colmap.install_commands),
+      install: colmap && Object.values(colmap.install_commands)[0],
       blocked: true,
     }
   }

@@ -11,6 +11,7 @@ const run = (over: Partial<Job>) => ({
 }) as Job
 let hidden = false
 let jobs: Job[] = []
+let session: { name: string } | null
 
 function Watcher() { useJobCompletionNotifications(); return null }
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
@@ -19,7 +20,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden)
   vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => (hidden ? 'hidden' : 'visible'))
-  mockApi(() => jsonResponse(jobs))
+  mockApi((url) => (url === '/jobs/' ? jsonResponse(jobs) : jsonResponse(session, session ? 200 : 404)))
 })
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
@@ -29,7 +30,12 @@ it('names the run being worked on, else a queued one', () => {
   expect(liveRunTitle([run({ status: 'failed' })])).toBeNull()
 })
 
-it('changes the title of a hidden tab when the run ends, until the tab is looked at', async () => {
+it.each([
+  [{ name: 'Barn roof' }, 'Barn roof: run 3 failed'],
+  // Even if its session cannot be read.
+  [null, 'Session 1: run 3 failed'],
+])('changes the title of a hidden tab when the run ends, until the tab is looked at', async (answer, words) => {
+  session = answer
   hidden = false
   jobs = [run({})]
   renderWithQuery(<Watcher />)
@@ -39,7 +45,7 @@ it('changes the title of a hidden tab when the run ends, until the tab is looked
   hidden = true
   jobs = [run({ status: 'failed' })]
   await wait(3100)
-  expect(document.title).toBe('Reconstruction #3 failed · Telemetry Frame Mapper')
+  expect(document.title).toBe(`${words} · Telemetry Frame Mapper`)
 
   hidden = false
   act(() => { document.dispatchEvent(new Event('visibilitychange')) })

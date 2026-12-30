@@ -16,9 +16,10 @@ import { StatusBadge } from '../../shared/components/Badge'
 import { Field } from '../../shared/components/Field'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import EmptyState from '../../shared/components/EmptyState'
-import { checkBadge, formatDuration, reconstructionStatusBadge } from '../../shared/jobs/status'
+import { checkBadge, formatDuration, reconstructionStatusBadge, runTitle } from '../../shared/jobs/status'
 import { hasScene } from '../../shared/pipeline/stages'
 import { RunDetails } from '../jobs/RunDetails'
+import { ofRun } from '../jobs/useRuns'
 import { useSystemResources } from '../splat/queries'
 import { RunOutcomeNote } from './RunOutcomeNote'
 import { runOutcome } from './runOutcome'
@@ -382,9 +383,9 @@ export default function ReconstructTab() {
         {newest?.status === 'failed' && (
           <section className="fm-panel p-5 flex flex-col gap-3" style={{ borderColor: 'var(--danger)' }}>
             <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
-              Run #{newest.id} failed
+              {runTitle(newest.id)} failed
             </h2>
-            <RunDetails key={newest.id} job={newest} onStarted={() => undefined} />
+            <RunDetails key={newest.id} entry={ofRun(newest)} onStarted={() => undefined} />
           </section>
         )}
 

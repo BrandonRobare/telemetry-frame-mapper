@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
+import { countOf } from '../utils/count'
 
 interface LogPanelProps {
   /** Accessible name of the output. */
@@ -23,7 +24,8 @@ export function LogPanel({ label, lines, total = lines.length, emptyText, onOpen
         onOpenChange?.(event.currentTarget.open)
       }}
     >
-      <summary>{open ? 'Hide' : 'Show'} log ({total} lines)</summary>
+      {/* A log that has not been asked for has no number yet. */}
+      <summary>{open ? 'Hide' : 'Show'} log{total > 0 && ` (${countOf(total, 'line')})`}</summary>
       {children}
       {/* Focusable so the keyboard can scroll it. */}
       <pre role="region" aria-label={label} tabIndex={0}>

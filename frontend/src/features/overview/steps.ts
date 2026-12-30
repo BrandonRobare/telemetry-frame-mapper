@@ -1,6 +1,7 @@
 // What each step of a session has come to, and what to do now, in a few words.
 import type { PipelineStatus } from '../../shared/pipeline/usePipelineStatus'
 import type { StageKey, StageState } from '../../shared/pipeline/stages'
+import { capital } from '../../shared/utils/capital'
 import { countOf } from '../../shared/utils/count'
 import type { Image, Reconstruction } from '../../types/api'
 
@@ -70,7 +71,7 @@ export function stepTexts(status: Status, photos: Pick<Image, 'usable' | 'flag'>
   const files = exported.join(', ')
   const later: Partial<Record<StageKey, string>> = {
     view: scene ? `${scene.title} can still be opened` : undefined,
-    export: files ? files[0]!.toUpperCase() + files.slice(1) : scene && !drive ? 'Nothing exported yet' : undefined,
+    export: files ? capital(files) : scene && !drive ? 'Nothing exported yet' : undefined,
   }
   done.export = later.export ?? ''
   return Object.fromEntries(stageList.map(({ key, description }) => {

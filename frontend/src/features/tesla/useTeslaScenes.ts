@@ -29,7 +29,7 @@ export type TeslaBuild = components['schemas']['QueueEntry']
 export function useTeslaBuilds() {
   return useQuery({
     queryKey: ['tesla-builds'],
-    queryFn: () => get<TeslaBuild[]>('/jobs/queue?job_type=tesla_scene&limit=20'),
+    queryFn: () => get<TeslaBuild[]>('/jobs/queue?job_type=tesla_scene&limit=200'),
     refetchInterval: (query) => (query.state.data?.some((b) => isLiveJobStatus(b.status)) ? 3000 : 30_000),
   })
 }

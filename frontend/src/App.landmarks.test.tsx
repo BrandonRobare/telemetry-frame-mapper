@@ -7,6 +7,7 @@ import App from './App'
 import { jsonResponse, mockApi } from './test/api'
 import { listed } from './test/sessions'
 import type { ListedSession } from './types/api'
+import { computer } from './test/computer'
 import { settingsFixture } from './test/settings'
 import { useMapStore } from './shared/stores/mapStore'
 import { useSettingsStore } from './features/settings/settingsStore'
@@ -21,7 +22,7 @@ const EMPTY_STORAGE = { total_bytes: 0, by_type: {}, by_session: [], errors: [] 
 
 function renderAt(url: string, { storage = EMPTY_STORAGE as object, sessions = [] as ListedSession[] } = {}) {
   mockApi((path) => jsonResponse(
-    path === '/system/resources' ? { tools: [], workflows: [] }
+    path === '/system/resources' ? computer
       : path === '/settings' ? settingsFixture
       : path === '/storage/summary' ? storage
       : path === '/sessions' ? sessions

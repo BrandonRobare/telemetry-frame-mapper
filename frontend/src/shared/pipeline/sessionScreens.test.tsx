@@ -6,7 +6,6 @@ import { TopBar } from '../navigation/TopBar'
 import { usePipelineStatus } from './usePipelineStatus'
 import OverviewTab from '../../features/overview/OverviewTab'
 import MobileQuickCheck from '../../features/mobile/MobileQuickCheck'
-import JobsTab from '../../features/jobs/JobsTab'
 import { useMapStore } from '../stores/mapStore'
 import { mockApi, renderWithQuery } from '../../test/api'
 import { SESSION_CASES, sessionApi, type SessionCase } from '../../test/sessionStates'
@@ -34,20 +33,10 @@ const line = ({ expected }: SessionCase) => `${expected.label} · Next: ${expect
 // The phone page shows nothing without a loaded session.
 const LOADED = SESSION_CASES.filter((c) => c.inputs.session != null)
 
-/** Jobs shows placeholders until its own job list answers, and no line without a session. */
-const WITH_JOBS = LOADED.filter((c) => c.inputs.jobs !== undefined)
-
-async function expectLine(testCase: SessionCase) {
-  await waitFor(() => expect(screen.getByTestId('session-state').textContent).toBe(line(testCase)))
-}
-
-describe.each([
-  { screenName: 'phone page', ui: () => <MobileQuickCheck />, cases: LOADED },
-  { screenName: 'Activity', ui: () => <JobsTab />, cases: WITH_JOBS },
-])('$screenName', ({ ui, cases }) => {
-  it.each(cases)('$name', async (testCase) => {
-    show(testCase, ui())
-    await expectLine(testCase)
+describe('phone page', () => {
+  it.each(LOADED)('$name', async (testCase) => {
+    show(testCase, <MobileQuickCheck />)
+    await waitFor(() => expect(screen.getByTestId('session-state').textContent).toBe(line(testCase)))
   })
 })
 

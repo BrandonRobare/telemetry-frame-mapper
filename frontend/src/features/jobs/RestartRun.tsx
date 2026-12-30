@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { get, post } from '../../shared/api/client'
 import { Button } from '../../shared/components/Button'
 import { useToast } from '../../shared/hooks/useToast'
+import { countOf } from '../../shared/utils/count'
 import type { Reconstruction, RestartPlan } from '../../types/api'
 import { RunOutcomeNote } from '../reconstruct/RunOutcomeNote'
 import { runOutcome } from '../reconstruct/runOutcome'
@@ -25,7 +26,7 @@ export function RestartRun({ recId, onStarted }: { recId: number; onStarted: (id
   const start = useMutation({
     mutationFn: () => post<Reconstruction>(`/reconstruction/${recId}/restart`, { confirm: true }),
     onSuccess: (run) => {
-      addToast(`Started run #${run.id}`, 'success')
+      addToast(`Run ${run.id} started`, 'success')
       onStarted(run.id)
       void qc.invalidateQueries({ queryKey: ['jobs'] })
       void qc.invalidateQueries({ queryKey: ['restart-plan'] })
@@ -39,11 +40,12 @@ export function RestartRun({ recId, onStarted }: { recId: number; onStarted: (id
 
   if (!plan) return null
   if (!plan.allowed) {
-    return <p className="text-xs" style={{ color: 'var(--text-muted)', margin: 0 }}>{plan.reason}</p>
+    return <p className="fm-muted">{plan.reason}</p>
   }
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+    <div className="fm-restart">
       <Button
+        variant="ghost"
         disabled={blocked || start.isPending || start.isSuccess}
         aria-describedby={blocked ? noteId : undefined}
         onClick={() => {
@@ -54,9 +56,7 @@ export function RestartRun({ recId, onStarted }: { recId: number; onStarted: (id
       >
         Start again
       </Button>
-      <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
-        {plan.photo_count} photos, {plan.preset} preset. Same photos and preset, with your current Settings.
-      </span>
+      <span className="fm-muted">The same preset and {countOf(plan.photo_count, 'photo')}, with your current Settings.</span>
       {blocked && <RunOutcomeNote id={noteId} />}
     </div>
   )

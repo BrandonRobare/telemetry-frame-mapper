@@ -44,7 +44,7 @@ def _refusal(db: DBSession, rec: Reconstruction, images: list) -> tuple[str | No
     ).first()
     if live:
         return (
-            f"Run #{live.id} is already in progress for this session. "
+            f"Run {live.id} is already in progress for this session. "
             "Wait for it to finish or cancel it first."
         ), True
     recorded = rec.frames_used or 0

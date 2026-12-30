@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { get } from '../api/client'
 import { isLiveReconstructionStatus } from '../api/reconstructionStatusEvents'
 import { useToast } from '../hooks/useToast'
-import type { Job } from '../../types/api'
+import type { Job, Session } from '../../types/api'
 import {
   detectJobTransitions,
   formatJobNotification,
@@ -31,6 +31,11 @@ function desktopNotify(content: JobNotificationContent) {
   }
 }
 
+/** The end of a run is news even if its session cannot be read. */
+const sessionName = (client: QueryClient, id: number) =>
+  client.fetchQuery({ queryKey: ['session', id], queryFn: () => get<Session>(`/sessions/${id}`), staleTime: 30_000 })
+    .then((session) => session.name, () => `Session ${id}`)
+
 function requestPermissionForLiveJobs(jobs: Job[], alreadyAsked: { current: boolean }) {
   try {
     if (typeof Notification === 'undefined') return
@@ -52,6 +57,7 @@ function requestPermissionForLiveJobs(jobs: Job[], alreadyAsked: { current: bool
  * how a run ended until the tab is looked at.
  */
 export function useJobCompletionNotifications() {
+  const client = useQueryClient()
   const addToast = useToast((s) => s.addToast)
   const previousStatuses = useRef<Map<number, Job['status']> | null>(null)
   const permissionAsked = useRef(false)
@@ -93,13 +99,15 @@ export function useJobCompletionNotifications() {
     requestPermissionForLiveJobs(jobs, permissionAsked)
 
     for (const { job, outcome } of detectJobTransitions(previous, jobs)) {
-      const content = formatJobNotification(job, outcome)
-      addToast(`${content.title} — ${content.body}`, content.toastType, content.action)
-      desktopNotify(content)
-      if (document.hidden && !live) {
-        unseenEnd.current = content.title
-        setPageTitle(content.title)
-      }
+      void sessionName(client, job.session_id).then((name) => {
+        const content = formatJobNotification(job, outcome, name)
+        addToast(`${content.title}. ${content.body}`, content.toastType, content.action)
+        desktopNotify(content)
+        if (document.hidden && !live) {
+          unseenEnd.current = content.title
+          setPageTitle(content.title)
+        }
+      })
     }
-  }, [jobs, addToast])
+  }, [jobs, addToast, client])
 }

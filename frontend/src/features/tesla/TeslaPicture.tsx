@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { apiUrl } from '../../shared/api/client'
+import { capital } from '../../shared/utils/capital'
 import { formatTime } from './time'
 
 const REST_MS = 150 // the playhead has to stand this long before a picture is asked for
@@ -26,7 +27,7 @@ async function load(path: string, signal: AbortSignal): Promise<Answer | null> {
   return 'blob' in answer ? { url: URL.createObjectURL(answer.blob) } : answer
 }
 
-const name = (role: string) => `${role[0]!.toUpperCase()}${role.slice(1).replace('_', ' ')}`
+const name = (role: string) => capital(role.replace('_', ' '))
 
 /** One camera's picture at the playhead. It owns no time: it shows what `time` asks for. */
 export default function TeslaPicture({ path, cameras, time, end, running, visible }: {
