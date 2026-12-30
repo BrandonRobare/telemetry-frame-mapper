@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import Shell from '../../shared/navigation/Shell'
 import ImportModal from '../import/ImportModal'
 import ClipsTab from './ClipsTab'
-import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
+import { asksForRuns, jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { useSettingsStore } from '../settings/settingsStore'
 
@@ -83,7 +83,7 @@ function api({ roots = ['/media/one', '/media/two'], fail = {}, capture: found =
     if (url.startsWith('/sessions/4/tesla/capture')) return jsonResponse(await found(url))
     if (url.endsWith('/sessions')) return jsonResponse(created ? [SESSION] : [])
     if (url === '/projects') return jsonResponse([{ id: 1, name: 'P' }])
-    if (url === '/jobs/') return jsonResponse([])
+    if (asksForRuns(url)) return jsonResponse([])
     return jsonResponse(null)
   })
   return { posts, gets, urls: () => posts.map((p) => p.url) }

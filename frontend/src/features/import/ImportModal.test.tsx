@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import OverviewTab from '../overview/OverviewTab'
 import ImportModal from './ImportModal'
 import { useMapStore } from '../../shared/stores/mapStore'
-import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
+import { asksForRuns, jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 
 vi.mock('../hero/ReconstructionLogo3D', () => ({ default: () => null }))
 
@@ -145,7 +145,7 @@ it.each([
       total_frames: complete ? 75 : 0, usable_frames: complete ? usable : 0, gps_completeness_pct: complete ? 100 : 0,
       timestamp_completeness_pct: 100, blur_pct: good ? 0 : 100, blurry_frames: 4, exposure_issue_pct: 0, warnings: [],
     })
-    if (url === '/jobs/' || url.startsWith('/images')) return jsonResponse([])
+    if (asksForRuns(url) || url.startsWith('/images')) return jsonResponse([])
     return jsonResponse(null)
   })
   function Harness() {

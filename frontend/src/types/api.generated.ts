@@ -8336,6 +8336,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                session_id?: number | null;
                 skip?: number;
                 status?: string | null;
             };

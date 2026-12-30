@@ -384,7 +384,8 @@ def _record_completed_import(db: DBSession, session_id: int, imported: int, skip
         session_id=session_id,
         event_type="import_complete",
         photo_count=imported,
-        message=f"Imported {imported} images, {session.usable_count} usable, {skipped} skipped",
+        message=f"Imported {imported} photos, {session.usable_count} usable"
+        + (f", {skipped} skipped" if skipped else ""),
     ))
     db.commit()
 

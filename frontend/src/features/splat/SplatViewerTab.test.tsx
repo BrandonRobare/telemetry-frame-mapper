@@ -8,7 +8,7 @@ import { Color, Matrix4 } from 'three'
 import type { InstancedMesh, Line, MeshBasicMaterial, Points } from 'three'
 import type { SplatViewerHandle } from './plyViewer'
 import SplatViewerTab from './SplatViewerTab'
-import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
+import { asksForRuns, jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import { worldToGps } from './useViewerCoords'
 import type { LocatePoint } from './useViewerCoords'
 import type { GeoTransform } from '../../types/api'
@@ -66,21 +66,20 @@ it('guides an operator with no selected session to Overview', async () => {
 it('loads jobs for the session and explains when no reconstruction exists', async () => {
   useMapStore.setState({ selectedSessionId: 4 })
   const fetchMock = mockApi((url) => {
-    if (url === '/jobs/') return jsonResponse([])
+    if (asksForRuns(url)) return jsonResponse([])
     if (url === '/system/resources') return jsonResponse({ workflows: [] })
     throw new Error(`Unexpected request: ${url}`)
   })
   renderWithQuery(<SplatViewerTab />)
   expect(await screen.findByText('No reconstructions for this session. Start one in Reconstruct.')).toBeTruthy()
-  expect(fetchMock.mock.calls.some(([url]) => url === '/jobs/')).toBe(true)
+  expect(fetchMock.mock.calls.some(([url]) => asksForRuns(url))).toBe(true)
 })
 
 it('renders current-session training progress and waits for a completed reconstruction', async () => {
   useMapStore.setState({ selectedSessionId: 4 })
   mockApi((url) => {
-    if (url === '/jobs/') return jsonResponse([
+    if (url === '/jobs/?session_id=4&limit=200') return jsonResponse([
       { id: 8, session_id: 4, status: 'running_gsplat', preset: 'quick', progress_pct: 45, step: 'Training' },
-      { id: 9, session_id: 5, status: 'complete', preset: 'full', progress_pct: 100 },
     ])
     if (url === '/system/resources') return jsonResponse({ workflows: [] })
     throw new Error(`Unexpected request: ${url}`)
@@ -89,7 +88,6 @@ it('renders current-session training progress and waits for a completed reconstr
   expect(await screen.findByText('#8 · quick')).toBeTruthy()
   expect(screen.getByText('45%')).toBeTruthy()
   expect(screen.getByText('Reconstruction in progress…')).toBeTruthy()
-  expect(screen.queryByText('#9 · full')).toBeNull()
 })
 
 it('keeps both points when two measure clicks resolve before a re-render', async () => {
@@ -97,7 +95,7 @@ it('keeps both points when two measure clicks resolve before a re-render', async
   // jsdom has no 2d canvas; the distance label only needs the calls to succeed.
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ roundRect() {}, fill() {}, fillText() {} } as never)
   mockApi((url) => {
-    if (url === '/jobs/') return jsonResponse([
+    if (asksForRuns(url)) return jsonResponse([
       { id: 8, session_id: 4, status: 'complete', preset: 'quick', progress_pct: 100 },
     ])
     if (url === '/system/resources') return jsonResponse({ workflows: [] })
@@ -137,7 +135,7 @@ describe('profile and volume', () => {
     useMapStore.setState({ selectedSessionId: 4 })
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ roundRect() {}, fill() {}, fillText() {} } as never)
     mockApi((url, init) => {
-      if (url === '/jobs/') return jsonResponse([8, 9].map((id) => (
+      if (asksForRuns(url)) return jsonResponse([8, 9].map((id) => (
         { id, session_id: 4, status: 'complete', preset: 'quick', progress_pct: 100 }
       )))
       if (url === '/system/resources') return jsonResponse({ workflows })
@@ -570,7 +568,7 @@ describe('profile and volume', () => {
 
 it('explains camera-only results without attempting to open a splat', async () => {
   useMapStore.setState({ selectedSessionId: 4 })
-  const fetchMock = mockApi((url) => url === '/jobs/'
+  const fetchMock = mockApi((url) => asksForRuns(url)
     ? jsonResponse([{ id: 9, session_id: 4, status: 'complete', step: 'colmap_only' }])
     : jsonResponse({ workflows: [] }))
   renderWithQuery(<SplatViewerTab />)
@@ -583,7 +581,7 @@ it('explains camera-only results without attempting to open a splat', async () =
 it('opens an older scene and omits the newer camera-only run from the picker', async () => {
   useMapStore.setState({ selectedSessionId: 4, targetReconstructionId: 9 })
   const fetchMock = mockApi((url) => {
-    if (url === '/jobs/') return jsonResponse([
+    if (asksForRuns(url)) return jsonResponse([
       { id: 9, session_id: 4, status: 'complete', step: 'colmap_only', preset: 'full' },
       { id: 8, session_id: 4, status: 'complete', step: 'done', preset: 'quick' },
     ])

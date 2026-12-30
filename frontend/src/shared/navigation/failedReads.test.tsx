@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Shell from './Shell'
-import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
+import { asksForRuns, jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import { useMapStore } from '../stores/mapStore'
 
 afterEach(() => {
@@ -27,7 +27,7 @@ it.each([
     if (url === '/projects') return jsonResponse([{ id: 2, name: 'North' }])
     if (url.endsWith('/sessions')) return jsonResponse([session])
     if (url === '/sessions/4') return jsonResponse(session)
-    if (url === '/jobs/' || url.startsWith('/images')) return jsonResponse([])
+    if (asksForRuns(url) || url.startsWith('/images')) return jsonResponse([])
     return jsonResponse(null)
   })
   renderWithQuery(<Shell />)

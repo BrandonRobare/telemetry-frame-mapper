@@ -49,8 +49,8 @@ function requestPermissionForLiveJobs(jobs: Job[], alreadyAsked: { current: bool
 }
 
 /**
- * App-shell hook (issue #380): watches the shared `['jobs']` query — kept
- * fresh by usePipelineStatus polling and the reconstruction SSE stream — and
+ * App-shell hook (issue #380): watches the runs of every session, kept
+ * fresh by its own polling and the reconstruction SSE stream, and
  * fires an in-app toast plus, when the tab is hidden and permission is
  * granted, a browser desktop notification whenever a job transitions from a
  * live status to complete/failed/cancelled. The page title shows the progress, and
@@ -63,8 +63,6 @@ export function useJobCompletionNotifications() {
   const permissionAsked = useRef(false)
   const unseenEnd = useRef<string | null>(null)
 
-  // Same key + fetch as usePipelineStatus; react-query dedupes the observers,
-  // so this adds no extra polling while jobs run.
   const { data: jobs } = useQuery<Job[]>({
     queryKey: ['jobs'],
     queryFn: () => get<Job[]>('/jobs/'),

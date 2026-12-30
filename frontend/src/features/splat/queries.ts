@@ -8,11 +8,11 @@ import type {
 } from '../../types/api'
 import type { SemanticOverlay, SemanticOverlayPoint } from './types'
 
+/** Its own request: the newest runs of all sessions may not have one of this session. */
 export function useAllJobsForSession(sessionId: number | null) {
   return useQuery<Job[]>({
     queryKey: ['jobs', 'session', sessionId],
-    queryFn: () => get<Job[]>('/jobs/'),
-    select: (jobs) => jobs.filter((j) => j.session_id === sessionId),
+    queryFn: () => get<Job[]>(`/jobs/?session_id=${sessionId}&limit=200`),
     enabled: sessionId !== null,
     refetchInterval: (query) => {
       const jobs = query.state.data ?? []

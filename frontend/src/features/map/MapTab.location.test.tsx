@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import MapTab from './MapTab'
-import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
+import { asksForRuns, jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import { useMapStore } from '../../shared/stores/mapStore'
 
 vi.mock('./LeafletMap', () => ({ default: ({ error, isLoading, points }: { error: Error | null; isLoading: boolean; points: { id: number }[] }) => <div data-testid="map">{error ? 'map failed' : isLoading ? 'loading' : `map ${points.map((p) => p.id).join()}`}</div> }))
@@ -24,7 +24,7 @@ function show({ images = NO_GPS, footprints = [], progress = 'unknown', jobs = [
       if (images === 'pending') return new Promise<Response>(() => {})
       return jsonResponse(images, imageStatus)
     }
-    if (url === '/jobs/') return jsonResponse(jobs)
+    if (asksForRuns(url)) return jsonResponse(jobs)
     return jsonResponse(null)
   })
   useMapStore.setState({ selectedSessionId: 4 })

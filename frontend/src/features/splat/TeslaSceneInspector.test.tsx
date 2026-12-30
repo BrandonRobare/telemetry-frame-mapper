@@ -4,7 +4,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { InstancedBufferGeometry, Mesh, PerspectiveCamera, ShaderMaterial, Vector3, type Scene } from 'three'
 import viewerSource from '@mkkellogg/gaussian-splats-3d/build/gaussian-splats-3d.module.js?raw'
-import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
+import { asksForRuns, jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import { useMapStore } from '../../shared/stores/mapStore'
 import SplatViewerTab from './SplatViewerTab'
 import TeslaScene from '../tesla/TeslaScene'
@@ -89,7 +89,7 @@ it('uses the normal PLY loader, tears down the static overlay and reopens DJI in
 
   useMapStore.setState({ selectedSessionId: 4 })
   mockApi((url) => {
-    if (url === '/jobs/') return jsonResponse([
+    if (asksForRuns(url)) return jsonResponse([
       { id: 8, session_id: 4, status: 'complete', preset: 'quick', progress_pct: 100 },
     ])
     if (url.endsWith('/annotations') || url.endsWith('/coverage-gaps')) return jsonResponse([])
@@ -150,7 +150,7 @@ it.each([
   load.mockReturnValueOnce(missingFile())
   dispose.mockResolvedValueOnce(undefined)
   mockApi((url) => {
-    if (url === '/jobs/') return jsonResponse([{ id: 8, session_id: 4, status: 'complete' }])
+    if (asksForRuns(url)) return jsonResponse([{ id: 8, session_id: 4, status: 'complete' }])
     if (url.endsWith('/scenes')) return jsonResponse({ scenes: [{ id: 8, state: 'complete' }] })
     if (url.endsWith('/view')) return jsonResponse({
       cameras: [{ ...manifest.cameras[0], t_us: 0 }], background: null, pictures_without_moving_cars: null,

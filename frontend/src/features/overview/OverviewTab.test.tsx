@@ -48,7 +48,7 @@ it('does not introduce the app again in an empty project', () => {
 it('fills the left side with the scene, which opens it', async () => {
   const run = { id: 3, session_id: 4, status: 'complete', step: 'done', preset: 'quick', picture: '/reconstruction/3/thumbnail' }
   const { pictures } = show('complete, nothing exported', {
-    '/jobs/': [run],
+    '/jobs/?session_id=4&limit=200': [run],
     '/images?session_id=4': [photo(1), photo(2)],
     '/reconstruction/3/status': { frames_registered: 24, frames_used: 25 },
   })
@@ -116,7 +116,7 @@ it('opens the screen of every step, and the import window for the first', async 
 
 it('gives the cause of a failed run, which is the last line of its output', async () => {
   const run = { id: 9, session_id: 4, status: 'failed', preset: 'quick', error_msg: 'matching block 1\nmatching block 2\nno good initial pair\n' }
-  show('failed', { '/jobs/': [run] })
+  show('failed', { '/jobs/?session_id=4&limit=200': [run] })
   await waitFor(async () => expect((await step('Align')).textContent).toBe('Align Run 9 failed no good initial pair'))
 })
 

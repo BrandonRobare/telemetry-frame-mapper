@@ -1,6 +1,6 @@
 // One table of session states, asserted against the pure function and against every
 // screen that shows a state.
-import { jsonResponse } from './api'
+import { asksForRuns, jsonResponse } from './api'
 import type { SessionState, StageKey, BestResult, SessionInputs } from '../shared/pipeline/stages'
 
 /** undefined = still loading. */
@@ -151,7 +151,7 @@ export function sessionApi({ inputs, errors = [] }: SessionCase) {
     const path = url.split('?')[0]!
     if (path === '/sessions') return jsonResponse(inputs.session === null ? [] : [{ id: 4, name: 'Roof', photo_count: 0, usable_count: 0 }])
     if (path === '/sessions/4') return reply(path, inputs.session && { id: 4, name: 'Roof', ...inputs.session })
-    if (path === '/jobs/') return reply(path, jobs)
+    if (asksForRuns(path)) return reply(path, jobs)
     if (path === '/jobs/queue') return jsonResponse([])
     if (path === '/coverage/results') return jsonResponse(inputs.coverage ?? null)
     if (path === '/system/resources') {

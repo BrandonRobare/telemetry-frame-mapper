@@ -7,7 +7,7 @@ import Shell from './Shell'
 import ExportTab from '../../features/export/ExportTab'
 import ReconstructSection from '../../features/reconstruct/ReconstructSection'
 import OverviewTab from '../../features/overview/OverviewTab'
-import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
+import { asksForRuns, jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import { useMapStore } from '../stores/mapStore'
 import { useSettingsStore } from '../../features/settings/settingsStore'
 
@@ -37,7 +37,7 @@ function api() {
     if (url.endsWith('/sessions')) return jsonResponse([SESSION])
     if (url === '/sessions/4/tesla/drives') return jsonResponse({ drives: [] })
     if (url === '/projects') return jsonResponse([{ id: 1, name: 'P' }])
-    if (url === '/jobs/') return jsonResponse([])
+    if (asksForRuns(url)) return jsonResponse([])
     return jsonResponse(null)
   })
   useMapStore.setState({ selectedSessionId: 4, selectedProjectId: 1 })

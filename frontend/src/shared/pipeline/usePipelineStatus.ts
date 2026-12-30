@@ -5,7 +5,7 @@ import { isLiveReconstructionStatus } from '../api/reconstructionStatusEvents'
 import { isLiveImportStatus, useSessionProgress } from '../api/useSessionProgress'
 import { useSession } from '../../features/map/hooks/useSession'
 import { useCoverageResult } from '../../features/map/hooks/useCoverageResult'
-import { useSystemResources } from '../../features/splat/queries'
+import { useAllJobsForSession, useSystemResources } from '../../features/splat/queries'
 import { useTeslaCapture, useTeslaDrives } from '../../features/tesla/useTeslaCapture'
 import { useTeslaScenes, type TeslaScene } from '../../features/tesla/useTeslaScenes'
 import { useSourceOf } from './useSessionSource'
@@ -107,15 +107,8 @@ export function usePipelineStatus(sessionId: number | null): PipelineStatus {
     found?.manifest_state === 'ready' ? found.digest : null,
   )
   const { data: scenes, isLoadingError: scenesFailed } = useTeslaScenes(known === 'tesla' ? sessionId : null)
-  const { data: jobs, isLoadingError: jobsFailed } = useQuery<Job[]>({
-    queryKey: ['jobs'],
-    queryFn: () => get<Job[]>('/jobs/'),
-    refetchInterval: (q) => {
-      const js = (q.state.data ?? []) as Job[]
-      return js.some((j) => isLiveReconstructionStatus(j.status)) ? 3000 : false
-    },
-  })
-  const sessionJobs = jobs?.filter((j) => j.session_id === sessionId).sort((a, b) => b.id - a.id)
+  const { data: jobs, isLoadingError: jobsFailed } = useAllJobsForSession(sessionId)
+  const sessionJobs = jobs && [...jobs].sort((a, b) => b.id - a.id)
   const flightScene = latestScene(sessionJobs ?? [])
   // Under the session's key, so refreshing the session refreshes the verdict too.
   // It compares photos, so skip it once a scene makes the answer irrelevant.

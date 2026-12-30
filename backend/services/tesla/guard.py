@@ -38,6 +38,7 @@ ALLOWED = frozenset(
         ("GET", "/sessions/{session_id}/progress"),
         ("POST", "/sessions/bulk"),
         ("GET", "/session-log"),
+        ("GET", "/jobs/"),  # a flight's runs, so none for a drive
         ("POST", "/sessions/{session_id}/tesla/inspect"),
         ("GET", "/sessions/{session_id}/tesla/capture"),
         ("GET", "/sessions/{session_id}/tesla/drives"),

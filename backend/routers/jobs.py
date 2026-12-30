@@ -23,9 +23,12 @@ def list_jobs(
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),
     status: str | None = Query(None, min_length=1),
+    session_id: int | None = None,
     db: DBSession = Depends(get_db),
 ):
     query = db.query(Reconstruction)
+    if session_id is not None:
+        query = query.filter(Reconstruction.session_id == session_id)
     if status is not None:
         query = query.filter(Reconstruction.status == status)
 
