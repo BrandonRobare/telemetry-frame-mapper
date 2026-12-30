@@ -122,6 +122,14 @@ describe('landmarks and headings', () => {
     expect(current()).toEqual(['Export'])
   })
 
+  it('follows the browser back to the screen before', async () => {
+    renderAt('/?tab=checklist')
+    await screen.findByRole('heading', { level: 1, name: 'Checklist' }, { timeout: 5000 })
+    window.history.replaceState(null, '', '/?view=activity')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Activity' }, { timeout: 5000 })).toBeTruthy()
+  }, 15_000)
+
   it.each([
     ['overview', 'Open the log', 'Log', 'panel=session-log', 'Overview'],
     ['overview', 'Compare with another session', 'Compare', 'view=projects&panel=compare', 'Projects'],
