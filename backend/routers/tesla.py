@@ -265,6 +265,7 @@ class TeslaDriveOut(BaseModel):
     minutes: int  # minute groups of files
     measurement_state: MeasurementState
     window_saved: bool
+    scene_possible: bool  # from the saved window, on a computer that can build scenes
 
 
 class TeslaDrivesOut(BaseModel):
@@ -339,14 +340,16 @@ class TeslaTimingOut(BaseModel):
     error: str | None
     job_id: int | None
     measurement: str | None  # send it back when saving a window
-    duration_us: int | None
+    duration_us: int  # before the first measurement by file names and lengths, to about a second
+    cameras: list[str]  # those with a usable file somewhere in the drive, front first
     max_window_us: int  # the longest window that can be saved
     max_scene_us: int  # the longest a scene can be built from
     total_minutes: int
     offset: int
     minutes: list[TeslaMinuteOut]
     window: TeslaWindowOut | None
-    scene_blocker: str | None  # why no scene can be built from the saved window
+    window_blocker: str | None  # why no computer can build a scene from the saved window
+    scene_blocker: str | None  # the same, or why this computer cannot
     moving_cars_blocker: str | None  # why a scene that can be built would keep moving cars
 
 
@@ -417,6 +420,7 @@ def get_tesla_drives(session_id: int, db: DBSession = Depends(get_db)):
                 minutes=len(drive.groups),
                 measurement_state=measure.state(db, row)[0],
                 window_saved=row is not None and row.window_digest is not None,
+                scene_possible=_blocker(scene_job.check_window, row) is None,
             )
         )
     return TeslaDrivesOut(drives=sorted(out, key=lambda d: (d.start_time, d.folder, d.event)))
@@ -439,9 +443,9 @@ def measure_tesla_drive(session_id: int, digest: str, db: DBSession = Depends(ge
     return InspectionStarted(job_id=job_id)
 
 
-def _scene_blocker(row: TeslaDrive | None) -> str | None:
+def _blocker(check, row: TeslaDrive | None) -> str | None:
     try:
-        scene_job.check(row)
+        check(row)
     except scene_job.Refused as exc:
         return str(exc)
     return None
@@ -474,7 +478,9 @@ def get_tesla_timing(
             clocks[offset : offset + limit], spans[offset : offset + limit], strict=True
         )
     ]
-    scene_blocker = _scene_blocker(row)
+    scene_blocker = _blocker(scene_job.check, row)
+    places = [] if stored else sync.file_places(drive)
+    roles = {clip.role for group in drive.groups for clip in sync._usable(group)}
     return TeslaTimingOut(
         session_id=session_id,
         digest=drive.digest,
@@ -482,13 +488,15 @@ def get_tesla_timing(
         error=error,
         job_id=row.job_id if row else None,
         measurement=row.measurement if stored else None,
-        duration_us=max((g[1] for g in spans), default=0) if stored else None,
+        duration_us=max([g[1] for g in spans] + [p.end for p in places], default=0),
+        cameras=[role for role in inventory.ROLES if role in roles],
         max_window_us=measure.MAX_SAVED_WINDOW_US,
         max_scene_us=scene_job.MAX_WINDOW_US,
         total_minutes=len(clocks),
         offset=offset,
         minutes=minutes,
         window=measure.read_window(row),
+        window_blocker=_blocker(scene_job.check_window, row),
         scene_blocker=scene_blocker,
         moving_cars_blocker=None if scene_blocker else traffic.blocker(scene_job.detector_folder()),
     )
@@ -539,14 +547,21 @@ def get_tesla_picture(
     digest: str,
     role: Literal[inventory.ROLES],
     t_us: int,
+    clock: Literal["window", "drive"] = "window",
     db: DBSession = Depends(get_db),
 ):
-    """One camera's frame at one time of the saved window, decoded now and kept nowhere."""
+    """One camera's frame at one time, decoded now and kept nowhere.
+
+    ``clock`` says which times are allowed: those of the saved window, only for cameras that are
+    lined up, or any of the drive, where a camera that is not lined up counts from the start of
+    its own file.
+    """
     drive = _drive(db, session_id, digest)
     selection = store.Selection.from_json(db.get(TeslaCapture, session_id).selection_json)
     row = db.get(TeslaDrive, (session_id, digest))
     try:
-        found = picture.read(selection, drive, row, role, t_us)
+        read = picture.read_drive if clock == "drive" else picture.read
+        found = read(selection, drive, row, role, t_us)
     except picture.Outside as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     except picture.NoPicture as exc:

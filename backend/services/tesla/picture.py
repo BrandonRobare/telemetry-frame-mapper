@@ -1,4 +1,4 @@
-"""One camera's picture at one time of a drive's saved window, decoded on request.
+"""One camera's picture at one time of a drive, decoded on request.
 
 Nothing is kept: no file and no cache. No message holds a location, a time or a place.
 """
@@ -21,6 +21,7 @@ _slots = threading.BoundedSemaphore(2)  # decoders at once, over the whole proce
 
 NO_FILE = "This camera has no file in the saved window."
 NOT_LINED = "This camera is not lined up with the others, so its picture cannot be placed in time."
+NO_FILE_NOW = "This camera has no file at this time."
 IN_HOLE = "This camera has no picture at this time."
 UNREADABLE = "This picture could not be read from the recording."
 NO_FFMPEG = "ffmpeg is not installed, so pictures cannot be shown."
@@ -36,7 +37,7 @@ class NoPicture(ValueError):
 
 
 class Outside(ValueError):
-    """The time is not in the saved window."""
+    """The time is not in the saved window, or not in the drive."""
 
 
 class Busy(RuntimeError):
@@ -63,7 +64,31 @@ def read(selection: store.Selection, drive, row: TeslaDrive | None, role: str, t
     if not frames:
         raise NoPicture(NOT_LINED if holes[role] is None else IN_HOLE)
     clips = {c.clip_id: c for group in drive.groups for c in group.clips}
-    clip, native = _shown(frames, clips, t_us, end_us)
+    return _confirmed(selection, *_shown(frames, clips, t_us, end_us))
+
+
+def read_drive(
+    selection: store.Selection, drive, row: TeslaDrive | None, role: str, t_us: int
+) -> bytes:
+    """As ``read``, for any time of the inspected drive, whether or not it is measured.
+
+    The caller has to say which cameras are lined up: the others count their time from the start
+    of their own file, and so do all of them before the first measurement.
+    """
+    stored = measure.read_measurement(row)
+    try:
+        known = sync.Alignments.from_json(stored["alignments"]) if stored else None
+        clip, native = sync.frame_at(drive, known, role, t_us)
+    except sync.WindowError:
+        raise Outside("That time is not in this drive.") from None
+    except sync.NoFrame as exc:
+        raise NoPicture(NO_FILE_NOW if exc.no_file else IN_HOLE) from None
+    except measure._DAMAGED:
+        raise measure.Unreadable(measure.MEASURE_AGAIN) from None
+    return _confirmed(selection, clip, native)
+
+
+def _confirmed(selection: store.Selection, clip: inventory.Clip, native: int) -> bytes:
     store.confirm(selection)
     try:
         return _picture(selection, clip, native)

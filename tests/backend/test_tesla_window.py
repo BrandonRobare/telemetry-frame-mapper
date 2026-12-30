@@ -224,6 +224,9 @@ def test_measure_save_and_read_back_without_anything_private(local, drive, probe
         assert (listed["measurement_state"], listed["window_saved"]) == ("not_measured", False)
         before = timing(local, session_id, digest)
         assert (before["measurement"], before["minutes"], before["window"]) == (None, [], None)
+        # The files alone say how long the drive is and which cameras it has.
+        assert before["duration_us"] == 60_000_000 + FRAMES * 27_700
+        assert before["cameras"] == list(world_of.FOUR)
 
         job_id = measured(local, session_id, digest)
         found = timing(local, session_id, digest, limit=1)
@@ -617,3 +620,17 @@ def test_a_page_from_elsewhere_cannot_measure_or_save(local, drive, probe):
     body = {"start_us": 0, "end_us": 1, "measurement": "x"}
     assert local.post(f"{url}/timing", headers=headers).status_code == 403
     assert local.patch(f"{url}/window", json=body, headers=headers).status_code == 403
+
+
+def test_a_drive_with_four_cameras_says_that_it_cannot_become_a_scene(local, drive):
+    session_id, digest = made(local, drive)
+    measured(local, session_id, digest)
+    assert drives(local, session_id)[0]["scene_possible"] is False
+    save(local, session_id, digest)
+    reason = "This window has no file of: left pillar, right pillar."
+    assert timing(local, session_id, digest)["window_blocker"].endswith(reason)
+    listed = drives(local, session_id)[0]
+    assert listed["window_saved"] is True and listed["scene_possible"] is False
+    # The part is still good for the route, which reads the front camera.
+    route = local.get(f"{base(session_id)}/drives/{digest}/route").json()
+    assert route["state"] == "ok" and route["segments"]

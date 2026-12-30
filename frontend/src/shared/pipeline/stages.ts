@@ -122,7 +122,7 @@ export interface SessionInputs {
   /** Tesla only. undefined: not loaded. */
   inspection?: Inspection
   /** Tesla only, once inspected. undefined: not loaded. */
-  drives?: { measurement_state: string; window_saved: boolean }[]
+  drives?: { measurement_state: string; window_saved: boolean; scene_possible: boolean }[]
   /** Tesla only: its scene builds, the newest first. undefined: not loaded. */
   scenes?: { state: string }[]
 }
@@ -158,10 +158,12 @@ function afterDrives(
 ): [StageKey, Exclude<StageState, 'pending' | 'done'>, string] {
   const some = (...states: string[]) => drives.some((d) => states.includes(d.measurement_state))
   if (some('pending', 'running')) return ['review', 'active', 'Watch the measurement']
-  if (drives.some((d) => d.window_saved)) return ['align', 'active', 'Build a scene']
-  if (some('complete')) return ['review', 'active', 'Choose a window']
+  if (drives.some((d) => d.scene_possible)) return ['align', 'active', 'Build a scene']
+  if (drives.some((d) => d.measurement_state === 'complete' && !d.window_saved)) return ['review', 'active', 'Choose a window']
   if (some('failed', 'interrupted')) return ['review', 'failed', 'Measure the drive again']
   if (some('measure_again')) return ['review', 'stale', 'Measure the drive again']
+  // Every window is saved, and none can become a scene. They are still good for the route.
+  if (!some('not_measured', 'cancelled')) return ['review', 'active', 'Look at the clips']
   return ['review', 'active', 'Measure a drive']
 }
 

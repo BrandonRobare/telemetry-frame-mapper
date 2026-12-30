@@ -2357,7 +2357,11 @@ export interface paths {
         };
         /**
          * Get Tesla Picture
-         * @description One camera's frame at one time of the saved window, decoded now and kept nowhere.
+         * @description One camera's frame at one time, decoded now and kept nowhere.
+         *
+         *     ``clock`` says which times are allowed: those of the saved window, only for cameras that are
+         *     lined up, or any of the drive, where a camera that is not lined up counts from the start of
+         *     its own file.
          */
         get: operations["get_tesla_picture_sessions__session_id__tesla_drives__digest__picture_get"];
         put?: never;
@@ -6360,6 +6364,8 @@ export interface components {
             measurement_state: "not_measured" | "pending" | "running" | "complete" | "failed" | "cancelled" | "interrupted" | "measure_again";
             /** Minutes */
             minutes: number;
+            /** Scene Possible */
+            scene_possible: boolean;
             /** Start Time */
             start_time: string;
             /** Window Saved */
@@ -6611,10 +6617,12 @@ export interface components {
         };
         /** TeslaTimingOut */
         TeslaTimingOut: {
+            /** Cameras */
+            cameras: string[];
             /** Digest */
             digest: string;
             /** Duration Us */
-            duration_us: number | null;
+            duration_us: number;
             /** Error */
             error: string | null;
             /** Job Id */
@@ -6643,6 +6651,8 @@ export interface components {
             /** Total Minutes */
             total_minutes: number;
             window: components["schemas"]["TeslaWindowOut"] | null;
+            /** Window Blocker */
+            window_blocker: string | null;
         };
         /** TeslaWindowOut */
         TeslaWindowOut: {
@@ -11238,6 +11248,7 @@ export interface operations {
     get_tesla_picture_sessions__session_id__tesla_drives__digest__picture_get: {
         parameters: {
             query: {
+                clock?: "window" | "drive";
                 role: "front" | "back" | "left_repeater" | "right_repeater" | "left_pillar" | "right_pillar";
                 t_us: number;
             };
