@@ -1,31 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { apiUrl } from '../../shared/api/client'
 import { capital } from '../../shared/utils/capital'
+import { loadPicture, useRevoke, type Answer } from './drivePicture'
 import { formatTime } from './time'
 
 const REST_MS = 150 // the playhead has to stand this long before a picture is asked for
 const PLAYING_MS = 500 // and while it plays, at most one is asked this often
-const FAILED = 'The picture could not be loaded.'
-
-type Answer = { url: string } | { message: string }
 type Shown = Answer & { role: string; time: number }
-
-async function load(path: string, signal: AbortSignal): Promise<Answer | null> {
-  let answer: { blob: Blob } | { message: string }
-  try {
-    const response = await fetch(apiUrl(path), { credentials: 'include', signal })
-    if (response.ok) {
-      answer = { blob: await response.blob() }
-    } else {
-      const body = (await response.json().catch(() => null)) as { detail?: unknown } | null
-      answer = { message: typeof body?.detail === 'string' ? body.detail : FAILED }
-    }
-  } catch {
-    answer = { message: FAILED }
-  }
-  if (signal.aborted) return null // no longer wanted
-  return 'blob' in answer ? { url: URL.createObjectURL(answer.blob) } : answer
-}
 
 const name = (role: string) => capital(role.replace('_', ' '))
 
@@ -74,12 +54,7 @@ export default function TeslaPicture({ path, cameras, time, end, running, visibl
     }
   }, [path, role, end, running, visible])
 
-  useEffect(() => {
-    const url = shown && 'url' in shown ? shown.url : null
-    return () => {
-      if (url) URL.revokeObjectURL(url)
-    }
-  }, [shown])
+  useRevoke(shown)
 
   const current = shown?.role === role ? shown : null
   const what = current && `${name(role)} camera at ${formatTime(current.time)}`
@@ -112,6 +87,6 @@ async function ask(
   show: (shown: Shown) => void,
 ) {
   const t = Math.round(Math.min(time, end - 1))
-  const answer = await load(`${path}/picture?role=${role}&t_us=${t}`, signal)
+  const answer = await loadPicture(`${path}/picture?role=${role}&t_us=${t}`, signal)
   if (answer) show({ ...answer, role, time })
 }

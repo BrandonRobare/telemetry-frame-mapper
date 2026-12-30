@@ -19,11 +19,11 @@ const SECOND = 1_000_000
 const SESSION = { id: 4, name: 'Drive', source: 'tesla', photo_count: 0, usable_count: 0, project_id: 1 }
 const DRIVE = {
   digest: 'a', folder: 'RecentClips', event: '', start_time: '2026-01-02T03:00:00', minutes: 1,
-  measurement_state: 'complete', window_saved: true,
+  measurement_state: 'complete', window_saved: true, scene_possible: true,
 }
 const TIMING = {
   session_id: 4, digest: 'a', state: 'complete', error: null, job_id: 7, measurement: 'm1', duration_us: 60 * SECOND,
-  max_window_us: 120 * SECOND, max_scene_us: 30 * SECOND, total_minutes: 0, offset: 0, minutes: [], scene_blocker: null, moving_cars_blocker: null,
+  max_window_us: 120 * SECOND, max_scene_us: 30 * SECOND, total_minutes: 0, offset: 0, minutes: [], window_blocker: null, scene_blocker: null, moving_cars_blocker: null,
   window: {
     start_us: 10 * SECOND, end_us: 32 * SECOND, status: 'ready', reasons: [], holes: [],
     eligibility: [{ solver: 'visual_rig', eligible: true, reasons: [] }],

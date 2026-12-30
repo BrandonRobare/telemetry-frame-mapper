@@ -34,7 +34,7 @@ const answer = (over: Record<string, unknown> = {}) => ({
 
 const drive = (digest: string, hour = '03') => ({
   digest, folder: 'RecentClips', event: '', start_time: `2026-01-02T${hour}:00:00`, minutes: 1,
-  measurement_state: 'complete', window_saved: true,
+  measurement_state: 'complete', window_saved: true, scene_possible: true,
 })
 
 function api({ drives = [drive('a')], routes = {} }: { drives?: unknown[]; routes?: Record<string, unknown> } = {}) {

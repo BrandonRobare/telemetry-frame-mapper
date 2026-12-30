@@ -37,7 +37,7 @@ describe('GpsSyncTab flight-log upload', () => {
     useMapStore.setState({ selectedSessionId: 42 })
     const { container } = renderGpsSyncTab()
     const chosen = vi.spyOn(container.querySelector<HTMLInputElement>('input[type="file"]')!, 'click')
-    await userEvent.click(screen.getByRole('button', { name: 'Upload Flight Log (CSV)' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Choose flight log (.csv)' }))
     expect(chosen).toHaveBeenCalledOnce()
   })
 

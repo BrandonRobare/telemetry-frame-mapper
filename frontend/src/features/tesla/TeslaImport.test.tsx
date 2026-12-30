@@ -269,7 +269,7 @@ it('shows a cell per camera in words, with the reason behind a problem', async (
   expect(screen.getByText('notes.mp4')).toBeTruthy()
   expect(screen.getByText('Not a TeslaCam name.')).toBeTruthy()
   expect(screen.getByText(/encrypted folder/i)).toBeTruthy()
-  expect(screen.getByText(/does not say whether this computer can build a scene/)).toBeTruthy()
+  expect(screen.getByText(/1 file set aside\.$/)).toBeTruthy()
 })
 
 it('shows more minutes a page at a time', async () => {

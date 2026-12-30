@@ -127,8 +127,11 @@ export default function PhotoPanel(props: Props) {
             <h2 title={current.filename}>
               <span className="fm-number">{name(current)}</span>{' '}
               <span className="fm-muted">
-                <span>{`${index + 1} of ${shown.length}`}</span>
-                {current.timestamp && <span className="fm-photo-taken">{`, taken ${new Date(current.timestamp).toLocaleTimeString()}`}</span>}
+                <span>
+                  {`${index + 1} of ${shown.length}`}
+                  {current.timestamp && <span className="fm-photo-taken">,</span>}
+                </span>{' '}
+                {current.timestamp && <span className="fm-photo-taken">{`taken ${new Date(current.timestamp).toLocaleTimeString()}`}</span>}
               </span>
             </h2>
           </header>

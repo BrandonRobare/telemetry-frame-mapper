@@ -1222,6 +1222,314 @@ select {
   }
 }
 
+/* Clips: the cameras at one moment, and below them the whole drive as a strip of pictures. */
+.fm-clips {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 6px 20px 18px;
+  overflow-y: auto;
+
+  p {
+    margin: 0;
+  }
+
+  > :is(p, div, details, section) {
+    flex: none;
+  }
+
+  > .fm-toolbar {
+    align-items: center;
+    padding: 0;
+    margin: 0 -10px;
+
+    > .fm-filter {
+      flex: 0 1 auto;
+
+      span {
+        font-weight: 400;
+      }
+    }
+
+    > p {
+      flex: 1 1 220px;
+      margin-left: 10px;
+    }
+  }
+
+  h2 {
+    margin: 0;
+    font-size: var(--text-lg);
+    font-weight: 600;
+  }
+
+  > details {
+    > :not(summary) {
+      margin-top: 8px;
+    }
+
+    > summary {
+      width: fit-content;
+      font-weight: 500;
+    }
+
+    > ul {
+      padding-left: 18px;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  @media (max-width: 820px) {
+    padding: 6px 16px 16px;
+  }
+}
+
+.fm-cameras {
+  display: flex;
+  gap: 14px;
+
+  > figure {
+    flex: 577 1 0;
+    min-width: 0;
+  }
+
+  > div {
+    display: grid;
+    flex: 809 1 0;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    align-content: start;
+    min-width: 0;
+  }
+
+  @media (max-width: 820px) {
+    flex-direction: column;
+
+    > :is(figure, div) {
+      flex: none;
+    }
+
+    > div {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+  }
+}
+
+.fm-camera {
+  margin: 0;
+
+  > img {
+    height: auto;
+  }
+
+  > div {
+    aspect-ratio: 4 / 3;
+    padding: 12px;
+    color: var(--text-muted);
+    text-align: center;
+  }
+
+  > figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 8px;
+    padding-top: 6px;
+
+    > span {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+  }
+}
+
+.fm-cameras-words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+
+  > .fm-button[data-variant='quiet'] {
+    margin-left: -12px;
+  }
+
+  > [role='progressbar'] {
+    width: 100%;
+  }
+
+  @media (max-width: 820px) {
+    grid-column: 1 / -1;
+  }
+}
+
+.fm-headline {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.fm-part-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fm-part-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+
+  > label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    > input {
+      width: 88px;
+    }
+  }
+
+  > [role='status'] {
+    flex: 1 1 260px;
+  }
+
+  @media (max-width: 820px) {
+    > h2 {
+      flex: 1 1 100%;
+    }
+  }
+}
+
+.fm-window-answer {
+  .fm-state {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+}
+
+/* The sliders reach over the strip by the width of a handle, so that the handles stand beside
+   the chosen part and never on each other. */
+.fm-strip-frame {
+  --handle: 24px;
+  margin: 4px 4px 0;
+
+  @media (max-width: 820px) {
+    margin-inline: 8px;
+  }
+}
+
+.fm-drive-strip {
+  --height: clamp(56px, 9vw, 132px);
+  position: relative;
+  height: var(--height);
+}
+
+.fm-strip-pictures {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  height: 100%;
+
+  > .fm-picture {
+    height: 100%;
+    min-height: 0;
+  }
+}
+
+.fm-strip-rest {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--mark-line);
+  opacity: 0.62;
+}
+
+.fm-strip-part {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  border-block: 4px solid var(--mark);
+  box-shadow: 0 0 0 1px var(--mark-line);
+}
+
+.fm-strip-slider {
+  position: absolute;
+  inset: -5px calc(var(--handle) / -2);
+  width: calc(100% + var(--handle));
+  height: calc(100% + 10px);
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+
+  &::-webkit-slider-runnable-track {
+    height: 100%;
+    background: none;
+  }
+
+  &::-moz-range-track {
+    height: 100%;
+    background: none;
+  }
+
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: var(--handle);
+    height: 100%;
+    margin: 0;
+    background: var(--thumb);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    pointer-events: auto;
+  }
+
+  &::-moz-range-thumb {
+    width: var(--handle);
+    height: 100%;
+    background: var(--thumb);
+    border: 0;
+    border-radius: 0;
+    pointer-events: auto;
+  }
+
+  /* The moment shown: a white line with a dark one at each side. */
+  &[data-kind='moment'] {
+    --thumb: linear-gradient(90deg, transparent 9px, var(--mark-line) 9px 11px, #fff 11px 13px, var(--mark-line) 13px 15px, transparent 15px);
+  }
+
+  &:not([data-kind='moment']) {
+    pointer-events: none;
+    cursor: ew-resize;
+  }
+
+  &[data-kind='start'] {
+    --thumb: linear-gradient(90deg, transparent 11px, var(--mark-line) 11px 12px, var(--mark) 12px 17px, var(--mark-line) 17px 19px, var(--mark) 19px);
+    transform: translateX(calc(var(--handle) / -2));
+  }
+
+  &[data-kind='end'] {
+    --thumb: linear-gradient(270deg, transparent 11px, var(--mark-line) 11px 12px, var(--mark) 12px 17px, var(--mark-line) 17px 19px, var(--mark) 19px);
+    transform: translateX(calc(var(--handle) / 2));
+  }
+}
+
+.fm-strip-times {
+  position: relative;
+  height: 20px;
+  margin-top: 8px;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+
+  > span {
+    position: absolute;
+  }
+}
+
 /* The switch between the scene, the map and both. */
 .fm-panel-switch {
   background: var(--surface);
@@ -1698,6 +2006,19 @@ select {
     > .fm-tools {
       flex: 1 1 100%;
     }
+  }
+}
+
+/* A part of a screen that is a form or a table in a panel of its own. */
+.fm-part {
+  margin-bottom: 20px;
+  padding: 14px 20px 18px;
+  overflow-x: auto;
+
+  > h2 {
+    margin: 0 0 10px;
+    font-size: var(--text-lg);
+    font-weight: 600;
   }
 }
 

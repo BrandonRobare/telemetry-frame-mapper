@@ -5,6 +5,7 @@ import { Caution, StatusBadge, type StateKind } from '../../shared/components/Ba
 import Button from '../../shared/components/Button'
 import EmptyState from '../../shared/components/EmptyState'
 import Progress from '../../shared/components/Progress'
+import { countOf } from '../../shared/utils/count'
 import { useMapStore } from '../../shared/stores/mapStore'
 import DriveSection from './DriveSection'
 import { isInspecting, ROLES, teslaCaptureKey, useTeslaCapture, type TeslaCapture } from './useTeslaCapture'
@@ -108,6 +109,12 @@ function Minutes({ groups }: { groups: Group[] }) {
   )
 }
 
+/** "4 minutes: 3 complete, 1 with missing cameras. 2 files set aside." */
+function summary({ total_groups: all, complete_groups: whole, incomplete_groups: some, quarantine }: TeslaCapture) {
+  const kinds = [whole && `${whole} complete`, some && `${some} with missing cameras`].filter(Boolean).join(', ')
+  return `${countOf(all, 'minute')}${kinds && `: ${kinds}`}.${quarantine.length ? ` ${countOf(quarantine.length, 'file')} set aside.` : ''}`
+}
+
 /** A Tesla session's recordings: inspect them, and see which cameras can be used when. */
 export default function ClipsTab() {
   const sessionId = useMapStore((s) => s.selectedSessionId)
@@ -149,101 +156,103 @@ export default function ClipsTab() {
     if (e.detail < 2) run.mutate(path)
   }
   const problem = run.error ?? error
+  const ready = found?.manifest_state === 'ready'
 
+
+  const inspect = busy ? (
+    <Button
+      variant="ghost"
+      disabled={run.isPending}
+      onClick={once(`/jobs/queue/${found!.inspection_job_id}/cancel`)}
+    >
+      Cancel inspection
+    </Button>
+  ) : (
+    <Button
+      variant={ready ? 'quiet' : 'ghost'}
+      disabled={run.isPending || !found?.media_available}
+      onClick={once(`/sessions/${sessionId}/tesla/inspect`)}
+    >
+      {found?.inspection_state === 'not_inspected' ? 'Inspect' : 'Inspect again'}
+    </Button>
+  )
   return (
-    <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
+    <div className="fm-clips">
       <h1 className="sr-only">Clips</h1>
-      <div className="flex-1 overflow-y-auto p-4 text-sm" style={{ color: 'var(--text)' }}>
-        <p className="text-xs" style={{ ...muted, marginTop: 0 }}>
-          This says whether the clips can be used. It does not say whether this computer can build a
-          scene; see Reconstruct for that.
-        </p>
+      {problem && <p role="alert" style={{ color: 'var(--danger)' }}>{problem.message}</p>}
+      {!found && !error && <p className="fm-muted">Loading clips…</p>}
 
-        {problem && <p role="alert" style={{ color: 'var(--danger)' }}>{problem.message}</p>}
-        {!found && !error && <p style={muted}>Loading clips…</p>}
+      {found && (
+        <>
+          <p role="status" className={found.inspection_state === 'complete' ? 'sr-only' : undefined}>{STATES[found.inspection_state]}</p>
+          {found.inspection_state !== 'cancelled' && found.inspection_error && (
+            <p style={{ color: 'var(--danger)' }}>{found.inspection_error}</p>
+          )}
+          {busy && <Progress label="Inspection progress" />}
+          {!found.media_available && (
+            <Caution>
+              The drive or folder with these recordings is not connected.
+              {ready && ' What was found last time is shown below, without its pictures.'}
+            </Caution>
+          )}
+          {found.manifest_state === 'inspect_again' && (
+            <Caution>
+              The last result was stored by another version of the app and cannot be read. Inspect
+              the clips again.
+            </Caution>
+          )}
+          {found.encrypted_folder && (
+            <Caution>
+              There is an encrypted folder. View or decrypt it in the car that recorded it, or
+              at dashcam.tesla.com, then select the result.
+            </Caution>
+          )}
+          {!ready && <div>{inspect}</div>}
 
-        {found && (
-          <>
-            <p role="status">{STATES[found.inspection_state]}</p>
-            {found.inspection_state !== 'cancelled' && found.inspection_error && (
-              <p style={{ color: 'var(--danger)' }}>{found.inspection_error}</p>
-            )}
-            {busy && <Progress label="Inspection progress" />}
-            {!found.media_available && (
-              <Caution>
-                The drive or folder with these recordings is not connected.
-                {found.manifest_state === 'ready' && ' What was found last time is shown below.'}
-              </Caution>
-            )}
-            {found.manifest_state === 'inspect_again' && (
-              <Caution>
-                The last result was stored by another version of the app and cannot be read. Inspect
-                the clips again.
-              </Caution>
-            )}
-            <div className="flex gap-2 flex-wrap" style={{ margin: '8px 0 16px' }}>
-              {busy ? (
-                <Button
-                  variant="ghost"
-                  disabled={run.isPending}
-                  onClick={once(`/jobs/queue/${found.inspection_job_id}/cancel`)}
-                >
-                  Cancel inspection
-                </Button>
-              ) : (
-                <Button
-                  disabled={run.isPending || !found.media_available}
-                  onClick={once(`/sessions/${sessionId}/tesla/inspect`)}
-                >
-                  {found.inspection_state === 'not_inspected' ? 'Inspect' : 'Inspect again'}
-                </Button>
-              )}
-            </div>
-
-            {found.manifest_state === 'ready' && (
-              <>
-                <p>
-                  {`Minutes: ${found.total_groups} · Complete: ${found.complete_groups} · With missing cameras: ${found.incomplete_groups} · Set-aside files: ${found.quarantine.length}`}
-                </p>
-                {found.encrypted_folder && (
-                  <Caution>
-                    There is an encrypted folder. View or decrypt it in the car that recorded it, or
-                    at dashcam.tesla.com, then select the result.
-                  </Caution>
+          {ready && (
+            <>
+              <DriveSection
+                key={sessionId}
+                sessionId={sessionId}
+                inspected={found.digest}
+                connected={found.media_available}
+                canMeasure={found.media_available && !busy}
+                tools={(
+                  <>
+                    <p className="fm-muted">{summary(found)}</p>
+                    <div className="fm-tools">{inspect}</div>
+                  </>
                 )}
-                <DriveSection
-                  key={sessionId}
-                  sessionId={sessionId}
-                  inspected={found.digest}
-                  canMeasure={found.media_available && !busy}
-                />
-                {groups.length > 0 ? <Minutes groups={groups} /> : <p style={muted}>No clips were found.</p>}
+              />
+              <details open={found.total_groups === 0 || undefined}>
+                <summary>Files of each minute</summary>
+                {groups.length > 0 ? <Minutes groups={groups} /> : <p className="fm-muted">No clips were found.</p>}
                 {hasNextPage && (
-                  <div className="flex items-center gap-2 flex-wrap" style={{ marginTop: 8 }}>
+                  <p>
                     <Button variant="ghost" disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}>
                       Show more
-                    </Button>
-                    <span className="text-xs" style={muted}>{groups.length} of {found.total_groups} minutes shown</span>
-                  </div>
+                    </Button>{' '}
+                    <span className="fm-muted">{groups.length} of {found.total_groups} minutes shown</span>
+                  </p>
                 )}
                 {found.quarantine.length > 0 && (
-                  <section style={{ marginTop: 20 }}>
-                    <h2 className="text-sm font-semibold">Set-aside files</h2>
-                    <ul style={{ paddingLeft: 18, margin: 0 }}>
+                  <>
+                    <h2>Set-aside files</h2>
+                    <ul>
                       {found.quarantine.map((file) => (
-                        <li key={file.clip_id} style={{ overflowWrap: 'anywhere', marginBottom: 6 }}>
-                          <span>{file.name}</span>
-                          <div className="text-xs" style={muted}>{file.message}</div>
+                        <li key={file.clip_id}>
+                          {file.name}
+                          <div className="fm-muted text-xs">{file.message}</div>
                         </li>
                       ))}
                     </ul>
-                  </section>
+                  </>
                 )}
-              </>
-            )}
-          </>
-        )}
-      </div>
+              </details>
+            </>
+          )}
+        </>
+      )}
     </div>
   )
 }
