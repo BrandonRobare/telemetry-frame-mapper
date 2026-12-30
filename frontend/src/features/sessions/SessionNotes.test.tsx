@@ -39,12 +39,36 @@ it('shows them to read, and changes both at once', async () => {
 
 it('keeps what was written when it could not be saved', async () => {
   mockApi(() => jsonResponse({ detail: 'disk is full' }, 507))
-  renderWithQuery(<SessionNotes session={session} />)
+  renderWithQuery(<SessionNotes session={{ ...session, id: 5 }} />)
   await userEvent.click(edit())
   await userEvent.type(screen.getByLabelText('Notes'), ' Gusty.')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect((await screen.findByRole('alert')).textContent).toContain('Could not save.')
   expect(screen.getByLabelText<HTMLTextAreaElement>('Notes').value).toBe('Light wind from the west. Gusty.')
+})
+
+it('still has what was typed after a look at another screen, but not for another session', async () => {
+  mockApi(() => jsonResponse(null))
+  const roof = { ...session, id: 6, imported_at: '2026-10-01T00:00:00Z' }
+  const { unmount } = renderWithQuery(<SessionNotes session={roof} />)
+  await userEvent.click(edit())
+  await userEvent.type(screen.getByLabelText('Notes'), ' Gusty.')
+  unmount()
+
+  const other = renderWithQuery(<SessionNotes session={{ ...roof, imported_at: '2026-10-02T00:00:00Z' }} />)
+  expect(screen.queryByRole('textbox')).toBeNull()
+  other.unmount()
+
+  renderWithQuery(<SessionNotes session={roof} />)
+  const notes = screen.getByLabelText<HTMLTextAreaElement>('Notes')
+  expect(notes.value).toBe('Light wind from the west. Gusty.')
+  expect(document.activeElement).not.toBe(notes)
+  await userEvent.click(edit())
+  await userEvent.click(edit())
+  expect(screen.getByLabelText<HTMLTextAreaElement>('Notes').value).toBe('Light wind from the west. Gusty.')
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  await userEvent.click(edit())
+  expect(screen.getByLabelText<HTMLTextAreaElement>('Notes').value).toBe('Light wind from the west.')
 })
 
 it('throws a draft away on Cancel', async () => {
