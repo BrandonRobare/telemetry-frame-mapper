@@ -180,7 +180,6 @@ def test_browser_upload_imports_nested_webkit_relative_path(client, tmp_path):
     ingest_cfg = {
         "accepted_extensions": [".jpg"],
         "filter_zero_gps": False,
-        "thumbnail_size_px": 64,
         "thumbnail_jpeg_quality": 75,
     }
 
@@ -195,7 +194,6 @@ def test_browser_upload_imports_nested_webkit_relative_path(client, tmp_path):
         ),
     ):
         mock_load_cfg.return_value.processed_dir = str(tmp_path / "processed")
-        mock_load_cfg.return_value.thumbnail_size_px = 64
         mock_load_cfg.return_value.fov_horizontal_deg = 83
         mock_load_cfg.return_value.fov_vertical_deg = 53
         mock_load_cfg.return_value.target_crs = "EPSG:32617"
@@ -544,7 +542,6 @@ def test_staging_sweep_keeps_imported_images_and_removes_abandoned_upload(client
     ingest_cfg = {
         "accepted_extensions": [".jpg"],
         "filter_zero_gps": False,
-        "thumbnail_size_px": 64,
         "thumbnail_jpeg_quality": 75,
     }
     plan = {
@@ -563,7 +560,6 @@ def test_staging_sweep_keeps_imported_images_and_removes_abandoned_upload(client
         ),
     ):
         mock_load_cfg.return_value.processed_dir = str(tmp_path / "processed")
-        mock_load_cfg.return_value.thumbnail_size_px = 64
         mock_load_cfg.return_value.fov_horizontal_deg = 83
         mock_load_cfg.return_value.fov_vertical_deg = 53
         mock_load_cfg.return_value.target_crs = "EPSG:32617"

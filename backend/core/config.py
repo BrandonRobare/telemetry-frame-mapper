@@ -174,7 +174,6 @@ class AppConfig:
     battery_range_m: float = 3000
     mission_buffer_pct: float = 0.10
     rth_altitude_ft: float = 100
-    thumbnail_size_px: int = 200
     imports_dir: str = "./imports"
     processed_dir: str = "./processed"
     exports_dir: str = "./exports"
@@ -438,7 +437,6 @@ def default_ingest_config() -> dict:
 
 def _ingest_config_from_data(data: dict) -> dict:
     defaults: dict = {
-        "thumbnail_size_px": 200,
         "thumbnail_jpeg_quality": 75,
         "accepted_extensions": [".jpg", ".jpeg"],
         "blur_threshold": 100.0,
@@ -486,8 +484,6 @@ def _render_config_from_data(data: dict) -> dict:
         "flythrough_fps": 30,
         "flythrough_width": 1920,
         "flythrough_height": 1080,
-        "thumbnail_size_px": 512,
-        "thumbnail_quality": 85,
         "lod_preview_ratio": 0.10,
         "lod_medium_ratio": 0.50,
     }

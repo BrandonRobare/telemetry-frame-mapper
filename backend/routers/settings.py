@@ -94,7 +94,6 @@ class MissionSettings(BaseModel):
 class IngestSettings(BaseModel):
     model_config = {"extra": "forbid"}
 
-    thumbnail_size_px: int | None = Field(default=None, gt=0)
     thumbnail_jpeg_quality: int | None = Field(default=None, ge=1, le=100)
     accepted_extensions: list[str] | None = None
     blur_threshold: float | None = None
@@ -158,8 +157,6 @@ class RenderSettings(BaseModel):
     flythrough_fps: int | None = Field(default=None, ge=1, le=60)
     flythrough_width: int | None = Field(default=None, gt=0)
     flythrough_height: int | None = Field(default=None, gt=0)
-    thumbnail_size_px: int | None = Field(default=None, gt=0)
-    thumbnail_quality: int | None = Field(default=None, ge=1, le=100)
     lod_preview_ratio: float | None = Field(default=None, ge=0, le=1)
     lod_medium_ratio: float | None = Field(default=None, ge=0, le=1)
 

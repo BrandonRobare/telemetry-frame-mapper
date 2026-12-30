@@ -25,7 +25,6 @@ export const settingsFixture: AppSettings = {
     flight_log_match_tolerance_sec: 2,
   },
   ingest: {
-    thumbnail_size_px: 200,
     thumbnail_jpeg_quality: 75,
     accepted_extensions: ['.jpg'],
     blur_threshold: 100,
@@ -53,8 +52,6 @@ export const settingsFixture: AppSettings = {
     flythrough_fps: 30,
     flythrough_width: 1920,
     flythrough_height: 1080,
-    thumbnail_size_px: 512,
-    thumbnail_quality: 85,
     lod_preview_ratio: 0.1,
     lod_medium_ratio: 0.5,
   },

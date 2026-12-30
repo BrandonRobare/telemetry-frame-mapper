@@ -71,10 +71,10 @@ it.each([
   {
     name: 'Ingest', Component: IngestSettings, section: 'ingest', advanced: true,
     values: {
-      'Thumbnail Size (px)': '300', 'Accepted Extensions': '.jpg, .tif', 'Thumbnail JPEG Quality': '80',
+      'Accepted Extensions': '.jpg, .tif', 'Thumbnail JPEG Quality': '80',
       'Blur Threshold': '90', 'Dark Threshold': '40', 'Bright Threshold': '220',
     },
-    keys: ['thumbnail_size_px', 'accepted_extensions', 'thumbnail_jpeg_quality', 'blur_threshold', 'dark_threshold', 'bright_threshold'],
+    keys: ['accepted_extensions', 'thumbnail_jpeg_quality', 'blur_threshold', 'dark_threshold', 'bright_threshold'],
   },
   {
     name: 'Mission', Component: MissionPlanningSettings, section: 'mission', advanced: false,
@@ -102,10 +102,10 @@ it.each([
     name: 'Render', Component: RenderExportSettings, section: 'render', advanced: true,
     values: {
       'Flythrough FPS': '24', 'Flythrough Width (px)': '1280', 'Flythrough Height (px)': '720',
-      'Thumbnail Size (px)': '256', 'Thumbnail Quality': '70', 'LOD Preview Ratio': '0.2', 'LOD Medium Ratio': '0.6',
+      'LOD Preview Ratio': '0.2', 'LOD Medium Ratio': '0.6',
     },
     keys: [
-      'flythrough_fps', 'flythrough_width', 'flythrough_height', 'thumbnail_size_px', 'thumbnail_quality',
+      'flythrough_fps', 'flythrough_width', 'flythrough_height',
       'lod_preview_ratio', 'lod_medium_ratio',
     ],
   },

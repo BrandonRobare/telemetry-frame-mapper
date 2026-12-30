@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session as DBSession
 from ..core.config import get_config
 from ..db.database import get_db
 from ..db.models import Footprint, Image, Reconstruction, ReconstructionFrame
+from ..services.ingest import THUMBNAIL_PX, renew_thumbnail
 from ..services.ingest_orchestrator import update_usable_count
 
 router = APIRouter(prefix="/images", tags=["images"])
@@ -196,7 +197,7 @@ def get_original(image_id: int, db: DBSession = Depends(get_db)):
 
 @router.get("/{image_id}/thumb")
 def get_thumb(image_id: int, db: DBSession = Depends(get_db)):
-    """Redirect to the web-accessible thumbnail for an image.
+    """Redirect to the web-accessible thumbnail for an image, made larger first if it is old.
 
     The frontend resolves every thumbnail through this endpoint so a single
     policy handles relative processed/ paths, absolute under-processed
@@ -209,8 +210,8 @@ def get_thumb(image_id: int, db: DBSession = Depends(get_db)):
     if not img.thumb_path:
         raise HTTPException(status_code=404, detail="Thumbnail not found")
     thumb_path = Path(img.thumb_path)
+    processed_dir = Path(get_config().processed_dir).resolve()
     if thumb_path.is_absolute():
-        processed_dir = Path(get_config().processed_dir).resolve()
         try:
             thumb_path = Path("processed") / thumb_path.resolve().relative_to(processed_dir)
         except (ValueError, OSError):
@@ -225,4 +226,8 @@ def get_thumb(image_id: int, db: DBSession = Depends(get_db)):
                     status_code=404, detail="Thumbnail file not found on disk"
                 ) from None
             thumb_path = Path("processed") / thumb_path.name
-    return RedirectResponse(f"/{thumb_path.as_posix()}")
+    file = processed_dir.joinpath(*thumb_path.parts[1:]).resolve()
+    if file.is_relative_to(processed_dir) and file.is_file():
+        renew_thumbnail(file, Path(img.filepath))
+    # The size is for the browser, which may still have the smaller copy under the plain address.
+    return RedirectResponse(f"/{thumb_path.as_posix()}?px={THUMBNAIL_PX}")

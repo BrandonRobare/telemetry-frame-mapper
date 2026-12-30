@@ -25,20 +25,21 @@ it('shows invalid ingest input and does not PATCH it, then saves a corrected val
   window.history.replaceState({}, '', '/?section=ingest')
   const fetchMock = mockApi(() => jsonResponse(settingsFixture))
   renderWithQuery(<SettingsTab />)
-  const size = await screen.findByLabelText('Thumbnail Size (px)')
-  await userEvent.clear(size)
-  await userEvent.type(size, '0')
-  expect(screen.getByText('Thumbnail size must be greater than 0')).toBeTruthy()
+  await userEvent.click(await screen.findByRole('button', { name: 'Advanced' }))
+  const quality = await screen.findByLabelText('Thumbnail JPEG Quality')
+  await userEvent.clear(quality)
+  await userEvent.type(quality, '0')
+  expect(screen.getByText('Thumbnail JPEG quality must be at least 1')).toBeTruthy()
   const save = screen.getByRole('button', { name: 'Save changes' })
   expect((save as HTMLButtonElement).disabled).toBe(true)
   await userEvent.click(save)
   expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false)
-  await userEvent.clear(size)
-  await userEvent.type(size, '256')
+  await userEvent.clear(quality)
+  await userEvent.type(quality, '80')
   await userEvent.click(save)
   const request = fetchMock.mock.calls.find(([, init]) => init?.method === 'PATCH')
   expect(request?.[0]).toBe('/settings')
-  expect(JSON.parse(String(request?.[1]?.body)).ingest.thumbnail_size_px).toBe(256)
+  expect(JSON.parse(String(request?.[1]?.body)).ingest.thumbnail_jpeg_quality).toBe(80)
 })
 
 it('marks the open section and leaves the page landmark to the app', async () => {
@@ -78,13 +79,14 @@ it('offers only retry until saved settings arrive, and keeps the form on a faile
 
 it.each([
   ['general', 'Default Basemap', 'osm', { default_basemap: 'osm' }],
-  ['ingest', 'Thumbnail Size (px)', '320', { thumbnail_size_px: 320 }],
+  ['ingest', 'Blur Threshold', '90', { blur_threshold: 90 }],
   ['mission', 'Default Altitude (ft)', '160', { altitude_ft: 160 }],
   ['render', 'Flythrough FPS', '24', { flythrough_fps: 24 }],
 ] as const)('sends only the changed %s field', async (section, label, value, patch) => {
   window.history.replaceState({}, '', '/?section=' + section)
   const fetchMock = mockApi(() => jsonResponse(settingsFixture))
   renderWithQuery(<SettingsTab />)
+  if (section === 'ingest') await userEvent.click(await screen.findByRole('button', { name: 'Advanced' }))
   fireEvent.change(await screen.findByLabelText(label), { target: { value } })
   await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
   const request = fetchMock.mock.calls.find(([, init]) => init?.method === 'PATCH')

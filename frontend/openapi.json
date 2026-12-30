@@ -3431,18 +3431,6 @@
               }
             ],
             "title": "Thumbnail Jpeg Quality"
-          },
-          "thumbnail_size_px": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Thumbnail Size Px"
           }
         },
         "title": "IngestSettings",
@@ -3477,14 +3465,9 @@
           "thumbnail_jpeg_quality": {
             "title": "Thumbnail Jpeg Quality",
             "type": "integer"
-          },
-          "thumbnail_size_px": {
-            "title": "Thumbnail Size Px",
-            "type": "integer"
           }
         },
         "required": [
-          "thumbnail_size_px",
           "thumbnail_jpeg_quality",
           "accepted_extensions",
           "blur_threshold",
@@ -7205,31 +7188,6 @@
               }
             ],
             "title": "Lod Preview Ratio"
-          },
-          "thumbnail_quality": {
-            "anyOf": [
-              {
-                "maximum": 100.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Thumbnail Quality"
-          },
-          "thumbnail_size_px": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Thumbnail Size Px"
           }
         },
         "title": "RenderSettings",
@@ -7257,22 +7215,12 @@
           "lod_preview_ratio": {
             "title": "Lod Preview Ratio",
             "type": "number"
-          },
-          "thumbnail_quality": {
-            "title": "Thumbnail Quality",
-            "type": "integer"
-          },
-          "thumbnail_size_px": {
-            "title": "Thumbnail Size Px",
-            "type": "integer"
           }
         },
         "required": [
           "flythrough_fps",
           "flythrough_width",
           "flythrough_height",
-          "thumbnail_size_px",
-          "thumbnail_quality",
           "lod_preview_ratio",
           "lod_medium_ratio"
         ],
@@ -14176,7 +14124,7 @@
     },
     "/images/{image_id}/thumb": {
       "get": {
-        "description": "Redirect to the web-accessible thumbnail for an image.\n\nThe frontend resolves every thumbnail through this endpoint so a single\npolicy handles relative processed/ paths, absolute under-processed\npaths, and absolute app-data paths on macOS (#857); clients must never\nreconstruct thumbnail URLs from raw ``thumb_path`` values.",
+        "description": "Redirect to the web-accessible thumbnail for an image, made larger first if it is old.\n\nThe frontend resolves every thumbnail through this endpoint so a single\npolicy handles relative processed/ paths, absolute under-processed\npaths, and absolute app-data paths on macOS (#857); clients must never\nreconstruct thumbnail URLs from raw ``thumb_path`` values.",
         "operationId": "get_thumb_images__image_id__thumb_get",
         "parameters": [
           {

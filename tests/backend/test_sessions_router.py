@@ -65,7 +65,6 @@ def test_session_folder_import_processes_nested_images(client, tmp_path):
     ingest_cfg = {
         "accepted_extensions": [".jpg"],
         "filter_zero_gps": False,
-        "thumbnail_size_px": 64,
     }
 
     with patch("backend.routers.sessions.get_config", return_value=cfg), patch(
@@ -77,7 +76,6 @@ def test_session_folder_import_processes_nested_images(client, tmp_path):
         ),
     ):
         mock_load_cfg.return_value.processed_dir = str(tmp_path / "processed")
-        mock_load_cfg.return_value.thumbnail_size_px = 64
         mock_load_cfg.return_value.fov_horizontal_deg = 83
         mock_load_cfg.return_value.fov_vertical_deg = 53
         mock_load_cfg.return_value.target_crs = "EPSG:32617"

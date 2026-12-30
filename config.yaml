@@ -13,7 +13,6 @@ flight_log_match_tolerance_sec: 2.0
 battery_range_m: 3000
 mission_buffer_pct: 0.10
 rth_altitude_ft: 100
-thumbnail_size_px: 200
 # Relative folders are resolved from the folder this file is in. The database is
 # data_dir/drone_mapping.db, unless DATABASE_URL is set or an earlier version left
 # one in the app's own data folder. Restart after changing processed_dir or data_dir;
@@ -142,7 +141,6 @@ cesium_ion:
   allow_insecure_http: false
 
 ingest:
-  thumbnail_size_px: 200
   thumbnail_jpeg_quality: 75
   accepted_extensions:
     - .jpg
@@ -156,8 +154,6 @@ render:
   flythrough_fps: 30
   flythrough_width: 1920
   flythrough_height: 1080
-  thumbnail_size_px: 512
-  thumbnail_quality: 85
   lod_preview_ratio: 0.10
   lod_medium_ratio: 0.50
 

@@ -399,9 +399,10 @@ def test_harmless_oddities_keep_working(tmp_path):
         "altitude_ft: '150'\n"
         "rth_altitude_ft:\n"
         "my_note: hello\n"
+        "thumbnail_size_px: big\n"  # a setting of earlier versions
         "logging: false\n"
         "ingest:\n"
-        "render:\n  flythrough_fps: '24'\n  thumbnail_quality:\n  extra: 1\n"
+        "render:\n  flythrough_fps: '24'\n  flythrough_width:\n  extra: 1\n"
         "reconstruction:\n  presets:\n    quick:\n    mine: 3\n    full: {max_frames: 5}\n"
         "webodm: {enabled: 'false', timeout_seconds: '5'}\n"
         "remote_worker: false\n"
@@ -413,7 +414,7 @@ def test_harmless_oddities_keep_working(tmp_path):
     config = load_config(path)
     assert (config.altitude_ft, config.rth_altitude_ft) == (150, 100)
     render = config_module.get_render_config(path)
-    assert (render["flythrough_fps"], render["thumbnail_quality"], render["extra"]) == (24, 85, 1)
+    assert (render["flythrough_fps"], render["flythrough_width"], render["extra"]) == (24, 1920, 1)
     assert config_module.get_ingest_config(path) == config_module.default_ingest_config()
     presets = config_module.get_reconstruction_config(path)["presets"]
     assert presets["quick"]["iterations"] == 1000

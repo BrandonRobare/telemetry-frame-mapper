@@ -76,34 +76,6 @@ export default function RenderExportSettings({ settings }: { settings: AppSettin
             />
           )}
         </Field>
-
-        <Field label="Thumbnail Size (px)" error={validationErrors.thumbnail_size_px}>
-          {(control) => (
-            <input
-              {...control}
-              type="number"
-              min={64}
-              max={2048}
-              value={form.thumbnail_size_px}
-              onChange={(e) => updateForm('thumbnail_size_px', Number(e.target.value))}
-              style={{ maxWidth: 140 }}
-            />
-          )}
-        </Field>
-
-        <Field label="Thumbnail Quality" hint="JPEG quality 1-100" error={validationErrors.thumbnail_quality}>
-          {(control) => (
-            <input
-              {...control}
-              type="number"
-              min={1}
-              max={100}
-              value={form.thumbnail_quality}
-              onChange={(e) => updateForm('thumbnail_quality', Number(e.target.value))}
-              style={{ maxWidth: 140 }}
-            />
-          )}
-        </Field>
       </div>
 
       <AdvancedDisclosure>

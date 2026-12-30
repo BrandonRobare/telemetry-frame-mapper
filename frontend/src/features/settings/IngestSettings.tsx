@@ -59,23 +59,6 @@ export default function IngestSettings({ settings }: { settings: AppSettings }) 
             Status: GET /auto-import/status
           </span>
         </Field>
-        <Field
-          label="Thumbnail Size (px)"
-          hint="Pixel width/height of generated preview thumbnails"
-          error={validationErrors.thumbnail_size_px}
-        >
-          {(control) => (
-            <input
-              {...control}
-              type="number"
-              min={64}
-              max={1024}
-              value={form.thumbnail_size_px}
-              onChange={(e) => updateForm('thumbnail_size_px', Number(e.target.value))}
-              style={{ maxWidth: 120 }}
-            />
-          )}
-        </Field>
       </div>
 
       <AdvancedDisclosure>

@@ -311,7 +311,7 @@ def test_generate_thumbnail_raises_unreadable_image_error_for_truncated_jpeg(tmp
     dest = tmp_path / "thumbs" / "truncated.jpg"
 
     with pytest.raises(UnreadableImageError, match="does not decode"):
-        generate_thumbnail(str(src), str(dest), size=64)
+        generate_thumbnail(str(src), str(dest))
     assert not dest.exists()
 
 
@@ -323,26 +323,18 @@ def test_generate_thumbnail_write_failure_is_not_an_unreadable_image(tmp_path):
 
     with patch.object(Image.Image, "save", side_effect=OSError("No space left on device")):
         with pytest.raises(OSError, match="No space left") as excinfo:
-            generate_thumbnail(str(src), str(dest), size=64)
+            generate_thumbnail(str(src), str(dest))
     assert not isinstance(excinfo.value, UnreadableImageError)
 
 
-def test_generate_thumbnail_creates_file():
-    fd, src = tempfile.mkstemp(suffix=".jpg")
-    os.close(fd)
-    img = Image.new("RGB", (400, 300), color=(200, 100, 50))
-    img.save(src, "JPEG")
-
-    fd2, thumb = tempfile.mkstemp(suffix=".jpg")
-    os.close(fd2)
-    generate_thumbnail(src, thumb, size=200)
-
-    assert os.path.exists(thumb)
-    with Image.open(thumb) as t:
-        assert max(t.size) <= 200
-    os.unlink(src)
-    os.unlink(thumb)
-
+@pytest.mark.parametrize(
+    ("photo", "copy"), [((4000, 3000), (480, 360)), ((300, 400), (300, 400))]
+)
+def test_the_small_copy_of_a_photo_is_480_px_and_never_larger_than_the_photo(tmp_path, photo, copy):
+    Image.new("RGB", photo, color=(200, 100, 50)).save(tmp_path / "a.jpg")
+    generate_thumbnail(str(tmp_path / "a.jpg"), str(tmp_path / "thumbs" / "a.jpg"))
+    with Image.open(tmp_path / "thumbs" / "a.jpg") as made:
+        assert (made.size, made.format) == (copy, "JPEG")
 
 def _extract_with_exif(tmp_path, exif: dict) -> dict:
     path = str(tmp_path / "a.jpg")

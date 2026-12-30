@@ -881,7 +881,7 @@ export interface paths {
         };
         /**
          * Get Thumb
-         * @description Redirect to the web-accessible thumbnail for an image.
+         * @description Redirect to the web-accessible thumbnail for an image, made larger first if it is old.
          *
          *     The frontend resolves every thumbnail through this endpoint so a single
          *     policy handles relative processed/ paths, absolute under-processed
@@ -4278,8 +4278,6 @@ export interface components {
             filter_zero_gps?: boolean | null;
             /** Thumbnail Jpeg Quality */
             thumbnail_jpeg_quality?: number | null;
-            /** Thumbnail Size Px */
-            thumbnail_size_px?: number | null;
         };
         /** IngestSettingsRead */
         IngestSettingsRead: {
@@ -4295,8 +4293,6 @@ export interface components {
             filter_zero_gps: boolean;
             /** Thumbnail Jpeg Quality */
             thumbnail_jpeg_quality: number;
-            /** Thumbnail Size Px */
-            thumbnail_size_px: number;
         } & {
             [key: string]: unknown;
         };
@@ -5341,10 +5337,6 @@ export interface components {
             lod_medium_ratio?: number | null;
             /** Lod Preview Ratio */
             lod_preview_ratio?: number | null;
-            /** Thumbnail Quality */
-            thumbnail_quality?: number | null;
-            /** Thumbnail Size Px */
-            thumbnail_size_px?: number | null;
         };
         /** RenderSettingsRead */
         RenderSettingsRead: {
@@ -5358,10 +5350,6 @@ export interface components {
             lod_medium_ratio: number;
             /** Lod Preview Ratio */
             lod_preview_ratio: number;
-            /** Thumbnail Quality */
-            thumbnail_quality: number;
-            /** Thumbnail Size Px */
-            thumbnail_size_px: number;
         } & {
             [key: string]: unknown;
         };

@@ -63,7 +63,6 @@ def tmp_config(tmp_path, monkeypatch):
         "flight_log_match_tolerance_sec": 2.0,
         "battery_range_m": 3000,
         "mission_buffer_pct": 0.10,
-        "thumbnail_size_px": 200,
         "imports_dir": "./imports",
         "processed_dir": "./processed",
         "exports_dir": "./exports",
@@ -156,7 +155,6 @@ def test_get_settings_no_derived_fields(client, tmp_config):
 def test_get_settings_ingest_defaults(client, tmp_config):
     data = client.get("/settings").json()
     ingest = data["ingest"]
-    assert ingest["thumbnail_size_px"] == 200
     assert ingest["thumbnail_jpeg_quality"] == 75
     assert ".jpg" in ingest["accepted_extensions"]
     assert ingest["blur_threshold"] == pytest.approx(100.0)
@@ -236,8 +234,6 @@ def test_get_settings_render_defaults(client, tmp_config):
     assert render["flythrough_fps"] == 30
     assert render["flythrough_width"] == 1920
     assert render["flythrough_height"] == 1080
-    assert render["thumbnail_size_px"] == 512
-    assert render["thumbnail_quality"] == 85
     assert render["lod_preview_ratio"] == pytest.approx(0.10)
     assert render["lod_medium_ratio"] == pytest.approx(0.50)
 
