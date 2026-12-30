@@ -241,6 +241,21 @@ def test_system_resources_enables_native_metal_training_without_torch(client):
     backend.is_available.assert_called_once_with()
 
 
+@pytest.mark.parametrize(("system", "key", "command"), [
+    ("Darwin", "macos", "brew install exiftool"),
+    ("Windows", "windows", "winget install OliverBetz.ExifTool"),
+    ("Linux", "ubuntu", "sudo apt install libimage-exiftool-perl"),
+])
+def test_the_install_command_is_the_one_for_this_computer(client, system, key, command):
+    with (
+        patch("backend.routers.system.platform.system", return_value=system),
+        patch("backend.routers.system.shutil.which", return_value=None),
+    ):
+        body = client.get("/system/resources").json()
+    exiftool = next(tool for tool in body["tools"] if tool["key"] == "exiftool")
+    assert exiftool["install_commands"] == {key: command}
+
+
 def test_system_resources_reports_versions_and_workflows(client):
     def fake_run(args, **kwargs):
         assert kwargs["timeout"] == 2
@@ -267,7 +282,7 @@ def test_system_resources_reports_versions_and_workflows(client):
     assert tools["ffmpeg"]["available"] is True
     assert tools["ffmpeg"]["version"] == "/usr/bin/ffmpeg version 1.2.3"
     assert tools["exiftool"]["available"] is False
-    assert tools["exiftool"]["install_commands"]["ubuntu"]
+    assert len(tools["exiftool"]["install_commands"]) == 1
     workflows = {workflow["key"]: workflow for workflow in body["workflows"]}
     assert workflows["video_geotagging"]["available"] is False
     assert workflows["video_geotagging"]["missing"] == ["exiftool"]
