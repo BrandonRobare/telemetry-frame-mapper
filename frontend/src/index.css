@@ -687,30 +687,212 @@ select {
   background: var(--accent);
 }
 
-/* Projects page */
-.fm-session-list {
+/* A row of filters and tools above a screen's pictures or rows. */
+.fm-toolbar {
   display: flex;
-  flex-direction: column;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 20px 6px 10px;
+}
+
+.fm-filter,
+.fm-tools,
+.fm-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+/* A long list of projects scrolls: down after three rows, on a phone sideways in one. */
+.fm-filter {
+  flex: 1 1 320px;
+  align-content: start;
   gap: 4px;
-  max-width: 720px;
+  max-height: calc(3 * var(--control) + 8px);
+  overflow: auto;
+  scrollbar-width: thin;
+  font-weight: 500;
+
+  @media (max-width: 767px) {
+    flex-wrap: nowrap;
+
+    > * {
+      flex: none;
+    }
+  }
+}
+
+.fm-tools {
+  align-self: start;
+}
+
+/* It stays in view while the cards scroll below it. */
+.fm-selection {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  flex: none;
+  padding: 6px 20px;
+  background: var(--surface);
+  border-block: 1px solid var(--border);
+}
+
+.fm-search {
+  position: relative;
+  flex: 1 1 180px;
+
+  > svg {
+    position: absolute;
+    left: 10px;
+    top: calc(50% - 9px);
+    color: var(--text-muted);
+    pointer-events: none;
+  }
+
+  > input {
+    width: 100%;
+    padding-left: 34px;
+  }
+}
+
+/* Projects: one card per session. */
+.fm-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  gap: 24px 20px;
   margin: 0;
-  padding: 0;
+  padding: 8px 20px 24px;
   list-style: none;
 }
 
-.fm-session-list button {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
-  width: 100%;
-  overflow-wrap: anywhere;
-  border: 1px solid var(--border);
+.fm-card {
+  position: relative;
+  min-width: 0;
+
+  > :is(button:not(.fm-button), label) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 0 12px;
+    width: 100%;
+    padding: 0;
+    overflow-wrap: anywhere;
+    text-align: left;
+    background: none;
+    border: none;
+    cursor: pointer;
+
+    /* Outside the yellow frame around the picture. */
+    &:focus-visible {
+      outline-offset: 8px;
+    }
+
+    > strong {
+      font-size: var(--text-lg);
+    }
+
+    > :is(strong, .fm-state) {
+      margin-top: 8px;
+    }
+
+    &:hover > strong {
+      text-decoration: underline;
+    }
+  }
+
+  .fm-picture {
+    grid-column: 1 / -1;
+    aspect-ratio: 16 / 10;
+  }
+
+  .fm-found,
+  .fm-card-details {
+    grid-column: 1 / -1;
+    color: var(--text-muted);
+  }
+
+  .fm-found {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text);
+  }
+
+  /* The last line, with room for the button beside it. */
+  .fm-card-details {
+    align-content: center;
+    min-height: var(--control);
+    padding-right: calc(var(--control) + 8px);
+  }
+
+  > .fm-button {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+  }
+
+  /* On a corner of the picture. */
+  input {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 2;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+  }
 }
 
-.fm-session-list span {
-  font-size: var(--text-xs);
-  color: var(--text-muted);
+/* The window for changing one or several sessions. */
+.fm-actions {
+  width: min(480px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  margin: auto;
+  padding: 20px;
+  overflow-y: auto;
+  color: var(--text);
+
+  &,
+  form,
+  fieldset {
+    gap: 16px;
+  }
+
+  &[open],
+  form,
+  fieldset {
+    display: flex;
+    flex-direction: column;
+  }
+
+  fieldset {
+    margin: 0;
+    padding: 0;
+    border: none;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: var(--text-lg);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  ul {
+    max-height: 30vh;
+    margin: 0;
+    padding: 0 0 0 20px;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    list-style: disc;
+    color: var(--text-muted);
+  }
 }
 
 /* Skip link: off screen until the keyboard reaches it. */

@@ -9,7 +9,7 @@ import type { CaptureSource } from './stages'
 export function useSourceOf(sessionId: number | null): CaptureSource | undefined {
   const { data, isError } = useSession(sessionId)
   const projectId = useMapStore((s) => s.selectedProjectId)
-  const { data: listed } = useSessions(projectId, undefined, sessionId !== null)
+  const { data: listed } = useSessions(projectId, { enabled: sessionId !== null })
   if (sessionId === null) return 'drone'
   if (data !== undefined) return sessionSource(data)
   const known = Array.isArray(listed) ? listed.find((s) => s.id === sessionId) : undefined

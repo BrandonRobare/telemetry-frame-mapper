@@ -1,15 +1,12 @@
 // level: component; area: frontend-shared
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ReviewTab from './ReviewTab'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import { useMapStore } from '../../shared/stores/mapStore'
+import '../../test/dialog'
 
-// jsdom has the element but neither method.
-beforeEach(() => {
-  HTMLDialogElement.prototype.showModal = function () { this.open = true }
-})
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()

@@ -88,14 +88,18 @@ def test_the_state_of_a_session(client, db, case):
     assert _listed(client, session)["state"] == case["state"]
 
 
-def test_the_picture_is_the_newest_scenes_else_the_photo_taken_first(client, db, tmp_path):
+def test_the_picture_is_the_newest_scenes_else_the_first_usable_photo(client, db, tmp_path):
     session = _session(db)
     listed = _listed(client, session)
     assert (listed["picture"], listed["taken_at"]) == (None, None)
 
     noon = datetime(2026, 10, 14, 12, tzinfo=UTC)
+    blurry = _photo(db, session, noon.replace(hour=9), usable=False)
+    _photo(db, session, noon.replace(hour=10), usable=False)
+    listed = _listed(client, session)
+    assert listed["picture"] == f"/images/{blurry.id}/thumb"  # better than none
+
     _photo(db, session)  # nobody knows when
-    _photo(db, session, noon.replace(hour=9), usable=False)
     _photo(db, session, noon.replace(hour=13))
     first = _photo(db, session, noon)
     _photo(db, _session(db, name="Another"), noon.replace(hour=1))

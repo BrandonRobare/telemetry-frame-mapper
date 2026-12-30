@@ -74,8 +74,7 @@ export default function Shell() {
   const status = usePipelineStatus(sessionId)
   const selection = useSelection()
   const findingSession = isSessionScreen(screen) && sessionId === null && selection.loading
-  const readFailed = ((findingSession || screen === 'projects') && selection.failed)
-    || (isSessionScreen(screen) && status.sessionFailed)
+  const readFailed = (findingSession && selection.failed) || (isSessionScreen(screen) && status.sessionFailed)
   const source = useSessionSource()
   // A link or a saved screen can name one the session's source does not have.
   // Until the source is known the screen stays as asked, so its address is not rewritten.

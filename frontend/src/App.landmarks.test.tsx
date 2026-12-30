@@ -5,6 +5,8 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import App from './App'
 import { jsonResponse, mockApi } from './test/api'
+import { listed } from './test/sessions'
+import type { ListedSession } from './types/api'
 import { settingsFixture } from './test/settings'
 import { useMapStore } from './shared/stores/mapStore'
 import { useSettingsStore } from './features/settings/settingsStore'
@@ -17,11 +19,12 @@ afterEach(() => {
 
 const EMPTY_STORAGE = { total_bytes: 0, by_type: {}, by_session: [], errors: [] }
 
-function renderAt(url: string, storage: object = EMPTY_STORAGE) {
+function renderAt(url: string, { storage = EMPTY_STORAGE as object, sessions = [] as ListedSession[] } = {}) {
   mockApi((path) => jsonResponse(
     path === '/system/resources' ? { tools: [], workflows: [] }
       : path === '/settings' ? settingsFixture
       : path === '/storage/summary' ? storage
+      : path === '/sessions' ? sessions
         : [],
   ))
   localStorage.removeItem('fm-selection')
@@ -136,7 +139,7 @@ describe('landmarks and headings', () => {
     ['projects', 'Compare', 'Compare', 'panel=compare', 'Projects'],
     ['plan', 'Checklist', 'Checklist', 'panel=checklist', 'Plan'],
   ])('opens a second screen from %s by "%s", and leads back', async (tab, button, title, address, back) => {
-    renderAt(`/?tab=${tab}`)
+    renderAt(`/?tab=${tab}`, { sessions: tab === 'projects' ? [listed(1, 'Barn roof', { project_id: null })] : [] })
     await userEvent.click(await within(screen.getByRole('main')).findByRole('button', { name: button }, { timeout: 5000 }))
     expect(await screen.findByRole('heading', { level: 1, name: title }, { timeout: 5000 })).toBeTruthy()
     expect(window.location.search).toContain(address)
@@ -148,7 +151,7 @@ describe('landmarks and headings', () => {
 
   it('keeps the rest of Settings when Storage cannot be drawn', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
-    renderAt('/?tab=storage', { total_bytes: 1 })
+    renderAt('/?tab=storage', { storage: { total_bytes: 1 } })
     await screen.findByText(/This screen failed to render/, undefined, { timeout: 5000 })
     await userEvent.click(screen.getByTestId('settings-nav-general'))
     expect(await screen.findByRole('heading', { level: 2, name: 'General' })).toBeTruthy()

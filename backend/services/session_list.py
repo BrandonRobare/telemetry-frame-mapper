@@ -84,15 +84,15 @@ def _runs(db: DBSession, ids: list[int]) -> dict[int, list[Run]]:
 
 
 def _first_photos(db: DBSession, ids: list[int]) -> dict[int, tuple[int, datetime.datetime | None]]:
-    """Every session's usable photo that was taken first: (its ID, when)."""
-    order = Image.timestamp.is_(None), Image.timestamp, Image.id
+    """Every session's photo that was taken first, a usable one if it has any: (its ID, when)."""
+    order = Image.usable.desc(), Image.timestamp.is_(None), Image.timestamp, Image.id
     place = func.row_number().over(partition_by=Image.session_id, order_by=order)
     photos = (
         db.query(
             Image.session_id, Image.id, Image.timestamp, Image.timestamp_has_zone,
             place.label("place"),
         )
-        .filter(Image.session_id.in_(ids), Image.usable.is_(True))
+        .filter(Image.session_id.in_(ids))
         .subquery()
     )
     return {
