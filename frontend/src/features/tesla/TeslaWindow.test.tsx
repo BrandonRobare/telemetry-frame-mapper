@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ClipsTab from './ClipsTab'
+import { ROLES } from './useTeslaCapture'
 import ReconstructSection from '../reconstruct/ReconstructSection'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import { useMapStore } from '../../shared/stores/mapStore'
@@ -60,7 +61,7 @@ function timing(digest: string, over: Record<string, unknown> = {}) {
   return {
     session_id: 4, digest, state: 'complete', error: null, job_id: 7, measurement: 'm1', duration_us: 210 * SECOND,
     max_window_us: 120 * SECOND, max_scene_us: 20 * SECOND, total_minutes: 3, offset: 0, minutes: MINUTES, window: null,
-    cameras: ['front', 'back'], window_blocker: 'Save a time window of this drive first.', ...over,
+    cameras: ROLES.map(([role]) => role), window_blocker: 'Save a time window of this drive first.', ...over,
   }
 }
 
@@ -244,6 +245,14 @@ it('refuses a range that cannot be saved, in words', async () => {
   }
 })
 
+it('names the cameras a drive does not have before anything is saved', async () => {
+  measuredApi({ cameras: ['front', 'back', 'left_repeater', 'right_repeater'] })
+  renderWithQuery(<ClipsTab />)
+  expect(await screen.findByText(
+    'Not saved yet. A 3D scene needs all six cameras; this drive has no left pillar and no right pillar. Route can show it.',
+  )).toBeTruthy()
+})
+
 it('says why the saved part cannot become a 3D scene, and that Route can show it', async () => {
   const blocker = 'A scene needs all six cameras. This window has no file of: left pillar, right pillar.'
   measuredApi({ window: saved(), window_blocker: blocker })
@@ -375,7 +384,7 @@ it('never asks for more than two pictures at once, and asks again when the serve
     return busy-- > 0 ? jsonResponse({ detail: 'Other pictures are still being read.' }, 503) : new Response('jpeg')
   })
   renderWithQuery(<ClipsTab />)
-  await waitFor(() => expect(pictures).toHaveLength(11), { timeout: 4000 }) // two cameras, eight of the strip, one again
+  await waitFor(() => expect(pictures).toHaveLength(15), { timeout: 4000 }) // six cameras, eight of the strip, one again
   await waitFor(() => expect(shows('Front')).toBe('Front camera at 00:10.0'))
   expect(most).toBe(2)
 })

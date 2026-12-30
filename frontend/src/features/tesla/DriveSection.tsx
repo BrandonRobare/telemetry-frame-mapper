@@ -11,7 +11,7 @@ import { MinuteTable } from './MinuteTiming'
 import { formatTime, parseTime } from './time'
 import { timingWords } from './timingWords'
 import {
-  isMeasuring, teslaDrivesKey, teslaTimingKey, useTeslaDrives, useTeslaTiming,
+  ROLES, isMeasuring, teslaDrivesKey, teslaTimingKey, useTeslaDrives, useTeslaTiming,
   type TeslaDrive, type TeslaTiming,
 } from './useTeslaCapture'
 import WindowAnswer from './WindowAnswer'
@@ -130,6 +130,7 @@ function Part({ sessionId, path, timing, draft, setDraft, time, setTime }: {
       />
     </label>
   )
+  const missing = ROLES.filter(([role]) => !timing.cameras.includes(role)).map(([, name]) => name.toLowerCase())
   return (
     <section aria-labelledby="part-to-use" className="fm-part-choice">
       <div className="fm-part-head">
@@ -145,7 +146,9 @@ function Part({ sessionId, path, timing, draft, setDraft, time, setTime }: {
             : save.isPending
               ? 'Saving…'
               : unsaved
-                ? `Not saved yet.${long ? ' Too long for a 3D scene, but Route can show it.' : ''}`
+                ? `Not saved yet.${missing.length > 0
+                  ? ` A 3D scene needs all six cameras; this drive has no ${missing.join(' and no ')}. Route can show it.`
+                  : long ? ' Too long for a 3D scene, but Route can show it.' : ''}`
                 : <WindowAnswer window={kept!} blocker={timing.window_blocker} />}
         </div>
         <Button
