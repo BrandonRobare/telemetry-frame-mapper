@@ -61,13 +61,13 @@ The backend creates `data/drone_mapping.db` (SQLite) on first run. Start it from
 2. In the UI, click **Import**, choose **Server path** and enter the path **relative to `imports/`** — just `2026-06-11-tower-site`. Absolute paths and `..` are rejected by design (path-traversal hardening).
 3. The progress bar polls until done; the session is then listed under **Projects**.
 
-During import the backend reads GPS EXIF and DJI XMP (relative altitude, yaw, gimbal pitch), scores each image for sharpness/brightness, computes ground footprints, and generates thumbnails. Files that cannot be opened or decoded as images (for example a copy cut short) are skipped and recorded as `image_skipped` in the Session Log. A frame whose quality scoring fails is kept with the `unscored` flag and is not usable (`quality_failed` in the log); a missing thumbnail is logged as `thumbnail_failed`.
+During import the backend reads GPS EXIF and DJI XMP (relative altitude, yaw, gimbal pitch), scores each image for sharpness/brightness, computes ground footprints, and generates thumbnails. Files that cannot be opened or decoded as images (for example a copy cut short) are skipped and recorded in the session's log (**Overview**, **Open the log**). A frame whose quality scoring fails is kept with the `unscored` flag and is not usable (`quality_failed` in the log); a missing thumbnail is logged as `thumbnail_failed`.
 
-When the import finishes, the modal shows a Quick QA card with one of three results: "Problem found", "Check this" or "No problem found". The most serious finding decides, and smaller ones, such as one missing GPS tag, are only listed. Alongside completeness and blur checks it runs GPS-lock heuristics over the imported coordinates: frames stuck at (0, 0), coordinates frozen across many consecutive frames, and implausible position jumps all produce warnings. It also flags variable lighting when the persisted per-frame brightness scores have a 10th-to-90th percentile spread of 60 or more (with at least five scored frames), which avoids a single outlier while surfacing shadows or changing exposure that may hurt reconstruction consistency. If any appear, re-check the flight's GPS quality (or sync a flight log under **Frames > GPS Sync**) before reconstructing.
+When the import finishes, the window shows the photo check with one of three results: "Problem found", "Check this" or "No problem found". The most serious finding decides, and smaller ones, such as one missing GPS tag, are only listed. Alongside completeness and blur checks it runs GPS-lock heuristics over the imported coordinates: frames stuck at (0, 0), coordinates frozen across many consecutive frames, and implausible position jumps all produce warnings. It also flags variable lighting when the persisted per-frame brightness scores have a 10th-to-90th percentile spread of 60 or more (with at least five scored frames), which avoids a single outlier while surfacing shadows or changing exposure that may hurt reconstruction consistency. If any appear, re-check the flight's GPS quality (or sync a flight log under **Frames > GPS Sync**) before reconstructing.
 
 ## 5. Review on the map, plan, and flag
 
-- **View > Map** — footprint polygons and the coverage overlay on ESRI satellite imagery. The sidebar shows session stats, coverage %, quality flags, and editable session tags and operator notes; "Run coverage analysis" recomputes coverage. **Projects** can filter the session list by tag, and its **Bulk** menu can archive, assign a project, add/replace tags, or delete selected visible sessions. Type `DELETE` to enable a bulk delete.
+- **View > Map** — footprint polygons and the coverage overlay on ESRI satellite imagery. The sidebar shows session stats, coverage % and quality flags; "Run coverage analysis" recomputes coverage. Tags and notes are on **Overview**. **Projects** can filter the sessions by tag, and **Select** there ticks several to move to a project, tag, save to zip files or delete together.
 - **Frames > Review** — thumbnail grid; cycle per-image flags (good / blurry / no_gps / dark / bright; import sets `unscored` when scoring failed), and toggle which frames feed reconstruction. The edit bar changes every photo the filter shows; each button says how many, and **Undo** restores the earlier marks. After a reconstruction has run, per-frame COLMAP reprojection-error badges appear here — sort by them to find weak frames.
 
 ### Dense rerun for weak registration
@@ -101,12 +101,12 @@ Optional: crop to a drawn target area, or use the frame selection under **Frames
 The job pipeline (watch it in **Activity**, which also shows CPU/RAM/GPU/VRAM):
 
 1. `running_colmap` (0–95 %): feature extraction → matching → sparse mapping. CPU-heavy; ~4 min for 40 4K frames on a typical desktop, much longer for hundreds of frames.
-2. `running_gsplat` (95–100 %): gaussian-splat training on the COLMAP poses *(requires the T1–T6 trainer plus the GPU setup in [SETUP.md](SETUP.md))*. Produces `exports/{id}/splat.ply` plus 10 % / 50 % LOD variants and a nadir thumbnail.
+2. `running_gsplat` (95–100 %): gaussian-splat training on the COLMAP poses *(requires the T1–T6 trainer plus the GPU setup in [SETUP.md](SETUP.md))*. Produces `exports/{id}/splat.ply` plus 10 % / 50 % LOD variants and a picture of the scene for **Projects**, **Overview** and **Activity**.
 3. `complete` — or `complete / colmap_only` if training dependencies are absent (you still get the sparse cloud, LAS export, and coverage gaps; the splat-specific features stay empty).
 
 If a job fails, open it in **Activity**: its error and saved log have the stage-specific error; match it against [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
-When a job finishes (complete, failed, or cancelled) the app shows a toast on any screen, so you don't have to stay on **Activity**. If you grant the browser's notification permission (the app asks once, while a job is running), a desktop notification also fires when the tab is in the background.
+When a job finishes (complete, failed, or cancelled) the app shows a message with the session's name on any screen, so you don't have to stay on **Activity**. If you grant the browser's notification permission (the app asks once, while a job is running), a desktop notification also fires when the tab is in the background.
 
 ## 7. View the splat
 

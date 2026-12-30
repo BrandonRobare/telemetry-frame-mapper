@@ -9,6 +9,15 @@ All notable changes to this project are documented here. The format follows [Kee
 - The app has a new look: grey around your pictures, one yellow for what is selected, larger text and
   one kind of button. Every state also has a word, so none is told by colour alone. New installs start
   dark; **Settings**, **Preferences**, **General**, **Theme** also offers light and as the computer is set.
+- Sessions and runs are shown by their pictures. **Projects** is a page of large ones, each with its
+  session's state. **Overview** shows the 3D scene, or a photo until there is one, and says what every
+  step came to. **Activity** lists each run with its picture and its session's name, and the log
+  shows each defect as its photo. On a phone, **Menu** lists the project's sessions the same way.
+- Every new scene gets a large picture, on a Mac and for dashcam drives too, taken from where one of
+  its photos was. Scenes made earlier are shown by a photo of their session. The small copies of photos
+  are 480 px wide now, and the three settings for their size and quality are gone.
+- **Projects** has one search for names, notes, tags, logs and defects, and one window to tag, move,
+  save or delete a session, or several at once.
 - The check before a run says "Problem found", "Check this" or "No problem found", with the reason first.
   The score out of 100, the photo-match check and the advice to drop frames from well-flown surveys are
   gone. In the API, `score` and the `match_density` fields are no longer returned by the quick report,
@@ -21,6 +30,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- A session's scene is found however many newer runs other sessions have. The bar, **Overview**, **View**
+  and **Export** looked only through the 50 newest runs of all sessions. In the API, `GET /jobs/` takes
+  a `session_id`.
+- An import shows its progress on **Overview**, in the bar and on **Projects**, where they said
+  "No photos", and the photos appear by themselves when it ends.
+- The message at the end of a run names the session, not only the number of the run.
 - The line around the control the keyboard is on now also shows on tabs, on the map and on a selected
   photo. On a phone, the photo list beside the map scrolls to its end. The form for an annotation stays
   inside the scene; opened near the edge, it used to push the picture out of its frame.

@@ -40,12 +40,12 @@ ingest, analysis, planning, reconstruction, and export.
 - **Import & quality:** session import; per-image sharpness and brightness
   scoring (OpenCV); DJI XMP parsing for relative altitude, yaw, and gimbal pitch.
 - **Session organization:** tags (short labels, max 40 chars) and free-text
-  operator notes per session via `PATCH /sessions/{id}`; edit them in the session
-  sidebar under **View > Map** and filter the session list by tag on **Projects**.
-  The **Bulk** menu there can select visible sessions to assign a project, add or
-  replace tags, or archive each with the normal portable bundle. It reports an
-  outcome for every selected session; deletion requires typing the exact value
-  `DELETE` and uses the same cleanup path as a single-session delete.
+  notes per session via `PATCH /sessions/{id}`; edit them under **Notes and tags**
+  on **Overview** and filter the sessions by tag on **Projects**. There, the three
+  dots on a session open a window with its tags, its project, a zip file of it and
+  **Delete**. **Select** ticks several sessions for the same window; what could not
+  be changed is named, with the reason. Deletion requires typing the exact value
+  `DELETE` and uses the same cleanup path for one session as for several.
 - **Geometry & coverage:** ground-footprint computation (Shapely/UTM from
   altitude + heading); coverage analysis against drawn target areas with gap and
   overlap detection.
@@ -189,34 +189,36 @@ One bar runs along the top of every screen. From left to right:
   In a window 1240 px wide or less they are in **Menu**.
 - **The next step** for the session, as a button. It is not there on the screen it would open.
 
-In a window 820 px wide or less the five places are along the bottom. In a very low window (a
+In a window 820 px wide or less the five places are along the bottom, and **Menu** also lists the
+project's sessions with their pictures. In a very low window (a
 phone on its side, or a page zoomed to 400%) the page scrolls as a whole, bar included.
 
 Some places hold a second screen, which a button with its name opens; the arrow at its top left
 leads back. View has a switch between the scene, the map and both.
 
-**Projects** lists the current project's sessions. Creating and deleting projects, session
-search, the tag filter and bulk operations are there.
+**Projects** shows every session as a large picture with its name and state: its newest 3D scene, or
+one of its photos. Above the pictures you choose or create a project, search the names, notes, tags,
+logs and defects, and filter by kind and tag.
 
 The address carries the project, session and screen (`?project=1&session=4&view=frames`),
 and the app remembers the last selection in this browser. Old `?tab=` links still work.
 
 | New place | Former tab | What it does |
 |-----------|------------|--------------|
-| **Projects** | (top bar) | Project and session list, search, tags, bulk operations |
-| **Session > Overview** | Overview | The best result so far (3D scene, map or frames) with a button to it, the session's state and next step, pipeline status, session summary, import call-to-action, and reconstruction readiness |
-| **Session > Overview, Open the log** | Session Log | Event history per session, plus battery/flight records (battery ID, start/end %, duration, note) and flagged defects (category, severity, note, linked photos) |
+| **Projects** | (top bar) | Every session as a picture; projects, search, tags, changing several sessions at once |
+| **Session > Overview** | Overview | The session's 3D scene, or a photo until there is one, with some of its photos below. Beside it: what each step came to and what comes next, the photo check, notes and tags |
+| **Session > Overview, Open the log** | Session Log | The defects as pictures (category, severity, photo number, note), the batteries (charge at the start and the end, time, note), notes and tags, and what happened from the first photo to the last run |
 | **Session > Frames** | Review | Thumbnail grid, quality flags, COLMAP reprojection-error badges, per-session frame selection for reconstruction, flag a defect (category + optional severity/note) directly from a photo. A thumbnail opens the photo large; see below |
-| **Session > Frames, GPS Sync** | GPS Sync | Also opened from Overview. DJI FlightRecord CSV matching with timing deltas |
+| **Session > Frames, GPS Sync** | GPS Sync | DJI FlightRecord CSV matching with timing deltas |
 | **Session > Reconstruct** | Reconstruct | Start quick/full reconstruction jobs |
-| **Session > View, Map** | Map | Leaflet + ESRI satellite basemap, footprint polygons, coverage overlay, session stats sidebar with tags and operator notes. While a session is still importing, footprints stream in live (an "Importing…" badge shows frame progress) so coverage gaps are visible before the import finishes — the coverage-gap analysis itself still requires the explicit "Run coverage analysis" button |
+| **Session > View, Map** | Map | Leaflet + ESRI satellite basemap, footprint polygons, coverage overlay, session stats sidebar. While a session is still importing, footprints stream in live (an "Importing…" badge shows frame progress) so coverage gaps are visible before the import finishes — the coverage-gap analysis itself still requires the explicit "Run coverage analysis" button |
 | **Session > View, Scene** | Splat Viewer | In-browser gaussian-splat rendering, PSNR/SSIM sparklines, coverage-gap heatmap, GPS-pinned annotations, distance/area/profile/volume measurement with saved distances and areas, flythrough recording, presentation/narration mode. See **View** below |
 | **Session > View, Side by side** | (the Split View button) | The scene and the map together; the map follows the 3D camera. Below 768 px wide they stack |
 | **Session > Export** | Export | WebODM georeferencing CSV-only zip, GeoJSON, LAS point cloud, mesh (GLB/OBJ/MTL) |
 | **Projects, Compare** | Compare | Voxel change detection between two reconstructions of the same site (both must be georeferenced; otherwise the request is refused with `422`), plus a selected-project trend table of existing session quality, coverage, and completed-reconstruction metrics. `—` means a metric has not yet been recorded. **Saved comparisons** opens earlier comparisons and lets you delete ones that block deleting a session, project or reconstruction. |
 | **Plan** | Plan | Target-area drawing, lawnmower plan generation, KML/GPX export, shutter-interval calculator (photo spacing and timed-shot interval from speed, altitude, overlap, and camera FOV); plan validation includes RTH/terrain sanity checks (return-path terrain clearance, cruise-below-terrain, battery-reserve distance) when a DEM is configured |
 | **Plan, Checklist** | Field Checklist | Pre-flight and post-flight operator reminders — checkboxes for defaults (batteries charged, SD card formatted, propellers inspected, firmware/RTH height set, GPS lock, takeoff altitude recorded; video+SRT copied, frames extracted, battery state noted), plus custom items you add/remove and a reset-checks action. Saved to this browser's local storage — no session or backend involved |
-| **Activity** | Jobs | Running jobs with live logs, then history, then the resource monitor (CPU/RAM/GPU). A failed or cancelled run opens to its full error, saved log and **Start again**, which reuses the same photos and preset with your current Settings; job completion/failure fires an in-app toast (and a desktop notification when the tab is hidden and permission is granted) |
+| **Activity** | Jobs | Every run with its picture, session, state and times, the running ones first. A run opens to its settings, its saved log and, if it failed or was cancelled, its full error and **Start again**, which reuses the same photos and preset with your current Settings. Beside the runs: how busy this computer is, and which programs are missing, with the command that installs each on it. When a run ends, a message names its session and the result (also outside the browser when the tab is hidden and you allowed notifications) |
 | **Settings** | Settings | App preferences, import/storage paths, mission parameters, reconstruction presets, rendering/export defaults |
 | **Settings, Storage** | Storage | Disk usage by category, a file browser, and configured artifact backups |
 
@@ -297,8 +299,7 @@ shell entirely. It shows:
 - A compact session picker (auto-selects the most recent session).
 - Session status: frame/usable counts, coverage %, and which pipeline stage
   is active.
-- The post-landing quick QA summary — the same `RapidQACard` and
-  `/sessions/{id}/quick-report` data as the Post-landing QA card on Overview:
+- The photo check, the same as on Overview (`/sessions/{id}/quick-report`):
   "Problem found", "Check this" or "No problem found", with the reason for it first.
 - Running-job progress, both for the selected session and any other session
   with a job in flight.
@@ -380,11 +381,10 @@ COLMAP SfM:  feature_extractor → matcher → mapper →                10–95
 geo-transform: solve COLMAP→UTM similarity from frame GPS (may fail → not georeferenced)
    ▼
 gsplat training (running_gsplat):  see §3                          95–99.5%
+   │         → picture of the scene, from where one of its photos was taken
    ▼
 LOD generation:  ply_io opacity-prune → _preview.ply (10%),        ~99.6%
    │              _medium.ply (50%)
-   ▼
-thumbnail:  render a 512×512 nadir-ish JPEG                        100%
    ▼
 exports/{id}/splat.ply  + LODs  + processed/thumbs/splat_{id}.jpg
 ```
