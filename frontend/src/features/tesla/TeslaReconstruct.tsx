@@ -16,7 +16,8 @@ function SavedWindow({ sessionId, drive }: { sessionId: number; drive: TeslaDriv
       {data?.window && (
         <>
           <p style={{ margin: '4px 0' }}>{`Saved window: ${formatTime(data.window.start_us)} to ${formatTime(data.window.end_us)}`}</p>
-          <WindowAnswer window={data.window} blocker={data.window_blocker} />
+          {/* Beside the button stands why a scene cannot be built. */}
+          {data.window_blocker === null && <WindowAnswer window={data.window} blocker={null} />}
         </>
       )}
       {data?.window && <SceneBuild sessionId={sessionId} timing={data} />}

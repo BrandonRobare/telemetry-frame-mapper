@@ -122,3 +122,6 @@ export async function reconstruct(page: Page) {
   await page.getByRole('button', { name: 'Start Reconstruction', exact: true }).click()
   await expect(page.getByRole('link', { name: /Download \.ply/ })).toBeVisible({ timeout: 30_000 })
 }
+
+/** The photos on Frames, apart from the options of select fields. */
+export const photosOn = (page: Page) => page.getByRole('listbox', { name: 'Photos' }).getByRole('option')

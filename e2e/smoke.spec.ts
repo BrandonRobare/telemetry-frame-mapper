@@ -1,6 +1,6 @@
 // level: e2e; area: packaging-release
 import { expect, type Request } from '@playwright/test'
-import { importCapture, reconstruct, selectTab, test } from './fixtures'
+import { importCapture, reconstruct, selectTab, test, photosOn } from './fixtures'
 
 test('import a capture, review a frame, reconstruct, share and revoke', async ({ page, app }) => {
   // A cold start stays on this host until a map opens.
@@ -38,20 +38,20 @@ test('import a capture, review a frame, reconstruct, share and revoke', async ({
   await page.getByRole('button', { name: 'Zoom out' }).click({ trial: true })
   await page.getByLabel('Basemap').click({ trial: true })
 
-  // When the grid scrolls, cards must keep their full height so every control shows.
+  // When the grid scrolls, photos must keep their full height.
   await selectTab(page, 'Frames')
   await page.setViewportSize({ width: 768, height: 480 })
-  const cards = page.locator('.fm-review-grid > div')
+  const cards = photosOn(page)
   await expect(cards).toHaveCount(4)
   expect(await cards.evaluateAll(all => all.filter(card => card.scrollHeight > card.clientHeight).length)).toBe(0)
   await page.setViewportSize({ width: 1600, height: 1000 })
   const [flag] = await Promise.all([
-    page.waitForResponse(r => r.request().method() === 'PATCH' && /\/images\/\d+$/.test(r.url())),
-    page.getByRole('button', { name: 'Flag: Good, click to cycle' }).first().click(),
+    page.waitForResponse(r => r.request().method() === 'PATCH' && r.url().endsWith('/images/bulk')),
+    page.getByRole('combobox', { name: 'Flag' }).selectOption('Blurry'),
   ])
   expect(flag.status()).toBe(200)
-  expect(await flag.json()).toMatchObject({ flag: 'blurry' })
-  await expect(page.getByRole('button', { name: 'Flag: Blurry, click to cycle' })).toBeVisible()
+  expect(await flag.json()).toEqual({ updated: 1 })
+  await expect(page.getByRole('button', { name: 'Blurry 1' })).toBeVisible()
 
   await reconstruct(page)
   const [preview] = await Promise.all([

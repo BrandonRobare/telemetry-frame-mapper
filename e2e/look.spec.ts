@@ -1,6 +1,6 @@
 // level: e2e; area: frontend-shared
 import { expect } from '@playwright/test'
-import { importCapture, placeButton, PLACES, reconstruct, selectTab, SURVEY, test } from './fixtures'
+import { importCapture, photosOn, placeButton, PLACES, reconstruct, selectTab, SURVEY, test } from './fixtures'
 import { expectLook } from './look'
 
 for (const theme of ['dark', 'light']) {
@@ -29,9 +29,21 @@ for (const theme of ['dark', 'light']) {
       }
 
       await selectTab(page, 'Frames')
-      await page.getByRole('button', { name: /^Enlarge/ }).first().click()
-      await look('a photo')
+      await photosOn(page).first().press('Enter')
+      await look('a photo at full size')
       await page.keyboard.press('Escape')
+      if (width <= 820) {
+        await photosOn(page).first().click()
+        await look('a photo on its own page')
+        await page.goBack()
+        await page.getByRole('button', { name: 'Select', exact: true }).click()
+      }
+      await page.getByRole('button', { name: /^Select all/ }).click()
+      await page.getByRole('button', { name: /^Skip/ }).click()
+      await look('several photos, skipped')
+      await page.getByRole('button', { name: 'Undo' }).click()
+      await expect(page.getByText('Undone.')).toBeVisible()
+      if (width <= 820) await page.getByRole('button', { name: 'Done', exact: true }).click()
 
       await (await placeButton(page, 'Import')).click()
       await look('Import')

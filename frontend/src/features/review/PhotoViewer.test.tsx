@@ -62,6 +62,13 @@ it('closes on Escape and by button, giving the focus back to the photo', async (
   expect(tile.getAttribute('aria-selected')).toBe('true')
 })
 
+it('gives the focus to the photo looked at last', async () => {
+  const { dialog } = await open()
+  within(dialog).getByRole('button', { name: 'Close' }).focus() // as a browser does
+  await userEvent.keyboard('{ArrowRight}{Escape}')
+  expect(document.activeElement).toBe(screen.getByRole('option', { name: /^p2.jpg/ }))
+})
+
 it('steps through the photos as filtered, and the selection goes along', async () => {
   window.history.replaceState(null, '', '/?flag=good')
   const { dialog } = await open()

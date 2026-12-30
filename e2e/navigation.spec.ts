@@ -1,6 +1,6 @@
 // level: e2e; area: frontend-shared
 import { expect, type Locator, type Page } from '@playwright/test'
-import { importCapture, panelButton, placeButton, PLACES, selectTab, SURVEY, test, upload } from './fixtures'
+import { importCapture, panelButton, photosOn, placeButton, PLACES, selectTab, SURVEY, test, upload } from './fixtures'
 
 const CONTROLS = '.fm-bar select, .fm-bar button, .fm-panel-switch button, .fm-back button'
 
@@ -119,14 +119,14 @@ test('the menu gives focus back after Import and closes in a wide window', async
   await expectUsableLayout(page, 'widened with the menu open')
 })
 
-test('enlarge a photo and close it by keyboard', async ({ page, app }) => {
+test('look at a photo at full size and close it by keyboard', async ({ page, app }) => {
   await importCapture(page, app)
   await selectTab(page, 'Frames')
   await expect(page.getByText('A run will use 4 photos: every one marked usable.')).toBeVisible()
 
   for (const width of [375, 1280]) {
     await page.setViewportSize({ width, height: 800 })
-    const thumbnail = page.getByRole('button', { name: 'Enlarge frame_1.jpg' })
+    const thumbnail = photosOn(page).and(page.getByLabel('frame_1.jpg'))
     await thumbnail.focus()
     await page.keyboard.press('Enter')
     const dialog = page.getByRole('dialog')
@@ -139,8 +139,11 @@ test('enlarge a photo and close it by keyboard', async ({ page, app }) => {
     await page.keyboard.press('a')
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
-    await expect(thumbnail).toBeFocused()
-    await expect(page.getByText(/selected for reconstruction/)).toBeHidden()
+    // The photo looked at last is the selected one, and only that one.
+    const selected = photosOn(page).and(page.locator('[aria-selected=true]'))
+    await expect(selected).toHaveCount(1)
+    await expect(selected).toBeFocused()
+    await expect(selected).not.toHaveAccessibleName('frame_1.jpg')
   }
 })
 
@@ -201,7 +204,7 @@ test('a low window can be read to its end', async ({ page, app }) => {
   for (const [width, height] of [[812, 375], [640, 512], [320, 256]]) {
     await page.setViewportSize({ width, height })
     await selectTab(page, 'Frames')
-    await reach(page.getByRole('button', { name: /^Enlarge/ }).last(), `the last photo at ${width} x ${height}`)
+    await reach(photosOn(page).last(), `the last photo at ${width} x ${height}`)
   }
 
   await page.setViewportSize({ width: 1280, height: 720 })

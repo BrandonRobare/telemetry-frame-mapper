@@ -24,7 +24,10 @@ export default function PhotoViewer({ photos, openId, captions, onOpen, onUse, o
   const next = photos[index + 1]
 
   useEffect(() => {
+    const from = document.activeElement as HTMLElement | null
     if (dialog.current && !dialog.current.open) dialog.current.showModal()
+    // Back to where it was opened; among the photos that is the one looked at last.
+    return () => (from?.matches('.fm-photo') ? document.querySelector<HTMLElement>('.fm-photo[tabindex="0"]') : from)?.focus()
   }, [])
 
   // On the window: a button that is busy drops focus to the page, outside the dialog.

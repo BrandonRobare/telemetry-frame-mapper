@@ -35,24 +35,29 @@ test('import a Tesla folder, build a scene and follow the route', async ({ page,
   await page.getByRole('radio', { name: 'Tesla Dashcam' }).check()
   const form = page.getByRole('form', { name: 'Tesla Dashcam recordings' })
   await form.getByLabel('Session name').fill('Made-up drives')
+  await expect(form.getByLabel('Folder', { exact: true })).not.toHaveValue('') // the allowed folder is suggested
   await form.getByLabel('Folder', { exact: true }).fill('/app/media/TeslaCam')
   const [made] = await Promise.all([
     page.waitForResponse(r => r.url().endsWith('/sessions/tesla')),
     form.getByRole('button', { name: 'Create and inspect' }).click(),
   ])
   const sessionId: number = (await made.json()).id
-  await expect(page.getByText('The inspection is done.')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText(/^2 minutes: /)).toBeVisible({ timeout: 30_000 })
+  await page.getByText('Files of each minute').click()
   await expect(page.getByRole('table', { name: 'Cameras by minute' }).locator('tbody tr')).toHaveCount(2)
 
-  const drives = page.getByRole('region', { name: 'Drives' }).getByRole('radio')
+  const drives = page.getByRole('group', { name: 'Drive' }).getByRole('button')
   await expect(drives).toHaveCount(2)
   for (const drive of [0, 1]) {
-    await drives.nth(drive).check()
+    await drives.nth(drive).click()
+    // Every camera shows a picture before anything is measured.
+    const cameras = page.locator('.fm-camera img')
+    await expect(cameras).toHaveCount([6, 4][drive]!, { timeout: 30_000 })
     await page.getByRole('button', { name: 'Measure timing' }).click()
-    await expect(page.getByText('This drive is measured.')).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByText(`All ${['six', 'four'][drive]} cameras line up.`)).toBeVisible({ timeout: 30_000 })
     await page.getByRole('button', { name: 'Save window' }).click()
-    await expect(page.getByText(/^Saved window:/)).toBeVisible()
-    await expect(page.getByText('Its cameras can be lined up for a 3D scene.')).toBeVisible()
+    // A scene needs all six cameras, wherever it is built.
+    await expect(page.getByText(drive ? /no file of: left pillar, right pillar\. Route can still show/ : 'Ready for a 3D scene')).toBeVisible()
   }
 
   // A computer that cannot build says why, on screen and over the API.
