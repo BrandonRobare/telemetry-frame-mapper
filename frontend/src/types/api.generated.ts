@@ -2628,6 +2628,9 @@ export interface paths {
         /**
          * Search Sessions
          * @description Search session metadata, timeline messages, and defects with SQLite FTS5.
+         *
+         *     ``limit`` counts sessions. Each comes with its two best matches, so that one with
+         *     thousands of log lines leaves room for the others.
          */
         get: operations["search_sessions_sessions_search_get"];
         put?: never;

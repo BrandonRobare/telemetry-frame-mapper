@@ -17715,7 +17715,7 @@
     },
     "/sessions/search": {
       "get": {
-        "description": "Search session metadata, timeline messages, and defects with SQLite FTS5.",
+        "description": "Search session metadata, timeline messages, and defects with SQLite FTS5.\n\n``limit`` counts sessions. Each comes with its two best matches, so that one with\nthousands of log lines leaves room for the others.",
         "operationId": "search_sessions_sessions_search_get",
         "parameters": [
           {
@@ -17756,7 +17756,7 @@
             "required": false,
             "schema": {
               "default": 20,
-              "maximum": 100,
+              "maximum": 1000,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"

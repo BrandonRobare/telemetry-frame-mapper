@@ -651,6 +651,25 @@ def test_search_sessions_groups_results_and_rejects_punctuation_only_query(clien
     assert invalid.status_code == 422
 
 
+def test_search_finds_a_session_beside_one_with_many_log_lines(client):
+    from backend.main import app
+
+    db = app.state.test_db_session
+    crowded = _make_session(client, name="Quarry")
+    db.add_all(
+        SessionLogEntry(session_id=crowded.id, event_type="skipped", message=f"DJI_{i:04}.JPG")
+        for i in range(60)
+    )
+    db.commit()
+    roof = _make_session(client, name="Roof")
+    notes = "Its DJI battery was low. " + "Light wind. " * 20
+    client.patch(f"/sessions/{roof.id}", json={"notes": notes})
+
+    found = client.get("/sessions/search", params={"q": "dji", "limit": 5}).json()
+    assert {row["id"]: len(row["matches"]) for row in found} == {crowded.id: 2, roof.id: 1}
+    assert len(client.get("/sessions/search", params={"q": "dji", "limit": 1}).json()) == 1
+
+
 def test_project_sessions_include_tags_and_notes(client):
     from backend.db.models import Project
     from backend.main import app

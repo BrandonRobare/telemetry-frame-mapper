@@ -33,7 +33,7 @@ from ..services.ingest_orchestrator import get_progress, start_import
 from ..services.preflight_quality import build_quick_report
 from ..services.reconstruction.pipeline import cancel_reconstruction
 from ..services.tesla.guard import refuse_tesla_session
-from ..services.tesla.store import refuse_if_inspecting
+from ..services.tesla.store import finished_jobs, refuse_if_inspecting
 
 logger = logging.getLogger(__name__)
 
@@ -222,28 +222,42 @@ def _fts_query(query: str) -> str:
 def search_sessions(
     q: str = Query(min_length=1, max_length=100),
     source: SearchSource | None = None,
-    limit: int = Query(default=20, ge=1, le=100),
+    limit: int = Query(default=20, ge=1, le=1000),
     db: DBSession = Depends(get_db),
 ):
-    """Search session metadata, timeline messages, and defects with SQLite FTS5."""
+    """Search session metadata, timeline messages, and defects with SQLite FTS5.
+
+    ``limit`` counts sessions. Each comes with its two best matches, so that one with
+    thousands of log lines leaves room for the others.
+    """
     _ensure_session_search_schema(db)
     rows = db.execute(
         text("""
-            SELECT session_id, source, snippet(session_search, 3, '', '', '…', 14) AS snippet
-            FROM session_search
-            WHERE session_search MATCH :query
-              AND (:source IS NULL OR source = :source)
-            ORDER BY bm25(session_search, 2.0, 0.0, 0.0, 1.0)
+            WITH found AS MATERIALIZED (
+              SELECT rowid AS entry, session_id, source,
+                snippet(session_search, 3, '', '', '…', 14) AS snippet,
+                bm25(session_search, 2.0, 0.0, 0.0, 1.0) AS score
+              FROM session_search
+              WHERE session_search MATCH :query
+                AND (:source IS NULL OR source = :source)
+            ), placed AS (
+              SELECT *, min(score) OVER (PARTITION BY session_id) AS best,
+                row_number() OVER (PARTITION BY session_id ORDER BY score, entry) AS place
+              FROM found
+            )
+            SELECT session_id, source, snippet FROM placed
+            WHERE place <= 2
+            ORDER BY best, session_id, place
             LIMIT :row_limit
         """),
-        {"query": _fts_query(q), "source": source, "row_limit": limit * 4},
+        {"query": _fts_query(q), "source": source, "row_limit": limit * 2},
     ).mappings().all()
     matches_by_session: dict[int, list[SessionSearchMatchOut]] = {}
     for row in rows:
         session_id = int(row["session_id"])
-        matches = matches_by_session.setdefault(session_id, [])
-        if len(matches) < 2:
-            matches.append(SessionSearchMatchOut(source=row["source"], snippet=row["snippet"]))
+        matches_by_session.setdefault(session_id, []).append(
+            SessionSearchMatchOut(source=row["source"], snippet=row["snippet"])
+        )
 
     session_ids = list(matches_by_session)[:limit]
     if not session_ids:
@@ -305,6 +319,9 @@ def _stage_session_delete(s: SessionModel, db: DBSession) -> Callable[[], object
     for rec in reconstructions:
         cancel_reconstruction(rec.id)
     folder_path = s.folder_path
+    # SQLite gives the number to a later session, which must not get these as its own.
+    for job in finished_jobs(db, s.id):
+        db.delete(job)
     db.delete(s)
 
     def remove_files() -> None:

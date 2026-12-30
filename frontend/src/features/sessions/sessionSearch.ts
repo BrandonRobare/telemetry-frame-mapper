@@ -9,7 +9,7 @@ export function useSessionSearch(query: string) {
   const asked = words.length >= 2 && /[\p{L}\p{N}]/u.test(words)
   const search = useQuery<SessionSearchResult[]>({
     queryKey: ['session-search', words],
-    queryFn: () => get<SessionSearchResult[]>(`/sessions/search?${new URLSearchParams({ q: words, limit: '100' })}`),
+    queryFn: () => get<SessionSearchResult[]>(`/sessions/search?${new URLSearchParams({ q: words, limit: '1000' })}`),
     enabled: asked,
     placeholderData: keepPreviousData,
     staleTime: 15_000,

@@ -123,7 +123,7 @@ it('searches sessions, log and defects at once and says where the words were fou
   await userEvent.type(search(), 'rack')
   await waitFor(() => expect(cards()).toEqual(['Quarry']))
   expect(screen.getByText('Defect: crack high East wall')).toBeTruthy()
-  expect(asked.mock.calls.map(([url]) => url)).toContain('/sessions/search?q=crack&limit=100')
+  expect(asked.mock.calls.map(([url]) => url)).toContain('/sessions/search?q=crack&limit=1000')
 })
 
 it('says how many sessions of other projects match when none does here', async () => {

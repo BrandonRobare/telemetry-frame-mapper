@@ -777,6 +777,8 @@ def test_deleting_the_session_waits_for_the_build_and_takes_the_scene(
 
     assert local.delete(f"/sessions/{window[0]}").status_code == 200
     assert kept(solver) == ["scene.ply"] and other.exists()
+    # A later session can get its number, and would show its builds.
+    assert local.get("/jobs/queue").json() == []
     with TestSessionLocal() as db:
         assert db.query(TeslaScene).count() == db.query(TeslaDrive).count() == 0
 

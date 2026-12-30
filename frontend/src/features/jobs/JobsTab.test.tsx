@@ -37,9 +37,10 @@ interface Setup {
   runs?: Job[]
   lines?: string[]
   plan?: object
+  builds?: object[]
 }
 
-function setup({ runs = [failed], lines = [], plan }: Setup = {}) {
+function setup({ runs = [failed], lines = [], plan, builds = [] }: Setup = {}) {
   let all = runs
   const posts: unknown[] = []
   const pages: string[] = []
@@ -51,9 +52,10 @@ function setup({ runs = [failed], lines = [], plan }: Setup = {}) {
       pages.push(url)
       return jsonResponse(all.slice(skip, skip + limit))
     }
-    if (url.startsWith('/jobs/queue')) return jsonResponse([])
+    if (url.startsWith('/jobs/queue')) return jsonResponse(builds)
+    if (url === '/sessions/5/tesla/scenes') return jsonResponse({ scenes: [] })
     if (url === '/system/resources') return jsonResponse({ ...computer, colmap_available: true })
-    if (url === '/sessions') return jsonResponse([listed(3, 'Barn roof', { picture: '/images/7/thumbnail' }), listed(4, 'North field')])
+    if (url === '/sessions') return jsonResponse([listed(3, 'Barn roof', { picture: '/images/7/thumbnail' }), listed(4, 'North field'), listed(5, 'Harbour road', { source: 'tesla', imported_at: '2026-08-10T00:00:00Z' })])
     if (/^\/reconstruction\/\d+\/log/.test(url)) return jsonResponse({ lines })
     if (url.endsWith('/restart-plan')) return jsonResponse(plan ?? { allowed: true, reason: null, preset: 'quick', photo_count: 40 })
     if (url === '/reconstruction/5/restart') {
@@ -103,6 +105,14 @@ describe('the list', () => {
   ])('says "%s" as "%s"', async (status, words) => {
     setup({ runs: [run(1, status, live)] })
     expect(cells((await rows())[0]!)[0]).toBe(words)
+  })
+
+  it('leaves out the builds of drives that were deleted, whoever has their number now', async () => {
+    const build = (id: number, target: number, day: string) =>
+      ({ id, target_id: target, status: 'completed', error_msg: null, created_at: `${day}T00:00:00Z`, started_at: `${day}T00:00:00Z`, completed_at: `${day}T01:00:00Z` })
+    setup({ runs: [run(8, 'complete')], builds: [build(1, 5, '2026-08-11'), build(2, 5, '2026-08-09'), build(3, 4, '2026-08-11'), build(4, 77, '2026-08-11')] })
+    await screen.findByText('Harbour road')
+    await waitFor(async () => expect(await names()).toEqual(['Barn roof', 'Harbour road']))
   })
 
   it('finds a run by its session, number, state or error', async () => {

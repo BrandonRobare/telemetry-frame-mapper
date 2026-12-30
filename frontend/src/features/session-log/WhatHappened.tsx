@@ -8,7 +8,7 @@ import type { LogEntryOut, Session } from '../../types/api'
 import { ofBuild, ofRun } from '../jobs/useRuns'
 import { useImages } from '../review/useImages'
 import { useAllJobsForSession } from '../splat/queries'
-import { useTeslaBuilds } from '../tesla/useTeslaScenes'
+import { isBuildOf, useTeslaBuilds } from '../tesla/useTeslaScenes'
 
 interface Happening {
   at: string | null
@@ -32,7 +32,7 @@ export default function WhatHappened({ session }: { session: Session }) {
   const { data: builds = [] } = useTeslaBuilds(flight === null)
 
   const taken = photos.filter((photo) => photo.timestamp).map((photo) => ({ at: photo.timestamp, text: 'First photo' })).sort(early)
-  const ended = [...runs.map(ofRun), ...builds.filter((build) => build.target_id === session.id).map(ofBuild)].filter((entry) => entry.ended)
+  const ended = [...runs.map(ofRun), ...builds.filter((build) => isBuildOf(build, session)).map(ofBuild)].filter((entry) => entry.ended)
   const since: Happening[] = [
     // A drive's import, and one from before the log, left no entry.
     ...(log?.some((entry) => entry.event_type?.startsWith('import')) ? [] : [{ at: session.imported_at, text: 'Imported' }]),

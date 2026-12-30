@@ -9,6 +9,7 @@ import { RECONSTRUCTION_STATUS_BADGES, runName } from '../../shared/jobs/status'
 import { useMapStore } from '../../shared/stores/mapStore'
 import type { Job } from '../../types/api'
 import { useSessions } from '../sessions/useSessions'
+import { isBuildOf } from '../tesla/useTeslaScenes'
 import { RunDetails } from './RunDetails'
 import { RunRow } from './RunRow'
 import ThisComputer from './ThisComputer'
@@ -21,8 +22,10 @@ const wordsOf = ({ run, status, error }: Entry, session: string | undefined) =>
   [session, run ? runName(run) : 'dashcam scene', status, error].join(' ').toLowerCase()
 
 export default function JobsTab() {
-  const { entries, loading, failed, showOlder, loadingOlder } = useRuns()
+  const { entries: all, loading, failed, showOlder, loadingOlder } = useRuns()
   const { data: sessions } = useSessions(null)
+  // The build of a drive that has just been added can be known before the drive is.
+  const entries = all.filter(({ build, live }) => !build || live || !sessions || sessions.some((s) => isBuildOf(build, s)))
   const setSession = useMapStore((s) => s.setSession)
   const setRequestedTab = useMapStore((s) => s.setRequestedTab)
   const [query, setQuery] = useState('')
