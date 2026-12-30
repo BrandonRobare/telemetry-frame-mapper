@@ -39,7 +39,7 @@ BASELINES = {
 BACKEND = {
     "ingest-import": """ingest ingest_orchestrator upload_reader auto_import quality
         duplicate_detection preflight_quality session_bundle session_merge
-        uploads sessions images""",
+        uploads sessions session_list images""",
     "flight-log-gps": "flight_log_sync dji_log_parser flight_log flight_entries srt",
     "coverage-planning": """coverage mission_planner geometry terrain slope_overlay plans
         target_areas footprints tiles""",
