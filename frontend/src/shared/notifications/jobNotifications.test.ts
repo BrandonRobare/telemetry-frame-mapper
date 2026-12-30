@@ -12,7 +12,7 @@ function makeJob(overrides: Partial<Job> = {}): Job {
   return {
     id: 1,
     type: 'reconstruction',
-    effective_splat_settings: null,
+    effective_splat_settings: null, picture: null,
     session_id: 7,
     source_session_ids: null, sessions_left_out: [],
     status: 'running_colmap',

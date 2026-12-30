@@ -40,7 +40,7 @@ const session: Session = {
 const job: Job = {
   id: REC_ID,
   type: 'reconstruction',
-    effective_splat_settings: null,
+    effective_splat_settings: null, picture: null,
   session_id: SESSION_ID,
   source_session_ids: null, sessions_left_out: [],
   status: 'complete',

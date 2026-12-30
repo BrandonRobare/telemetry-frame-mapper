@@ -1,6 +1,7 @@
 // Source of truth for a session's stages, its state, and the stage colors.
-import type { Session, Job, CoverageResult, PreflightQualityReport, SystemResources } from '../../types/api'
+import type { Session, ListedSession, Job, CoverageResult, PreflightQualityReport, SystemResources } from '../../types/api'
 import { isLiveReconstructionStatus } from '../api/reconstructionStatusEvents'
+import type { StateKind } from '../components/Badge'
 import { RECONSTRUCTION_ACTIVITY_LABELS } from '../jobs/status'
 
 export type StageKey = 'import' | 'review' | 'align' | 'train' | 'view' | 'export'
@@ -270,8 +271,40 @@ export const shortStep = (label: string) => SHORT_STEPS[label] ?? label
 
 type Run = { status: string; step?: string | null; progress_pct?: number }
 
-/** What a session has come to, in a few words. The newest run that still counts decides,
-    but one that only placed the cameras does not hide an earlier scene. */
+/** The words every screen uses for what a session has come to. */
+export const CONDITIONS: Record<ListedSession['state'], { label: string; kind: StateKind }> = {
+  no_photos: { label: 'No photos', kind: 'plain' },
+  no_usable_photos: { label: 'No usable photos', kind: 'plain' },
+  no_run: { label: 'No run yet', kind: 'plain' },
+  running: { label: 'Running', kind: 'plain' },
+  failed: { label: 'Last run failed', kind: 'failed' },
+  positions_only: { label: 'Camera positions only', kind: 'plain' },
+  ready: { label: 'Scene ready', kind: 'done' },
+}
+
+const counts = (run: Run) => run.status !== 'cancelled' && run.status !== 'archived'
+
+/** What a session has come to. The newest run that still counts decides, but one that only
+    placed the cameras does not hide an earlier scene. The server's lists follow the same rule
+    (session_list.py); tests/session_states.json holds the cases for both. */
+export function conditionOf({ source, session, runs }: {
+  source: CaptureSource
+  session: Pick<Session, 'photo_count' | 'usable_count'>
+  runs: Run[]
+}): ListedSession['state'] {
+  const run = runs.find(counts)
+  if (!run) {
+    if (source === 'drone' && !session.photo_count) return 'no_photos'
+    if (source === 'drone' && !session.usable_count) return 'no_usable_photos'
+    return 'no_run'
+  }
+  if (run.status === 'complete') {
+    return runs.some((r) => r.status === 'complete' && r.step !== 'colmap_only') ? 'ready' : 'positions_only'
+  }
+  return run.status === 'failed' || run.status === 'interrupted' ? 'failed' : 'running'
+}
+
+/** The same in a few words, with how far a run is. */
 export function sessionCondition({ source, session, runs }: {
   source: CaptureSource
   session: SessionInputs['session']
@@ -280,16 +313,9 @@ export function sessionCondition({ source, session, runs }: {
 }): string {
   if (session === null) return 'No session yet'
   if (session === undefined || runs === undefined) return 'Loading…'
-  const run = runs.find((r) => r.status !== 'cancelled' && r.status !== 'archived')
-  if (!run) {
-    if (source === 'drone' && !session.photo_count) return 'No photos'
-    if (source === 'drone' && !session.usable_count) return 'No usable photos'
-    return 'No run yet'
-  }
-  if (run.status === 'complete') {
-    return runs.some((r) => r.status === 'complete' && r.step !== 'colmap_only') ? 'Scene ready' : 'Camera positions only'
-  }
-  if (run.status === 'failed' || run.status === 'interrupted') return 'Last run failed'
+  const condition = conditionOf({ source, session, runs })
+  if (condition !== 'running') return CONDITIONS[condition].label
+  const run = runs.find(counts)!
   // The scene builds of a drive are only ever `running`.
   const doing = (RECONSTRUCTION_ACTIVITY_LABELS as Record<string, string>)[run.status] ?? 'Building the scene'
   return run.status === 'pending' || run.progress_pct === undefined ? doing : `${doing}, ${Math.floor(run.progress_pct)}%`

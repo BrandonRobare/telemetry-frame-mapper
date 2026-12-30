@@ -174,11 +174,15 @@ def start(
     return ids
 
 
-def state(db: DBSession, scene: TeslaScene) -> tuple[str, str | None]:
-    """(state of an attempt, why it did not finish)."""
+def state_of(scene: TeslaScene, job: JobQueueEntry | None) -> tuple[str, str | None]:
+    """(state of an attempt, why it did not finish). ``job`` is the one that builds it."""
     if scene.gaussian_count is not None:
         return "complete", None
-    return store.job_state(db.get(JobQueueEntry, scene.job_id), "build", "interrupted")
+    return store.job_state(job, "build", "interrupted")
+
+
+def state(db: DBSession, scene: TeslaScene) -> tuple[str, str | None]:
+    return state_of(scene, db.get(JobQueueEntry, scene.job_id))
 
 
 # ---- reading a finished scene ----

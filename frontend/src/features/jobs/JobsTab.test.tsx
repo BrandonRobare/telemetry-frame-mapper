@@ -52,7 +52,7 @@ const cancellingJob: Job = {
   started_at: '2026-08-12T00:00:00Z',
   completed_at: null,
   error_msg: null,
-  effective_splat_settings: null,
+  effective_splat_settings: null, picture: null,
 }
 
 /** 25 finished jobs, newest id first — the order `/jobs/` returns them in. */

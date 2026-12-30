@@ -18,7 +18,7 @@ const failed: Job = {
   id: 5, type: 'reconstruction', session_id: 3, source_session_ids: null, sessions_left_out: [], status: 'failed',
   preset: 'quick', progress_pct: 25, step: 'mapping', frames_used: 40,
   started_at: '2026-08-12T00:00:00Z', completed_at: '2026-08-12T00:10:00Z',
-  error_msg: longError, effective_splat_settings: null,
+  error_msg: longError, effective_splat_settings: null, picture: null,
 }
 
 const resources = {

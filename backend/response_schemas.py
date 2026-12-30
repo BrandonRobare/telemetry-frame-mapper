@@ -91,6 +91,7 @@ class Job(BaseModel):
     completed_at: str | None
     error_msg: str | None
     effective_splat_settings: EffectiveSplatSettings | None
+    picture: str | None  # the address of its scene's picture
 
 
 class QueueEntry(BaseModel):

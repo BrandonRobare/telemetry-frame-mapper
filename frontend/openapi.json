@@ -3550,6 +3550,17 @@
             "title": "Id",
             "type": "integer"
           },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
+          },
           "preset": {
             "title": "Preset",
             "type": "string"
@@ -3629,7 +3640,8 @@
           "started_at",
           "completed_at",
           "error_msg",
-          "effective_splat_settings"
+          "effective_splat_settings",
+          "picture"
         ],
         "title": "Job",
         "type": "object"
@@ -7635,6 +7647,137 @@
         "title": "SemanticSummary",
         "type": "object"
       },
+      "SessionListOut": {
+        "properties": {
+          "folder_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder Path"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "imported_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imported At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "photo_count": {
+            "title": "Photo Count",
+            "type": "integer"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "source": {
+            "default": "drone",
+            "enum": [
+              "drone",
+              "tesla"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "no_photos",
+              "no_usable_photos",
+              "no_run",
+              "running",
+              "failed",
+              "positions_only",
+              "ready"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "tags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "taken_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taken At"
+          },
+          "usable_count": {
+            "title": "Usable Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "folder_path",
+          "imported_at",
+          "photo_count",
+          "usable_count",
+          "state",
+          "picture",
+          "taken_at"
+        ],
+        "title": "SessionListOut",
+        "type": "object"
+      },
       "SessionOut": {
         "properties": {
           "folder_path": {
@@ -10965,6 +11108,17 @@
             "title": "Job Id",
             "type": "integer"
           },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
+          },
           "pictures": {
             "anyOf": [
               {
@@ -11020,6 +11174,7 @@
           "progress_pct",
           "pictures",
           "gaussian_count",
+          "picture",
           "created_at"
         ],
         "title": "TeslaSceneOut",
@@ -14881,7 +15036,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/SessionOut"
+                    "$ref": "#/components/schemas/SessionListOut"
                   },
                   "title": "Response List Project Sessions Projects  Project Id  Sessions Get",
                   "type": "array"
@@ -17449,7 +17604,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/SessionOut"
+                    "$ref": "#/components/schemas/SessionListOut"
                   },
                   "title": "Response List Sessions Sessions  Get",
                   "type": "array"
@@ -19012,6 +19167,51 @@
           }
         },
         "summary": "Delete Tesla Scene",
+        "tags": [
+          "tesla"
+        ]
+      }
+    },
+    "/sessions/{session_id}/tesla/scenes/{scene_id}/picture": {
+      "get": {
+        "description": "The scene as the front camera would see it, in the middle of the drive.",
+        "operationId": "get_tesla_scene_picture_sessions__session_id__tesla_scenes__scene_id__picture_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scene_id",
+            "required": true,
+            "schema": {
+              "title": "Scene Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Tesla Scene Picture",
         "tags": [
           "tesla"
         ]

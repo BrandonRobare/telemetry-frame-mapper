@@ -11,6 +11,7 @@ from backend.db.models import Reconstruction
 from backend.services.job_queue import cancel_job, get_job
 from backend.services.job_queue import list_jobs as list_queue_jobs
 from backend.services.reconstruction.diagnostics import sessions_left_out
+from backend.services.reconstruction.paths import scene_picture
 
 from ..response_schemas import Job, QueueEntry
 
@@ -61,6 +62,7 @@ def list_jobs(
                 if r.effective_splat_settings
                 else None
             ),
+            "picture": scene_picture(r.id, r.thumb_path),
         }
         for r in reconstructions
     ]

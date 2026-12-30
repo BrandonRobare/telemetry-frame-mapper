@@ -2500,6 +2500,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sessions/{session_id}/tesla/scenes/{scene_id}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tesla Scene Picture
+         * @description The scene as the front camera would see it, in the middle of the drive.
+         */
+        get: operations["get_tesla_scene_picture_sessions__session_id__tesla_scenes__scene_id__picture_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sessions/{session_id}/tesla/scenes/{scene_id}/splat": {
         parameters: {
             query?: never;
@@ -4296,6 +4316,8 @@ export interface components {
             frames_used: number;
             /** Id */
             id: number;
+            /** Picture */
+            picture: string | null;
             /** Preset */
             preset: string;
             /** Progress Pct */
@@ -5461,6 +5483,45 @@ export interface components {
             /** Unlabeled */
             unlabeled: number;
         };
+        /** SessionListOut */
+        SessionListOut: {
+            /** Folder Path */
+            folder_path: string | null;
+            /** Id */
+            id: number;
+            /** Imported At */
+            imported_at: string | null;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes?: string | null;
+            /** Photo Count */
+            photo_count: number;
+            /** Picture */
+            picture: string | null;
+            /** Project Id */
+            project_id?: number | null;
+            /**
+             * Source
+             * @default drone
+             * @enum {string}
+             */
+            source?: "drone" | "tesla";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "no_photos" | "no_usable_photos" | "no_run" | "running" | "failed" | "positions_only" | "ready";
+            /**
+             * Tags
+             * @default []
+             */
+            tags?: string[];
+            /** Taken At */
+            taken_at: string | null;
+            /** Usable Count */
+            usable_count: number;
+        };
         /** SessionOut */
         SessionOut: {
             /** Folder Path */
@@ -6500,6 +6561,8 @@ export interface components {
             id: number;
             /** Job Id */
             job_id: number;
+            /** Picture */
+            picture: string | null;
             /** Pictures */
             pictures: number | null;
             /** Progress Pct */
@@ -8847,7 +8910,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SessionOut"][];
+                    "application/json": components["schemas"]["SessionListOut"][];
                 };
             };
             /** @description Validation Error */
@@ -10652,7 +10715,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SessionOut"][];
+                    "application/json": components["schemas"]["SessionListOut"][];
                 };
             };
         };
@@ -11466,6 +11529,36 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DeleteOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tesla_scene_picture_sessions__session_id__tesla_scenes__scene_id__picture_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scene_id: number;
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

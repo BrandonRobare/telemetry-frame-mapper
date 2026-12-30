@@ -22,6 +22,7 @@ from ..db.models import Image, Project, Reconstruction
 from ..db.models import Session as SessionModel
 from ..db.session_search import install_session_search_schema
 from ..response_schemas import SessionProgress
+from ..services import session_list
 from ..services.artifact_cleanup import (
     remove_artifacts,
     remove_browser_upload,
@@ -66,6 +67,20 @@ class SessionOut(BaseModel):
         if isinstance(v, str):
             return json.loads(v)
         return v  # type: ignore[return-value]
+
+
+class SessionListOut(SessionOut):
+    state: session_list.SessionState
+    picture: str | None  # an address: the newest scene's picture, else the first usable photo
+    taken_at: datetime.datetime | None  # when that photo was taken, without a zone if unknown
+
+
+def with_details(db: DBSession, sessions: list[SessionModel]) -> list[SessionListOut]:
+    details = session_list.details(db, sessions)
+    return [
+        SessionListOut(**SessionOut.model_validate(s).model_dump(), **vars(details[s.id]))
+        for s in sessions
+    ]
 
 
 class SessionPatch(BaseModel):
@@ -167,9 +182,9 @@ class BulkSessionResponse(BaseModel):
     outcomes: list[BulkSessionOutcome]
 
 
-@router.get("/", response_model=list[SessionOut])
+@router.get("/", response_model=list[SessionListOut])
 def list_sessions(db: DBSession = Depends(get_db)):
-    return db.query(SessionModel).order_by(SessionModel.imported_at.desc()).all()
+    return with_details(db, db.query(SessionModel).order_by(SessionModel.imported_at.desc()).all())
 
 
 def _ensure_session_search_schema(db: DBSession) -> None:
@@ -196,7 +211,7 @@ def _fts_query(query: str) -> str:
     terms = re.findall(r"\w+", query, flags=re.UNICODE)
     if not terms:
         raise HTTPException(status_code=422, detail="Search query must include letters or numbers")
-    return " AND ".join(f'"{term}"' for term in terms)
+    return " AND ".join(f'"{term}"*' for term in terms)  # each word may be half typed
 
 
 @router.get(

@@ -1,7 +1,7 @@
 // level: unit; area: frontend-shared
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { describeState, deriveSessionState, sessionCondition, shortStep, STAGES_BY_SOURCE, type SessionInputs } from './stages'
+import { conditionOf, CONDITIONS, describeState, deriveSessionState, sessionCondition, shortStep, STAGES_BY_SOURCE, type SessionInputs } from './stages'
 import { SESSION_CASES, STALE_CASE } from '../../test/sessionStates'
 
 describe('deriveSessionState', () => {
@@ -94,11 +94,16 @@ it.each([
   expect(sessionCondition({ source: 'tesla', session: { photo_count: 0, usable_count: 0 }, runs })).toBe(words)
 })
 
-it('still has its scene after a run that only placed the cameras', () => {
-  const session = { photo_count: 9, usable_count: 9 }
-  const positions = { status: 'complete', step: 'colmap_only' }
-  expect(sessionCondition({ source: 'drone', session, runs: [positions, { status: 'complete', step: 'done' }] })).toBe('Scene ready')
-  expect(sessionCondition({ source: 'drone', session, runs: [positions, { status: 'failed' }] })).toBe('Camera positions only')
+// The server's session list goes through the same cases (test_session_list.py).
+const CASES = JSON.parse(readFileSync(new URL('../../../../tests/session_states.json', import.meta.url), 'utf8')) as {
+  name: string; source: 'drone' | 'tesla'; photos: number; usable: number
+  runs: { status: string; step?: string }[]; state: keyof typeof CONDITIONS
+}[]
+
+it.each(CASES)('says the same as the server’s lists: $name', ({ source, photos, usable, runs, state }) => {
+  const input = { source, session: { photo_count: photos, usable_count: usable }, runs }
+  expect(conditionOf(input)).toBe(state)
+  if (state !== 'running') expect(sessionCondition(input)).toBe(CONDITIONS[state].label)
 })
 
 // Every label a session can lead to, read from the source, so that a new one cannot be forgotten.
