@@ -80,9 +80,10 @@ export function stepTexts(status: Status, photos: Pick<Image, 'usable' | 'flag'>
   })) as Record<StageKey, string>
 }
 
-/** The line on the picture: what it shows, and what a newer run is doing. */
-export function pictureLine(status: Status, placed: string | null): { name: string; text: string } {
+/** The line on the picture: what it shows, and what a newer run is doing. null: not known yet. */
+export function pictureLine(status: Status, placed: string | null): { name: string; text: string } | null {
   const { run, scene, condition, session, source } = status
+  if (run === undefined) return null
   const newer = run && run.id !== scene?.id ? run : null
   const news = newer?.live ? `${newer.title}: ${lower(condition)}.` : newer?.failed ? `${newer.title} failed.` : ''
   if (scene) return { name: `${scene.name}.`, text: [placed && `${placed}.`, news].filter(Boolean).join(' ') }

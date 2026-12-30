@@ -94,14 +94,17 @@ function About({ session, status, onImport }: Props & { session: Session; status
               aria-label={scene ? 'Open the 3D scene' : flight ? 'Open the photos' : 'Open the clips'}
               onClick={() => setRequestedTab(scene ? 'splat' : 'review')}
             >
-              <Picture
-                key={scene?.id ?? photo?.id}
-                src={scene?.picture ?? (photo && `/images/${photo.id}/file`)}
-                fallback={photo && `/images/${photo.id}/thumb`}
-                alt=""
-              />
+              {/* Grey until it is known whether there is a scene. */}
+              {line ? (
+                <Picture
+                  key={scene?.id ?? photo?.id}
+                  src={scene?.picture ?? (photo && `/images/${photo.id}/file`)}
+                  fallback={photo && `/images/${photo.id}/thumb`}
+                  alt=""
+                />
+              ) : <span className="fm-picture" />}
             </button>
-            <p className="fm-panel" data-theme="dark"><strong>{line.name}</strong> {line.text}</p>
+            {line && <p className="fm-panel" data-theme="dark"><strong>{line.name}</strong> {line.text}</p>}
           </div>
         )}
         {!importing && photos.length > 0 && (

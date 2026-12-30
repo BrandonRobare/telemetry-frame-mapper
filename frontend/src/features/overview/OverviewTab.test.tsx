@@ -68,6 +68,21 @@ it('shows the first usable photo, from its original file, while there is no scen
   expect(requested()).toBe('review')
 })
 
+it('does not say that there is no scene when the runs cannot be read', async () => {
+  const testCase = SESSION_CASES.find((c) => c.name === 'ready to run')!
+  const api = sessionApi(testCase)
+  mockApi((url) => {
+    if (url.startsWith('/jobs/?')) return jsonResponse({ detail: 'no' }, 404)
+    return url === '/images?session_id=4' ? jsonResponse([photo(1)]) : api(url)
+  })
+  useMapStore.setState({ selectedSessionId: 4 })
+  const { container } = renderWithQuery(<OverviewTab />)
+  await waitFor(() => expect(container.querySelectorAll('.fm-strip img')).toHaveLength(1))
+  await screen.findByRole('alert')
+  expect(screen.queryByText('No scene yet.')).toBeNull()
+  expect(container.querySelector('.fm-hero img')).toBeNull()
+})
+
 it('shows seven photos from the whole flight, and all of them in Frames', async () => {
   const photos = Array.from({ length: 61 }, (_, i) => photo(i + 1, { usable: i !== 60 }))
   const { pictures } = show('ready to run', { '/images?session_id=4': photos })
