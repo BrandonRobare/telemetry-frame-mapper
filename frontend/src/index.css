@@ -821,6 +821,16 @@ main:focus-visible {
   min-width: 0;
 }
 
+/* shared/components/Picture: a grey place until it has loaded. Pictures are never tinted or rounded. */
+.fm-picture {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  object-fit: cover;
+  color: var(--text-faint);
+  background: var(--surface-2);
+}
+
 /* Marks on a picture: the frame around what is selected. It is wider than the gap to the next row. */
 .fm-marked {
   position: relative;
