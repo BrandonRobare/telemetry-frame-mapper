@@ -51,6 +51,12 @@ export default function ProjectsPage({ onImport }: { onImport: () => void }) {
   const [ticked, setTicked] = useState<number[] | null>(null)
   const [changing, setChanging] = useState<ListedSession[] | null>(null)
   const { found, failed: searchFailed } = useSessionSearch(query)
+  const searching = useMapStore((s) => s.searching)
+  const focusIfWanted = (input: HTMLInputElement | null) => {
+    if (!searching || !input) return
+    input.focus()
+    useMapStore.setState({ searching: false })
+  }
 
   if (projectsFailed || sessionsFailed) return <ReadError what={projectsFailed ? 'the projects' : 'the sessions'} />
   if (!sessions) return <Loading />
@@ -103,7 +109,7 @@ export default function ProjectsPage({ onImport }: { onImport: () => void }) {
           <div className="fm-tools">
             <span className="fm-search">
               <Icon name="search" />
-              <input type="search" aria-label="Search sessions" placeholder="Search sessions" maxLength={100} value={query} onChange={(e) => setQuery(e.target.value)} />
+              <input ref={focusIfWanted} type="search" aria-label="Search sessions" placeholder="Search sessions" maxLength={100} value={query} onChange={(e) => setQuery(e.target.value)} />
             </span>
             {(kind || new Set(sessions.map(sourceOf)).size > 1) && (
               <select aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value)}>

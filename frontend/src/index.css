@@ -565,10 +565,85 @@ select {
     margin-left: 0;
   }
 
+  /* The menu fills the window. */
   .fm-app-places:popover-open {
-    inset: var(--bar) 0 auto;
-    border-width: 0 0 1px;
+    inset: 0;
+    width: auto;
+    max-height: none;
+    padding-bottom: env(safe-area-inset-bottom);
+    border: 0;
     border-radius: 0;
+  }
+
+  .fm-app-places > .fm-nav-item {
+    flex: none;
+    gap: 14px;
+    font-size: var(--text-lg);
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .fm-menu-head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: var(--bar);
+    margin-bottom: 8px;
+    padding: 0 4px 0 16px;
+    border-bottom: 1px solid var(--border);
+
+    > h2 {
+      flex: 1;
+      margin: 0;
+      font-size: var(--text-lg);
+      font-weight: 600;
+    }
+  }
+
+  .fm-menu-sessions {
+    margin-top: 8px;
+    padding: 12px 16px 20px;
+    border-top: 1px solid var(--border);
+
+    > ul {
+      margin: 6px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    li > button {
+      display: grid;
+      grid-template: 1fr 1fr / 84px minmax(0, 1fr);
+      gap: 2px 14px;
+      width: calc(100% + 16px);
+      margin: 0 -8px;
+      padding: 7px 8px;
+      text-align: left;
+      background: transparent;
+      border: 0;
+      cursor: pointer;
+    }
+
+    .fm-picture {
+      grid-row: span 2;
+      aspect-ratio: 4 / 3;
+    }
+
+    strong {
+      align-self: end;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    .fm-state {
+      align-self: start;
+      font-size: inherit;
+      font-weight: inherit;
+
+      &[data-kind="done"] {
+        color: var(--text-muted);
+      }
+    }
   }
 }
 

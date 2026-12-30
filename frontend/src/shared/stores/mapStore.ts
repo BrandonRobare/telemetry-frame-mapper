@@ -40,6 +40,8 @@ interface MapStore {
   toggleSidebar: () => void
   requestedTab: string | null
   setRequestedTab: (tab: string | null) => void
+  /** Someone wants to search the sessions: Projects puts the focus into its search field. */
+  searching: boolean
   targetSessionId: number | null
   setTargetSessionId: (id: number | null) => void
   targetReconstructionId: number | null
@@ -130,6 +132,7 @@ export const useMapStore = create<MapStore>((set) => ({
 
   requestedTab: null,
   setRequestedTab: (tab) => set({ requestedTab: tab }),
+  searching: false,
   targetSessionId: null,
   setTargetSessionId: (id) => set({ targetSessionId: id }),
   targetReconstructionId: null,

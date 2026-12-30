@@ -58,6 +58,14 @@ function show(project: ProjectScope, session: number | null, onImport?: () => vo
   return renderWithQuery(<Page onImport={onImport} />)
 }
 
+it('starts in the search field for someone who came to search', async () => {
+  api([BRIDGE])
+  setState({ searching: true })
+  show(1, 4)
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('searchbox', { name: 'Search sessions' })))
+  expect(getState().searching).toBe(false)
+})
+
 const card = (name: string) => screen.findByRole('button', { name: new RegExp(`^${name}`) })
 const cards = () => screen.queryAllByRole('listitem').map((li) => li.querySelector('strong')?.textContent)
 const search = () => screen.getByRole('searchbox', { name: 'Search sessions' })
