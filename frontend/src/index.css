@@ -837,9 +837,10 @@ select {
     padding-right: calc(var(--control) + 8px);
   }
 
+  /* Its dots end where the picture ends. */
   > .fm-button {
     position: absolute;
-    right: 0;
+    right: calc((18px - var(--control)) / 2);
     bottom: 0;
   }
 
