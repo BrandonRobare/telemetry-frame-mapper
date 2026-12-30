@@ -70,6 +70,8 @@ test('import a Tesla folder, build a scene and follow the route', async ({ page,
   expect([blocked.status(), (await blocked.json()).detail]).toEqual([409, NOT_A_MAC])
   flag('rm', 'no-msplat')
   await page.reload()
+  // Each drive's button comes with its own answer, and the second can be there before the first.
+  await expect(page.getByRole('button', { name: 'Build scene' })).toHaveCount(2)
 
   // Build, see the step, cancel, build again and open the result.
   flag('touch', 'hold-build')
