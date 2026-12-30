@@ -51,6 +51,7 @@ ALLOWED = frozenset(
         ("DELETE", "/sessions/{session_id}/tesla/scenes/{scene_id}"),
         ("GET", "/sessions/{session_id}/tesla/scenes/{scene_id}/view"),
         ("GET", "/sessions/{session_id}/tesla/scenes/{scene_id}/splat"),
+        ("GET", "/sessions/{session_id}/tesla/scenes/{scene_id}/picture"),
     }
 )
 

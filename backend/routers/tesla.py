@@ -579,6 +579,7 @@ class TeslaSceneOut(BaseModel):
     progress_pct: float
     pictures: int | None
     gaussian_count: int | None
+    picture: str | None  # its address
     created_at: datetime.datetime
 
 
@@ -646,6 +647,7 @@ def get_tesla_scenes(session_id: int, db: DBSession = Depends(get_db)):
                 progress_pct=row.progress_pct,
                 pictures=row.pictures,
                 gaussian_count=row.gaussian_count,
+                picture=scene_job.picture(row),
                 created_at=row.created_at,
             )
         )
@@ -690,3 +692,13 @@ def get_tesla_scene_splat(folder: Path = Depends(_finished_scene)):
     return FileResponse(
         folder / "scene.ply", media_type="application/octet-stream", headers=headers
     )
+
+
+@router.get("/sessions/{session_id}/tesla/scenes/{scene_id}/picture", response_class=FileResponse)
+def get_tesla_scene_picture(folder: Path = Depends(_finished_scene)):
+    """The scene as the front camera would see it, in the middle of the drive."""
+    picture = folder / "scene.jpg"
+    if not picture.is_file():  # it could not be drawn, or an earlier version built the scene
+        raise HTTPException(status_code=404, detail="This scene has no picture.")
+    headers = {"Cache-Control": "private, no-store"}
+    return FileResponse(picture, media_type="image/jpeg", headers=headers)
