@@ -5922,6 +5922,10 @@
             "title": "Blur Pct",
             "type": "number"
           },
+          "blurry_frames": {
+            "title": "Blurry Frames",
+            "type": "integer"
+          },
           "estimated_overlap_pct": {
             "anyOf": [
               {
@@ -5993,6 +5997,7 @@
           "session_id",
           "total_frames",
           "usable_frames",
+          "blurry_frames",
           "safe_to_reconstruct",
           "recommended_action",
           "warnings",

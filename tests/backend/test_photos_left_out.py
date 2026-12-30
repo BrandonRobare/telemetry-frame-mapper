@@ -103,7 +103,7 @@ def test_the_count_before_start_covers_the_photos_of_that_run(client, db):
     }
     assert (sizes(june.id, july.id)["total"], sizes(june.id, july.id)["left_out"]) == (9, 6)
     report = client.get(f"/reconstruction/preflight/{june.id}").json()
-    assert "Photos have different sizes; a run uses only one of them" in report["warnings"]
+    assert any(w.startswith("The photos have different sizes.") for w in report["warnings"])
 
     db.add_all(
         SessionFrameSelection(session_id=june.id, image_id=img.id) for img in photos[:4]

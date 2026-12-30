@@ -464,6 +464,7 @@ class QuickReportOut(BaseModel):
     session_id: int
     total_frames: int
     usable_frames: int
+    blurry_frames: int
     safe_to_reconstruct: str
     recommended_action: str
     warnings: list[str]
@@ -490,6 +491,7 @@ def get_quick_report(session_id: int, db: DBSession = Depends(get_db)):
         session_id=report["session_id"],
         total_frames=report["total_frames"],
         usable_frames=report["usable_frames"],
+        blurry_frames=report["blurry_frames"],
         safe_to_reconstruct=report["safe_to_reconstruct"],
         recommended_action=report["recommended_action"],
         warnings=report["warnings"],

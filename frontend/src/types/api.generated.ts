@@ -5019,6 +5019,8 @@ export interface components {
         QuickReportOut: {
             /** Blur Pct */
             blur_pct: number;
+            /** Blurry Frames */
+            blurry_frames: number;
             /** Estimated Overlap Pct */
             estimated_overlap_pct: number | null;
             /** Exposure Issue Pct */

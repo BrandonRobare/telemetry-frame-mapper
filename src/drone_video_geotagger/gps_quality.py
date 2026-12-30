@@ -119,19 +119,17 @@ def assess_gps_lock(samples: Iterable[GpsSample]) -> GpsLockReport:
     warnings: list[str] = []
     if near_zero_count:
         warnings.append(
-            f"{near_zero_count} of {sample_count} GPS points sit at (0, 0); the receiver "
-            "likely had no satellite fix for part of the capture."
+            f"{near_zero_count} of {sample_count} GPS points sit at (0, 0). The receiver "
+            "probably had no satellites for part of the time."
         )
     if longest_frozen_run >= FROZEN_MIN_RUN:
         warnings.append(
-            f"GPS coordinates are frozen across {longest_frozen_run} consecutive points; "
-            "the receiver may have lost lock and repeated its last fix."
+            f"The GPS position is frozen for {longest_frozen_run} points in a row. The receiver "
+            "may have lost its satellites and repeated the last one."
         )
     if jump_count:
-        warnings.append(
-            f"{jump_count} implausible position jump(s) between consecutive GPS points; "
-            "positions may be unreliable."
-        )
+        jumps = "One GPS jump looks" if jump_count == 1 else f"{jump_count} GPS jumps look"
+        warnings.append(f"{jumps} wrong, so positions may be off.")
 
     return GpsLockReport(
         sample_count=sample_count,
