@@ -96,7 +96,10 @@ export function useJobCompletionNotifications() {
 
     requestPermissionForLiveJobs(jobs, permissionAsked)
 
-    for (const { job, outcome } of detectJobTransitions(previous, jobs)) {
+    const ended = detectJobTransitions(previous, jobs)
+    // So that a session's picture and state change with the message, not seconds later.
+    if (ended.length) void client.invalidateQueries({ queryKey: ['sessions'] })
+    for (const { job, outcome } of ended) {
       void sessionName(client, job.session_id).then((name) => {
         const content = formatJobNotification(job, outcome, name)
         addToast(`${content.title}. ${content.body}`, content.toastType, content.action)
