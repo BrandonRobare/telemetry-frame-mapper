@@ -1,6 +1,6 @@
 // level: e2e; area: frontend-shared
 import { expect } from '@playwright/test'
-import { importCapture, placeButton, PLACES, reconstruct, selectTab, test } from './fixtures'
+import { importCapture, placeButton, PLACES, reconstruct, selectTab, SURVEY, test } from './fixtures'
 import { expectLook } from './look'
 
 for (const theme of ['dark', 'light']) {
@@ -36,6 +36,25 @@ for (const theme of ['dark', 'light']) {
       await (await placeButton(page, 'Import')).click()
       await look('Import')
       await page.keyboard.press('Escape')
+
+      await selectTab(page, 'Projects')
+      await page.getByRole('button', { name: `Change ${SURVEY}` }).click()
+      await look('the window to change a session')
+      await page.keyboard.press('Escape')
+      await page.getByRole('button', { name: 'Select', exact: true }).click()
+      await page.getByRole('checkbox', { name: new RegExp(SURVEY) }).check()
+      await look('Projects, selecting')
+
+      await selectTab(page, 'Activity')
+      await page.getByRole('table', { name: 'Runs' }).getByRole('button').first().click()
+      await look('Activity, a run open')
+
+      if (width < 1240) {
+        await page.getByRole('button', { name: 'Menu', exact: true }).click()
+        await expect(page.locator('#fm-menu .fm-picture')).toHaveCount(width > 820 ? 0 : 1)
+        await look('the menu')
+        await page.keyboard.press('Escape')
+      }
     }
 
     await page.goto(app.origin + '/mobile')

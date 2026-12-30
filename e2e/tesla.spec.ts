@@ -104,7 +104,7 @@ test('import a Tesla folder, build a scene and follow the route', async ({ page,
   await expect(canvas.locator('canvas')).toBeVisible()
 
   await selectTab(page, 'Activity')
-  const builds = page.getByRole('table', { name: 'Tesla scene builds' }).locator('tbody tr')
+  const builds = page.getByRole('table', { name: 'Runs' }).getByRole('row', { name: /Dashcam scene/ })
   await expect(builds).toHaveCount(2)
   await expect(builds.filter({ hasText: /cancelled/i })).toHaveCount(1)
   await expect(builds.filter({ hasText: /complete/i })).toHaveCount(1)

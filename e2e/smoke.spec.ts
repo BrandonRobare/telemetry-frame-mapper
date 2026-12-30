@@ -21,7 +21,7 @@ test('import a capture, review a frame, reconstruct, share and revoke', async ({
   await page.request.patch(`${app.origin}/sessions/${sessionId}`, { data: { tags: ['roof'] } })
   await page.reload()
   await selectTab(page, 'Projects')
-  await expect(page.getByLabel('Filter sessions by tag')).toBeVisible()
+  await expect(page.getByRole('main').getByLabel('Tag', { exact: true })).toBeVisible()
   await selectTab(page, 'View')
   for (const width of [768, 1280, 1440]) {
     await page.setViewportSize({ width, height: 800 })
