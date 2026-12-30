@@ -13,6 +13,9 @@ export const FLAG_BADGE: Record<string, { label: string; kind: StateKind }> = {
   unscored: { label: 'Unscored', kind: 'failed' },
 }
 
+/** "0246" of DJI_0246.JPG or DJI_20261014_0246_V.JPG. A file named another way keeps its name. */
+export const photoNumber = (filename: string) => /_(\d{3,5})(?:_[A-Z]+)?\.\w+$/.exec(filename)?.[1] ?? filename
+
 // ---- thumb URL helper ----
 // Resolve every thumbnail through the backend endpoint: raw thumb_path
 // values may be absolute app-data paths on macOS or collide across

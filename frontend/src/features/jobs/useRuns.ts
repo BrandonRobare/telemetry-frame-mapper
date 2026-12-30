@@ -28,7 +28,7 @@ export const ofRun = (run: Job): Entry => ({
   started: run.started_at, ended: run.completed_at, error: run.error_msg, run,
 })
 
-const ofBuild = (build: TeslaBuild): Entry => ({
+export const ofBuild = (build: TeslaBuild): Entry => ({
   key: `build-${build.id}`, sessionId: build.target_id, status: build.status === 'completed' ? 'complete' : build.status,
   live: isLiveJobStatus(build.status), started: build.started_at, ended: build.completed_at, error: build.error_msg, build,
 })

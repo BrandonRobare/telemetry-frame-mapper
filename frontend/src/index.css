@@ -978,7 +978,7 @@ select {
     font-weight: 600;
   }
 
-  > .fm-button {
+  > .fm-button[data-variant="quiet"] {
     margin-right: -12px;
   }
 
@@ -1271,6 +1271,110 @@ select {
 
   .fm-button {
     margin-right: -12px;
+  }
+}
+
+/* Log: a defect is its photo, with what it is below. */
+.fm-defects {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 20px;
+  margin: 8px 0 16px;
+  padding: 0;
+  list-style: none;
+
+  &:empty {
+    display: none;
+  }
+
+  /* More photos of the same defect stand small below the first. */
+  li > div:first-child {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+
+    > :first-child {
+      grid-column: 1 / -1;
+    }
+
+    > .fm-picture {
+      aspect-ratio: 4 / 3;
+    }
+  }
+
+  h3 {
+    flex: 1;
+    margin: 0;
+    font-size: var(--text-lg);
+    font-weight: 600;
+  }
+
+  .fm-state {
+    font-weight: 600;
+    color: var(--text);
+  }
+}
+
+.fm-about .fm-table {
+  font-size: var(--text-sm);
+
+  :is(th, td) {
+    padding: 6px 12px 6px 0;
+    color: var(--text);
+  }
+
+  th {
+    color: var(--text-muted);
+  }
+
+  .fm-muted {
+    display: block;
+  }
+
+  tbody > :last-child {
+    border-bottom: 0;
+  }
+
+  td:nth-child(3) {
+    white-space: nowrap; /* the time */
+  }
+
+  :is(th, td):last-child {
+    padding-right: 0;
+    text-align: right;
+  }
+
+  .fm-button {
+    margin: -4px -12px -4px 0; /* its cross at the edge */
+  }
+}
+
+.fm-battery {
+  display: grid;
+  gap: 12px;
+  margin: 8px 0 16px;
+}
+
+.fm-happened {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 10px;
+    padding-block: 6px;
+    overflow-wrap: anywhere;
+  }
+
+  time {
+    color: var(--text-muted);
+  }
+
+  .fm-state {
+    align-items: start;
+    font-size: inherit;
   }
 }
 

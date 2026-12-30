@@ -12,3 +12,10 @@ export function formatWhen(iso: string, now = new Date()): string {
     ? date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
     : formatDay(iso)
 }
+
+/** "14 Oct, 10:02", and the year too if it is another one. */
+export const formatMoment = (iso: string, now = new Date()) =>
+  new Date(iso).toLocaleString(undefined, {
+    day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
+    ...(new Date(iso).getFullYear() !== now.getFullYear() && { year: 'numeric' }),
+  })

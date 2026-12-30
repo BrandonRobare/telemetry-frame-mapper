@@ -1,31 +1,38 @@
 import { describe, expect, it } from 'vitest'
-import { formatDurationS, parseFlightEntryForm } from './flightEntries'
+import { chargeText, formatDurationS, parseFlightEntryForm } from './flightEntries'
 
 describe('formatDurationS', () => {
-  it('formats null/undefined as an em dash', () => {
-    expect(formatDurationS(null)).toBe('—')
-    expect(formatDurationS(undefined)).toBe('—')
+  it('shows a dash for an unknown one', () => {
+    expect(formatDurationS(null)).toBe('–')
+    expect(formatDurationS(undefined)).toBe('–')
   })
 
   it('formats sub-minute durations as seconds', () => {
-    expect(formatDurationS(42)).toBe('42s')
+    expect(formatDurationS(42)).toBe('42 s')
   })
 
   it('formats whole minutes', () => {
-    expect(formatDurationS(600)).toBe('10m')
+    expect(formatDurationS(600)).toBe('10 min')
   })
 
   it('formats minutes and seconds', () => {
-    expect(formatDurationS(750)).toBe('12m 30s')
+    expect(formatDurationS(750)).toBe('12 min 30 s')
   })
 
   it('rounds fractional seconds', () => {
-    expect(formatDurationS(89.6)).toBe('1m 30s')
+    expect(formatDurationS(89.6)).toBe('1 min 30 s')
   })
 
-  it('formats zero as 0s', () => {
-    expect(formatDurationS(0)).toBe('0s')
+  it('formats zero as 0 s', () => {
+    expect(formatDurationS(0)).toBe('0 s')
   })
+})
+
+it('says what is known about the charge', () => {
+  expect(chargeText({ start_pct: 98, end_pct: 41 })).toBe('98% to 41%')
+  expect(chargeText({ start_pct: 98, end_pct: null })).toBe('98% at the start')
+  expect(chargeText({ start_pct: null, end_pct: 0 })).toBe('0% at the end')
+  expect(chargeText({ start_pct: null, end_pct: null })).toBe('–')
 })
 
 describe('parseFlightEntryForm', () => {

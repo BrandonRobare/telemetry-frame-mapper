@@ -5,6 +5,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import FlightEntriesSection from './FlightEntriesSection'
 import { useToast } from '../../shared/hooks/useToast'
+import { jsonResponse, mockApi } from '../../test/api'
 import type { FlightEntry } from '../../types/api'
 
 const entry: FlightEntry = {
@@ -55,6 +56,45 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   useToast.setState({ toasts: [] })
+})
+
+it('adds a battery from the form, and shows what is wrong with it first', async () => {
+  const sent: unknown[] = []
+  mockApi((url, init) => {
+    if (init?.method === 'POST') {
+      sent.push([url, JSON.parse(String(init.body))])
+      return jsonResponse(entry)
+    }
+    return jsonResponse(sent.length ? [entry] : [])
+  })
+  renderSection()
+  expect(await screen.findByText('No batteries noted yet.')).toBeTruthy()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Add battery' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+  expect(screen.getByRole('alert').textContent).toBe('Name the battery.')
+
+  await userEvent.type(screen.getByLabelText('Battery'), 'B-12')
+  await userEvent.type(screen.getByLabelText('Charge at the start, in %'), '98')
+  await userEvent.type(screen.getByLabelText('Charge at the end, in %'), '24')
+  await userEvent.type(screen.getByLabelText('Time in minutes'), '12')
+  await userEvent.type(screen.getByLabelText('Note'), 'windy{Enter}')
+
+  const row = await screen.findByRole('row', { name: /B-12/ })
+  expect(row.textContent).toBe('B-1298% to 24%windy12 min')
+  expect(sent).toEqual([['/sessions/1/flight-entries', { battery_id: 'B-12', start_pct: 98, end_pct: 24, duration_s: 720, notes: 'windy' }]])
+  expect(screen.queryByLabelText('Battery')).toBeNull()
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add battery' }))
+})
+
+it('keeps the form when the server refuses the battery', async () => {
+  mockApi((_url, init) => (init?.method === 'POST' ? jsonResponse({ detail: 'This session is archived' }, 409) : jsonResponse([])))
+  renderSection()
+  await userEvent.click(await screen.findByRole('button', { name: 'Add battery' }))
+  await userEvent.type(screen.getByLabelText('Battery'), 'B-12{Enter}')
+  expect((await screen.findByRole('alert')).textContent).toBe('This session is archived')
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByLabelText('Battery')).toBeNull()
 })
 
 describe('FlightEntriesSection delete', () => {

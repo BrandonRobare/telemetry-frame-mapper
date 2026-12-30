@@ -26,10 +26,11 @@ export function buildStep(scene: Pick<TeslaScene, 'state' | 'step' | 'progress_p
 export type TeslaBuild = components['schemas']['QueueEntry']
 
 /** The newest scene builds of every session, for Activity. */
-export function useTeslaBuilds() {
+export function useTeslaBuilds(enabled = true) {
   return useQuery({
     queryKey: ['tesla-builds'],
     queryFn: () => get<TeslaBuild[]>('/jobs/queue?job_type=tesla_scene&limit=200'),
+    enabled,
     refetchInterval: (query) => (query.state.data?.some((b) => isLiveJobStatus(b.status)) ? 3000 : 30_000),
   })
 }
