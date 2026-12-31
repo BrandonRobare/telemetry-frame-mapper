@@ -347,6 +347,7 @@ def _render_html(
             f"<p><strong>{_RESULTS.get(check['safe_to_reconstruct'], '')}</strong> "
             f"{esc(check['recommended_action'] or '')}</p>"
             + (f"<ul>{findings}</ul>" if findings else "")
+            + "<p>In numbers, for the photos that are used:</p>"
             + _facts([
                 ("Photos with GPS", f"{gps['completeness_pct']:g}%"),
                 ("Photos with a time", f"{times['completeness_pct']:g}%"),

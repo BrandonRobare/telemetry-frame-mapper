@@ -444,3 +444,7 @@ def test_the_report_is_black_on_white_and_loads_nothing(client):
     assert min(map(int, re.findall(r"(\d+)px", " ".join(re.findall(r"font[^;]*;", style))))) == 13
     assert not re.findall(r"(?:src|href)=|url\(|https?:", html)
     assert "TFM Operator" not in html
+    # The one photo is blurry and skipped, so the check finds nothing blurry among those used.
+    assert "for the photos that are used:</p>" in html
+    assert "<dt>Blurry</dt><dd>0%</dd>" in html
+    assert "<dt>Blurry</dt><dd>1</dd>" in html
