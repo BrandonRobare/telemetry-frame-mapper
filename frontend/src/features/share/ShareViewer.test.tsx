@@ -88,7 +88,7 @@ it('unlocks with the entered password, reloads metadata, and exposes authorized 
           reconstruction_id: 5, session_id: 7, status: 'complete', frames_used: 12,
           frames_registered: 10, gaussian_count: 1000, psnr: 28.123, ssim: 0.95,
           artifacts: { pointcloud: '/share/files/cloud.las', mesh_glb: '/share/files/mesh.glb', mesh_obj: null },
-          legacy_token_required: false, generated_at: 1750000000,
+          legacy_token_required: false, finished_at: '2026-10-15T09:30:00+00:00',
         })
       : jsonResponse(401, { detail: 'Password required', code: 'share_password_required' })
     throw new Error(`Unexpected request: ${url}`)

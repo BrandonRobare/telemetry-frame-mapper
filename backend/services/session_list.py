@@ -87,7 +87,7 @@ def _runs(db: DBSession, ids: list[int]) -> dict[int, list[Run]]:
     return runs
 
 
-def _first_photos(db: DBSession, ids: list[int]) -> dict[int, tuple[int, datetime.datetime | None]]:
+def first_photos(db: DBSession, ids: list[int]) -> dict[int, tuple[int, datetime.datetime | None]]:
     """Every session's photo that was taken first, a usable one if it has any: (its ID, when)."""
     order = Image.usable.desc(), Image.timestamp.is_(None), Image.timestamp, Image.id
     place = func.row_number().over(partition_by=Image.session_id, order_by=order)
@@ -114,7 +114,7 @@ def _first_photos(db: DBSession, ids: list[int]) -> dict[int, tuple[int, datetim
 def details(db: DBSession, sessions: Sequence[SessionModel]) -> dict[int, Details]:
     """By session ID. The number of queries does not depend on how many sessions there are."""
     ids = [session.id for session in sessions]
-    runs, photos = _runs(db, ids), _first_photos(db, ids)
+    runs, photos = _runs(db, ids), first_photos(db, ids)
     found = {}
     for session in sessions:
         photo, taken_at = photos.get(session.id, (None, None))

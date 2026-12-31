@@ -1390,6 +1390,18 @@
               }
             ],
             "title": "Password"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           }
         },
         "title": "CreateShareLinkRequest",
@@ -8112,11 +8124,23 @@
               }
             ],
             "title": "Revoked At"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           }
         },
         "required": [
           "id",
           "reconstruction_id",
+          "title",
           "expires_at",
           "password_protected",
           "revoked_at",
@@ -8172,9 +8196,33 @@
               }
             ],
             "title": "Pointcloud"
+          },
+          "splat": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Splat"
+          },
+          "splat_preview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Splat Preview"
           }
         },
         "required": [
+          "splat",
+          "splat_preview",
           "pointcloud",
           "mesh_glb",
           "mesh_obj"
@@ -8186,6 +8234,28 @@
         "properties": {
           "artifacts": {
             "$ref": "#/components/schemas/ShareViewerArtifacts"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "flown_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flown At"
           },
           "frames_registered": {
             "anyOf": [
@@ -8213,13 +8283,20 @@
             ],
             "title": "Gaussian Count"
           },
-          "generated_at": {
-            "title": "Generated At",
-            "type": "number"
-          },
           "legacy_token_required": {
             "title": "Legacy Token Required",
             "type": "boolean"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
           },
           "psnr": {
             "anyOf": [
@@ -8254,9 +8331,24 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           }
         },
         "required": [
+          "title",
+          "flown_at",
+          "finished_at",
+          "picture",
           "reconstruction_id",
           "session_id",
           "status",
@@ -8266,8 +8358,7 @@
           "psnr",
           "ssim",
           "artifacts",
-          "legacy_token_required",
-          "generated_at"
+          "legacy_token_required"
         ],
         "title": "ShareViewerPayload",
         "type": "object"
@@ -19567,6 +19658,60 @@
           }
         },
         "summary": "Public Mesh",
+        "tags": [
+          "share"
+        ]
+      }
+    },
+    "/share/{reconstruction_id}/picture": {
+      "get": {
+        "description": "The picture of a shared scene, for whoever may open its link.",
+        "operationId": "public_picture_share__reconstruction_id__picture_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reconstruction_id",
+            "required": true,
+            "schema": {
+              "title": "Reconstruction Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Legacy signed share token",
+            "in": "query",
+            "name": "token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Legacy signed share token",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Public Picture",
         "tags": [
           "share"
         ]

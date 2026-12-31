@@ -182,7 +182,7 @@ export default function ShareViewer() {
           className="text-xs"
           style={{ color: 'var(--text-muted)', textAlign: 'center' }}
         >
-          Generated {new Date(data.generated_at * 1000).toLocaleString()} · Read-only
+          {data.finished_at && `Made ${new Date(data.finished_at).toLocaleString()} · `}Read-only
           viewer · Telemetry Frame Mapper
         </footer>
       </main>

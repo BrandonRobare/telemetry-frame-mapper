@@ -2731,6 +2731,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/share/{reconstruction_id}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Picture
+         * @description The picture of a shared scene, for whoever may open its link.
+         */
+        get: operations["public_picture_share__reconstruction_id__picture_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/share/{reconstruction_id}/pointcloud": {
         parameters: {
             query?: never;
@@ -3723,6 +3743,8 @@ export interface components {
             expires_in_s?: number;
             /** Password */
             password?: string | null;
+            /** Title */
+            title?: string | null;
         };
         /** DefectImageOut */
         DefectImageOut: {
@@ -5649,6 +5671,8 @@ export interface components {
             reconstruction_id: number;
             /** Revoked At */
             revoked_at: string | null;
+            /** Title */
+            title: string | null;
         };
         /** ShareLinkUnlockRequest */
         ShareLinkUnlockRequest: {
@@ -5663,20 +5687,28 @@ export interface components {
             mesh_obj: string | null;
             /** Pointcloud */
             pointcloud: string | null;
+            /** Splat */
+            splat: string | null;
+            /** Splat Preview */
+            splat_preview: string | null;
         };
         /** ShareViewerPayload */
         ShareViewerPayload: {
             artifacts: components["schemas"]["ShareViewerArtifacts"];
+            /** Finished At */
+            finished_at: string | null;
+            /** Flown At */
+            flown_at: string | null;
             /** Frames Registered */
             frames_registered: number | null;
             /** Frames Used */
             frames_used: number;
             /** Gaussian Count */
             gaussian_count: number | null;
-            /** Generated At */
-            generated_at: number;
             /** Legacy Token Required */
             legacy_token_required: boolean;
+            /** Picture */
+            picture: string | null;
             /** Psnr */
             psnr: number | null;
             /** Reconstruction Id */
@@ -5687,6 +5719,8 @@ export interface components {
             ssim: number | null;
             /** Status */
             status: string;
+            /** Title */
+            title: string | null;
         };
         /** SiteTrendOut */
         SiteTrendOut: {
@@ -11911,6 +11945,38 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_picture_share__reconstruction_id__picture_get: {
+        parameters: {
+            query?: {
+                /** @description Legacy signed share token */
+                token?: string | null;
+            };
+            header?: never;
+            path: {
+                reconstruction_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

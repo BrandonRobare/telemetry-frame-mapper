@@ -15,6 +15,8 @@ from ..db.database import get_db
 from ..db.models import Reconstruction, ShareLink, ShareLinkUnlockSession
 from ..response_schemas import ShareViewerPayload
 from ..services.pin_lock import record_unlock_failure, reset_unlock_attempts, unlock_retry_after
+from ..services.reconstruction.paths import stored_thumbnail
+from ..services.session_list import first_photos
 from ..services.share_links import (
     SHARE_LINK_PREFIX,
     UNLOCK_COOKIE_NAME,
@@ -25,6 +27,7 @@ from ..services.share_links import (
     token_hash,
     verify_password,
 )
+from .images import stored_picture_response
 
 router = APIRouter(prefix="/share", tags=["share"])
 
@@ -127,19 +130,19 @@ def _resolve_legacy_token(token: str, db: DBSession) -> Reconstruction:
 
 def _resolve_metadata_link(
     token: str, request: Request, response: Response, db: DBSession
-) -> tuple[Reconstruction, bool]:
-    """Resolve a new link first; unrecognised values retain the legacy path."""
+) -> tuple[Reconstruction, ShareLink | None]:
+    """Resolve a new link first; unrecognised values retain the legacy path, without a link."""
     raw_token = _bare_token(token)
     link = db.query(ShareLink).filter(ShareLink.token_hash == token_hash(raw_token)).first()
     if not link:
-        return _resolve_legacy_token(raw_token, db), True
+        return _resolve_legacy_token(raw_token, db), None
     rec = _reconstruction_for_link(link, db)
     if link.password_hash:
         unlocked = _unlock_link(request, db)
         if not unlocked or unlocked.id != link.id:
             raise _SharePasswordRequired
     _set_unlock_cookie(response, request, link, db)
-    return rec, False
+    return rec, link
 
 
 def _resolve_artifact_link(
@@ -224,7 +227,7 @@ def public_viewer_metadata(
     ``code: "share_password_required"`` for the viewer to branch on.
     """
     try:
-        rec, legacy = _resolve_metadata_link(token, request, response, db)
+        rec, link = _resolve_metadata_link(token, request, response, db)
     except _SharePasswordRequired:
         return JSONResponse(
             status_code=401,
@@ -233,7 +236,36 @@ def public_viewer_metadata(
                 "code": SHARE_PASSWORD_REQUIRED_CODE,
             },
         )
-    return build_public_viewer_payload(rec, available=_artifact_available, legacy=legacy)
+    # The flight date comes with the title: a link shared without a name tells neither.
+    title = link.title if link else None
+    _photo, flown_at = first_photos(db, [rec.session_id]).get(rec.session_id, (None, None))
+    return build_public_viewer_payload(
+        rec,
+        available=_artifact_available,
+        title=title,
+        flown_at=flown_at if title else None,
+        legacy=link is None,
+    )
+
+
+@router.get("/{reconstruction_id}/picture", response_class=FileResponse)
+def public_picture(
+    reconstruction_id: int,
+    request: Request,
+    token: str | None = Query(None, description="Legacy signed share token"),
+    db: DBSession = Depends(get_db),
+):
+    """The picture of a shared scene, for whoever may open its link."""
+    rec = _resolve_artifact_link(reconstruction_id, token, request, db)
+    stored = stored_thumbnail(rec.thumb_path)
+    if stored is None:
+        raise HTTPException(status_code=404, detail="Picture not found")
+    picture = stored_picture_response(
+        str(_safe_artifact_access(str(stored))), "Picture not found", "Not a JPEG or PNG"
+    )
+    # Asked for again each time, so that it is gone when the link is.
+    picture.headers["Cache-Control"] = "private, no-cache"
+    return picture
 
 
 @router.get("/{reconstruction_id}/pointcloud")
