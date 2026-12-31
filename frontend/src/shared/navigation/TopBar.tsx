@@ -37,7 +37,9 @@ function usePhone() {
 }
 
 // Where the app's places fit in the bar, a menu left open would lie on top of it.
-globalThis.matchMedia?.('(max-width: 1240px)').addEventListener('change', () => document.getElementById('fm-menu')?.hidePopover())
+globalThis.matchMedia?.('(max-width: 1240px)').addEventListener('change', ({ matches }) => {
+  if (!matches) document.getElementById('fm-menu')?.hidePopover()
+})
 
 /** The one bar: the session, its five places, the app's places and the next step. */
 export function TopBar({ screen, status, findingSession = false, onSelect, onImport }: Props) {
