@@ -16828,7 +16828,7 @@
     },
     "/reconstruction/{reconstruction_id}/potree": {
       "post": {
-        "description": "Convert an already-generated LAS/LAZ point cloud for Potree hosting.",
+        "description": "Convert the LAS/LAZ point cloud for Potree hosting. It is made first if there is none.",
         "operationId": "generate_potree_export_reconstruction__reconstruction_id__potree_post",
         "parameters": [
           {

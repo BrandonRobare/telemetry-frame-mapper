@@ -1717,7 +1717,7 @@ export interface paths {
         put?: never;
         /**
          * Generate Potree Export
-         * @description Convert an already-generated LAS/LAZ point cloud for Potree hosting.
+         * @description Convert the LAS/LAZ point cloud for Potree hosting. It is made first if there is none.
          */
         post: operations["generate_potree_export_reconstruction__reconstruction_id__potree_post"];
         delete?: never;

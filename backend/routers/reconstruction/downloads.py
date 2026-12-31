@@ -116,16 +116,15 @@ def download_pointcloud(
 
 @router.post("/{reconstruction_id}/potree")
 def generate_potree_export(rec: Reconstruction = Depends(get_reconstruction_or_404)):
-    """Convert an already-generated LAS/LAZ point cloud for Potree hosting."""
+    """Convert the LAS/LAZ point cloud for Potree hosting. It is made first if there is none."""
     from ...services.potree_export import export_potree
 
-    if not rec.pointcloud_path:
-        raise HTTPException(
-            status_code=422,
-            detail="LAS point cloud is unavailable; download the reconstruction point cloud first",
-        )
+    source_path = (
+        _safe_export_http_path(Path(rec.pointcloud_path))
+        if rec.pointcloud_path
+        else ensure_pointcloud(rec, "las")
+    )
     try:
-        source_path = _safe_export_http_path(Path(rec.pointcloud_path))
         metadata_path = export_potree(
             source_path, _reconstruction_artifact_path(rec.id, "potree")
         )

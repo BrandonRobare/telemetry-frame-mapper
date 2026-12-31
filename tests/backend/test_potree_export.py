@@ -35,11 +35,34 @@ def _completed_reconstruction(client, pointcloud_path: Path | None = None):
     return rec
 
 
-def test_potree_export_requires_existing_las(client):
+def test_potree_export_makes_a_missing_point_cloud(client, tmp_path, monkeypatch):
+    exports_dir = tmp_path / "exports"
+    splat = exports_dir / "splat.ply"
+    splat.parent.mkdir()
+    splat.write_bytes(b"ply")
+    set_router_config(monkeypatch, lambda: type("Cfg", (), {
+        "exports_dir": str(exports_dir), "processed_dir": str(tmp_path / "processed"),
+    })())
+    downloads = "backend.routers.reconstruction.downloads"
+    monkeypatch.setattr(
+        f"{downloads}._export_point_cloud",
+        lambda _colmap, _splat, target, laz_backend: target.write_bytes(b"LAS"),
+    )
+    convert = MagicMock(return_value=tmp_path / "potree" / "metadata.json")
+    monkeypatch.setattr("backend.services.potree_export.export_potree", convert)
     rec = _completed_reconstruction(client)
-    response = client.post(f"/reconstruction/{rec.id}/potree")
-    assert response.status_code == 422
-    assert "download the reconstruction point cloud first" in response.json()["detail"]
+    source = exports_dir / str(rec.id) / "pointcloud.las"
+    source.parent.mkdir()
+
+    # Nothing to make it from: that is said, and no conversion starts.
+    assert client.post(f"/reconstruction/{rec.id}/potree").status_code == 404
+    convert.assert_not_called()
+
+    rec.colmap_dir, rec.splat_path = str(tmp_path / "colmap"), str(splat)
+    _db(client).commit()
+    assert client.post(f"/reconstruction/{rec.id}/potree").status_code == 200
+    assert source.read_bytes() == b"LAS"
+    assert convert.call_args.args[0] == source
 
 
 def test_potree_export_runs_converter_and_returns_metadata(client, tmp_path, monkeypatch):
