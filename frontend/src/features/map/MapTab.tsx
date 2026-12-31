@@ -84,7 +84,7 @@ function SessionMap({ sessionId, follow }: { sessionId: number; follow: boolean 
   const cover = images.isLoadingError
     ? <ReadError what="the photos" />
     : asking && !importing && <p role="status">Loading the photos…</p>
-  if (cover) return <div className="fm-ground"><div className="fm-scene-cover">{cover}</div></div>
+  if (cover) return <div className="fm-ground" data-theme="dark"><div className="fm-scene-cover">{cover}</div></div>
   if (empty && !importing && !outlines.isLoadingError) {
     return <NoLocation sessionId={sessionId} photos={list(all).length} />
   }

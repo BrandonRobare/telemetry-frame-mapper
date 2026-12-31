@@ -3379,6 +3379,8 @@ main:focus-visible {
 /* Leaflet's own buttons and credits, in the colours of the dark panels around them.
    :root outranks Leaflet's rules, which load later. */
 :root .leaflet-container {
+  background: var(--bg);
+
   .leaflet-control-attribution,
   .leaflet-control-attribution a {
     font-size: var(--text-xs);

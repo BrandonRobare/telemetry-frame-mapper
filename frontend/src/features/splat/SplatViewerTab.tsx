@@ -7,6 +7,7 @@ import { useMapStore } from '../../shared/stores/mapStore'
 import { Button } from '../../shared/components/Button'
 import EmptyState from '../../shared/components/EmptyState'
 import { useToast } from '../../shared/hooks/useToast'
+import { ViewLoading } from '../../shared/navigation/ScreenLoading'
 import type { SemanticStatus } from '../../types/api'
 import { metresPerSceneUnit } from './useViewerCoords'
 import { ALIGNMENT_ONLY_MESSAGE, hasScene } from '../../shared/pipeline/stages'
@@ -143,10 +144,10 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
 
   if (isLoading) {
     return (
-      <div className="flex-1 flex items-center justify-center" style={{ color: 'var(--text-muted)' }}>
+      <>
         <h1 className="sr-only">Scene</h1>
-        <span role="status">Loading…</span>
-      </div>
+        <ViewLoading />
+      </>
     )
   }
 
@@ -226,7 +227,7 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
           {panels}
         </>
       ) : hold.checking ? (
-        <div className="fm-scene-cover">Loading…</div>
+        <p role="status" className="fm-scene-cover">Loading…</p>
       ) : hold.held ? (
         <>
           <TrainingStill key={activeId} runId={activeId} onOpen={hold.open} />

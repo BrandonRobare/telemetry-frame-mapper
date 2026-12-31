@@ -38,7 +38,8 @@ function Panels({ photoCount, notice, card, map, ...details }: Props) {
   )
   const layers = (
     <>
-      {layer('photos', countOf(photoCount, 'photo'))}
+      {/* None are counted while they come in: until then the map has only their outlines. */}
+      {layer('photos', photoCount ? countOf(photoCount, 'photo') : 'Photos')}
       {layer('footprints', 'Footprints')}
       {layer('coverage', 'Coverage')}
       {layer('slope', 'Slope')}

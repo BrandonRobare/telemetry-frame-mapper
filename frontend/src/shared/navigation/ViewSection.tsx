@@ -4,7 +4,7 @@ import { ErrorBoundary } from '../../ErrorBoundary'
 import { useSessionSource } from '../pipeline/useSessionSource'
 import { useMapStore } from '../stores/mapStore'
 import { PanelSwitch } from './PanelSwitch'
-import { ScreenLoading } from './ScreenLoading'
+import { ViewLoading } from './ScreenLoading'
 import type { ScreenId } from './screens'
 
 const SplatViewerTab = lazy(() => import('../../features/splat/SplatViewerTab'))
@@ -17,7 +17,7 @@ function ViewPanel({ hidden, children }: { hidden: boolean; children: ReactNode 
   return (
     <div className="fm-view-panel" hidden={hidden}>
       <ErrorBoundary inline>
-        <Suspense fallback={<ScreenLoading />}>{children}</Suspense>
+        <Suspense fallback={<ViewLoading />}>{children}</Suspense>
       </ErrorBoundary>
     </div>
   )
@@ -48,7 +48,7 @@ export default function ViewSection({ screen, onImport }: { screen: ScreenId; on
       {next.scene && (
         <ViewPanel hidden={!scene}>
           {source === undefined
-            ? <ScreenLoading />
+            ? <ViewLoading />
             : source === 'tesla'
               ? <TeslaScene visible={scene} />
               : <SplatViewerTab visible={scene} followMap={both} />}

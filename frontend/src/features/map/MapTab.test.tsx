@@ -309,6 +309,7 @@ describe('photos without a location', () => {
     show({ photos: [], footprints: [outline(1), outline(2)], progress: { status: 'running', processed: 2, total: 8 } })
     expect(await screen.findByText('Importing: 2 of 8 photos')).toBeTruthy()
     await waitFor(() => expect(shapes().filter((path) => path.getAttribute('stroke') === PLAIN_MARK)).toHaveLength(2))
+    expect(screen.getByRole('button', { name: 'Photos' })).toBeTruthy()
     expect(screen.queryByText(NONE)).toBeNull()
   })
 
