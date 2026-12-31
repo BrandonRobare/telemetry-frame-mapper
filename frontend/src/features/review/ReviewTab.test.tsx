@@ -150,6 +150,15 @@ describe('ReviewTab unscored frames', () => {
   })
 })
 
+it('leads to GPS Sync', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => jsonResponse(url.startsWith('/images') ? [image] : { image_ids: [] })))
+  useMapStore.setState({ selectedSessionId: 42, requestedTab: null })
+  renderReviewTab()
+  await userEvent.click(await screen.findByRole('button', { name: 'GPS Sync' }))
+  expect(useMapStore.getState().requestedTab).toBe('gps-sync')
+  useMapStore.setState({ requestedTab: null })
+})
+
 describe('ReviewTab usable count', () => {
   it.each([
     ['one photo is', () => screen.findByTitle('Mark as skip')],

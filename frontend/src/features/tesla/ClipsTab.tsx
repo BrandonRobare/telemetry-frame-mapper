@@ -5,7 +5,6 @@ import { Caution, StatusBadge, type StateKind } from '../../shared/components/Ba
 import Button from '../../shared/components/Button'
 import EmptyState from '../../shared/components/EmptyState'
 import Progress from '../../shared/components/Progress'
-import TabHeader from '../../shared/components/TabHeader'
 import { useMapStore } from '../../shared/stores/mapStore'
 import DriveSection from './DriveSection'
 import { isInspecting, ROLES, teslaCaptureKey, useTeslaCapture, type TeslaCapture } from './useTeslaCapture'
@@ -153,7 +152,7 @@ export default function ClipsTab() {
 
   return (
     <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
-      <TabHeader title="Clips" description="Which recordings of this drive can be used." />
+      <h1 className="sr-only">Clips</h1>
       <div className="flex-1 overflow-y-auto p-4 text-sm" style={{ color: 'var(--text)' }}>
         <p className="text-xs" style={{ ...muted, marginTop: 0 }}>
           This says whether the clips can be used. It does not say whether this computer can build a

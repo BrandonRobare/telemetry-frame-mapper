@@ -55,12 +55,12 @@ for (const width of [375, 1280]) {
     if (width < 768) {
       // Stacked, the section scrolls; pressing the canvas must leave it where it is.
       const view = page.locator('.fm-view-both')
-      await view.evaluate(el => { el.scrollTop = 200 })
+      await view.evaluate(el => { el.scrollTop = 150 })
       const box = (await canvas.boundingBox())!
       await page.mouse.move(box.x + 20, box.y + box.height - 30)
       await page.mouse.down()
       await expect(canvas).toBeFocused()
-      expect(await view.evaluate(el => el.scrollTop)).toBe(200)
+      expect(await view.evaluate(el => el.scrollTop)).toBe(150)
       await page.mouse.up()
     }
     await panel('Scene')

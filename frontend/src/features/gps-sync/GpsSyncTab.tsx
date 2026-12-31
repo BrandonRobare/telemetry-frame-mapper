@@ -5,7 +5,7 @@ import { useApplyFlightSync } from '../../shared/api/mutations'
 import { useToast } from '../../shared/hooks/useToast'
 import { Caution, StatusBadge } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
-import TabHeader from '../../shared/components/TabHeader'
+import BackLine from '../../shared/navigation/BackLine'
 import EmptyState from '../../shared/components/EmptyState'
 import InfoHint from '../../shared/components/InfoHint'
 import { ApiError, get, postForm } from '../../shared/api/client'
@@ -189,12 +189,7 @@ export default function GpsSyncTab() {
 
   return (
     <div className="flex flex-col flex-1 overflow-hidden">
-      <TabHeader
-        title="GPS Sync"
-        description="Align frames to a DJI flight log by timestamp."
-        nextTab="review"
-        nextLabel="Review"
-      />
+      <BackLine to="review" title="GPS Sync" />
       <div
         className="flex-1 overflow-y-auto"
         style={{ padding: '24px 32px', background: 'var(--bg)', color: 'var(--text)' }}

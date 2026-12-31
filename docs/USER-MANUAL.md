@@ -180,14 +180,20 @@ ingest, analysis, planning, reconstruction, and export.
 
 ### Frontend — React web app
 
-The top bar has four places, **Projects**, **Plan**, **Activity** and **Settings**, plus
-**Import**. The logo opens the selected session's Overview.
+One bar runs along the top of every screen. From left to right:
 
-A selected session has a header with its name (choose another there), its source, one
-sentence about its state, one button for the next step, and five sections: **Overview**,
-**Frames**, **Reconstruct**, **View** and **Export**. On the other places, the button with
-the session's name returns to the section you left. Where a place or section holds two
-screens, a switch under the header chooses between them.
+- **The session**: its name, which is also the list to choose another one, and below it what
+  state it is in ("No run yet", "Building the scene, 40%", "Scene ready", "Last run failed").
+- **The session's five places**: **Overview**, **Frames**, **Reconstruct**, **View** and **Export**.
+- **The app's places**: **Projects**, **Plan**, **Activity** and **Settings**, plus **Import**.
+  In a window 1240 px wide or less they are in **Menu**.
+- **The next step** for the session, as a button. It is not there on the screen it would open.
+
+In a window 820 px wide or less the five places are along the bottom. In a very low window (a
+phone on its side, or a page zoomed to 400%) the page scrolls as a whole, bar included.
+
+Some places hold a second screen, which a button with its name opens; the arrow at its top left
+leads back. View has a switch between the scene, the map and both.
 
 **Projects** lists the current project's sessions. Creating and deleting projects, session
 search, the tag filter and bulk operations are there.
@@ -197,21 +203,21 @@ and the app remembers the last selection in this browser. Old `?tab=` links stil
 
 | New place | Former tab | What it does |
 |-----------|------------|--------------|
-| **Projects**, Sessions | (top bar) | Project and session list, search, tags, bulk operations |
-| **Session > Overview, Summary** | Overview | The best result so far (3D scene, map or frames) with a button to it, the session's state and next step, pipeline status, session summary, import call-to-action, and reconstruction readiness |
-| **Session > Overview, Log** | Session Log | Event history per session, plus battery/flight records (battery ID, start/end %, duration, note) and flagged defects (category, severity, note, linked photos) |
-| **Session > Frames, Review** | Review | Thumbnail grid, quality flags, COLMAP reprojection-error badges, per-session frame selection for reconstruction, flag a defect (category + optional severity/note) directly from a photo. A thumbnail opens the photo large; see below |
-| **Session > Frames, GPS Sync** | GPS Sync | DJI FlightRecord CSV matching with timing deltas |
+| **Projects** | (top bar) | Project and session list, search, tags, bulk operations |
+| **Session > Overview** | Overview | The best result so far (3D scene, map or frames) with a button to it, the session's state and next step, pipeline status, session summary, import call-to-action, and reconstruction readiness |
+| **Session > Overview, Open the log** | Session Log | Event history per session, plus battery/flight records (battery ID, start/end %, duration, note) and flagged defects (category, severity, note, linked photos) |
+| **Session > Frames** | Review | Thumbnail grid, quality flags, COLMAP reprojection-error badges, per-session frame selection for reconstruction, flag a defect (category + optional severity/note) directly from a photo. A thumbnail opens the photo large; see below |
+| **Session > Frames, GPS Sync** | GPS Sync | Also opened from Overview. DJI FlightRecord CSV matching with timing deltas |
 | **Session > Reconstruct** | Reconstruct | Start quick/full reconstruction jobs |
 | **Session > View, Map** | Map | Leaflet + ESRI satellite basemap, footprint polygons, coverage overlay, session stats sidebar with tags and operator notes. While a session is still importing, footprints stream in live (an "Importing…" badge shows frame progress) so coverage gaps are visible before the import finishes — the coverage-gap analysis itself still requires the explicit "Run coverage analysis" button |
 | **Session > View, Scene** | Splat Viewer | In-browser gaussian-splat rendering, PSNR/SSIM sparklines, coverage-gap heatmap, GPS-pinned annotations, distance/area/profile/volume measurement with saved distances and areas, flythrough recording, presentation/narration mode. See **View** below |
 | **Session > View, Side by side** | (the Split View button) | The scene and the map together; the map follows the 3D camera. Below 768 px wide they stack |
 | **Session > Export** | Export | WebODM georeferencing CSV-only zip, GeoJSON, LAS point cloud, mesh (GLB/OBJ/MTL) |
 | **Projects, Compare** | Compare | Voxel change detection between two reconstructions of the same site (both must be georeferenced; otherwise the request is refused with `422`), plus a selected-project trend table of existing session quality, coverage, and completed-reconstruction metrics. `—` means a metric has not yet been recorded. **Saved comparisons** opens earlier comparisons and lets you delete ones that block deleting a session, project or reconstruction. |
-| **Plan, Mission** | Plan | Target-area drawing, lawnmower plan generation, KML/GPX export, shutter-interval calculator (photo spacing and timed-shot interval from speed, altitude, overlap, and camera FOV); plan validation includes RTH/terrain sanity checks (return-path terrain clearance, cruise-below-terrain, battery-reserve distance) when a DEM is configured |
+| **Plan** | Plan | Target-area drawing, lawnmower plan generation, KML/GPX export, shutter-interval calculator (photo spacing and timed-shot interval from speed, altitude, overlap, and camera FOV); plan validation includes RTH/terrain sanity checks (return-path terrain clearance, cruise-below-terrain, battery-reserve distance) when a DEM is configured |
 | **Plan, Checklist** | Field Checklist | Pre-flight and post-flight operator reminders — checkboxes for defaults (batteries charged, SD card formatted, propellers inspected, firmware/RTH height set, GPS lock, takeoff altitude recorded; video+SRT copied, frames extracted, battery state noted), plus custom items you add/remove and a reset-checks action. Saved to this browser's local storage — no session or backend involved |
 | **Activity** | Jobs | Running jobs with live logs, then history, then the resource monitor (CPU/RAM/GPU). A failed or cancelled run opens to its full error, saved log and **Start again**, which reuses the same photos and preset with your current Settings; job completion/failure fires an in-app toast (and a desktop notification when the tab is hidden and permission is granted) |
-| **Settings, Preferences** | Settings | App preferences, import/storage paths, mission parameters, reconstruction presets, rendering/export defaults |
+| **Settings** | Settings | App preferences, import/storage paths, mission parameters, reconstruction presets, rendering/export defaults |
 | **Settings, Storage** | Storage | Disk usage by category, a file browser, and configured artifact backups |
 
 **Enlarging a photo.** Click a thumbnail in Frames, or focus it and press Enter. The large view

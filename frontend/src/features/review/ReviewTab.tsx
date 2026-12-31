@@ -6,7 +6,6 @@ import { useMapStore } from '../../shared/stores/mapStore'
 import { Icon } from '../../shared/components/Icon'
 import { Button } from '../../shared/components/Button'
 import { StatusBadge } from '../../shared/components/Badge'
-import TabHeader from '../../shared/components/TabHeader'
 import EmptyState from '../../shared/components/EmptyState'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import InfoHint from '../../shared/components/InfoHint'
@@ -87,9 +86,10 @@ interface StatsBarProps {
   selectedCount: number
   sortBy: 'none' | 'reproj'
   onSortChange: (sort: 'none' | 'reproj') => void
+  onGpsSync: () => void
 }
 
-function StatsBar({ images, activeFlag, onFlagClick, visibleCount, selectedCount, sortBy, onSortChange }: StatsBarProps) {
+function StatsBar({ images, activeFlag, onFlagClick, visibleCount, selectedCount, sortBy, onSortChange, onGpsSync }: StatsBarProps) {
   const counts = new Map<string, number>()
   for (const img of images) if (img.flag) counts.set(img.flag, (counts.get(img.flag) ?? 0) + 1)
   const countOf = (flag: string) => counts.get(flag) ?? 0
@@ -147,6 +147,7 @@ function StatsBar({ images, activeFlag, onFlagClick, visibleCount, selectedCount
         <span style={{ color: 'var(--text)', fontWeight: 600 }}>{usableCount}</span>
         {' / '}{images.length}{' usable'}
       </span>
+      <Button variant="ghost" onClick={onGpsSync}>GPS Sync</Button>
     </div>
   )
 }
@@ -561,13 +562,8 @@ export default function ReviewTab() {
   }
 
   return (
-    <div className="flex flex-col flex-1 overflow-hidden">
-      <TabHeader
-        title="Review"
-        description="Flag blurry or no-GPS frames and choose which to reconstruct."
-        nextTab="reconstruct"
-        nextLabel="Reconstruct"
-      />
+    <div className="fm-review flex flex-col flex-1 overflow-hidden">
+      <h1 className="sr-only">Frames</h1>
       <StatsBar
         images={list}
         activeFlag={activeFlag}
@@ -576,6 +572,7 @@ export default function ReviewTab() {
         selectedCount={selectedSet.size}
         sortBy={sortBy}
         onSortChange={setSortBy}
+        onGpsSync={() => setRequestedTab('gps-sync')}
       />
       <BatchToolbar
         key={selectedSessionId}

@@ -15,10 +15,9 @@ import { Button } from '../../shared/components/Button'
 import { StatusBadge } from '../../shared/components/Badge'
 import { Field } from '../../shared/components/Field'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
-import TabHeader from '../../shared/components/TabHeader'
 import EmptyState from '../../shared/components/EmptyState'
 import { checkBadge, formatDuration, reconstructionStatusBadge } from '../../shared/jobs/status'
-import { hasScene, latestScene } from '../../shared/pipeline/stages'
+import { hasScene } from '../../shared/pipeline/stages'
 import { RunDetails } from '../jobs/RunDetails'
 import { useSystemResources } from '../splat/queries'
 import { RunOutcomeNote } from './RunOutcomeNote'
@@ -296,8 +295,6 @@ export default function ReconstructTab() {
   const activeJob = sessionJobs.find((j) => isLiveReconstructionStatus(j.status))
   const newest = [...sessionJobs].sort((a, b) => b.id - a.id)[0]
   const selectedCount = frameSelection?.image_ids.length ?? 0
-  // "View result" opens the selected session's scene, so there has to be one.
-  const hasResult = latestScene((allJobs ?? []).filter((j) => j.session_id === selectedSessionId)) !== null
 
   const startMutation = useMutation({
     mutationFn: () => {
@@ -378,12 +375,7 @@ export default function ReconstructTab() {
 
   return (
     <div className="flex flex-col flex-1 overflow-hidden">
-      <TabHeader
-        title="Reconstruct"
-        description="Run COLMAP alignment and Gaussian-splat training for this session."
-        nextTab={hasResult ? 'splat' : undefined}
-        nextLabel="View result"
-      />
+      <h1 className="sr-only">Reconstruct</h1>
       <div className="flex-1 overflow-y-auto p-6" style={{ color: 'var(--text)' }}>
       <div className="mx-auto flex flex-col gap-6" style={{ maxWidth: 720 }}>
 

@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query'
 import { get } from '../../shared/api/client'
 import { Caution } from '../../shared/components/Badge'
 import Button from '../../shared/components/Button'
-import TabHeader from '../../shared/components/TabHeader'
 import { useMapStore } from '../../shared/stores/mapStore'
 import type { components } from '../../types/api.generated'
 import TeslaPicture from './TeslaPicture'
@@ -301,7 +300,7 @@ export default function TeslaRoute({ visible }: { visible: boolean }) {
   const sessionId = useMapStore((s) => s.selectedSessionId)
   return (
     <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
-      <TabHeader title="Route" description="Where the car went in the saved window, and what a camera saw." />
+      <h1 className="sr-only">Route</h1>
       <div className="flex-1 overflow-y-auto p-4 text-sm" style={{ color: 'var(--text)' }}>
         {sessionId !== null && <SessionRoute key={sessionId} sessionId={sessionId} visible={visible} />}
       </div>

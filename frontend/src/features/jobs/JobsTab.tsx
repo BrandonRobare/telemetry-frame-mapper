@@ -13,7 +13,6 @@ import { RECONSTRUCTION_STATUS_BADGES, formatDuration, reconstructionStatusBadge
 import type { Job, SystemResources, SystemTool, WorkflowStatus } from '../../types/api'
 import { Icon } from '../../shared/components/Icon'
 import { SkeletonRow } from '../../shared/components/Skeleton'
-import TabHeader from '../../shared/components/TabHeader'
 import { Button } from '../../shared/components/Button'
 import { StatusBadge } from '../../shared/components/Badge'
 import { Progress } from '../../shared/components/Progress'
@@ -279,10 +278,7 @@ export default function JobsTab() {
 
   return (
     <div className="flex flex-col flex-1 overflow-hidden">
-      <TabHeader
-        title="Activity"
-        description="Every reconstruction job across all sessions, with live system resources."
-      />
+      <h1 className="sr-only">Activity</h1>
       <div className="flex-1 overflow-y-auto p-6" style={{ color: 'var(--text)' }}>
         <div className="mx-auto" style={{ maxWidth: 800 }}>
 

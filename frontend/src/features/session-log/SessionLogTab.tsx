@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { get } from '../../shared/api/client'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { StatusBadge, type StateKind } from '../../shared/components/Badge'
-import TabHeader from '../../shared/components/TabHeader'
+import BackLine from '../../shared/navigation/BackLine'
 import EmptyState from '../../shared/components/EmptyState'
 import DefectsSection from './DefectsSection'
 import FlightEntriesSection from './FlightEntriesSection'
@@ -116,10 +116,7 @@ export default function SessionLogTab() {
 
   return (
     <div className="flex flex-col flex-1 overflow-auto">
-      <TabHeader
-        title="Session Log"
-        description={tesla ? 'A timeline of imports and jobs for this session.' : 'A timeline of imports, coverage runs, and jobs for this session.'}
-      />
+      <BackLine to="overview" title="Log" />
       {selectedSessionId !== null && !tesla && (
         <>
           <FlightEntriesSection sessionId={selectedSessionId} />

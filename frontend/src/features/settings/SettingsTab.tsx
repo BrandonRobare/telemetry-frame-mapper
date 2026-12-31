@@ -1,4 +1,7 @@
 import { useState, useEffect } from 'react'
+import { ErrorBoundary } from '../../ErrorBoundary'
+import StorageTab from '../storage/StorageTab'
+import { useMapStore } from '../../shared/stores/mapStore'
 import { Button } from '../../shared/components/Button'
 import GeneralSettings from './GeneralSettings'
 import IngestSettings from './IngestSettings'
@@ -39,6 +42,8 @@ const SECTIONS: SectionEntry[] = [
   { id: 'render',         label: 'Rendering & Export',   description: 'Flythrough, LOD, thumbnail output' },
 ]
 
+const STORAGE = { label: 'Storage', description: 'Disk usage by category; browse and clean up files.' }
+
 function renderSection(id: SettingsSection, settings: AppSettings) {
   switch (id) {
     case 'general':        return <GeneralSettings settings={settings} />
@@ -54,7 +59,8 @@ function renderSection(id: SettingsSection, settings: AppSettings) {
 // Main component
 // ---------------------------------------------------------------------------
 
-export default function SettingsTab() {
+export default function SettingsTab({ storage = false }: { storage?: boolean }) {
+  const setRequestedTab = useMapStore((s) => s.setRequestedTab)
   const [active, setActive] = useState<SettingsSection>(() => {
     const fromUrl = getUrlParam('section')
     return SECTIONS.some((s) => s.id === fromUrl) ? (fromUrl as SettingsSection) : 'general'
@@ -66,6 +72,14 @@ export default function SettingsTab() {
 
   // Deep-link the settings section (e.g. ?tab=settings&section=reconstruction).
   useEffect(() => { setUrlParam('section', active) }, [active])
+
+  // Storage has an address of its own from the time when it was a screen of its own.
+  const { label, description } = storage ? STORAGE : SECTIONS.find((s) => s.id === active)!
+
+  function openSection(id: SettingsSection) {
+    setActive(id)
+    if (storage) setRequestedTab('settings')
+  }
 
   function handleReset() {
     resetMutation.mutate(undefined, {
@@ -102,12 +116,12 @@ export default function SettingsTab() {
 
           <nav className="fm-settings-nav" style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '0 8px' }}>
             {SECTIONS.map((sec) => {
-              const isActive = active === sec.id
+              const isActive = !storage && active === sec.id
               return (
                 <button
                   type="button"
                   key={sec.id}
-                  onClick={() => setActive(sec.id)}
+                  onClick={() => openSection(sec.id)}
                   data-testid={`settings-nav-${sec.id}`}
                   aria-current={isActive ? 'true' : undefined}
                   className="fm-option"
@@ -116,6 +130,15 @@ export default function SettingsTab() {
                 </button>
               )
             })}
+            <button
+              type="button"
+              onClick={() => setRequestedTab('storage')}
+              data-testid="settings-nav-storage"
+              aria-current={storage ? 'true' : undefined}
+              className="fm-option"
+            >
+              {STORAGE.label}
+            </button>
           </nav>
 
           {/* Reset button at the bottom of nav */}
@@ -140,14 +163,14 @@ export default function SettingsTab() {
                 className="text-lg font-semibold"
                 style={{ color: 'var(--text)', margin: '0 0 4px' }}
               >
-                {SECTIONS.find((s) => s.id === active)?.label}
+                {label}
               </h2>
               <p className="text-sm" style={{ color: 'var(--text-muted)', margin: 0 }}>
-                {SECTIONS.find((s) => s.id === active)?.description}
+                {description}
               </p>
             </div>
 
-            <div className="fm-panel">
+            {storage ? <ErrorBoundary inline><StorageTab /></ErrorBoundary> : <div className="fm-panel">
               <div style={{ padding: 20 }}>
                 {isError && <ReadError />}
                 {!settings && !isError && <p role="status">Loading settings…</p>}
@@ -157,7 +180,7 @@ export default function SettingsTab() {
                   </fieldset>
                 )}
               </div>
-            </div>
+            </div>}
           </div>
         </div>
       </div>

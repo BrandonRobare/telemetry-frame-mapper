@@ -2,26 +2,26 @@
 // level: unit; area: frontend-shared
 import { afterEach, describe, expect, it } from 'vitest'
 import {
-  openingScreen, PLACES, SCREENS, screenFromUrl, screenLabel, screensIn, writeScreenToUrl, type ScreenId,
+  openingScreen, PLACES, SCREENS, nextStepOn, screenFromUrl, screensIn, writeScreenToUrl, type ScreenId,
 } from './screens'
 
 afterEach(() => window.history.replaceState(null, '', '/'))
 
-const OLD_TABS: [ScreenId, string, string, string | null][] = [
-  ['overview', 'overview', 'Overview: Summary', null],
-  ['session-log', 'overview', 'Overview: Log', 'session-log'],
-  ['review', 'frames', 'Frames: Review', null],
-  ['gps-sync', 'frames', 'Frames: GPS Sync', 'gps-sync'],
-  ['reconstruct', 'reconstruct', 'Reconstruct', null],
-  ['map', 'view', 'View: Map', null],
-  ['splat', 'view', 'View: Scene', 'splat'],
-  ['export', 'export', 'Export', null],
-  ['compare', 'projects', 'Projects: Compare', 'compare'],
-  ['plan', 'plan', 'Plan: Mission', null],
-  ['checklist', 'plan', 'Plan: Checklist', 'checklist'],
-  ['jobs', 'activity', 'Activity', null],
-  ['settings', 'settings', 'Settings: Preferences', null],
-  ['storage', 'settings', 'Settings: Storage', 'storage'],
+const OLD_TABS: [ScreenId, string, string | null][] = [
+  ['overview', 'overview', null],
+  ['session-log', 'overview', 'session-log'],
+  ['review', 'frames', null],
+  ['gps-sync', 'frames', 'gps-sync'],
+  ['reconstruct', 'reconstruct', null],
+  ['map', 'view', null],
+  ['splat', 'view', 'splat'],
+  ['export', 'export', null],
+  ['compare', 'projects', 'compare'],
+  ['plan', 'plan', null],
+  ['checklist', 'plan', 'checklist'],
+  ['jobs', 'activity', null],
+  ['settings', 'settings', null],
+  ['storage', 'settings', 'storage'],
 ]
 
 describe('screen table', () => {
@@ -31,11 +31,10 @@ describe('screen table', () => {
     expect(Object.keys(PLACES).flatMap((place) => screensIn(place as keyof typeof PLACES))).toHaveLength(16)
   })
 
-  it.each(OLD_TABS)('resolves ?tab=%s and rewrites it', (tab, place, label, panel) => {
+  it.each(OLD_TABS)('resolves ?tab=%s and rewrites it', (tab, place, panel) => {
     window.history.replaceState(null, '', `/?tab=${tab}&flag=blurry&section=ingest`)
     expect(screenFromUrl()).toBe(tab)
     expect(SCREENS[tab].place).toBe(place)
-    expect(screenLabel(tab)).toBe(label)
 
     writeScreenToUrl(tab)
     const params = new URLSearchParams(window.location.search)
@@ -74,4 +73,30 @@ it.each([
 ])('opens the panel %s names', (query, screen) => {
   window.history.replaceState(null, '', `/${query}`)
   expect(screenFromUrl()).toBe(screen)
+})
+
+describe('the next step', () => {
+  const step = (tab: string, label = 'Do it') => ({ state: 'active' as const, source: 'drone' as const, result: 'map' as const, nextAction: { label, tab } })
+  const finished = { ...step('splat', 'Open the scene'), result: 'scene' as const }
+
+  it('is offered everywhere but on the screen it leads to', () => {
+    expect(nextStepOn('overview', step('reconstruct', 'Watch progress'))).toEqual({ label: 'Watch progress', short: 'Progress', tab: 'reconstruct' })
+    expect(nextStepOn('reconstruct', step('reconstruct'))).toBeNull()
+    expect(nextStepOn('gps-sync', step('review'))?.tab).toBe('review')
+    expect(nextStepOn('overview', { ...step('reconstruct'), state: 'unknown' })).toBeNull()
+  })
+
+  it.each(['splat', 'map', 'side-by-side'] as const)('goes on to the export from %s once there is a scene', (screen) => {
+    expect(nextStepOn(screen, finished)).toEqual({ label: 'Export results', short: 'Export results', tab: 'export' })
+  })
+
+  it('leads to the scene from every other place, Export included', () => {
+    for (const screen of ['overview', 'review', 'reconstruct', 'export', 'jobs', 'projects'] as const) {
+      expect(nextStepOn(screen, finished)).toEqual({ label: 'Open the scene', short: 'Open scene', tab: 'splat' })
+    }
+  })
+
+  it('stays empty on View of a drive, which cannot be exported yet', () => {
+    for (const screen of ['splat', 'route'] as const) expect(nextStepOn(screen, { ...finished, source: 'tesla' })).toBeNull()
+  })
 })

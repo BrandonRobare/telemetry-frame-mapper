@@ -5,7 +5,6 @@ import { del, get, post } from '../../shared/api/client'
 import type { BackupScheduleStatus, StorageStats, StorageFileItem, StorageFileList, PolicyResult } from '../../types/api'
 import { formatBytes } from './formatBytes'
 import { Caution, StatusBadge } from '../../shared/components/Badge'
-import TabHeader from '../../shared/components/TabHeader'
 import { Button } from '../../shared/components/Button'
 import { useToast } from '../../shared/hooks/useToast'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
@@ -477,174 +476,159 @@ const DIR_META: Record<string, { label: string; color: string; description: stri
   data:      { label: 'Data',      color: 'var(--border-strong)', description: 'Database, config files and run logs' },
 }
 
+/** How much the app stores, and what can go. A section of Settings. */
 export default function StorageTab() {
   const { data, isLoading, dataUpdatedAt } = useStorageSummary()
 
   if (isLoading) {
     return (
-      <div className="flex-1 flex items-center justify-center" style={{ color: 'var(--text-muted)' }}>
-        <h1 className="sr-only">Storage</h1>
-        Loading storage info...
-      </div>
+      <p role="status" style={{ color: 'var(--text-muted)' }}>Loading storage info...</p>
     )
   }
 
   if (!data) {
-    return (
-      <div className="flex-1 flex items-center justify-center" style={{ color: 'var(--danger)' }}>
-        <h1 className="sr-only">Storage</h1>
-        <ReadError />
-      </div>
-    )
+    return <ReadError />
   }
 
   const total = data.total_bytes || 1
   const entries = Object.entries(data.by_type) as [string, number][]
 
   return (
-    <div className="flex flex-col flex-1 overflow-hidden">
-      <TabHeader
-        title="Storage"
-        description="Disk usage by category; browse and clean up files."
-      />
-      <div className="flex-1 overflow-y-auto p-6" style={{ color: 'var(--text)' }}>
-        <div className="mx-auto" style={{ maxWidth: 600 }}>
-          {/* Total */}
-          <section className="fm-panel p-5 flex flex-col gap-3" style={{ marginBottom: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
-                Disk Usage
-              </h2>
+    <>
+      {/* Total */}
+      <section className="fm-panel p-5 flex flex-col gap-3" style={{ marginBottom: 20 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+          <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
+            Disk Usage
+          </h2>
+          <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
+            Updated {new Date(dataUpdatedAt).toLocaleTimeString()}
+          </span>
+        </div>
+        <p className="text-xl font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
+          {formatBytes(data.total_bytes)}
+        </p>
+        {data.errors.length > 0 && (
+          <div role="status" className="text-xs">
+            <Caution>Some files could not be read, so these totals are too low:</Caution>
+            <ul style={{ margin: '4px 0 0', paddingLeft: 16 }}>
+              {data.errors.map(({ location, error }) => (
+                <li key={location}>{location}: {error}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* Stacked bar */}
+        <div style={{ display: 'flex', height: 10, gap: 1 }}>
+          {entries.map(([key, bytes]) => {
+            const pct = (bytes / total) * 100
+            const meta = DIR_META[key]
+            if (!meta || pct < 0.5) return null
+            return (
+              <div
+                key={key}
+                title={`${meta.label}: ${formatBytes(bytes)} (${pct.toFixed(1)}%)`}
+                style={{ width: `${pct}%`, background: meta.color }}
+              />
+            )
+          })}
+        </div>
+        <p className="text-xs" style={{ color: 'var(--text-muted)', margin: 0 }}>
+          From left to right:{' '}
+          {entries
+            .filter(([key, bytes]) => DIR_META[key] && (bytes / total) * 100 >= 0.5)
+            .map(([key, bytes]) => `${DIR_META[key]!.label} ${((bytes / total) * 100).toFixed(0)}%`)
+            .join(', ') || 'nothing yet'}
+        </p>
+      </section>
+
+      {/* Per-directory breakdown */}
+      <section className="fm-panel overflow-hidden">
+        {entries.map(([key, bytes], i) => {
+          const meta = DIR_META[key] ?? { label: key, description: '' }
+          const pct = total > 0 ? (bytes / total) * 100 : 0
+          return (
+            <div
+              key={key}
+              style={{
+                display: 'flex', flexDirection: 'column', gap: 6,
+                padding: '14px 16px',
+                borderBottom: i < entries.length - 1 ? '1px solid var(--border)' : 'none',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span className="text-sm font-medium" style={{ color: 'var(--text)' }}>{meta.label}</span>
+                  {meta.description && (
+                    <span className="text-xs" style={{ color: 'var(--text-muted)' }}>{meta.description}</span>
+                  )}
+                </div>
+                <span className="text-sm" style={{ color: 'var(--text)' }}>
+                  {formatBytes(bytes)}
+                </span>
+              </div>
+              <div style={{ height: 4, background: 'var(--border)' }}>
+                <div style={{ height: '100%', width: `${pct}%`, background: 'var(--accent)' }} />
+              </div>
               <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                Updated {new Date(dataUpdatedAt).toLocaleTimeString()}
+                {pct.toFixed(1)}% of total
               </span>
             </div>
-            <p className="text-xl font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
-              {formatBytes(data.total_bytes)}
+          )
+        })}
+      </section>
+
+      {data.by_session.length > 0 && (
+        <section className="fm-panel overflow-hidden" style={{ marginTop: 20 }}>
+          <div
+            style={{
+              padding: '12px 16px',
+              borderBottom: '1px solid var(--border)',
+            }}
+          >
+            <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
+              Usage by session
+            </h2>
+            <p className="text-xs" style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}>
+              Processed session folders ranked by disk usage.
             </p>
-            {data.errors.length > 0 && (
-              <div role="status" className="text-xs">
-                <Caution>Some files could not be read, so these totals are too low:</Caution>
-                <ul style={{ margin: '4px 0 0', paddingLeft: 16 }}>
-                  {data.errors.map(({ location, error }) => (
-                    <li key={location}>{location}: {error}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {/* Stacked bar */}
-            <div style={{ display: 'flex', height: 10, gap: 1 }}>
-              {entries.map(([key, bytes]) => {
-                const pct = (bytes / total) * 100
-                const meta = DIR_META[key]
-                if (!meta || pct < 0.5) return null
-                return (
-                  <div
-                    key={key}
-                    title={`${meta.label}: ${formatBytes(bytes)} (${pct.toFixed(1)}%)`}
-                    style={{ width: `${pct}%`, background: meta.color }}
-                  />
-                )
-              })}
-            </div>
-            <p className="text-xs" style={{ color: 'var(--text-muted)', margin: 0 }}>
-              From left to right:{' '}
-              {entries
-                .filter(([key, bytes]) => DIR_META[key] && (bytes / total) * 100 >= 0.5)
-                .map(([key, bytes]) => `${DIR_META[key]!.label} ${((bytes / total) * 100).toFixed(0)}%`)
-                .join(', ') || 'nothing yet'}
-            </p>
-          </section>
-
-          {/* Per-directory breakdown */}
-          <section className="fm-panel overflow-hidden">
-            {entries.map(([key, bytes], i) => {
-              const meta = DIR_META[key] ?? { label: key, description: '' }
-              const pct = total > 0 ? (bytes / total) * 100 : 0
-              return (
-                <div
-                  key={key}
-                  style={{
-                    display: 'flex', flexDirection: 'column', gap: 6,
-                    padding: '14px 16px',
-                    borderBottom: i < entries.length - 1 ? '1px solid var(--border)' : 'none',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span className="text-sm font-medium" style={{ color: 'var(--text)' }}>{meta.label}</span>
-                      {meta.description && (
-                        <span className="text-xs" style={{ color: 'var(--text-muted)' }}>{meta.description}</span>
-                      )}
-                    </div>
-                    <span className="text-sm" style={{ color: 'var(--text)' }}>
-                      {formatBytes(bytes)}
-                    </span>
-                  </div>
-                  <div style={{ height: 4, background: 'var(--border)' }}>
-                    <div style={{ height: '100%', width: `${pct}%`, background: 'var(--accent)' }} />
-                  </div>
-                  <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                    {pct.toFixed(1)}% of total
-                  </span>
-                </div>
-              )
-            })}
-          </section>
-
-          {data.by_session.length > 0 && (
-            <section className="fm-panel overflow-hidden" style={{ marginTop: 20 }}>
-              <div
-                style={{
-                  padding: '12px 16px',
-                  borderBottom: '1px solid var(--border)',
-                }}
-              >
-                <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
-                  Usage by session
-                </h2>
-                <p className="text-xs" style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}>
-                  Processed session folders ranked by disk usage.
-                </p>
-              </div>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-xs)' }}>
-                <thead>
-                  <tr style={{ color: 'var(--text-muted)', textAlign: 'left' }}>
-                    <th style={{ padding: '6px 12px', borderBottom: '1px solid var(--border)', fontWeight: 500 }}>
-                      Session
-                    </th>
-                    <th style={{ padding: '6px 12px', borderBottom: '1px solid var(--border)', fontWeight: 500, textAlign: 'right' }}>
-                      Size
-                    </th>
+          </div>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-xs)' }}>
+            <thead>
+              <tr style={{ color: 'var(--text-muted)', textAlign: 'left' }}>
+                <th style={{ padding: '6px 12px', borderBottom: '1px solid var(--border)', fontWeight: 500 }}>
+                  Session
+                </th>
+                <th style={{ padding: '6px 12px', borderBottom: '1px solid var(--border)', fontWeight: 500, textAlign: 'right' }}>
+                  Size
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.by_session
+                .slice()
+                .sort((a, b) => b.bytes - a.bytes)
+                .map((session) => (
+                  <tr key={session.session_id} style={{ borderBottom: '1px solid var(--border)' }}>
+                    <td style={{ padding: '6px 12px', color: 'var(--text)' }}>
+                      Session {session.session_id}
+                    </td>
+                    <td style={{ padding: '6px 12px', color: 'var(--text)', textAlign: 'right' }}>
+                      {formatBytes(session.bytes)}
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {data.by_session
-                    .slice()
-                    .sort((a, b) => b.bytes - a.bytes)
-                    .map((session) => (
-                      <tr key={session.session_id} style={{ borderBottom: '1px solid var(--border)' }}>
-                        <td style={{ padding: '6px 12px', color: 'var(--text)' }}>
-                          Session {session.session_id}
-                        </td>
-                        <td style={{ padding: '6px 12px', color: 'var(--text)', textAlign: 'right' }}>
-                          {formatBytes(session.bytes)}
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </section>
-          )}
+                ))}
+            </tbody>
+          </table>
+        </section>
+      )}
 
-          <BackupSchedule />
+      <BackupSchedule />
 
-          <LifecyclePolicy />
+      <LifecyclePolicy />
 
-          <FileBrowser />
-        </div>
-      </div>
-    </div>
+      <FileBrowser />
+    </>
   )
 }

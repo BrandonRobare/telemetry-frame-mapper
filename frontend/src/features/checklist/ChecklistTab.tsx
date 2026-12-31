@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Icon } from '../../shared/components/Icon'
-import TabHeader from '../../shared/components/TabHeader'
+import BackLine from '../../shared/navigation/BackLine'
 import { Button } from '../../shared/components/Button'
 import { useChecklistStore } from './checklistStore'
 import { computeProgress, groupItems, type ChecklistGroup, type ChecklistItem } from './checklist'
@@ -118,15 +118,12 @@ export default function ChecklistTab() {
 
   return (
     <div className="flex flex-col flex-1 overflow-hidden">
-      <TabHeader
-        title="Field Checklist"
-        description="Pre-flight and post-flight reminders for the operator. Saved on this device only."
-        right={
-          <Button variant="ghost" onClick={reset} disabled={overall.completed === 0}>
-            Reset checks
-          </Button>
-        }
-      />
+      <BackLine to="plan" title="Checklist">
+        <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Saved on this device only.</span>
+        <Button variant="ghost" onClick={reset} disabled={overall.completed === 0} style={{ marginLeft: 'auto' }}>
+          Reset checks
+        </Button>
+      </BackLine>
       <div className="flex-1 overflow-auto" style={{ padding: 24 }}>
         <div style={{ maxWidth: 560 }}>
           <ChecklistGroupSection group="pre-flight" items={grouped['pre-flight']} />

@@ -2,7 +2,7 @@
 // The same table as sessionState.test.ts, asserted against what each screen renders.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor } from '@testing-library/react'
-import { SessionHeader } from '../navigation/SessionHeader'
+import { TopBar } from '../navigation/TopBar'
 import { usePipelineStatus } from './usePipelineStatus'
 import OverviewTab from '../../features/overview/OverviewTab'
 import MobileQuickCheck from '../../features/mobile/MobileQuickCheck'
@@ -20,7 +20,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); useMapStore.setState({ selec
 
 function Hud() {
   const status = usePipelineStatus(useMapStore((s) => s.selectedSessionId))
-  return <SessionHeader screen="overview" status={status} onSelect={() => {}} onImport={() => {}} />
+  return <TopBar screen="overview" status={status} onSelect={() => {}} onImport={() => {}} />
 }
 
 function show(testCase: SessionCase, ui: React.ReactElement) {
@@ -31,7 +31,7 @@ function show(testCase: SessionCase, ui: React.ReactElement) {
 
 const line = ({ expected }: SessionCase) => `${expected.label} · Next: ${expected.next}`
 
-// The session header and phone page show nothing without a loaded session.
+// The phone page shows nothing without a loaded session.
 const LOADED = SESSION_CASES.filter((c) => c.inputs.session != null)
 
 /** Jobs shows placeholders until its own job list answers, and no line without a session. */
@@ -52,10 +52,12 @@ describe.each([
   })
 })
 
-describe('session header', () => {
-  it.each(LOADED)('$name', async (testCase) => {
+describe('bar', () => {
+  it.each(SESSION_CASES)('$name', async (testCase) => {
     show(testCase, <Hud />)
-    await expectLine(testCase)
+    await waitFor(() => expect(screen.getByTestId('session-condition').textContent).toBe(testCase.expected.condition))
+    const next = testCase.expected.state === 'unknown' ? null : testCase.expected.next
+    await waitFor(() => expect(document.querySelector('.fm-next')?.textContent ?? null).toBe(next))
   })
 })
 
@@ -77,7 +79,7 @@ describe('preflight', () => {
   const find = (name: string) => SESSION_CASES.find((c) => c.name === name)!
 
   it('is asked for again whenever the session is refreshed', async () => {
-    const { client } = show(find('preflight caution'), <Hud />)
+    const { client } = show(find('preflight caution'), <OverviewTab />)
     await expectLine(find('preflight caution'))
 
     mockApi(sessionApi(find('ready to run')))
@@ -90,7 +92,7 @@ describe('preflight', () => {
     const testCase = find('complete and exported')
     const fetchMock = mockApi(sessionApi(testCase))
     useMapStore.setState({ selectedSessionId: 4 })
-    renderWithQuery(<Hud />)
+    renderWithQuery(<OverviewTab />)
     await expectLine(testCase)
 
     expect(fetchMock.mock.calls.map(([url]) => url)).not.toContain('/reconstruction/preflight/4')

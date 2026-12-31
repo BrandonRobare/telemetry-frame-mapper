@@ -88,6 +88,27 @@ describe('StorageTab lifecycle policy', () => {
   })
 })
 
+it('shows what fills the disk, the largest session first', async () => {
+  const summary = {
+    ...storageSummary,
+    total_bytes: 1000,
+    by_type: { imports: 900, processed: 100, exports: 0, data: 0 },
+    by_session: [{ session_id: 1, bytes: 20 }, { session_id: 2, bytes: 80 }],
+  }
+  let down = true
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url !== '/storage/summary') return jsonResponse(url.startsWith('/storage/files') ? { directory: 'imports', files: [] } : { enabled: false })
+    return down ? new Response('unavailable', { status: 503 }) : jsonResponse(summary)
+  }))
+  renderStorageTab()
+  const retry = await screen.findByRole('button', { name: 'Try again' })
+  expect(screen.queryByText('Disk Usage')).toBeNull()
+  down = false
+  await userEvent.click(retry)
+  expect(await screen.findByText('From left to right: Imports 90%, Processed 10%')).toBeTruthy()
+  expect(screen.getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['Session 2', '80 B', 'Session 1', '20 B'])
+})
+
 it('adds a lifecycle rule, changes what it is for and removes it', async () => {
   vi.stubGlobal('fetch', vi.fn(async (url: string) => (
     jsonResponse(url === '/storage/summary' ? storageSummary : url.startsWith('/storage/files') ? { directory: 'imports', files: [] } : { enabled: false })
@@ -114,8 +135,7 @@ describe('StorageTab unreadable folders', () => {
   it('says which folders are missing from the totals', async () => {
     stubSummary([{ location: 'processed/3', error: 'Permission denied' }])
     renderStorageTab()
-    const notice = await screen.findByRole('status')
-    expect(notice.textContent).toContain('totals are too low')
+    const notice = (await screen.findByText(/totals are too low/)).closest('[role="status"]')!
     expect(notice.textContent).toContain('processed/3: Permission denied')
   })
 

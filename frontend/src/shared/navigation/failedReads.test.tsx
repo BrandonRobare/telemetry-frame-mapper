@@ -36,5 +36,5 @@ it.each([
   down = false
   await userEvent.click(retry)
   if (address === 'projects') await screen.findByRole('button', { name: /^Survey/ })
-  else await screen.findByText('Session · Survey')
+  else await screen.findByText('Drone · Survey')
 })

@@ -2,7 +2,7 @@
    The ids of the old tabs stay as screen ids, so `requestedTab`, `nextAction.tab` and
    the values saved in people's browsers keep working. */
 import { getUrlParam, setUrlParam } from '../hooks/useUrlState'
-import type { BestResult, CaptureSource } from '../pipeline/stages'
+import { shortStep, type BestResult, type CaptureSource, type SessionStatus } from '../pipeline/stages'
 
 /** `session: true` places are sections of the selected session; the rest are main places. */
 export const PLACES = {
@@ -19,12 +19,11 @@ export const PLACES = {
 
 export type Place = keyof typeof PLACES
 
-/* Order matters: a place opens its first screen, and lists them in this order.
-   `label` names a screen only where its place holds two. */
+/* Order matters: a place opens on its first screen. */
 export const SCREENS = {
-  overview: { place: 'overview', label: 'Summary' },
+  overview: { place: 'overview', label: 'Overview' },
   'session-log': { place: 'overview', label: 'Log' },
-  review: { place: 'frames', label: 'Review' },
+  review: { place: 'frames', label: 'Frames' },
   'gps-sync': { place: 'frames', label: 'GPS Sync' },
   reconstruct: { place: 'reconstruct', label: 'Reconstruct' },
   splat: { place: 'view', label: 'Scene' },
@@ -32,12 +31,12 @@ export const SCREENS = {
   'side-by-side': { place: 'view', label: 'Side by side' },
   route: { place: 'view', label: 'Route' },
   export: { place: 'export', label: 'Export' },
-  projects: { place: 'projects', label: 'Sessions' },
+  projects: { place: 'projects', label: 'Projects' },
   compare: { place: 'projects', label: 'Compare' },
-  plan: { place: 'plan', label: 'Mission' },
+  plan: { place: 'plan', label: 'Plan' },
   checklist: { place: 'plan', label: 'Checklist' },
   jobs: { place: 'activity', label: 'Activity' },
-  settings: { place: 'settings', label: 'Preferences' },
+  settings: { place: 'settings', label: 'Settings' },
   storage: { place: 'settings', label: 'Storage' },
 } as const satisfies Record<string, { place: Place; label: string }>
 
@@ -84,9 +83,19 @@ function unnamedScreen(place: Place): ScreenId {
   return place === 'view' ? 'map' : screensIn(place)[0]!
 }
 
-export function screenLabel(id: ScreenId): string {
-  const { place, label } = SCREENS[id]
-  return screensIn(place).length > 1 ? `${PLACES[place].label}: ${label}` : PLACES[place].label
+/** The strong button of the bar on this screen, or null where it would lead nowhere new. */
+export function nextStepOn(
+  screen: ScreenId, { state, source, result, nextAction }: Pick<SessionStatus, 'state' | 'result' | 'nextAction'> & { source: CaptureSource },
+): { label: string; short: string; tab: ScreenId } | null {
+  if (state === 'unknown') return null
+  let { label, tab } = nextAction
+  if (SCREENS[screen].place === 'view' && result === 'scene' && tab === 'splat') {
+    // A drive cannot be exported yet.
+    if (source === 'tesla') return null
+    label = 'Export results'
+    tab = 'export'
+  }
+  return tab === screen ? null : { label, short: shortStep(label), tab: tab as ScreenId }
 }
 
 /** The screen the address names: `view` and `panel`, or an old `tab` link. */

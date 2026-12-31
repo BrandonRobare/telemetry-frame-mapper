@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { ErrorBoundary } from '../../ErrorBoundary'
 import { useSessionSource } from '../pipeline/useSessionSource'
 import { useMapStore } from '../stores/mapStore'
+import { PanelSwitch } from './PanelSwitch'
 import { ScreenLoading } from './ScreenLoading'
 import type { ScreenId } from './screens'
 
@@ -42,22 +43,25 @@ export default function ViewSection({ screen, onImport }: { screen: ScreenId; on
   if (!same || next.scene !== kept.scene || next.map !== kept.map || next.route !== kept.route) setKept(next)
 
   return (
-    <div className={both ? 'fm-view fm-view-both' : 'fm-view'}>
-      {next.scene && (
-        <ViewPanel hidden={!scene}>
-          {source === undefined
-            ? <ScreenLoading />
-            : source === 'tesla'
-              ? <TeslaScene visible={scene} />
-              : <SplatViewerTab visible={scene} followMap={both} />}
-        </ViewPanel>
-      )}
-      {next.map && (
-        <ViewPanel hidden={!map}><MapTab onImport={onImport} secondary={both} follow={both} /></ViewPanel>
-      )}
-      {next.route && (
-        <ViewPanel hidden={!route}><TeslaRoute visible={route} /></ViewPanel>
-      )}
+    <div className="flex flex-col flex-1 min-w-0">
+      <PanelSwitch screen={screen} source={source ?? 'drone'} />
+      <div className={both ? 'fm-view fm-view-both' : 'fm-view'}>
+        {next.scene && (
+          <ViewPanel hidden={!scene}>
+            {source === undefined
+              ? <ScreenLoading />
+              : source === 'tesla'
+                ? <TeslaScene visible={scene} />
+                : <SplatViewerTab visible={scene} followMap={both} />}
+          </ViewPanel>
+        )}
+        {next.map && (
+          <ViewPanel hidden={!map}><MapTab onImport={onImport} secondary={both} follow={both} /></ViewPanel>
+        )}
+        {next.route && (
+          <ViewPanel hidden={!route}><TeslaRoute visible={route} /></ViewPanel>
+        )}
+      </div>
     </div>
   )
 }

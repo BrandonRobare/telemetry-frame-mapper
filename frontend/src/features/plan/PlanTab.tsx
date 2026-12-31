@@ -3,11 +3,11 @@ import type { components } from '../../types/api.generated'
 import { useMemo, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { apiUrl, post, get } from '../../shared/api/client'
+import { useMapStore } from '../../shared/stores/mapStore'
 import { useToast } from '../../shared/hooks/useToast'
 import { Icon } from '../../shared/components/Icon'
 import { Button } from '../../shared/components/Button'
 import { Caution, StatusBadge } from '../../shared/components/Badge'
-import TabHeader from '../../shared/components/TabHeader'
 import FlightSettingsPanel, { type FlightSettings } from './FlightSettingsPanel'
 import ShutterIntervalPanel from './ShutterIntervalPanel'
 import WeatherAdvisorPanel from './WeatherAdvisorPanel'
@@ -68,6 +68,7 @@ function routeGeoJSON(plan: PlanOut | null) {
 }
 
 export default function PlanTab() {
+  const setRequestedTab = useMapStore((s) => s.setRequestedTab)
   const { addToast } = useToast()
   const [settings, setSettings] = useState<FlightSettings>(DEFAULT_SETTINGS)
   const [targetAreaId, setTargetAreaId] = useState<number | null>(null)
@@ -208,10 +209,7 @@ export default function PlanTab() {
 
   return (
     <div className="flex flex-col flex-1 overflow-hidden">
-      <TabHeader
-        title="Plan"
-        description="Draw a target area and generate a flight plan (KML/GPX)."
-      />
+      <h1 className="sr-only">Plan</h1>
       <div className="fm-plan-layout flex flex-1 overflow-hidden">
       {/* Left panel */}
       <div
@@ -224,6 +222,10 @@ export default function PlanTab() {
           gap: 0,
         }}
       >
+        <Button variant="ghost" className="self-start" style={{ marginBottom: 12 }} onClick={() => setRequestedTab('checklist')}>
+          Checklist
+        </Button>
+
         {/* Draw hint */}
         <div
           className="fm-box text-xs"

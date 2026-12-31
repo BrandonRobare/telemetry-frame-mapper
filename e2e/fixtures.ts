@@ -54,7 +54,7 @@ export const test = base.extend<{ tesla: boolean; app: App }>({
 /** Uploads a folder of photos as a new session and returns its id. */
 export async function upload(page: Page, app: App, folder: string, name: string) {
   await page.goto(app.origin)
-  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await (await placeButton(page, 'Import')).click()
   await page.getByLabel('Session name').fill(name)
   await page.locator('input[type="file"][webkitdirectory]').setInputFiles(folder)
   const [response] = await Promise.all([
@@ -83,33 +83,35 @@ export async function tabTo(page: Page, control: Locator) {
   throw new Error(`Not reachable by keyboard: ${control}`)
 }
 
-// [main place or session section, the screens it holds, its h1 per screen]
+// [place, the screens it holds, its h1 per screen]
 export const PLACES: [string, string[], string[]][] = [
-  ['Overview', ['Summary', 'Log'], ['Overview', 'Session Log']],
-  ['Frames', ['Review', 'GPS Sync'], ['Review', 'GPS Sync']],
-  ['Reconstruct', [], ['Reconstruct']],
+  ['Overview', ['', 'Log'], ['Overview', 'Log']],
+  ['Frames', ['', 'GPS Sync'], ['Frames', 'GPS Sync']],
+  ['Reconstruct', [''], ['Reconstruct']],
   ['View', ['Scene', 'Map', 'Side by side'], ['Scene', 'Map', 'Scene']],
-  ['Export', [], ['Export']],
-  ['Projects', ['Sessions', 'Compare'], ['Projects', 'Compare']],
-  ['Plan', ['Mission', 'Checklist'], ['Plan', 'Field Checklist']],
-  ['Activity', [], ['Activity']],
-  ['Settings', ['Preferences', 'Storage'], ['Settings', 'Storage']],
+  ['Export', [''], ['Export']],
+  ['Projects', ['', 'Compare'], ['Projects', 'Compare']],
+  ['Plan', ['', 'Checklist'], ['Plan', 'Checklist']],
+  ['Activity', [''], ['Activity']],
+  ['Settings', ['', 'Storage'], ['Settings', 'Settings']],
 ]
 
-const MAIN = ['Projects', 'Plan', 'Activity', 'Settings']
+/** The button that opens a place. In a narrow window the app's own places are in the menu. */
+export async function placeButton(page: Page, name: string) {
+  const button = page.locator('.fm-bar').getByRole('button', { name, exact: true })
+  if (!await button.isVisible()) await page.getByRole('button', { name: 'Menu' }).click()
+  return button
+}
 
-/** Opens a main place or a session section, and optionally the other screen it holds. */
+/** Opens a place, and optionally another screen it holds. */
 export async function selectTab(page: Page, name: string, panel?: string) {
-  const nav = page.getByRole('navigation', { name: MAIN.includes(name) ? 'Main' : 'Session', exact: true })
-  // The session sections are not on screen from a main place.
-  if (!MAIN.includes(name) && !await nav.isVisible()) {
-    await page.getByRole('button', { name: 'Back to session' }).click()
-  }
-  await nav.getByRole('button', { name, exact: true }).click()
-  // Always set: a place opens on its first screen only when it is not already open.
-  if (panel) {
-    await page.getByRole('group', { name: `${name} views` }).getByRole('button', { name: panel, exact: true }).click()
-  }
+  await (await placeButton(page, name)).click()
+  if (panel) await panelButton(page, panel).click()
+}
+
+/** The button inside a place that opens another of its screens. */
+export function panelButton(page: Page, panel: string) {
+  return page.getByRole('main').getByRole('button', { name: panel === 'Log' ? 'Open the log' : panel, exact: true })
 }
 
 export async function reconstruct(page: Page) {

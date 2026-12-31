@@ -20,6 +20,8 @@ export interface SessionCase {
     label: string
     next: string
     result: BestResult
+    /** The words under the session's name. */
+    condition: string
   }
 }
 
@@ -35,16 +37,16 @@ const preflight = (safe_to_reconstruct = 'yes', footprint_count = 25) => ({
 })
 const base = { session: frames, jobs: [], preflight: preflight(), tools: tools(), coverage: null, exported: false }
 const run = (id: number, status: string, step = 'done') => ({ id, status, step })
-const want = (stage: StageKey, state: SessionState, label: string, next: string, result: BestResult) =>
-  ({ stage, state, label, next, result })
+const want = (stage: StageKey, state: SessionState, label: string, next: string, result: BestResult, condition = 'No run yet') =>
+  ({ stage, state, label, next, result, condition })
 
 export const SESSION_CASES: SessionCase[] = [
   { name: 'no session', inputs: { ...base, session: null, preflight: undefined },
-    expected: want('import', 'active', 'Import', 'Import frames', 'none') },
+    expected: want('import', 'active', 'Import', 'Import frames', 'none', 'No session yet') },
   { name: 'session loading', inputs: { ...base, session: undefined, preflight: undefined },
-    expected: want('import', 'unknown', 'Unknown', 'Waiting for session data', 'none') },
+    expected: want('import', 'unknown', 'Unknown', 'Waiting for session data', 'none', 'Loading…') },
   { name: 'jobs failed to load', inputs: { ...base, jobs: undefined }, errors: ['/jobs/'],
-    expected: want('align', 'unknown', 'Unknown', 'Waiting for session data', 'map') },
+    expected: want('align', 'unknown', 'Unknown', 'Waiting for session data', 'map', 'Could not load') },
   { name: 'preflight loading', inputs: { ...base, preflight: undefined },
     expected: want('align', 'unknown', 'Unknown', 'Waiting for session data', 'frames') },
   { name: 'preflight failed to load', inputs: { ...base, preflight: undefined }, errors: ['/reconstruction/preflight/4'],
@@ -52,9 +54,9 @@ export const SESSION_CASES: SessionCase[] = [
   { name: 'tools loading', inputs: { ...base, tools: undefined },
     expected: want('align', 'unknown', 'Unknown', 'Waiting for session data', 'map') },
   { name: 'no frames', inputs: { ...base, session: { photo_count: 0, usable_count: 0 }, preflight: preflight('no', 0) },
-    expected: want('import', 'active', 'Import', 'Import frames', 'none') },
+    expected: want('import', 'active', 'Import', 'Import frames', 'none', 'No photos') },
   { name: 'no usable frames', inputs: { ...base, session: { photo_count: 32, usable_count: 0 }, preflight: preflight('no', 0) },
-    expected: want('review', 'blocked', 'Blocked', 'Review frames', 'frames') },
+    expected: want('review', 'blocked', 'Blocked', 'Review frames', 'frames', 'No usable photos') },
   { name: 'ready to run', inputs: base,
     expected: want('align', 'active', 'Align', 'Start reconstruction', 'map') },
   { name: 'no local tools, but a remote worker', inputs: { ...base, tools: tools(false, false, true) },
@@ -68,38 +70,38 @@ export const SESSION_CASES: SessionCase[] = [
   { name: 'COLMAP missing', inputs: { ...base, tools: tools(false, false) },
     expected: want('align', 'blocked', 'Blocked', 'Install COLMAP', 'map') },
   { name: 'queued', inputs: { ...base, jobs: [run(3, 'pending', '')] },
-    expected: want('align', 'active', 'Align', 'Watch progress', 'map') },
+    expected: want('align', 'active', 'Align', 'Watch progress', 'map', 'Queued') },
   { name: 'training', inputs: { ...base, jobs: [run(3, 'running_gsplat', 'training')] },
-    expected: want('train', 'active', 'Train', 'Watch progress', 'map') },
+    expected: want('train', 'active', 'Train', 'Watch progress', 'map', 'Training, 40%') },
   { name: 'remote run', inputs: { ...base, jobs: [run(3, 'running_remote', 'remote worker')], tools: tools(false, false) },
-    expected: want('align', 'active', 'Align', 'Watch progress', 'map') },
+    expected: want('align', 'active', 'Align', 'Watch progress', 'map', 'Remote worker, 40%') },
   { name: 'cancelling', inputs: { ...base, jobs: [run(3, 'cancelling', 'cancelling')] },
-    expected: want('align', 'active', 'Align', 'Wait for the run to stop', 'map') },
+    expected: want('align', 'active', 'Align', 'Wait for the run to stop', 'map', 'Cancelling, 40%') },
   { name: 'cancelled', inputs: { ...base, jobs: [run(3, 'cancelled', 'cancelled')] },
     expected: want('align', 'active', 'Align', 'Start reconstruction', 'map') },
   { name: 'archived', inputs: { ...base, jobs: [run(3, 'archived')] },
     expected: want('align', 'active', 'Align', 'Start reconstruction', 'map') },
   { name: 'failed', inputs: { ...base, jobs: [run(3, 'failed', 'training')] },
-    expected: want('align', 'failed', 'Failed', 'Check the failed run', 'map') },
+    expected: want('align', 'failed', 'Failed', 'Check the failed run', 'map', 'Last run failed') },
   { name: 'complete then a newer failure', inputs: { ...base, jobs: [run(3, 'complete'), run(5, 'failed')], exported: true },
-    expected: want('align', 'failed', 'Failed', 'Check the failed run', 'scene') },
+    expected: want('align', 'failed', 'Failed', 'Check the failed run', 'scene', 'Last run failed') },
   { name: 'complete then a newer cancel', inputs: { ...base, jobs: [run(3, 'complete'), run(5, 'cancelled')] },
-    expected: want('export', 'active', 'Export', 'Export results', 'scene') },
+    expected: want('view', 'active', 'View', 'Open the scene', 'scene', 'Scene ready') },
   { name: 'complete, nothing exported', inputs: { ...base, jobs: [run(3, 'complete')] },
-    expected: want('export', 'active', 'Export', 'Export results', 'scene') },
+    expected: want('view', 'active', 'View', 'Open the scene', 'scene', 'Scene ready') },
   { name: 'complete and exported', inputs: { ...base, jobs: [run(3, 'complete')], exported: true },
-    expected: want('export', 'finished', 'Finished', 'View the result', 'scene') },
+    expected: want('view', 'finished', 'Finished', 'Open the scene', 'scene', 'Scene ready') },
   { name: 'alignment only, no splat trainer', inputs: { ...base, jobs: [run(3, 'complete', 'colmap_only')], tools: tools(true, false) },
-    expected: want('train', 'blocked', 'Blocked', 'Install a splat trainer', 'map') },
+    expected: want('train', 'blocked', 'Blocked', 'Install a splat trainer', 'map', 'Camera positions only') },
   { name: 'alignment only, trainer available', inputs: { ...base, jobs: [run(3, 'complete', 'colmap_only')] },
-    expected: want('train', 'active', 'Train', 'Run reconstruction again', 'map') },
+    expected: want('train', 'active', 'Train', 'Run reconstruction again', 'map', 'Camera positions only') },
 ]
 
 /** No screen can supply this yet, so only the function is asserted. */
 export const STALE_CASE: SessionCase = {
   name: 'stale result',
   inputs: { ...base, jobs: [run(3, 'complete')], exported: true, stale: true },
-  expected: want('align', 'stale', 'Stale', 'Run reconstruction again', 'scene'),
+  expected: want('align', 'stale', 'Stale', 'Run reconstruction again', 'scene', 'Scene ready'),
 }
 
 /** The API as session 4 in the given state. */

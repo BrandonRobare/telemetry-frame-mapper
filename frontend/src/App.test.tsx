@@ -60,11 +60,9 @@ describe('App per-tab error boundary', () => {
     expect(screen.getByText('bad geometry in persisted state')).toBeTruthy()
 
     // ...and the shell around it is still mounted and usable.
-    expect(screen.getByRole('button', { name: /Telemetry Frame Mapper/ })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Overview' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Import' })).toBeTruthy()
-    for (const name of ['Projects', 'Plan', 'Activity', 'Settings']) {
-      expect(screen.getByRole('button', { name })).toBeTruthy()
+    // The app's places are a popover in a narrow window, so hidden without the styles.
+    for (const name of ['Overview', 'Projects', 'Plan', 'Activity', 'Settings', 'Import']) {
+      expect(screen.getByRole('button', { name, hidden: true })).toBeTruthy()
     }
   })
 

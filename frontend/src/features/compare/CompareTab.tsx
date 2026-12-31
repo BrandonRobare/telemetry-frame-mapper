@@ -20,7 +20,7 @@ import { formatComparisonDates, formatComparisonSummary, normalizeCellsForOverla
 import { formatTrendDate, formatTrendPercent, formatTrendValue } from './formatTrends'
 import { comparisonGridJobs } from './comparisonGrid'
 import CompareMapPane from './CompareMapPane'
-import TabHeader from '../../shared/components/TabHeader'
+import BackLine from '../../shared/navigation/BackLine'
 
 
 function useSessions() {
@@ -206,10 +206,7 @@ export default function CompareTab() {
 
   return (
     <div className="flex flex-col flex-1 overflow-hidden">
-      <TabHeader
-        title="Compare"
-        description="Diff two completed reconstructions to see what may have changed."
-      />
+      <BackLine to="projects" title="Compare" />
       <div className="flex-1 overflow-y-auto p-6" style={{ color: 'var(--text)' }}>
       <div className="mx-auto flex flex-col gap-6" style={{ maxWidth: 980 }}>
         <section className="fm-panel p-5 flex flex-col gap-3">
