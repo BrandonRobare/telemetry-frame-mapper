@@ -51,6 +51,8 @@ export function TopBar({ screen, status, findingSession = false, onSelect, onImp
   const menu = useRef<HTMLButtonElement>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const next = findingSession ? null : nextStepOn(sessionId === null ? 'overview' : screen, status)
+  // Without a session its places are empty and have no strong button.
+  const outlined = OUTLINED.includes(screen) && (sessionId !== null || !PLACES[SCREENS[screen].place].session)
 
   const link = (place: Place, label: string, open: ScreenId) => (
     <button
@@ -128,7 +130,7 @@ export function TopBar({ screen, status, findingSession = false, onSelect, onImp
       {next && (
         <Button
           className="fm-next"
-          variant={OUTLINED.includes(screen) ? 'ghost' : 'primary'}
+          variant={outlined ? 'ghost' : 'primary'}
           onClick={() => (status.stage === 'import' && !status.importing ? onImport() : onSelect(next.tab))}
         >
           {short ? next.short : <>{next.label}<Icon name="arrow" /></>}

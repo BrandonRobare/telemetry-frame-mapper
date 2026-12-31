@@ -1767,7 +1767,7 @@ select {
   display: grid;
   gap: 6px;
   justify-items: start;
-  max-width: 320px;
+  max-width: min(320px, var(--card));
   padding: 8px 12px;
   font-size: var(--text-xs);
 }

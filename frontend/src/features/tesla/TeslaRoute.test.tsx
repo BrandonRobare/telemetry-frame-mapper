@@ -69,6 +69,24 @@ it('says that no window is saved and offers Clips', async () => {
   expect(asked.some((url) => url.endsWith('/route'))).toBe(false)
 })
 
+it('offers to try again when the drives cannot be read, and keeps a route that is shown when they cannot be read again', async () => {
+  let broken = true
+  mockApi((url) => {
+    if (url.includes('/tesla/capture')) return jsonResponse({ manifest_state: 'ready', digest: 'm', total_groups: 1, offset: 0, groups: [{}] })
+    if (url.endsWith('/drives')) return broken ? jsonResponse({ detail: 'no' }, 404) : jsonResponse({ drives: [drive('a')] })
+    return url.endsWith('/route') ? jsonResponse(answer()) : jsonResponse(null)
+  })
+  useMapStore.setState({ selectedSessionId: 4 })
+  const { client } = renderWithQuery(<TeslaRoute visible />)
+  expect((await screen.findByRole('alert')).textContent).toContain('Could not load the drives.')
+  broken = false
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await slider()
+  broken = true
+  await act(() => client.refetchQueries())
+  expect(await slider()).toBeTruthy()
+})
+
 it('draws one line per segment with its start, end and a scale bar in metres', async () => {
   api()
   const { container } = renderWithQuery(<TeslaRoute visible />)

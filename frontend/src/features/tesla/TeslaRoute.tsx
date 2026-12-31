@@ -7,6 +7,7 @@ import Button from '../../shared/components/Button'
 import EmptyState from '../../shared/components/EmptyState'
 import { Icon } from '../../shared/components/Icon'
 import { OpenButton, Over, OverPanel } from '../../shared/components/Over'
+import ReadError from '../../shared/components/ReadError'
 import { useOver } from '../../shared/components/useOver'
 import { useSize } from '../../shared/hooks/useSize'
 import { useMapStore } from '../../shared/stores/mapStore'
@@ -153,8 +154,7 @@ function Panels({ choice, gaps, follow, card }: { choice: ReactNode; gaps?: Reac
   return (
     <>
       <div className="fm-over-side">
-        {narrow ? <OpenButton name="drive" at="top"><Icon name="film" />Drive</OpenButton>
-          : gaps && <div className="fm-panel fm-over-notice">{gaps}</div>}
+        {narrow && <OpenButton name="drive" at="top"><Icon name="film" />Drive</OpenButton>}
         {narrow && open === 'drive' && (
           <OverPanel title="Drive" onClose={close}>
             <div className="fm-line">{choice}</div>
@@ -164,7 +164,10 @@ function Panels({ choice, gaps, follow, card }: { choice: ReactNode; gaps?: Reac
         )}
         {!narrow && <div className="fm-over-foot"><div className="fm-panel fm-line">{choice}{follow}</div></div>}
       </div>
-      <div className="fm-over-side">{open !== 'drive' && card}</div>
+      <div className="fm-over-side">
+        {open !== 'drive' && card}
+        {!narrow && gaps && <div className="fm-panel fm-over-notice">{gaps}</div>}
+      </div>
     </>
   )
 }
@@ -269,10 +272,10 @@ function SessionRoute({ sessionId, visible }: { sessionId: number; visible: bool
   const [picked, setPicked] = useState<string | null>(null)
   const saved = drives.data?.drives.filter((d) => d.window_saved) ?? []
   const drive = saved.find((d) => d.digest === picked) ?? saved[0]
-  const error = capture.error ?? drives.error
+  const failed = capture.isLoadingError || drives.isLoadingError
   const loading = !found || (found.manifest_state === 'ready' && !drives.data)
 
-  if (!error && !loading && !drive) {
+  if (!failed && !loading && !drive) {
     return (
       <EmptyState
         heading="h2"
@@ -285,7 +288,7 @@ function SessionRoute({ sessionId, visible }: { sessionId: number; visible: bool
   }
   return (
     <div className="fm-ground" data-theme="dark">
-      {drive && !error ? (
+      {drive ? (
         <DriveRoute
           sessionId={sessionId} digest={drive.digest} visible={visible}
           choice={saved.length > 1 ? (
@@ -295,9 +298,7 @@ function SessionRoute({ sessionId, visible }: { sessionId: number; visible: bool
           ) : <span className="fm-line-name">{driveName(drive)}</span>}
         />
       ) : (
-        <div className="fm-scene-cover">
-          {error ? <p role="alert">{error.message}</p> : <p role="status">Loading…</p>}
-        </div>
+        <div className="fm-scene-cover">{failed ? <ReadError what="the drives" /> : <p role="status">Loading…</p>}</div>
       )}
     </div>
   )

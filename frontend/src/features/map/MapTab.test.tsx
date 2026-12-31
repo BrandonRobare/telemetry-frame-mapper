@@ -93,7 +93,9 @@ function pressBelow(mark: Element, away: number) {
 it('offers the import when no session is open', async () => {
   const onImport = vi.fn()
   renderWithQuery(<MapTab onImport={onImport} />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Import a capture' }))
+  const empty = await screen.findByRole('button', { name: 'Import a capture' })
+  expect(empty.getAttribute('data-variant')).toBe('ghost') // The bar has the strong one.
+  await userEvent.click(empty)
   expect(onImport).toHaveBeenCalledTimes(1)
 })
 

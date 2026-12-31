@@ -10,7 +10,7 @@ interface EmptyStateProps {
   onAction?: () => void
   /** `h2` when the page already has its own title above. */
   heading?: 'h1' | 'h2'
-  /** Its own buttons, where the bar has the strong one. */
+  /** More buttons, or one that is not a plain press. Like the first, never the strong one: the bar has that. */
   children?: ReactNode
 }
 
@@ -30,7 +30,7 @@ export function EmptyState({ title, description, actionLabel, onAction, heading:
       </p>
       {actionLabel && onAction && (
         <div className="mt-5">
-          <Button onClick={onAction}>{actionLabel}</Button>
+          <Button variant="ghost" onClick={onAction}>{actionLabel}</Button>
         </div>
       )}
       {children && <div className="flex flex-wrap justify-center gap-2 mt-5">{children}</div>}
