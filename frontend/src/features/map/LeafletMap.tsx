@@ -8,7 +8,7 @@ import { prefersReducedMotion } from '../../shared/motion/reducedMotion'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { parseRenderableGeoJSON } from '../../shared/utils/geojson'
 import type { RenderableGeoJSON } from '../../shared/utils/geojson'
-import { basemapOf } from './basemaps'
+import { useBasemap } from './basemaps'
 import { ChooseOnPress, Dots, FitPhotos, FollowCamera, Shapes, TrackSize } from './mapBehaviour'
 import type { MapPhoto } from './mapBehaviour'
 import type { SlopeBounds } from './hooks/useSlopeOverlay'
@@ -43,7 +43,7 @@ export default function LeafletMapView({
 }: Props) {
   // Per field: the camera beside the map writes to the store on every move (#664).
   const activeLayers = useMapStore((s) => s.activeLayers)
-  const basemapId = useMapStore((s) => s.basemapId)
+  const basemap = useBasemap()
   const slopeOpacity = useMapStore((s) => s.slopeOpacity)
   const animate = !prefersReducedMotion()
   const outlined = activeLayers.footprints || importing
@@ -76,7 +76,7 @@ export default function LeafletMapView({
     >
       <TrackSize />
       {follow && <FollowCamera />}
-      <TileLayer url={basemapOf(basemapId).url} />
+      <TileLayer url={basemap.url} />
       {/* Among the tiles, so that lines and dots stay above it. */}
       {activeLayers.slope && slope && (
         <ImageOverlay pane="tilePane" zIndex={2} url={slope.imageUrl} bounds={slope.bounds} opacity={slopeOpacity} />

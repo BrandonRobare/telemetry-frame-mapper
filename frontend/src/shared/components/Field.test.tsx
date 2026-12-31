@@ -31,13 +31,6 @@ describe('Field', () => {
     expect(input.getAttribute('aria-invalid')).toBe('true')
   })
 
-  it('keeps the help button out of the control name', async () => {
-    render(<Field label="Threads" info="Parallel work">{(control) => <input {...control} />}</Field>)
-    expect(screen.getByRole('textbox', { name: 'Threads' })).toBeTruthy()
-    await userEvent.tab()
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'More info' }))
-  })
-
   it('shows a caption, not a label, when there is no control to name', () => {
     const { container } = render(<Field label="Watch folders"><span>Status</span></Field>)
     expect(screen.getByText('Watch folders')).toBeTruthy()

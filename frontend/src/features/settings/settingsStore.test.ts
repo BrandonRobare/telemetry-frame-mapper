@@ -20,7 +20,7 @@ describe('settingsStore', () => {
     localStorageMock.clear()
     // Reset store state to defaults
     useSettingsStore.setState({
-      defaultTab: 'map',
+      firstScreen: null,
       lastActiveTab: null,
       units: 'feet',
       coordFormat: 'decimal',
@@ -31,7 +31,7 @@ describe('settingsStore', () => {
 
   it('initializes with sensible defaults', () => {
     const s = useSettingsStore.getState()
-    expect(s.defaultTab).toBe('map')
+    expect(s.firstScreen).toBe(null)
     expect(s.lastActiveTab).toBe(null)
     expect(s.units).toBe('feet')
     expect(s.coordFormat).toBe('decimal')
@@ -71,12 +71,13 @@ describe('settingsStore', () => {
     expect(stored.reducedMotion).toBe(true)
   })
 
-  it('setDefaultTab persists to localStorage', () => {
-    const { setDefaultTab } = useSettingsStore.getState()
-    setDefaultTab('jobs')
-    expect(useSettingsStore.getState().defaultTab).toBe('jobs')
-    const stored = JSON.parse(localStorageMock.getItem('gui-settings') ?? '{}')
-    expect(stored.defaultTab).toBe('jobs')
+  it('setFirstScreen persists to localStorage, and null means the one used last', () => {
+    const { setFirstScreen } = useSettingsStore.getState()
+    setFirstScreen('jobs')
+    expect(useSettingsStore.getState().firstScreen).toBe('jobs')
+    expect(JSON.parse(localStorageMock.getItem('gui-settings') ?? '{}').firstScreen).toBe('jobs')
+    setFirstScreen(null)
+    expect(JSON.parse(localStorageMock.getItem('gui-settings') ?? '{}').firstScreen).toBe(null)
   })
 
   it('setLastActiveTab persists to localStorage', () => {

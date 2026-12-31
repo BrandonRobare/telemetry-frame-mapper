@@ -97,7 +97,7 @@ export const PLACES: [string, string[], string[]][] = [
   ['Projects', ['', 'Compare'], ['Projects', 'Compare']],
   ['Plan', ['', 'Checklist'], ['Plan', 'Checklist']],
   ['Activity', [''], ['Activity']],
-  ['Settings', ['', 'Storage'], ['Settings', 'Settings']],
+  ['Settings', ['', 'Storage'], ['General', 'Storage']],
 ]
 
 /** The button that opens a place. In a narrow window the app's own places are in the menu. */

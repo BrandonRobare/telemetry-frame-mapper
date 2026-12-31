@@ -1,3 +1,6 @@
+import { useMapStore } from '../../shared/stores/mapStore'
+import { useSettings } from '../settings/api'
+
 /** The pictures under a map, and who made them, which has to stand on the map. */
 export const BASEMAPS = {
   esri_satellite: {
@@ -17,4 +20,11 @@ export const BASEMAPS = {
   },
 } as const
 
-export const basemapOf = (id: string) => BASEMAPS[id as keyof typeof BASEMAPS] ?? BASEMAPS.esri_satellite
+/** The picture under the map: as chosen on it, else as chosen in the settings. */
+export function useBasemap() {
+  const chosen = useMapStore((s) => s.basemapId)
+  const { data: settings } = useSettings()
+  const id = chosen ?? settings?.general.default_basemap ?? ''
+  const known = id in BASEMAPS ? (id as keyof typeof BASEMAPS) : 'esri_satellite'
+  return { id: known, ...BASEMAPS[known] }
+}

@@ -1,634 +1,127 @@
-import ReadError from '../../shared/components/ReadError'
-import { useState } from 'react'
-import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
-import { del, get, post } from '../../shared/api/client'
-import type { BackupScheduleStatus, StorageStats, StorageFileItem, StorageFileList, PolicyResult } from '../../types/api'
-import { formatBytes } from './formatBytes'
+import { useQuery } from '@tanstack/react-query'
+import { get } from '../../shared/api/client'
 import { Caution, StatusBadge } from '../../shared/components/Badge'
-import { Button } from '../../shared/components/Button'
-import { useToast } from '../../shared/hooks/useToast'
-import ConfirmDialog from '../../shared/components/ConfirmDialog'
+import ReadError from '../../shared/components/ReadError'
+import Table from '../../shared/components/Table'
+import { formatMoment } from '../../shared/utils/day'
+import type { BackupScheduleStatus, ListedSession, StorageStats } from '../../types/api'
+import { useSessions } from '../sessions/useSessions'
+import CleanUp from './CleanUp'
+import { formatBytes } from './formatBytes'
+import SingleFiles from './SingleFiles'
 
-function useStorageSummary() {
-  return useQuery<StorageStats>({
+// The greys only part the bar. The table under it says which part is which.
+const FOLDERS = {
+  imports: { label: 'Imports', holds: 'Original photos and clips', grey: 'var(--text)' },
+  processed: { label: 'Processed files', holds: 'Small pictures of them, for the screens', grey: 'var(--text-faint)' },
+  exports: { label: 'Exports', holds: '3D scenes and the files made from them', grey: 'var(--text-muted)' },
+  data: { label: 'App data', holds: 'Database, run logs and working files of runs', grey: 'var(--border-strong)' },
+}
+
+const shareOf = (bytes: number, total: number) => {
+  const share = (bytes / (total || 1)) * 100
+  return bytes > 0 && share < 1 ? 'under 1%' : `${share.toFixed(0)}%`
+}
+
+/** Whose small pictures a folder holds. */
+function ownerOf(folder: string, sessions: ListedSession[] | undefined): string {
+  const session = sessions?.find((s) => String(s.id) === folder)
+  if (session) return session.name
+  if (folder === 'thumbs') return 'Pictures of scenes'
+  return /^\d+$/.test(folder) ? `Session ${folder}${sessions ? ', deleted' : ''}` : folder
+}
+
+const BACKUP_RESULTS: Record<string, string> = {
+  failed: 'The last backup failed. Look in the log of the server, and at backup in config.yaml.',
+  configuration_error: 'A backup cannot be made like this. Look at backup in config.yaml.',
+}
+
+function DailyBackup() {
+  const { data } = useQuery<BackupScheduleStatus>({
+    queryKey: ['backup-schedule'],
+    queryFn: () => get<BackupScheduleStatus>('/storage/backup-schedule'),
+    refetchInterval: 60_000,
+  })
+  if (!data) return null
+  const { result, last_run, next_run } = data
+  const wrong = BACKUP_RESULTS[result?.status ?? '']
+  return (
+    <section>
+      <h2>Daily backup</h2>
+      {data.enabled ? (
+        <>
+          <p>Every day at {data.daily_at}, by the clock of the server.{next_run && ` The next one is on ${formatMoment(next_run)}.`}</p>
+          {data.running && <StatusBadge kind="plain" label="Running" />}
+          {wrong ? <StatusBadge kind="failed" label={wrong} /> : (
+            <p className="fm-muted">
+              {result?.status === 'success' && last_run ? `The last one was made on ${formatMoment(last_run)}${result.snapshot_id ? ` (${result.snapshot_id})` : ''}.`
+                : 'None was made since the server started.'}
+            </p>
+          )}
+        </>
+      ) : <p className="fm-muted">Off. Set it up in config.yaml under backup.</p>}
+    </section>
+  )
+}
+
+/** How much the app keeps, and what can go. A section of Settings. */
+export default function StorageTab() {
+  const { data, isLoading, dataUpdatedAt } = useQuery<StorageStats>({
     queryKey: ['storage-summary'],
     queryFn: () => get<StorageStats>('/storage/summary'),
     refetchInterval: 60_000,
     staleTime: 30_000,
   })
-}
+  const { data: sessions } = useSessions('all')
 
-function useBackupSchedule() {
-  return useQuery<BackupScheduleStatus>({
-    queryKey: ['backup-schedule'],
-    queryFn: () => get<BackupScheduleStatus>('/storage/backup-schedule'),
-    refetchInterval: 60_000,
-  })
-}
+  if (isLoading) return <p role="status">Adding up the files…</p>
+  if (!data) return <ReadError />
 
-const DIRECTORIES = ['imports', 'processed', 'exports'] as const
-type Directory = (typeof DIRECTORIES)[number]
-
-function useStorageFiles(directory: Directory) {
-  return useQuery<StorageFileList>({
-    queryKey: ['storage-files', directory],
-    queryFn: () => get<StorageFileList>(`/storage/files?directory=${directory}`),
-  })
-}
-
-// ---- Lifecycle Policy Panel ----
-
-interface PolicyRuleInput {
-  target: string
-  age_days: number | null
-  disk_pct: number | null
-}
-
-const TARGETS = [
-  { value: 'raw_frames', label: 'Original photos' },
-  { value: 'colmap_intermediates', label: 'COLMAP feature databases (finished runs only)' },
-  { value: 'reconstruction_artifacts', label: 'Reconstruction Artifacts (splats, meshes, LAS)' },
-]
-
-const emptyRule: PolicyRuleInput = { target: '', age_days: null, disk_pct: null }
-
-function PolicyConfirmation({ result }: { result: PolicyResult }) {
-  return (
-    <div style={{ maxHeight: '50vh', overflowY: 'auto', overflowWrap: 'anywhere' }}>
-      {['delete', 'archive'].map((action) => {
-        const items = result.candidates.filter((item) => item.action === action)
-        if (!items.length) return null
-        const sessions = items.filter((item) => item.session_id != null)
-        const others = items.length - sessions.length
-        const verb = action === 'delete' ? 'Delete' : 'Move'
-        return (
-          <div key={action}>
-            {sessions.length > 0 && (
-              <>
-                {verb} the original photos of {sessions.length} {sessions.length === 1 ? 'session' : 'sessions'}?
-                <ul className="list-disc pl-5">
-                  {sessions.map((item) => (
-                    <li key={item.path}>{item.session_name} (#{item.session_id})</li>
-                  ))}
-                </ul>
-              </>
-            )}
-            {others > 0 && <div>{verb} {others} {others === 1 ? 'item' : 'items'} from finished runs?</div>}
-            {action === 'delete'
-              ? <strong>Deletion cannot be undone.</strong>
-              : <div>Files move to exports/storage_archive. Moving frees no space if exports is on the same disk.</div>}
-          </div>
-        )
-      })}
-      <div>Total size: {formatBytes(result.summary.total_bytes)}</div>
-    </div>
-  )
-}
-
-function LifecyclePolicy() {
-  const { addToast } = useToast()
-  const qc = useQueryClient()
-
-  const [rules, setRules] = useState([emptyRule])
-  const [result, setResult] = useState<PolicyResult | null>(null)
-  const [showConfirm, setShowConfirm] = useState(false)
-
-  const policyMutation = useMutation({
-    mutationFn: (preview_id: string | undefined) =>
-      post<PolicyResult>('/storage/apply-policy', { rules, execute: preview_id !== undefined, preview_id }),
-    onMutate: () => setResult(null),
-    onSuccess: (data) => {
-      setResult(data)
-      if (data.executed) {
-        const { removed, archived, failed } = data.executed
-        addToast(
-          `Policy applied: ${removed.length} deleted, ${archived.length} moved, ${failed.length} failed`,
-          failed.length ? 'error' : 'success',
-        )
-        void qc.invalidateQueries({ queryKey: ['storage-summary'] })
-        void qc.invalidateQueries({ queryKey: ['storage-files'] })
-      }
-    },
-    onError: (err: Error) => addToast(`Policy error: ${err.message}`, 'error'),
-  })
-
-  function addRule() {
-    setResult(null)
-    setRules((prev) => [...prev, emptyRule])
-  }
-
-  function removeRule(index: number) {
-    setResult(null)
-    setRules((prev) => prev.filter((_, i) => i !== index))
-  }
-
-  function updateRule(index: number, patch: Partial<PolicyRuleInput>) {
-    setResult(null)
-    setRules((prev) =>
-      prev.map((r, i) => (i === index ? { ...r, ...patch } : r))
-    )
-  }
-
-  const ready = rules.every((rule) => rule.target && (
-    rule.age_days !== null
-      ? Number.isInteger(rule.age_days) && rule.age_days >= 0 && rule.age_days <= 365
-      : rule.disk_pct !== null && rule.disk_pct >= 1 && rule.disk_pct <= 99
-  ))
-  const preview = result?.mode === 'dry-run' && result.candidates.length > 0 ? result : null
-
-  return (
-    <section className="fm-panel p-5 flex flex-col gap-4" style={{ marginTop: 20 }}>
-      <div>
-        <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
-          Lifecycle Policy
-        </h2>
-        <p className="text-xs mt-1" style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}>
-          Define retention rules by age or disk pressure. Dry-run first to preview
-          before executing.
-        </p>
-      </div>
-
-      {rules.map((rule, i) => (
-        <fieldset key={i} disabled={policyMutation.isPending} className="fm-box min-w-0 flex flex-col gap-2 p-3">
-          <div className="flex items-center gap-2 flex-wrap">
-            <select
-              className="min-w-0"
-              aria-label={`Rule ${i + 1} target`}
-              value={rule.target}
-              onChange={(e) => updateRule(i, { target: e.target.value })}
-            >
-              <option value="">Choose what to clean up</option>
-              {TARGETS.map((t) => (
-                <option key={t.value} value={t.value}>{t.label}</option>
-              ))}
-            </select>
-
-            <label className="text-xs" style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 4 }}>
-              <input
-                type="radio"
-                checked={rule.age_days !== null}
-                onChange={() => updateRule(i, { age_days: 30, disk_pct: null })}
-              />
-              Age (days)
-            </label>
-            <input
-              type="number"
-              min={0}
-              aria-label="Age in days"
-              max={365}
-              value={rule.age_days ?? ''}
-              disabled={rule.disk_pct !== null}
-              onChange={(e) => updateRule(i, { age_days: e.target.value ? Number(e.target.value) : null, disk_pct: null })}
-              style={{ width: 64 }}
-            />
-
-            <label className="text-xs" style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 4 }}>
-              <input
-                type="radio"
-                checked={rule.disk_pct !== null}
-                onChange={() => updateRule(i, { age_days: null, disk_pct: 80 })}
-              />
-              Disk %
-            </label>
-            <input
-              type="number"
-              min={1}
-              aria-label="Disk usage percentage"
-              max={99}
-              value={rule.disk_pct ?? ''}
-              disabled={rule.age_days !== null}
-              onChange={(e) => updateRule(i, { age_days: null, disk_pct: e.target.value ? Number(e.target.value) : null })}
-              style={{ width: 56 }}
-            />
-
-            {rules.length > 1 && (
-              <Button variant="danger" onClick={() => removeRule(i)} style={{ marginLeft: 'auto' }}>
-                Remove
-              </Button>
-            )}
-          </div>
-        </fieldset>
-      ))}
-
-      <div className="flex items-center gap-2 flex-wrap">
-        <Button variant="ghost" onClick={addRule} disabled={policyMutation.isPending}>
-          + Add Rule
-        </Button>
-
-        <Button
-          variant="primary"
-          onClick={() => policyMutation.mutate(undefined)}
-          disabled={policyMutation.isPending || !ready}
-          style={{ marginLeft: 'auto' }}
-        >
-          {policyMutation.isPending ? 'Running...' : 'Dry Run'}
-        </Button>
-
-        <Button
-          variant="danger"
-          onClick={() => setShowConfirm(true)}
-          disabled={policyMutation.isPending || !preview}
-        >
-          Execute
-        </Button>
-      </div>
-
-      {policyMutation.isPending && (
-        <div className="text-xs" style={{ color: 'var(--text-muted)' }}>Evaluating policy...</div>
-      )}
-
-      {result && !policyMutation.isPending && (
-        <div className="fm-box p-3 flex flex-col gap-2 text-xs">
-          <div style={{ color: 'var(--text)', fontWeight: 600 }}>
-            {result.mode === 'dry-run' ? 'Dry Run Result' : 'Execute Result'}
-          </div>
-          <div style={{ color: 'var(--text-muted)' }}>
-            {result.summary.total_items} candidates · {formatBytes(result.summary.total_bytes)}
-            {result.summary.actions && (
-              <span> · {Object.entries(result.summary.actions).map(([k, v]) => `${v} ${k === 'archive' ? 'move' : k}`).join(', ')}</span>
-            )}
-          </div>
-
-          {result.candidates.length > 0 && (
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-xs)' }}>
-              <thead>
-                <tr style={{ color: 'var(--text-muted)', textAlign: 'left' }}>
-                  <th style={{ padding: '3px 6px', borderBottom: '1px solid var(--border)', fontWeight: 500 }}>Path</th>
-                  <th style={{ padding: '3px 6px', borderBottom: '1px solid var(--border)', fontWeight: 500, textAlign: 'right' }}>Size</th>
-                  <th style={{ padding: '3px 6px', borderBottom: '1px solid var(--border)', fontWeight: 500 }}>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {result.candidates.slice(0, 20).map((c, idx) => (
-                  <tr key={idx} style={{ borderBottom: '1px solid var(--border)' }}>
-                    <td style={{ padding: '3px 6px', color: 'var(--text)', maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={c.path}>
-                      {c.path}
-                    </td>
-                    <td style={{ padding: '3px 6px', color: 'var(--text)', textAlign: 'right' }}>
-                      {formatBytes(c.bytes)}
-                    </td>
-                    <td style={{ padding: '3px 6px', color: c.action === 'delete' ? 'var(--danger)' : 'var(--text)' }}>
-                      {c.action === 'archive' ? 'Move' : 'Delete'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-
-          {result.candidates.length > 20 && (
-            <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-              ...and {result.candidates.length - 20} more candidates
-            </div>
-          )}
-
-          {result.executed && (
-            <div style={{ marginTop: 4 }}>
-              Deleted: {result.executed.removed.length}
-              {result.executed.archived.length > 0 && (
-                <>
-                  <div>Moved: {result.executed.archived.length}</div>
-                  <ul style={{ overflowWrap: 'anywhere' }}>
-                    {result.executed.archived.map((item) => (
-                      <li key={item.path}>{item.archive_path}</li>
-                    ))}
-                  </ul>
-                </>
-              )}
-              {result.executed.unrecorded?.length > 0 && (
-                <span style={{ color: 'var(--danger)' }}>
-                  {' '}{result.executed.unrecorded.length} deleted, but the record could not be
-                  updated. The next run will repair it.
-                </span>
-              )}
-              {result.executed.failed.length > 0 && (
-                <span style={{ color: 'var(--danger)' }}>
-                  {' '}Failed: {result.executed.failed.length}
-                </span>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
-      <ConfirmDialog
-        open={showConfirm && !!preview}
-        title="Confirm cleanup"
-        description={preview && <PolicyConfirmation result={preview} />}
-        confirmLabel="Execute policy"
-        danger
-        loading={policyMutation.isPending}
-        onCancel={() => setShowConfirm(false)}
-        onConfirm={() => {
-          setShowConfirm(false)
-          if (preview) policyMutation.mutate(preview.preview_id)
-        }}
-      />
-    </section>
-  )
-}
-
-function BackupSchedule() {
-  const { data } = useBackupSchedule()
-  if (!data) return null
-
-  const result = data.result?.status
-  const resultCopies: Record<string, string> = {
-    success: `Last backup succeeded${data.result?.snapshot_id ? ` (${data.result.snapshot_id})` : ''}.`,
-    failed: 'Last backup failed. Check the server log and backup configuration.',
-    configuration_error: 'Scheduled backup configuration needs attention.',
-  }
-  const resultCopy = resultCopies[result ?? ''] ?? 'No backup has run since this server started.'
-
-  return (
-    <section className="fm-panel p-5 flex flex-col gap-2" style={{ marginTop: 20 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-        <div>
-          <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>Scheduled Backup</h2>
-          <p className="text-xs mt-1" style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}>
-            {data.enabled ? `Daily at ${data.daily_at} (server local time).` : 'Disabled in config.yaml.'}
-          </p>
-        </div>
-        {data.running && <StatusBadge kind="plain" label="Running…" />}
-      </div>
-      {data.enabled && (
-        <>
-          <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-            Last run: {data.last_run ?? 'Never'}
-          </div>
-          <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-            Next run: {data.next_run ?? 'Not scheduled'}
-          </div>
-          <div className="text-xs" style={{ color: result === 'failed' ? 'var(--danger)' : 'var(--text-muted)' }}>
-            {resultCopy}
-          </div>
-        </>
-      )}
-    </section>
-  )
-}
-
-// ---- File Browser ----
-
-function FileBrowser() {
-  const qc = useQueryClient()
-  const { addToast } = useToast()
-  const [dir, setDir] = useState<Directory>('imports')
-  const [deleting, setDeleting] = useState<string | null>(null)
-  const [fileToDelete, setFileToDelete] = useState<StorageFileItem | null>(null)
-  const { data, isLoading, isLoadingError } = useStorageFiles(dir)
-
-  async function handleDelete(file: StorageFileItem) {
-    setDeleting(file.path)
-    try {
-      await del(`/storage/file?directory=${dir}&filename=${encodeURIComponent(file.name)}`)
-      setFileToDelete(null)
-    } catch (e) {
-      addToast(`Couldn't delete ${file.name}: ${e instanceof Error ? e.message : 'unknown error'}`, 'error')
-      return
-    } finally {
-      setDeleting(null)
-    }
-    void qc.invalidateQueries({ queryKey: ['storage-files', dir] })
-    void qc.invalidateQueries({ queryKey: ['storage-summary'] })
-  }
-
-  return (
-    <div style={{ marginTop: 20 }}>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-        {DIRECTORIES.map((d) => (
-          <Button
-            type="button"
-            variant={dir === d ? 'primary' : 'ghost'}
-            key={d}
-            onClick={() => setDir(d)}
-          >
-            {d}
-          </Button>
-        ))}
-      </div>
-      {isLoading ? (
-        <div style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}>Loading...</div>
-      ) : isLoadingError ? <ReadError /> : (data?.files ?? []).length === 0 ? (
-        <div style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}>No files in {dir}.</div>
-      ) : (
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-xs)' }}>
-          <thead>
-            <tr style={{ color: 'var(--text-muted)', textAlign: 'left' }}>
-              <th style={{ padding: '4px 8px', borderBottom: '1px solid var(--border)', fontWeight: 500 }}>Name</th>
-              <th style={{ padding: '4px 8px', borderBottom: '1px solid var(--border)', fontWeight: 500, textAlign: 'right' }}>Size</th>
-              <th style={{ padding: '4px 8px', borderBottom: '1px solid var(--border)', fontWeight: 500, textAlign: 'right' }}>Modified</th>
-              <th style={{ padding: '4px 8px', borderBottom: '1px solid var(--border)' }} />
-            </tr>
-          </thead>
-          <tbody>
-            {(data?.files ?? []).map((f) => (
-              <tr
-                key={f.path}
-                style={{ borderBottom: '1px solid var(--border)', opacity: deleting === f.path ? 0.4 : 1 }}
-              >
-                <td style={{ padding: '5px 8px', color: 'var(--text)' }}>{f.name}</td>
-                <td style={{ padding: '5px 8px', color: 'var(--text-muted)', textAlign: 'right' }}>
-                  {formatBytes(f.size_bytes)}
-                </td>
-                <td style={{ padding: '5px 8px', color: 'var(--text-muted)', textAlign: 'right' }}>
-                  {new Date(f.modified * 1000).toLocaleDateString()}
-                </td>
-                <td style={{ padding: '5px 8px', textAlign: 'right' }}>
-                  <Button
-                    type="button"
-                    variant="danger"
-                    onClick={() => setFileToDelete(f)}
-                    loading={deleting === f.path}
-                    disabled={deleting !== null}
-                  >
-                    Delete
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      <ConfirmDialog
-        open={fileToDelete !== null}
-        title="Delete file?"
-        description={
-          <>
-            Delete <strong>{fileToDelete?.name}</strong>? This cannot be undone.
-          </>
-        }
-        confirmLabel="Delete file"
-        danger
-        loading={fileToDelete !== null && deleting === fileToDelete.path}
-        onCancel={() => setFileToDelete(null)}
-        onConfirm={() => { if (fileToDelete) void handleDelete(fileToDelete) }}
-      />
-    </div>
-  )
-}
-
-// The greys only part the bar; the words under it say which part is which.
-const DIR_META: Record<string, { label: string; color: string; description: string }> = {
-  imports:   { label: 'Imports',   color: 'var(--text)', description: 'Raw imported session folders' },
-  processed: { label: 'Processed', color: 'var(--text-faint)', description: 'Thumbnails and COLMAP workspaces' },
-  exports:   { label: 'Exports',   color: 'var(--text-muted)', description: 'WebODM CSV zips and GeoJSON files' },
-  data:      { label: 'Data',      color: 'var(--border-strong)', description: 'Database, config files and run logs' },
-}
-
-/** How much the app stores, and what can go. A section of Settings. */
-export default function StorageTab() {
-  const { data, isLoading, dataUpdatedAt } = useStorageSummary()
-
-  if (isLoading) {
-    return (
-      <p role="status" style={{ color: 'var(--text-muted)' }}>Loading storage info...</p>
-    )
-  }
-
-  if (!data) {
-    return <ReadError />
-  }
-
-  const total = data.total_bytes || 1
-  const entries = Object.entries(data.by_type) as [string, number][]
-
+  const folders = Object.entries(data.by_type) as [keyof typeof FOLDERS, number][]
+  const small = data.by_session.filter((one) => one.bytes > 0).sort((a, b) => b.bytes - a.bytes)
   return (
     <>
-      {/* Total */}
-      <section className="fm-panel p-5 flex flex-col gap-3" style={{ marginBottom: 20 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
-            Disk Usage
-          </h2>
-          <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
-            Updated {new Date(dataUpdatedAt).toLocaleTimeString()}
-          </span>
+      <p className="fm-muted">The app keeps {formatBytes(data.total_bytes)}, as of {formatMoment(new Date(dataUpdatedAt).toISOString())}.</p>
+      {data.errors.length > 0 && (
+        <div role="status">
+          <Caution>Some files could not be read, so these totals are too low:</Caution>
+          <ul>{data.errors.map(({ location, error }) => <li key={location}>{location}: {error}</li>)}</ul>
         </div>
-        <p className="text-xl font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
-          {formatBytes(data.total_bytes)}
-        </p>
-        {data.errors.length > 0 && (
-          <div role="status" className="text-xs">
-            <Caution>Some files could not be read, so these totals are too low:</Caution>
-            <ul style={{ margin: '4px 0 0', paddingLeft: 16 }}>
-              {data.errors.map(({ location, error }) => (
-                <li key={location}>{location}: {error}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {/* Stacked bar */}
-        <div style={{ display: 'flex', height: 10, gap: 1 }}>
-          {entries.map(([key, bytes]) => {
-            const pct = (bytes / total) * 100
-            const meta = DIR_META[key]
-            if (!meta || pct < 0.5) return null
-            return (
-              <div
-                key={key}
-                title={`${meta.label}: ${formatBytes(bytes)} (${pct.toFixed(1)}%)`}
-                style={{ width: `${pct}%`, background: meta.color }}
-              />
-            )
-          })}
+      )}
+      <section>
+        <div className="fm-shares" aria-hidden="true">
+          {folders.map(([key, bytes]) => bytes > 0 && <span key={key} style={{ flexGrow: bytes, background: FOLDERS[key].grey }} />)}
         </div>
-        <p className="text-xs" style={{ color: 'var(--text-muted)', margin: 0 }}>
-          From left to right:{' '}
-          {entries
-            .filter(([key, bytes]) => DIR_META[key] && (bytes / total) * 100 >= 0.5)
-            .map(([key, bytes]) => `${DIR_META[key]!.label} ${((bytes / total) * 100).toFixed(0)}%`)
-            .join(', ') || 'nothing yet'}
-        </p>
+        <Table label="What is kept" columns={['Folder', 'Size', 'Share']}>
+          {folders.map(([key, bytes]) => (
+            <tr key={key}>
+              <td>
+                <span className="fm-swatch" style={{ background: FOLDERS[key].grey }} />
+                <strong>{FOLDERS[key].label}</strong> <small>{FOLDERS[key].holds}</small>
+              </td>
+              <td>{formatBytes(bytes)}</td>
+              <td>{shareOf(bytes, data.total_bytes)}</td>
+            </tr>
+          ))}
+        </Table>
       </section>
-
-      {/* Per-directory breakdown */}
-      <section className="fm-panel overflow-hidden">
-        {entries.map(([key, bytes], i) => {
-          const meta = DIR_META[key] ?? { label: key, description: '' }
-          const pct = total > 0 ? (bytes / total) * 100 : 0
-          return (
-            <div
-              key={key}
-              style={{
-                display: 'flex', flexDirection: 'column', gap: 6,
-                padding: '14px 16px',
-                borderBottom: i < entries.length - 1 ? '1px solid var(--border)' : 'none',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span className="text-sm font-medium" style={{ color: 'var(--text)' }}>{meta.label}</span>
-                  {meta.description && (
-                    <span className="text-xs" style={{ color: 'var(--text-muted)' }}>{meta.description}</span>
-                  )}
-                </div>
-                <span className="text-sm" style={{ color: 'var(--text)' }}>
-                  {formatBytes(bytes)}
-                </span>
-              </div>
-              <div style={{ height: 4, background: 'var(--border)' }}>
-                <div style={{ height: '100%', width: `${pct}%`, background: 'var(--accent)' }} />
-              </div>
-              <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                {pct.toFixed(1)}% of total
-              </span>
-            </div>
-          )
-        })}
-      </section>
-
-      {data.by_session.length > 0 && (
-        <section className="fm-panel overflow-hidden" style={{ marginTop: 20 }}>
-          <div
-            style={{
-              padding: '12px 16px',
-              borderBottom: '1px solid var(--border)',
-            }}
-          >
-            <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
-              Usage by session
-            </h2>
-            <p className="text-xs" style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}>
-              Processed session folders ranked by disk usage.
-            </p>
-          </div>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-xs)' }}>
-            <thead>
-              <tr style={{ color: 'var(--text-muted)', textAlign: 'left' }}>
-                <th style={{ padding: '6px 12px', borderBottom: '1px solid var(--border)', fontWeight: 500 }}>
-                  Session
-                </th>
-                <th style={{ padding: '6px 12px', borderBottom: '1px solid var(--border)', fontWeight: 500, textAlign: 'right' }}>
-                  Size
-                </th>
+      <CleanUp />
+      <SingleFiles />
+      {small.length > 0 && (
+        <section>
+          <h2>Small pictures of each session</h2>
+          <p className="fm-muted">Made at import, and counted under Processed files. Original photos and scenes are not in these numbers.</p>
+          <Table label="Small pictures of each session" columns={['Session', 'Size']}>
+            {small.map(({ session_id, bytes }) => (
+              <tr key={session_id}>
+                <td>{ownerOf(session_id, sessions)}</td>
+                <td>{formatBytes(bytes)}</td>
               </tr>
-            </thead>
-            <tbody>
-              {data.by_session
-                .slice()
-                .sort((a, b) => b.bytes - a.bytes)
-                .map((session) => (
-                  <tr key={session.session_id} style={{ borderBottom: '1px solid var(--border)' }}>
-                    <td style={{ padding: '6px 12px', color: 'var(--text)' }}>
-                      Session {session.session_id}
-                    </td>
-                    <td style={{ padding: '6px 12px', color: 'var(--text)', textAlign: 'right' }}>
-                      {formatBytes(session.bytes)}
-                    </td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
+            ))}
+          </Table>
         </section>
       )}
-
-      <BackupSchedule />
-
-      <LifecyclePolicy />
-
-      <FileBrowser />
+      <DailyBackup />
     </>
   )
 }

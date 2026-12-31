@@ -54,8 +54,8 @@ function renderScreen(screen: ScreenId, source: CaptureSource | undefined, first
 }
 
 function initialScreen(): ScreenId {
-  const { defaultTab, lastActiveTab } = useSettingsStore.getState()
-  const saved: unknown = lastActiveTab ?? defaultTab
+  const { firstScreen, lastActiveTab } = useSettingsStore.getState()
+  const saved: unknown = firstScreen ?? lastActiveTab
   return screenFromUrl() ?? (isScreenId(saved) ? saved : 'overview')
 }
 

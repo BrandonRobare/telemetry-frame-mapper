@@ -33,14 +33,9 @@ export function useSettings() {
 
 export function useUpdateSettings() {
   const qc = useQueryClient()
-  const { addToast } = useToast()
   return useMutation({
-    mutationFn: (patch_body: SettingsPatchBody) =>
-      patch<AppSettings>('/settings', patch_body),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: SETTINGS_KEY })
-    },
-    onError: (err: Error) => addToast(err.message || 'Saving settings failed', 'error'),
+    mutationFn: (changes: SettingsPatchBody) => patch<AppSettings>('/settings', changes),
+    onSuccess: (saved) => qc.setQueryData(SETTINGS_KEY, saved),
   })
 }
 
@@ -49,9 +44,7 @@ export function useResetSettings() {
   const { addToast } = useToast()
   return useMutation({
     mutationFn: () => post<AppSettings>('/settings/reset'),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: SETTINGS_KEY })
-    },
+    onSuccess: (saved) => qc.setQueryData(SETTINGS_KEY, saved),
     onError: (err: Error) => addToast(err.message || 'Reset failed', 'error'),
   })
 }

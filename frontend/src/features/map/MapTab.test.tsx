@@ -8,11 +8,12 @@ import { useToast } from '../../shared/hooks/useToast'
 import { MARK, MARK_LINE, PLAIN_MARK } from '../../shared/marks'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
+import { settingsFixture } from '../../test/settings'
 
 const LAYERS = useMapStore.getState().activeLayers
 const reset = () => useMapStore.setState({
   selectedSessionId: null, requestedTab: null, targetSessionId: null, targetPhotoId: null,
-  activeLayers: LAYERS, basemapId: 'esri_satellite',
+  activeLayers: LAYERS, basemapId: null,
 })
 
 beforeEach(() => {
@@ -54,17 +55,18 @@ const RESULT = { id: 3, target_area_id: 7, session_ids: '4', covered_area_m2: 1,
 interface Api {
   photos?: unknown; photosStatus?: number; footprints?: unknown[]; footprintsStatus?: number
   progress?: object; ticks?: number[]; ticksStatus?: number; jobs?: unknown[]; jobsStatus?: number
-  coverage?: unknown; coverageStatus?: number; areas?: unknown; check?: () => Response
+  picture?: string; coverage?: unknown; coverageStatus?: number; areas?: unknown; check?: () => Response
 }
 
 function show({
   photos = PHOTOS, photosStatus, footprints = [1, 2, 3, 4].map(outline), footprintsStatus,
   progress = { status: 'unknown', processed: 0, total: 0 },
-  ticks = [], ticksStatus, jobs = [], jobsStatus, coverage = null, coverageStatus, areas = AREAS, check = () => jsonResponse(RESULT),
+  ticks = [], ticksStatus, jobs = [], picture = 'esri_satellite', jobsStatus, coverage = null, coverageStatus, areas = AREAS, check = () => jsonResponse(RESULT),
 }: Api = {}) {
   const asked = mockApi((url) => {
     if (url === '/sessions/4') return jsonResponse({ id: 4, name: 'Field', source: 'drone', photo_count: 4, usable_count: 4 })
     if (url === '/sessions/4/progress') return jsonResponse(progress)
+    if (url === '/settings') return jsonResponse({ ...settingsFixture, general: { ...settingsFixture.general, default_basemap: picture } })
     if (url.startsWith('/footprints?')) return jsonResponse(footprints, footprintsStatus)
     if (url.startsWith('/images?')) return photos === 'pending' ? new Promise<Response>(() => {}) : jsonResponse(photos, photosStatus)
     if (url.startsWith('/reconstruction/frame-selection/')) return jsonResponse({ image_ids: ticks }, ticksStatus)
@@ -257,6 +259,18 @@ describe('the coverage', () => {
     expect(await screen.findByText(/No photo has a footprint/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Check coverage' })).toBeNull()
   })
+})
+
+it('starts with the picture of the settings, until one is chosen on the map', async () => {
+  show({ picture: 'osm' })
+  expect(await screen.findByText('© OpenStreetMap contributors')).toBeTruthy()
+  const choice = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Basemap' })
+  expect(choice.value).toBe('osm')
+  await userEvent.selectOptions(choice, 'Esri Satellite')
+  expect(screen.getByText('© Esri')).toBeTruthy()
+  cleanup()
+  show({ picture: 'osm' })
+  expect(await screen.findByText('© Esri')).toBeTruthy()
 })
 
 it('names whose map it is, and zooms as far as the map goes', async () => {

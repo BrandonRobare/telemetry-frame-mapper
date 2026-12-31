@@ -3,6 +3,7 @@ import { Icon } from '../../shared/components/Icon'
 import LogoMark from '../../shared/components/LogoMark'
 import type { CaptureSource } from '../../shared/pipeline/stages'
 import { useMapStore } from '../../shared/stores/mapStore'
+import { inWords } from '../../shared/utils/inWords'
 import type { SystemResources } from '../../types/api'
 import { useSystemResources } from '../splat/queries'
 
@@ -14,8 +15,6 @@ const STEPS = [
   ['View', 'You look around, measure and mark.'],
   ['Export', 'You take files, a report or a link.'],
 ] as const
-
-const inWords = (names: string[]) => new Intl.ListFormat('en-GB').format(names)
 
 /** Whether the programs that nearly every session needs were found. */
 function Programs({ tools: { tools, accelerator, remote_worker_enabled: remote } }: { tools: SystemResources }) {

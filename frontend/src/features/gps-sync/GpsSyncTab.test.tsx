@@ -6,6 +6,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import GpsSyncTab from './GpsSyncTab'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { useToast } from '../../shared/hooks/useToast'
+import { jsonResponse, mockApi } from '../../test/api'
+import { settingsFixture } from '../../test/settings'
+
+/** A server with the settings, and `answer` for the rest. */
+const serve = (answer: (url: string) => Response = () => jsonResponse({}), tolerance = 2) => mockApi((url) => (url === '/settings'
+  ? jsonResponse({ ...settingsFixture, mission: { ...settingsFixture.mission, flight_log_match_tolerance_sec: tolerance } })
+  : answer(url)))
 
 function renderGpsSyncTab() {
   const queryClient = new QueryClient({
@@ -33,7 +40,7 @@ afterEach(() => {
 
 describe('GpsSyncTab flight-log upload', () => {
   it('opens the file chooser', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('[]', { status: 200 })))
+    serve()
     useMapStore.setState({ selectedSessionId: 42 })
     const { container } = renderGpsSyncTab()
     const chosen = vi.spyOn(container.querySelector<HTMLInputElement>('input[type="file"]')!, 'click')
@@ -42,10 +49,7 @@ describe('GpsSyncTab flight-log upload', () => {
   })
 
   it('posts the file and session_id together as multipart form data', async () => {
-    const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
-      async () => new Response('{}', { status: 200 }),
-    )
-    vi.stubGlobal('fetch', fetchMock)
+    const fetchMock = serve()
     useMapStore.setState({ selectedSessionId: 42 })
 
     renderGpsSyncTab()
@@ -55,12 +59,11 @@ describe('GpsSyncTab flight-log upload', () => {
     await selectFlightLog(file)
 
     await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url === '/flight-logs/upload')).toHaveLength(1))
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-    expect(url).toBe('/flight-logs/upload')
-    expect(init.method).toBe('POST')
-    expect(init.credentials).toBe('include')
-    expect(init.body).toBeInstanceOf(FormData)
-    const body = init.body as FormData
+    const [, init] = fetchMock.mock.calls.find(([url]) => url === '/flight-logs/upload')!
+    expect(init!.method).toBe('POST')
+    expect(init!.credentials).toBe('include')
+    expect(init!.body).toBeInstanceOf(FormData)
+    const body = init!.body as FormData
     expect(body.get('file')).toBe(file)
     expect(body.get('session_id')).toBe('42')
     // An empty flight-start field sends nothing, so absolute-time logs upload as before.
@@ -68,10 +71,7 @@ describe('GpsSyncTab flight-log upload', () => {
   })
 
   it('sends the flight start field as a UTC ISO 8601 start_time when filled', async () => {
-    const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
-      async () => new Response('{}', { status: 200 }),
-    )
-    vi.stubGlobal('fetch', fetchMock)
+    const fetchMock = serve()
     useMapStore.setState({ selectedSessionId: 42 })
 
     renderGpsSyncTab()
@@ -82,7 +82,7 @@ describe('GpsSyncTab flight-log upload', () => {
     await selectFlightLog(new File(['time(millisecond)\n'], 'flight.csv', { type: 'text/csv' }))
 
     await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url === '/flight-logs/upload')).toHaveLength(1))
-    const body = fetchMock.mock.calls[0]![1]?.body as FormData
+    const body = fetchMock.mock.calls.find(([url]) => url === '/flight-logs/upload')![1]!.body as FormData
     // Read as UTC whatever the browser's zone: 10:30:05 in the field is 10:30:05Z.
     expect(body.get('start_time')).toBe('2024-06-15T10:30:05.000Z')
   })
@@ -91,13 +91,7 @@ describe('GpsSyncTab flight-log upload', () => {
     const detail =
       'Flight log timestamps are relative to the start of the flight (0 s to 600 s) and the ' +
       "log does not record when the flight started. Upload it again with start_time set to the flight's UTC start."
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response(JSON.stringify({ detail }), {
-        status: 422,
-        headers: { 'content-type': 'application/json' },
-      })),
-    )
+    serve(() => jsonResponse({ detail }, 422))
     useMapStore.setState({ selectedSessionId: 42 })
 
     renderGpsSyncTab()
@@ -116,13 +110,7 @@ describe('GpsSyncTab flight-log upload', () => {
   })
 
   it('shows the backend detail when the upload fails', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response(JSON.stringify({ detail: 'Session is not ready for GPS sync' }), {
-        status: 422,
-        headers: { 'content-type': 'application/json' },
-      })),
-    )
+    serve(() => jsonResponse({ detail: 'Session is not ready for GPS sync' }, 422))
     useMapStore.setState({ selectedSessionId: 42 })
 
     renderGpsSyncTab()
@@ -133,16 +121,14 @@ describe('GpsSyncTab flight-log upload', () => {
 })
 
 describe('GpsSyncTab photo time zone', () => {
-  async function uploadWith(zoneUnknown: number) {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      const row = { offset_s: 0, matched: 0, total: 3, mean_abs_delta_s: null, zone_unknown: zoneUnknown }
-      const body = url.startsWith('/flight-logs/offset-preview') ? [row] : url.startsWith('/flight-logs/match-preview') ? [] : {}
-      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
-    }))
+  async function uploadWith(zoneUnknown: number, tolerance?: number) {
+    const row = { offset_s: 0, matched: 0, total: 3, mean_abs_delta_s: null, zone_unknown: zoneUnknown }
+    const asked = serve((url) => jsonResponse(url.startsWith('/flight-logs/offset-preview') ? [row] : url.startsWith('/flight-logs/match-preview') ? [] : {}), tolerance)
     useMapStore.setState({ selectedSessionId: 42 })
     renderGpsSyncTab()
     await selectFlightLog(new File(['x'], 'flight.csv', { type: 'text/csv' }))
     await screen.findByLabelText('Step through previewed offsets')
+    return asked
   }
 
   it('explains the offset when photos do not record a time zone', async () => {
@@ -154,19 +140,24 @@ describe('GpsSyncTab photo time zone', () => {
     await uploadWith(0)
     expect(screen.queryByText(/record a time zone/)).toBeNull()
   })
+
+  it('starts with the tolerance of the settings', async () => {
+    const asked = await uploadWith(0, 5)
+    const field = screen.getByLabelText<HTMLInputElement>(/^Match tolerance/)
+    expect(field.value).toBe('5')
+    fireEvent.change(field, { target: { value: '1' } })
+    await waitFor(() => expect(asked.mock.calls.filter(([url]) => url.startsWith('/flight-logs/match-preview'))
+      .map(([url]) => new URLSearchParams(url.split('?')[1]).get('tolerance_s'))).toEqual(['5', '1']))
+  })
 })
 
 it('lists which photo gets which time, and applies it', async () => {
   const row = { adjusted_timestamp: 0, interpolation_ratio: 0.5, interpolated: true }
-  const fetchMock = vi.fn(async (url: string) => {
-    const body = url.startsWith('/flight-logs/offset-preview') ? []
-      : url.startsWith('/flight-logs/match-preview') ? [
-        { ...row, image_id: 1, filename: 'p1.jpg', matched_timestamp: 12.5, delta_s: 0.25 },
-        { ...row, image_id: 2, filename: 'p2.jpg', matched_timestamp: null, delta_s: null, interpolated: false },
-      ] : {}
-    return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
-  })
-  vi.stubGlobal('fetch', fetchMock)
+  const fetchMock = serve((url) => jsonResponse(url.startsWith('/flight-logs/offset-preview') ? []
+    : url.startsWith('/flight-logs/match-preview') ? [
+      { ...row, image_id: 1, filename: 'p1.jpg', matched_timestamp: 12.5, delta_s: 0.25 },
+      { ...row, image_id: 2, filename: 'p2.jpg', matched_timestamp: null, delta_s: null, interpolated: false },
+    ] : {}))
   useMapStore.setState({ selectedSessionId: 42 })
   renderGpsSyncTab()
   expect(screen.getByRole('button', { name: 'Apply to the photos' })).toHaveProperty('disabled', true)

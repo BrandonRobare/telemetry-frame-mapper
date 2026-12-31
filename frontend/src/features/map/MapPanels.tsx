@@ -7,7 +7,7 @@ import { OpenButton, Over, OverPanel } from '../../shared/components/Over'
 import { useOver } from '../../shared/components/useOver'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { countOf } from '../../shared/utils/count'
-import { basemapOf, BASEMAPS } from './basemaps'
+import { BASEMAPS, useBasemap } from './basemaps'
 
 interface Props {
   photoCount: number
@@ -30,7 +30,7 @@ function Panels({ photoCount, notice, card, map, ...details }: Props) {
   const { narrow, open, close } = useOver()
   const activeLayers = useMapStore((s) => s.activeLayers)
   const toggleLayer = useMapStore((s) => s.toggleLayer)
-  const basemapId = useMapStore((s) => s.basemapId)
+  const under = useBasemap()
   const setBasemapId = useMapStore((s) => s.setBasemapId)
 
   const layer = (key: keyof typeof activeLayers, label: string) => (
@@ -49,11 +49,11 @@ function Panels({ photoCount, notice, card, map, ...details }: Props) {
     activeLayers[key] && details[key] && <div key={key} className="fm-panel fm-map-layer">{details[key]}</div>
   ))
   const basemap = (
-    <select aria-label="Basemap" value={basemapId} onChange={(event) => setBasemapId(event.target.value)}>
+    <select aria-label="Basemap" value={under.id} onChange={(event) => setBasemapId(event.target.value)}>
       {Object.entries(BASEMAPS).map(([id, { label }]) => <option key={id} value={id}>{label}</option>)}
     </select>
   )
-  const offline = basemapId === 'offline_mbtiles' && (
+  const offline = under.id === 'offline_mbtiles' && (
     <p>Offline mode expects local tiles at /tiles/{'{z}'}/{'{x}'}/{'{y}'}.png.</p>
   )
 
@@ -87,7 +87,7 @@ function Panels({ photoCount, notice, card, map, ...details }: Props) {
         {!(narrow && open) && card}
         <div className="fm-over-foot">
           <div className="fm-panel fm-line fm-map-bar">
-            <small>{basemapOf(basemapId).attribution}</small>
+            <small>{under.attribution}</small>
             {!narrow && basemap}
             <Zoom map={map} />
           </div>

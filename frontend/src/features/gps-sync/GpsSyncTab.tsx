@@ -10,6 +10,7 @@ import BackLine from '../../shared/navigation/BackLine'
 import EmptyState from '../../shared/components/EmptyState'
 import InfoHint from '../../shared/components/InfoHint'
 import { ApiError, get, postForm } from '../../shared/api/client'
+import { useSettings } from '../settings/api'
 
 interface MatchPreviewRow {
   image_id: number
@@ -117,7 +118,9 @@ export default function GpsSyncTab() {
   const [uploadSuccess, setUploadSuccess] = useState(false)
   const [previewEnabled, setPreviewEnabled] = useState(false)
   const [offsetS, setOffsetS] = useState(0)
-  const [toleranceS, setToleranceS] = useState(2)
+  const { data: settings } = useSettings()
+  const [ownTolerance, setToleranceS] = useState<number>()
+  const toleranceS = ownTolerance ?? settings?.mission.flight_log_match_tolerance_sec ?? 2
 
   const syncParams = `session_id=${selectedSessionId}&offset_s=${offsetS}&tolerance_s=${toleranceS}`
 

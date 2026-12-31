@@ -4,7 +4,8 @@ interface Props<T extends string> {
   /** What is chosen. Read out, not shown. */
   label: string
   options: Record<T, string>
-  value: T
+  /** null while nothing is chosen. */
+  value: T | null
   onChange: (value: T) => void
   disabled?: boolean
 }
