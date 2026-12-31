@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ComparisonDiff } from '../../types/api'
-import { formatComparisonDates, formatComparisonSummary, normalizeCellsForOverlay, visibleComparisonCells } from './formatDiff'
+import { formatDay } from '../../shared/utils/day'
+import { formatComparisonDates, formatComparisonSummary, markPaths, visibleComparisonCells } from './formatDiff'
 
 const diff: ComparisonDiff = {
   warning: 'w',
@@ -31,9 +32,10 @@ describe('comparison diff helpers', () => {
   })
 
   it('names both dates and what was compared, or says that it is not known', () => {
-    expect(formatComparisonDates(diff)).toBe('Captured 2026-06-01 → 2026-06-09 · compares the splat centres of both dates')
+    const [first, second] = [formatDay('2026-06-01'), formatDay('2026-06-09')]
+    expect(formatComparisonDates(diff)).toBe(`Captured on ${first} and on ${second} · compares the splat centres of both dates`)
     expect(formatComparisonDates({ ...diff, captured_a: null, point_source: null }))
-      .toBe('Captured on an unknown date → 2026-06-09 · source not recorded')
+      .toBe(`Captured on an unknown date and on ${second} · source not recorded`)
   })
 
   it('filters visible layers', () => {
@@ -42,12 +44,14 @@ describe('comparison diff helpers', () => {
     expect(visibleComparisonCells(diff, false, false)).toEqual([])
   })
 
-  it('normalizes cells into overlay coordinates', () => {
-    const normalized = normalizeCellsForOverlay([...diff.new, ...diff.removed])
-    expect(normalized).toHaveLength(2)
-    expect(normalized[0]!.overlayX).toBeGreaterThanOrEqual(4)
-    expect(normalized[0]!.overlayX).toBeLessThanOrEqual(96)
-    expect(normalized[1]!.overlayY).toBeGreaterThanOrEqual(4)
-    expect(normalized[1]!.overlayY).toBeLessThanOrEqual(96)
+  it('draws north up, inside the box, with a shape for each kind', () => {
+    // The second one is 20 m east and 20 m north of the first.
+    expect(markPaths([...diff.new, ...diff.removed], 1000, 500)).toEqual({ new: 'M40 480h0', removed: 'M960 20m-4-4 8 8m0-8-8 8' })
+  })
+
+  it('draws a cell above another once, and takes as many as two real scenes have', () => {
+    const many = Array.from({ length: 200_000 }, (_, i) => ({ x: i % 100, y: 0, z: i, size: 1, type: 'new' as const }))
+    expect(markPaths(many, 1000, 500).new.match(/M/g)).toHaveLength(100)
+    expect(markPaths([], 1000, 500)).toEqual({ new: '', removed: '' })
   })
 })

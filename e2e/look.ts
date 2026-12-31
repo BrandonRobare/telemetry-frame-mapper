@@ -76,6 +76,8 @@ function faults() {
         const visible = shown.left < box.right && shown.top < box.bottom && shown.right > box.left && shown.bottom > box.top
         if (visible && overflowX === 'hidden' && textOverflow !== 'ellipsis' && shown.right > box.right + 1.5) report('cut off', node.data)
         if (visible && overflowY === 'hidden' && shown.bottom > box.bottom + 3) report('cut off below', node.data)
+        // Nothing between the text and this edge scrolls. A map can be moved.
+        if (overflowY === 'hidden' && shown.top >= box.bottom && shown.top < shown.bottom && !parent.matches('.leaflet-container')) report('out of reach', node.data)
         shown.left = Math.max(shown.left, box.left)
         shown.right = Math.min(shown.right, box.right)
         shown.top = Math.max(shown.top, box.top)

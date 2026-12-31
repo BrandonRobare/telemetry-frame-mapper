@@ -1,97 +1,57 @@
-import ReadError from '../../shared/components/ReadError'
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useMapStore } from '../../shared/stores/mapStore'
-import { useSessions } from '../sessions/useSessions'
-import { useSession } from '../map/hooks/useSession'
-import { useQuickReport } from '../map/hooks/useQuickReport'
-import { usePipelineStatus } from '../../shared/pipeline/usePipelineStatus'
 import { get } from '../../shared/api/client'
-import { RECONSTRUCTION_STATUS_BADGES } from '../../shared/jobs/status'
-import { SessionStateLine } from '../../shared/pipeline/SessionStateLine'
-import type { Job } from '../../types/api'
+import { isLiveReconstructionStatus } from '../../shared/api/reconstructionStatusEvents'
+import { StatusBadge } from '../../shared/components/Badge'
+import { Field } from '../../shared/components/Field'
+import { Numbers } from '../../shared/components/Numbers'
 import { Progress } from '../../shared/components/Progress'
-import LogoMark from '../../shared/components/LogoMark'
+import ReadError from '../../shared/components/ReadError'
 import { Skeleton, SkeletonText } from '../../shared/components/Skeleton'
+import { reconstructionStatusBadge, runName, runSession, stepText } from '../../shared/jobs/status'
+import { SessionStateLine } from '../../shared/pipeline/SessionStateLine'
+import { usePipelineStatus } from '../../shared/pipeline/usePipelineStatus'
+import { useMapStore } from '../../shared/stores/mapStore'
+import { percent } from '../../shared/utils/percent'
+import type { Job } from '../../types/api'
+import { useQuickReport } from '../map/hooks/useQuickReport'
+import { useSession } from '../map/hooks/useSession'
 import PhotoCheck from '../overview/PhotoCheck'
-import { selectJobsForSession, selectRunningJobs } from './jobsSummary'
+import { useSessions } from '../sessions/useSessions'
+import { useAllJobsForSession } from '../splat/queries'
 
-function useAllJobs() {
-  return useQuery<Job[]>({
+/** What runs now, in any session. The server names those first. */
+function useLiveRuns() {
+  return useQuery({
     queryKey: ['jobs'],
     queryFn: () => get<Job[]>('/jobs/'),
-    refetchInterval: (q) => {
-      const js = (q.state.data ?? []) as Job[]
-      return selectRunningJobs(js).length > 0 ? 3000 : 10_000
-    },
+    select: (runs: Job[]) => runs.filter((run) => isLiveReconstructionStatus(run.status)),
+    refetchInterval: (query) => (query.state.data?.some((run) => isLiveReconstructionStatus(run.status)) ? 3000 : 10_000),
   })
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Run({ run, session }: { run: Job; session?: string }) {
+  const name = runName(run)
   return (
-    <section style={{ marginTop: 16 }}>
-      <h2
-        style={{
-          fontWeight: 600,
-          fontSize: 'var(--text-xs)',
-          color: 'var(--text-faint)',
-          margin: '0 0 8px',
-        }}
-      >
-        {title}
-      </h2>
-      {children}
-    </section>
-  )
-}
-
-function StatChip({ label, value, tone }: { label: string; value: string | number; tone?: string }) {
-  return (
-    <div className="fm-box" style={{ flex: '1 1 84px', minWidth: 84, padding: '6px 10px' }}>
-      <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>{label}</div>
-      <div className="fm-number text-lg" style={{ color: tone ?? 'var(--text)' }}>
-        {value}
+    <li className="fm-panel fm-stack">
+      <div className="fm-line">
+        <strong>{name}</strong>
+        <StatusBadge {...reconstructionStatusBadge(run.status, run.sessions_left_out)} />
       </div>
-    </div>
+      {session && <p className="fm-muted">{session}</p>}
+      {run.status !== 'complete' && (
+        <>
+          <Progress label={name} value={run.progress_pct} />
+          <p className="fm-muted">{[percent(run.progress_pct), run.step && stepText(run.step)].filter(Boolean).join(' · ')}</p>
+        </>
+      )}
+    </li>
   )
 }
 
-function JobRow({ job }: { job: Job }) {
-  const label = RECONSTRUCTION_STATUS_BADGES[job.status]?.label ?? job.status
-  const failed = job.status === 'failed'
-  return (
-    <div
-      className="fm-panel"
-      style={{ padding: '10px 12px', marginBottom: 8, ...(failed && { borderColor: 'var(--danger)' }) }}
-    >
-      <div className="flex items-center justify-between" style={{ marginBottom: 6 }}>
-        <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
-          Session {job.session_id} · #{job.id}
-        </span>
-        <span
-          style={{
-            fontSize: 'var(--text-xs)',
-            fontWeight: 600,
-            color: failed ? 'var(--danger)' : 'var(--accent)',
-          }}
-        >
-          {label}
-        </span>
-      </div>
-      <Progress label={`Run #${job.id} progress`} value={job.progress_pct} />
-      <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '6px 0 0' }}>
-        {job.progress_pct.toFixed(0)}% · {job.step || 'Initializing…'}
-      </p>
-    </div>
-  )
-}
-
-/* Phone-sized quick-check view (issue #364) — a single-column, read-only
-   snapshot of session status, the photo check, and running
-   jobs, for an operator glancing at their phone in the field. Lives at
-   /mobile (or /m) and bypasses the desktop tab shell entirely, mirroring how
-   ShareViewer bypasses it for /view/share/. Reuses the same hooks/queries as
-   the desktop Overview and Jobs tabs — no new endpoints. */
+/* Phone-sized quick-check view (issue #364): a single-column, read-only snapshot of a session's
+   status, its photo check and what runs, for somebody who looks at a phone in the field. Lives at
+   /mobile (or /m), without the frame of the app, and reads what Overview and Activity read. */
 export default function MobileQuickCheck() {
   const { data: sessions, isLoading: sessionsLoading, isLoadingError: sessionsFailed } = useSessions(null)
   const selectedSessionId = useMapStore((s) => s.selectedSessionId)
@@ -99,7 +59,9 @@ export default function MobileQuickCheck() {
   const { data: session } = useSession(selectedSessionId)
   const { data: quickReport, isLoading: reportLoading, isLoadingError: reportFailed } = useQuickReport(selectedSessionId)
   const status = usePipelineStatus(selectedSessionId)
-  const { data: allJobs = [], isLoading: jobsLoading, isLoadingError: jobsFailed } = useAllJobs()
+  const { data: runs } = useAllJobsForSession(selectedSessionId)
+  const { data: live = [], isLoadingError: liveFailed } = useLiveRuns()
+  const elsewhere = live.filter((run) => run.session_id !== selectedSessionId)
 
   // Auto-select a session so the field operator isn't left staring at an empty
   // page — mirrors SessionPicker's behavior on the desktop shell (#364).
@@ -111,124 +73,72 @@ export default function MobileQuickCheck() {
     }
   }, [sessions, selectedSessionId, setSession])
 
-  const sessionJobs = selectJobsForSession(allJobs, selectedSessionId)
-  const runningJobs = selectRunningJobs(allJobs)
-  const otherRunningJobs = runningJobs.filter((j) => j.session_id !== selectedSessionId)
-
-  const stageIndex = status.stageList.findIndex((s) => s.key === status.stage) + 1
+  const flight = status.source !== 'tesla'
+  const step = status.stageList.findIndex((s) => s.key === status.stage) + 1
 
   return (
-    <div
-      className="fm-mobile-quickcheck"
-      style={{
-        minHeight: '100vh',
-        background: 'var(--bg)',
-        color: 'var(--text)',
-        display: 'flex',
-        flexDirection: 'column',
-      }}
-    >
-      <header
-        className="flex items-center gap-2 shrink-0"
-        style={{
-          height: 48,
-          padding: '0 14px',
-          background: 'var(--surface)',
-          borderBottom: '1px solid var(--border)',
-          position: 'sticky',
-          top: 0,
-          zIndex: 5,
-        }}
-      >
-        <LogoMark />
-        <h1 style={{ fontWeight: 600, fontSize: 'var(--text-sm)', margin: 0 }}>
-          Quick Check
-        </h1>
-        <a href="/" className="fm-button" style={{ marginLeft: 'auto' }}>Full app</a>
+    <div className="fm-app">
+      <header className="fm-bar fm-shared-bar">
+        <div><h1>Quick check</h1></div>
+        <a href="/" className="fm-button">Full app</a>
       </header>
-
-      <main id="main" tabIndex={-1} className="flex-1" style={{ padding: '14px 14px 32px', maxWidth: 480, margin: '0 auto', width: '100%' }}>
-        {/* Session picker — compact, single select */}
-        <Section title="Session">
-          {sessionsFailed ? <ReadError /> : sessionsLoading ? (
-            <Skeleton height={36} radius="var(--radius-sm)" />
-          ) : !sessions || sessions.length === 0 ? (
-            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: 0 }}>
-              No sessions imported yet. Use the full app to import a capture.
-            </p>
+      <main id="main" tabIndex={-1}>
+        <div className="fm-main fm-quick fm-stack">
+          {sessionsFailed ? <ReadError what="the sessions" /> : sessionsLoading ? <Skeleton height={36} radius="var(--radius-sm)" /> : !sessions?.length ? (
+            <p className="fm-muted">Nothing is imported yet. Use the full app to import photos or clips.</p>
           ) : (
-            <select
-              aria-label="Select session"
-              value={selectedSessionId ?? ''}
-              onChange={(e) => setSession(e.target.value ? parseInt(e.target.value, 10) : null)}
-              style={{ width: '100%' }}
-            >
-              {sessions.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </Section>
-
-        {!sessionsFailed && (status.readFailed || jobsFailed) && <ReadError />}
-        {selectedSessionId !== null && session && (
-          <>
-            {/* Session status: import progress, photo/usable counts, pipeline stage */}
-            <Section title="Session status">
-              <div className="flex flex-wrap" style={{ gap: 8, marginBottom: 8 }}>
-                {status.source !== 'tesla' && (
-                  <>
-                    <StatChip label="Frames" value={session.photo_count} />
-                    <StatChip label="Usable" value={session.usable_count} />
-                    <StatChip
-                      label="Coverage"
-                      value={status.coverage?.coverage_pct != null ? `${status.coverage.coverage_pct.toFixed(0)}%` : '—'}
-                    />
-                  </>
-                )}
-                <StatChip label="Progress" value={`${status.progress}%`} />
-              </div>
-              <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
-                Stage {stageIndex}/{status.stageList.length} ·{' '}
-                <SessionStateLine status={status} />
-              </div>
-            </Section>
-
-            {status.source !== 'tesla' && (
-              <div className="fm-panel" style={{ padding: '10px 14px', marginTop: 16 }}>
-                {reportFailed ? <ReadError what="the photo check" /> : reportLoading ? (
-                  <SkeletonText lines={3} />
-                ) : quickReport ? (
-                  <PhotoCheck report={quickReport} />
-                ) : (
-                  <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: 0 }}>
-                    The photos of this session are not checked yet.
-                  </p>
-                )}
-              </div>
-            )}
-
-            {/* This session's jobs */}
-            <Section title="This session's jobs">
-              {jobsLoading ? <SkeletonText lines={2} /> : !jobsFailed && sessionJobs.length === 0 ? (
-                <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: 0 }}>No jobs run yet.</p>
-              ) : (
-                sessionJobs.slice(0, 5).map((job) => <JobRow key={job.id} job={job} />)
+            <Field label="Session">
+              {(control) => (
+                <select {...control} value={selectedSessionId ?? ''} onChange={(event) => setSession(Number(event.target.value))}>
+                  {sessions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
               )}
-            </Section>
-          </>
-        )}
+            </Field>
+          )}
 
-        {/* Other running jobs across sessions */}
-        {otherRunningJobs.length > 0 && (
-          <Section title="Other running jobs">
-            {otherRunningJobs.map((job) => (
-              <JobRow key={job.id} job={job} />
-            ))}
-          </Section>
-        )}
+          {!sessionsFailed && (status.readFailed || liveFailed) && <ReadError />}
+          {selectedSessionId !== null && session && (
+            <>
+              <section aria-label="Session status">
+                <p className="fm-muted">Step {step} of {status.stageList.length} · <SessionStateLine status={status} /></p>
+                <Numbers columns={4} of={{
+                  Photos: flight && session.photo_count,
+                  Usable: flight && session.usable_count,
+                  Coverage: flight && percent(status.coverage?.coverage_pct),
+                  Progress: `${status.progress}%`,
+                }} />
+              </section>
+
+              {flight && (
+                <div className="fm-panel">
+                  {reportFailed ? <ReadError what="the photo check" /> : reportLoading ? <SkeletonText lines={3} /> : quickReport
+                    ? <PhotoCheck report={quickReport} />
+                    : <p className="fm-muted">The photos of this session are not checked yet.</p>}
+                </div>
+              )}
+
+              {/* The scenes of a drive are no runs of their own. */}
+              {flight && runs && (
+                <section aria-label="Runs of this session" className="fm-stack">
+                  <h2>Runs of this session</h2>
+                  {runs.length === 0 && <p className="fm-muted">No run yet.</p>}
+                  <ul className="fm-stack">{runs.slice(0, 5).map((run) => <Run key={run.id} run={run} />)}</ul>
+                </section>
+              )}
+            </>
+          )}
+
+          {elsewhere.length > 0 && (
+            <section aria-label="In other sessions" className="fm-stack">
+              <h2>In other sessions</h2>
+              <ul className="fm-stack">
+                {elsewhere.map((run) => (
+                  <Run key={run.id} run={run} session={runSession(sessions?.find((s) => s.id === run.session_id)?.name ?? `Session ${run.session_id}`, run)} />
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
       </main>
     </div>
   )

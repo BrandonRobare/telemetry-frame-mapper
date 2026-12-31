@@ -8,6 +8,10 @@ import { useToast } from '../../shared/hooks/useToast'
 import { Icon } from '../../shared/components/Icon'
 import { Button } from '../../shared/components/Button'
 import { Caution, StatusBadge } from '../../shared/components/Badge'
+import { Field } from '../../shared/components/Field'
+import { Numbers } from '../../shared/components/Numbers'
+import { checkBadge } from '../../shared/jobs/status'
+import { countOf } from '../../shared/utils/count'
 import FlightSettingsPanel, { type FlightSettings } from './FlightSettingsPanel'
 import ShutterIntervalPanel from './ShutterIntervalPanel'
 import WeatherAdvisorPanel from './WeatherAdvisorPanel'
@@ -143,11 +147,11 @@ export default function PlanTab() {
     onSuccess: (result) => {
       setValidation(result)
       if (!result.valid) {
-        addToast('Plan has violations', 'error')
+        addToast('The plan has problems', 'error')
       } else if (result.warnings.length > 0) {
-        addToast(`Plan valid with ${result.warnings.length} warning(s)`, 'info')
+        addToast(`The plan has ${countOf(result.warnings.length, 'warning')}`, 'info')
       } else {
-        addToast('Plan validated — no issues', 'success')
+        addToast('No problem found in the plan', 'success')
       }
     },
     onError: (e: Error) => addToast(e.message || 'Validation failed', 'error'),
@@ -161,7 +165,7 @@ export default function PlanTab() {
     },
     onSuccess: (result) => {
       setSegments(result)
-      addToast(`${result.length} segment(s) found`, 'success')
+      addToast(`${countOf(result.length, 'battery segment')} found`, 'success')
     },
     onError: (e: Error) => addToast(e.message || 'Failed to fetch segments', 'error'),
   })
@@ -208,35 +212,21 @@ export default function PlanTab() {
   }
 
   return (
-    <div className="flex flex-col flex-1 overflow-hidden">
+    <div className="fm-plan">
       <h1 className="sr-only">Plan</h1>
-      <div className="fm-plan-layout flex flex-1 overflow-hidden">
-      {/* Left panel */}
-      <div
-        className="fm-plan-panel flex flex-col shrink-0 overflow-y-auto"
-        style={{
-          width: 300,
-          padding: 20,
-          borderRight: '1px solid var(--border)',
-          background: 'var(--surface)',
-          gap: 0,
-        }}
-      >
-        <Button variant="ghost" className="self-start" style={{ marginBottom: 12 }} onClick={() => setRequestedTab('checklist')}>
-          Checklist
-        </Button>
-
-        {/* Draw hint */}
-        <div
-          className="fm-box text-xs"
-          style={{ padding: '8px 12px', marginBottom: 20, color: 'var(--text-muted)' }}
-        >
-          {targetAreaId
-            ? 'Target area saved. Adjust settings and generate plan.'
-            : 'Use the polygon tool (top-left of the map) to draw your target area.'}
-        </div>
-
-        <FlightSettingsPanel settings={settings} onChange={setSettings} disabled={isBusy} />
+      <div className="fm-plan-panel">
+        <section className="fm-stack">
+          <div className="fm-head">
+            <h2>Flight settings</h2>
+            <Button variant="quiet" onClick={() => setRequestedTab('checklist')}>Checklist</Button>
+          </div>
+          <p className="fm-muted">
+            {targetAreaId
+              ? 'Target area saved. Change the settings if you like, then generate the plan.'
+              : 'Draw the target area with the polygon tool, at the top left of the map.'}
+          </p>
+          <FlightSettingsPanel settings={settings} onChange={setSettings} disabled={isBusy} />
+        </section>
 
         <ShutterIntervalPanel
           altitudeFt={settings.altitudeFt}
@@ -248,80 +238,56 @@ export default function PlanTab() {
           lon={weatherCentroid?.lon ?? null}
         />
 
-        {/* Re-fly section */}
-        <div style={{ marginTop: 12 }}>
-          <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
-            <input
-              type="number"
-              aria-label="Coverage run ID"
-              placeholder="Coverage run ID"
-              style={{ flex: 1 }}
-              value={coverageRunId ?? ''}
-              onChange={(e) => setCoverageRunId(e.target.value ? Number(e.target.value) : null)}
-            />
-            <Button
-              variant="ghost"
-              disabled={!coverageRunId || !edgeOk || generateRefly.isPending}
-              onClick={() => coverageRunId && generateRefly.mutate(coverageRunId)}
-            >
-              Re-fly
-            </Button>
-          </div>
-        </div>
+        <section className="fm-stack">
+          <h2>Fly the gaps again</h2>
+          <Field label="Coverage run ID">
+            {(control) => (
+              <div className="flex gap-2">
+                <input
+                  {...control}
+                  type="number"
+                  className="min-w-0 flex-1"
+                  value={coverageRunId ?? ''}
+                  onChange={(e) => setCoverageRunId(e.target.value ? Number(e.target.value) : null)}
+                />
+                <Button
+                  variant="ghost"
+                  disabled={!coverageRunId || !edgeOk || generateRefly.isPending}
+                  onClick={() => coverageRunId && generateRefly.mutate(coverageRunId)}
+                >
+                  Re-fly
+                </Button>
+              </div>
+            )}
+          </Field>
+        </section>
 
-        <div style={{ marginTop: 8 }}>
+        <section className="fm-stack">
           <Button
-            variant="primary"
             style={{ width: '100%' }}
             disabled={!targetAreaId || !edgeOk || isBusy}
             onClick={() => generatePlan.mutate()}
           >
-            {generatePlan.isPending ? 'Generating…' : 'Generate Plan'}
+            {generatePlan.isPending ? 'Generating…' : 'Generate plan'}
           </Button>
-        </div>
+          {!targetAreaId && <p className="fm-muted">Draw the target area first.</p>}
+          {planError && <p role="alert" className="fm-error p-3">{planError}</p>}
+        </section>
 
-        {planError && (
-          <div
-            role="alert"
-            className="fm-error text-xs"
-            style={{ marginTop: 12, padding: 8 }}
-          >
-            {planError}
-          </div>
-        )}
-
-        {/* Plan summary */}
         {plan && (
-          <div className="fm-box" style={{ marginTop: 20, padding: '12px 14px' }}>
-            <h4 className="text-xs font-semibold" style={{ color: 'var(--text)', marginBottom: 10 }}>
-              Plan Summary
-            </h4>
-            {[
-              ['Lanes', plan.lane_count ?? '—'],
-              ['Total distance', fmt(plan.total_distance_m, 'm')],
-              [
-                'Est. batteries',
-                plan.batteries_estimated != null
-                  ? plan.batteries_estimated.toFixed(2)
-                  : '—',
-              ],
-              ['Altitude', fmt(plan.altitude_ft, 'ft')],
-              ['Distance from edge', `${plan.edge_distance_m} m`],
-              [
-                'Side overlap',
-                plan.side_overlap_pct != null
-                  ? `${(plan.side_overlap_pct * 100).toFixed(0)}%`
-                  : '—',
-              ],
-            ].map(([label, value]) => (
-              <div key={String(label)} className="flex justify-between text-xs" style={{ marginBottom: 6 }}>
-                <span style={{ color: 'var(--text-muted)' }}>{label}</span>
-                <span style={{ color: 'var(--text)' }}>{String(value)}</span>
-              </div>
-            ))}
+          <section className="fm-stack">
+            <h2>Plan summary</h2>
+            <Numbers columns={2} of={{
+              Lanes: plan.lane_count,
+              'Total distance': fmt(plan.total_distance_m, 'm'),
+              Batteries: plan.batteries_estimated?.toFixed(2),
+              Altitude: fmt(plan.altitude_ft, 'ft'),
+              'Distance from edge': `${plan.edge_distance_m} m`,
+              'Side overlap': plan.side_overlap_pct != null && `${(plan.side_overlap_pct * 100).toFixed(0)}%`,
+            }} />
 
             {plan.terrain_follow && (
-              <p className="text-xs" style={{ color: 'var(--text)', marginBottom: 6 }}>
+              <p>
                 <strong>Follows terrain.</strong> Altitudes in the KML and GPX files are metres
                 above sea level, not above takeoff. Check how your flight app reads them before
                 flying.
@@ -329,9 +295,9 @@ export default function PlanTab() {
             )}
 
             {gaps.length > 0 && (
-              <div className="text-xs" style={{ color: 'var(--text)', marginBottom: 6 }}>
-                <strong>Gap coverage by the planned lanes</strong>
-                <ul>
+              <div>
+                <h3>Gap coverage by the planned lanes</h3>
+                <ul className="fm-findings">
                   {gaps.map(gap => (
                     <li key={gap.gap_index}>
                       Gap {gap.gap_index + 1} ({coordPair(gap.center[1], gap.center[0], 5)}):{' '}
@@ -343,167 +309,82 @@ export default function PlanTab() {
             )}
 
             {plan.edge_warnings?.length > 0 && (
-              <div
-                role="alert"
-                className="fm-box text-xs"
-                style={{ padding: 8, marginBottom: 6 }}
-              >
+              <div role="alert">
                 {plan.edge_warnings.map(warning => <Caution key={warning}>{warning}.</Caution>)}
               </div>
             )}
 
             {plan.outside_transits?.length > 0 && (
-              <div
-                role="alert"
-                className="fm-box text-xs"
-                style={{ padding: 8 }}
-              >
+              <div role="alert">
                 <Caution>
                   <strong>
                     Transit outside the survey area
                     {plan.edge_distance_m > 0 && ` or its ${plan.edge_distance_m} m edge distance`}
                   </strong>
                 </Caution>
-                <p>Review these lane crossings before flight or plan the areas separately.</p>
-                <p>{plan.outside_transits.map(i => `${i + 1} → ${i + 2}`).join(', ')}</p>
+                <p>
+                  Review these lane crossings before flight or plan the areas separately:{' '}
+                  {plan.outside_transits.map(i => `lane ${i + 1} to ${i + 2}`).join(', ')}.
+                </p>
               </div>
             )}
 
-            {/* Action buttons */}
-            <div className="flex gap-2" style={{ marginTop: 12, marginBottom: 8 }}>
-              <Button
-                variant="ghost"
-                style={{ flex: 1 }}
-                disabled={!plan.kml_path}
-                onClick={() => downloadFile(apiUrl(`/plans/${plan.id}/kml`))}
-              >
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="ghost" disabled={!plan.kml_path} onClick={() => downloadFile(apiUrl(`/plans/${plan.id}/kml`))}>
                 <Icon name="download" />
                 KML
               </Button>
-              <Button
-                variant="ghost"
-                style={{ flex: 1 }}
-                disabled={!plan.gpx_path}
-                onClick={() => downloadFile(apiUrl(`/plans/${plan.id}/gpx`))}
-              >
+              <Button variant="ghost" disabled={!plan.gpx_path} onClick={() => downloadFile(apiUrl(`/plans/${plan.id}/gpx`))}>
                 <Icon name="download" />
                 GPX
               </Button>
-            </div>
-
-            <div className="flex gap-2">
-              <Button
-                variant="ghost"
-                style={{ flex: 1 }}
-                disabled={!plan.id || runValidation.isPending}
-                onClick={() => runValidation.mutate()}
-              >
-                {runValidation.isPending ? 'Validating…' : 'Validate'}
+              <Button variant="ghost" loading={runValidation.isPending} onClick={() => runValidation.mutate()}>
+                Check plan
               </Button>
-              <Button
-                variant="ghost"
-                style={{ flex: 1 }}
-                disabled={!plan.id || fetchSegments.isPending}
-                onClick={() => fetchSegments.mutate()}
-              >
-                {fetchSegments.isPending ? 'Loading…' : 'Segments'}
+              <Button variant="ghost" loading={fetchSegments.isPending} onClick={() => fetchSegments.mutate()}>
+                Split by battery
               </Button>
             </div>
-          </div>
+          </section>
         )}
 
-        {/* Validation results */}
         {validation && (
-          <div
-            className="fm-box"
-            style={{ marginTop: 12, padding: '12px 14px', ...(!validation.valid && { borderColor: 'var(--danger)' }) }}
-          >
-            <h4 className="text-xs font-semibold" style={{ color: 'var(--text)', marginBottom: 10 }}>
-              {validation.valid
-                ? <StatusBadge kind="done" label="Validation: passed" />
-                : <StatusBadge kind="failed" label="Validation: failed" />}
-            </h4>
-            {validation.violations.length > 0 && (
-              <div style={{ marginBottom: 8 }}>
-                <span className="text-xs" style={{ color: 'var(--danger)', fontWeight: 600 }}>
-                  Violations:
-                </span>
-                {validation.violations.map((v, i) => (
-                  <div key={i} className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                    • {v}
-                  </div>
-                ))}
+          <section className="fm-stack">
+            <div className="fm-head">
+              <h2>Check</h2>
+              <StatusBadge {...checkBadge(!validation.valid ? 'no' : validation.warnings.length > 0 ? 'caution' : 'yes')} />
+            </div>
+            {Object.entries({
+              Problems: validation.violations, Warnings: validation.warnings, 'Not checked': validation.info ?? [],
+            }).map(([name, sentences]) => sentences.length > 0 && (
+              <div key={name}>
+                <h3>{name}</h3>
+                <ul className="fm-findings">{sentences.map((text) => <li key={text}>{text}</li>)}</ul>
               </div>
-            )}
-            {validation.warnings.length > 0 && (
-              <div style={{ marginBottom: (validation.info ?? []).length > 0 ? 8 : 0 }}>
-                <StatusBadge kind="caution" label="Warnings" />
-                {validation.warnings.map((w, i) => (
-                  <div key={i} className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                    • {w}
-                  </div>
-                ))}
-              </div>
-            )}
-            {(validation.info ?? []).length > 0 && (
-              <div>
-                <span className="text-xs" style={{ color: 'var(--text-muted)', fontWeight: 600 }}>
-                  Info:
-                </span>
-                {(validation.info ?? []).map((msg, i) => (
-                  <div key={i} className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                    • {msg}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+            ))}
+          </section>
         )}
 
-        {/* Segments */}
         {segments && segments.length > 0 && (
-          <div className="fm-box" style={{ marginTop: 12, padding: '12px 14px' }}>
-            <h4 className="text-xs font-semibold" style={{ color: 'var(--text)', marginBottom: 10 }}>
-              Battery Segments ({segments.length})
-            </h4>
+          <section className="fm-stack">
+            <h2>Battery segments ({segments.length})</h2>
             {segments.map((seg) => (
-              <div className="fm-panel" key={seg.index} style={{ marginBottom: 10, padding: '8px' }}>
-                <div className="flex justify-between text-xs" style={{ marginBottom: 4 }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Segment {seg.index + 1}</span>
-                  <span style={{ color: 'var(--text)' }}>
-                    Lanes {seg.from_lane + 1}–{seg.to_lane + 1}
-                  </span>
-                </div>
-                <div className="text-xs" style={{ color: 'var(--text-muted)', marginBottom: 6 }}>
-                  {fmt(seg.distance_m, 'm')}
-                </div>
-                {seg.landing_wpt && (
-                  <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                    Land: [{coordPair(seg.landing_wpt[0], seg.landing_wpt[1], 4)}]
-                  </div>
-                )}
-                {seg.resume_wpt && (
-                  <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                    Resume: [{coordPair(seg.resume_wpt[0], seg.resume_wpt[1], 4)}]
-                  </div>
-                )}
-                <div className="flex gap-2" style={{ marginTop: 6 }}>
+              <div className="fm-box fm-stack p-3" key={seg.index}>
+                <h3>Segment {seg.index + 1}, lanes {seg.from_lane + 1} to {seg.to_lane + 1}</h3>
+                <Numbers columns={2} of={{
+                  Distance: fmt(seg.distance_m, 'm'),
+                  'Land at': seg.landing_wpt && coordPair(seg.landing_wpt[0], seg.landing_wpt[1], 4),
+                  'Resume at': seg.resume_wpt && coordPair(seg.resume_wpt[0], seg.resume_wpt[1], 4),
+                }} />
+                <div className="grid grid-cols-2 gap-2">
                   {seg.kml_path && (
-                    <Button
-                      variant="ghost"
-                      style={{ flex: 1 }}
-                      onClick={() => downloadFile(apiUrl(`/plans/${plan?.id}/segments/${seg.index}/kml`))}
-                    >
+                    <Button variant="ghost" onClick={() => downloadFile(apiUrl(`/plans/${plan?.id}/segments/${seg.index}/kml`))}>
                       <Icon name="download" />
                       KML
                     </Button>
                   )}
                   {seg.gpx_path && (
-                    <Button
-                      variant="ghost"
-                      style={{ flex: 1 }}
-                      onClick={() => downloadFile(apiUrl(`/plans/${plan?.id}/segments/${seg.index}/gpx`))}
-                    >
+                    <Button variant="ghost" onClick={() => downloadFile(apiUrl(`/plans/${plan?.id}/segments/${seg.index}/gpx`))}>
                       <Icon name="download" />
                       GPX
                     </Button>
@@ -511,23 +392,18 @@ export default function PlanTab() {
                 </div>
               </div>
             ))}
-          </div>
+          </section>
         )}
       </div>
 
-      {/* Map */}
-      <div className="fm-plan-map flex-1 relative" data-theme="dark">
+      <div className="fm-plan-map" data-theme="dark">
         <PlanMap lanesGeoJSON={lanesGeoJSON} onPolygonDrawn={handlePolygonDrawn} />
         {isBusy && (
-          <div
-            className="absolute inset-0 flex items-center justify-center"
-            style={{ background: 'var(--scrim)', zIndex: 999 }}
-          >
-            <span className="text-sm px-3 py-1" style={{ color: 'var(--text)', background: 'var(--surface)' }}>Working…</span>
+          <div className="absolute inset-0 flex items-center justify-center" style={{ background: 'var(--scrim)', zIndex: 999 }}>
+            <span className="fm-panel px-3 py-1">Working…</span>
           </div>
         )}
       </div>
-    </div>
     </div>
   )
 }

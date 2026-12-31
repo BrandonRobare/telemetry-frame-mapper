@@ -1,11 +1,14 @@
-import ReadError from '../../shared/components/ReadError'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { isLiveJobStatus } from '../../shared/jobs/status'
+import { isLiveJobStatus, reconstructionStatusBadge, runName, runSession, runTitle } from '../../shared/jobs/status'
 import { apiUrl, del, get, post } from '../../shared/api/client'
-import { Caution } from '../../shared/components/Badge'
+import { Caution, StatusBadge } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
+import { Field } from '../../shared/components/Field'
+import ReadError from '../../shared/components/ReadError'
+import { Table } from '../../shared/components/Table'
+import { useSize } from '../../shared/hooks/useSize'
 import { useToast } from '../../shared/hooks/useToast'
 import { projectIdForApi, useMapStore } from '../../shared/stores/mapStore'
 import type {
@@ -16,12 +19,12 @@ import type {
   SessionComparison,
   SiteTrend,
 } from '../../types/api'
-import { formatComparisonDates, formatComparisonSummary, normalizeCellsForOverlay, visibleComparisonCells } from './formatDiff'
+import { CELL_MARKS, formatComparisonDates, formatComparisonSummary, markPaths, visibleComparisonCells } from './formatDiff'
 import { formatTrendDate, formatTrendPercent, formatTrendValue } from './formatTrends'
 import { comparisonGridJobs } from './comparisonGrid'
 import CompareMapPane from './CompareMapPane'
 import BackLine from '../../shared/navigation/BackLine'
-
+import { countOf } from '../../shared/utils/count'
 
 function useSessions() {
   return useQuery<Session[]>({
@@ -30,10 +33,11 @@ function useSessions() {
   })
 }
 
-function useJobs() {
+/** Of every session. ponytail: the newest 200, which is one page of the server. */
+function useFinishedRuns() {
   return useQuery<Job[]>({
-    queryKey: ['jobs', 'compare'],
-    queryFn: () => get<Job[]>('/jobs/'),
+    queryKey: ['jobs', 'finished'],
+    queryFn: () => get<Job[]>('/jobs/?status=complete&limit=200'),
   })
 }
 
@@ -63,53 +67,42 @@ function useProjectTrends(projectId: number | null) {
   })
 }
 
-// Added and removed differ in shape as well as colour.
-const DIFF_COLOR = { new: 'var(--data-new)', removed: 'var(--data-removed)' }
-
-function DiffMark({ type }: { type: 'new' | 'removed' }) {
-  return type === 'new'
-    ? <circle r="4.5" style={{ fill: DIFF_COLOR.new }} />
-    : <path d="M-4-4 4 4M4-4-4 4" style={{ stroke: DIFF_COLOR.removed, strokeWidth: 2.5 }} />
+function DiffMark({ type, d }: { type: keyof typeof CELL_MARKS; d: string }) {
+  return (
+    <path
+      d={d}
+      data-cells={type}
+      style={type === 'new'
+        ? { stroke: 'var(--data-new)', strokeWidth: 9, strokeLinecap: 'round' }
+        : { stroke: 'var(--data-removed)', strokeWidth: 2.5 }}
+    />
+  )
 }
 
 /** The same mark beside its checkbox, as the legend. */
-function DiffKey({ type }: { type: 'new' | 'removed' }) {
-  return <svg aria-hidden="true" width="10" height="10" viewBox="-5 -5 10 10"><DiffMark type={type} /></svg>
+function DiffKey({ type }: { type: keyof typeof CELL_MARKS }) {
+  return <svg aria-hidden="true" width="10" height="10" viewBox="-5 -5 10 10"><DiffMark type={type} d={`M0 0${CELL_MARKS[type]}`} /></svg>
 }
 
 function DiffOverlay({ cells }: { cells: ComparisonCell[] }) {
-  const normalized = normalizeCellsForOverlay(cells)
+  const box = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState({ width: 0, height: 0 })
+  useSize(box, (width, height) => setSize({ width, height }))
+  const paths = useMemo(() => markPaths(cells, size.width, size.height), [cells, size])
   return (
-    <div className="fm-box" style={{ height: 360, position: 'relative', overflow: 'hidden' }}>
-      {/* Positions in percent, so the marks keep their shape at any width. */}
-      <svg width="100%" height="100%">
-        {normalized.map((cell, index) => (
-          <svg
-            key={`${cell.type}-${index}-${cell.x}-${cell.y}-${cell.z}`}
-            data-cell={cell.type}
-            x={`${cell.overlayX}%`}
-            y={`${cell.overlayY}%`}
-            overflow="visible"
-          >
-            <DiffMark type={cell.type === 'new' ? 'new' : 'removed'} />
-          </svg>
-        ))}
-      </svg>
-      {normalized.length === 0 && (
-        <div
-          className="flex items-center justify-center"
-          style={{ position: 'absolute', inset: 0, color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}
-        >
-          No diff cells for the selected layers
-        </div>
+    <div ref={box} className="fm-box" style={{ height: 360, position: 'relative', overflow: 'hidden' }}>
+      {cells.length === 0 ? <p className="fm-muted absolute inset-0 flex items-center justify-center">Nothing to show.</p> : (
+        <svg role="img" aria-label="Possible changes, seen from above" width="100%" height="100%">
+          <DiffMark type="new" d={paths.new} />
+          <DiffMark type="removed" d={paths.removed} />
+        </svg>
       )}
     </div>
   )
 }
 
-function optionLabel(job: Job, sessionsById: Map<number, string>) {
-  return `${sessionsById.get(job.session_id) ?? `Session ${job.session_id}`} · Reconstruction #${job.id}`
-}
+const comparisonBadge = (status: string) =>
+  status === 'running' ? { label: 'Comparing', kind: 'plain' as const } : reconstructionStatusBadge(status)
 
 export default function CompareTab() {
   const selectedProjectId = useMapStore((s) => projectIdForApi(s.selectedProjectId))
@@ -117,7 +110,7 @@ export default function CompareTab() {
   const { addToast } = useToast()
   const qc = useQueryClient()
   const { data: sessions = [], isLoadingError: sessionsFailed } = useSessions()
-  const { data: jobs = [], isLoading, isLoadingError: jobsFailed } = useJobs()
+  const { data: runs = [], isLoading, isLoadingError: runsFailed } = useFinishedRuns()
   const [reconstructionAId, setReconstructionAId] = useState<number | null>(null)
   const [reconstructionBId, setReconstructionBId] = useState<number | null>(null)
   const [reconstructionCId, setReconstructionCId] = useState<number | null>(null)
@@ -130,35 +123,33 @@ export default function CompareTab() {
     () => new Map(sessions.map((session) => [session.id, session.name])),
     [sessions],
   )
-  const completedJobs = useMemo(
-    () => jobs.filter((job) => job.status === 'complete'),
-    [jobs],
-  )
-  const recA = completedJobs.find((job) => job.id === reconstructionAId) ?? null
-  const recB = completedJobs.find((job) => job.id === reconstructionBId) ?? null
-  const gridJobs = comparisonGridJobs(completedJobs, [reconstructionAId, reconstructionBId, reconstructionCId, reconstructionDId])
+  const nameOf = (id: number) => sessionsById.get(id) ?? `Session ${id}`
+  const sessionOf = (run: Job) => runSession(nameOf(run.session_id), run)
+  const recA = runs.find((job) => job.id === reconstructionAId) ?? null
+  const recB = runs.find((job) => job.id === reconstructionBId) ?? null
+  const gridJobs = comparisonGridJobs(runs, [reconstructionAId, reconstructionBId, reconstructionCId, reconstructionDId])
   const { data: comparison, isLoadingError: comparisonFailed } = useComparison(comparisonId)
   const { data: diff, isLoadingError: diffFailed } = useComparisonDiff(comparisonId, comparison?.status === 'complete')
   const { data: trends, isLoading: trendsLoading, isLoadingError: trendsFailed } = useProjectTrends(selectedProjectId)
 
   useEffect(() => {
     if (reconstructionAId !== null) return
-    const preferred = completedJobs.find((job) => job.session_id === selectedSessionId) ?? completedJobs[0]
+    const preferred = runs.find((job) => job.session_id === selectedSessionId) ?? runs[0]
     if (!preferred) return
 
     queueMicrotask(() => setReconstructionAId(preferred.id))
-  }, [completedJobs, reconstructionAId, selectedSessionId])
+  }, [runs, reconstructionAId, selectedSessionId])
 
   useEffect(() => {
-    if (reconstructionAId === null || reconstructionBId !== null || completedJobs.length < 2) return
-    const firstDifferent = completedJobs.find((job) => job.id !== reconstructionAId)
+    if (reconstructionAId === null || reconstructionBId !== null || runs.length < 2) return
+    const firstDifferent = runs.find((job) => job.id !== reconstructionAId)
 
     if (firstDifferent) queueMicrotask(() => setReconstructionBId(firstDifferent.id))
-  }, [completedJobs, reconstructionAId, reconstructionBId])
+  }, [runs, reconstructionAId, reconstructionBId])
 
   const compareMutation = useMutation({
     mutationFn: () => {
-      if (!recA || !recB) throw new Error('Select two completed reconstructions')
+      if (!recA || !recB) throw new Error('Choose two finished runs')
       return post<SessionComparison>('/comparisons', {
         session_a_id: recA.session_id,
         session_b_id: recB.session_id,
@@ -193,10 +184,13 @@ export default function CompareTab() {
     onError: (err: Error) => addToast(err.message, 'error'),
   })
 
-  if (sessionsFailed || jobsFailed) return <ReadError />
+  const visibleCells = useMemo(() => visibleComparisonCells(diff, showNew, showRemoved), [diff, showNew, showRemoved])
 
-  const visibleCells = visibleComparisonCells(diff, showNew, showRemoved)
+  if (sessionsFailed || runsFailed) return <ReadError what="the runs" />
+
   const canCompare = !!recA && !!recB && recA.id !== recB.id
+  const comparedRuns = (row: SessionComparison) =>
+    `${nameOf(row.session_a_id)}, ${runTitle(row.reconstruction_a_id)}, and ${nameOf(row.session_b_id)}, ${runTitle(row.reconstruction_b_id)}`
 
   function openInViewer(job: Job) {
     setSession(job.session_id)
@@ -204,269 +198,151 @@ export default function CompareTab() {
     setRequestedTab('splat')
   }
 
+  const chooser = (label: string, value: number | null, choose: (id: number | null) => void, optional = false) => (
+    <Field label={label}>
+      {(control) => (
+        <select {...control} value={value ?? ''} onChange={(event) => choose(event.target.value ? Number(event.target.value) : null)}>
+          {optional && <option value="">None</option>}
+          {runs.map((run) => <option key={run.id} value={run.id}>{sessionOf(run)} · {runName(run)}</option>)}
+        </select>
+      )}
+    </Field>
+  )
+
   return (
     <div className="flex flex-col flex-1 overflow-hidden">
       <BackLine to="projects" title="Compare" />
-      <div className="flex-1 overflow-y-auto p-6" style={{ color: 'var(--text)' }}>
-      <div className="mx-auto flex flex-col gap-6" style={{ maxWidth: 980 }}>
-        <section className="fm-panel p-5 flex flex-col gap-3">
-          <div>
-            <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
-              Site trend
-            </h2>
-            <p className="text-sm" style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}>
-              Existing session, coverage, and completed-reconstruction metrics for this project.
-            </p>
-          </div>
-          {selectedProjectId === null && (
-            <p className="text-sm" style={{ color: 'var(--text-muted)', margin: 0 }}>
-              Select a project to see its capture trend.
-            </p>
-          )}
-          {selectedProjectId !== null && trendsLoading && (
-            <p className="text-sm" style={{ color: 'var(--text-muted)', margin: 0 }}>
-              Loading site trend…
-            </p>
-          )}
-          {trendsFailed && <ReadError />}
-          {trends && trends.points.length === 0 && (
-            <p className="text-sm" style={{ color: 'var(--text-muted)', margin: 0 }}>
-              No sessions have been imported for this project.
-            </p>
-          )}
+      <div className="fm-main">
+        <section className="fm-panel fm-part fm-stack">
+          <h2>Site trend</h2>
+          {selectedProjectId === null && <p className="fm-muted">Choose a project to see its sessions over time.</p>}
+          {selectedProjectId !== null && trendsLoading && <p className="fm-muted">Loading…</p>}
+          {trendsFailed && <ReadError what="the site trend" />}
+          {trends && trends.points.length === 0 && <p className="fm-muted">This project has no sessions yet.</p>}
           {trends && trends.points.length > 0 && (
-            <div style={{ overflowX: 'auto' }}>
-              <table className="w-full text-sm" style={{ borderCollapse: 'collapse', minWidth: 720 }}>
-                <caption className="sr-only">Time-ordered metrics for the selected project</caption>
-                <thead style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}>
-                  <tr>
-                    {['Capture', 'Session', 'Usable', 'Coverage', 'Registered', 'PSNR', 'SSIM'].map((label) => (
-                      <th key={label} scope="col" className="text-left" style={trendCellStyle}>{label}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {trends.points.map((point) => (
-                    <tr key={point.session_id} style={{ borderTop: '1px solid var(--border)' }}>
-                      <td style={trendCellStyle}>{formatTrendDate(point.imported_at)}</td>
-                      <th scope="row" className="text-left font-medium" style={trendCellStyle}>{point.session_name}</th>
-                      <td style={trendCellStyle}>{formatTrendPercent(point.usable_pct)}</td>
-                      <td style={trendCellStyle}>{formatTrendPercent(point.coverage_pct)}</td>
-                      <td style={trendCellStyle}>{point.frames_registered ?? '—'}</td>
-                      <td style={trendCellStyle}>{formatTrendValue(point.psnr)}</td>
-                      <td style={trendCellStyle}>{formatTrendValue(point.ssim, 3)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <p className="text-xs" style={{ color: 'var(--text-muted)', margin: 0 }}>
-            — means that metric has not been recorded yet. No trend calculation is run in the background.
-          </p>
-        </section>
-
-        <section className="fm-panel p-5 flex flex-col gap-4">
-          <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
-            Multi-Session Comparison
-          </h2>
-
-          {isLoading && (
-            <p className="text-sm" style={{ color: 'var(--text-muted)', margin: 0 }}>
-              Loading reconstructions…
-            </p>
-          )}
-
-          {!isLoading && completedJobs.length < 2 && (
-            <p className="text-sm" style={{ color: 'var(--text-muted)', margin: 0 }}>
-              At least two completed reconstructions are required.
-            </p>
-          )}
-
-          {completedJobs.length >= 2 && (
             <>
-            <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 14rem), 1fr))' }}>
-              <label className="flex flex-col gap-1 text-xs" style={{ color: 'var(--text-muted)' }}>
-                Baseline
-                <select
-                  value={reconstructionAId ?? ''}
-                  onChange={(event) => setReconstructionAId(Number(event.target.value))}
-                >
-                  {completedJobs.map((job) => (
-                    <option key={job.id} value={job.id}>{optionLabel(job, sessionsById)}</option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="flex flex-col gap-1 text-xs" style={{ color: 'var(--text-muted)' }}>
-                Updated
-                <select
-                  value={reconstructionBId ?? ''}
-                  onChange={(event) => setReconstructionBId(Number(event.target.value))}
-                >
-                  {completedJobs.map((job) => (
-                    <option key={job.id} value={job.id}>{optionLabel(job, sessionsById)}</option>
-                  ))}
-                </select>
-              </label>
-
-              <Button
-                variant="primary"
-                disabled={!canCompare || compareMutation.isPending}
-                onClick={() => compareMutation.mutate()}
-                style={{ alignSelf: 'end', justifySelf: 'start' }}
-              >
-                {compareMutation.isPending ? 'Starting…' : 'Compare'}
-              </Button>
-            </div>
-            {recA && recB && recA.id === recB.id && (
-              <p className="text-xs" style={{ color: 'var(--text-muted)', margin: '8px 0 0' }}>
-                Choose two different reconstructions to compare.
-              </p>
-            )}
-            <div>
-              <p className="text-xs" style={{ color: 'var(--text-muted)', margin: '0 0 8px' }}>
-                Add up to two completed reconstructions for a 3–4-up synchronized map-context review. The first two remain the backend diff pair.
-              </p>
-              <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 14rem), 1fr))' }}>
-                <label className="flex flex-col gap-1 text-xs" style={{ color: 'var(--text-muted)' }}>
-                  Third view (optional)
-                  <select value={reconstructionCId ?? ''} onChange={(event) => setReconstructionCId(event.target.value ? Number(event.target.value) : null)}>
-                    <option value="">None</option>
-                    {completedJobs.map((job) => <option key={job.id} value={job.id}>{optionLabel(job, sessionsById)}</option>)}
-                  </select>
-                </label>
-                <label className="flex flex-col gap-1 text-xs" style={{ color: 'var(--text-muted)' }}>
-                  Fourth view (optional)
-                  <select value={reconstructionDId ?? ''} onChange={(event) => setReconstructionDId(event.target.value ? Number(event.target.value) : null)}>
-                    <option value="">None</option>
-                    {completedJobs.map((job) => <option key={job.id} value={job.id}>{optionLabel(job, sessionsById)}</option>)}
-                  </select>
-                </label>
-              </div>
-            </div>
-            {gridJobs.length >= 2 && (
-              <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 12rem), 1fr))' }}>
-                {gridJobs.map((job) => (
-                  <article key={job.id} className="fm-box p-3 flex flex-col gap-2">
-                    <div>
-                      <p className="text-xs font-medium" style={{ color: 'var(--text)', margin: 0 }}>{sessionsById.get(job.session_id) ?? `Session ${job.session_id}`}</p>
-                      <p className="text-xs" style={{ color: 'var(--text-muted)', margin: '2px 0 0' }}>Reconstruction #{job.id} · {job.preset}</p>
-                    </div>
-                    <p className="text-xs" style={{ color: 'var(--text-muted)', margin: 0 }}>{job.frames_used} frames · {job.status}</p>
-                    <CompareMapPane reconstructionId={job.id} sessionId={job.session_id} />
-                    <Button variant="ghost" onClick={() => openInViewer(job)}>Open synced 3D view</Button>
-                  </article>
+              <Table label="Sessions of this project over time" columns={['Session', 'Imported', 'Usable', 'Coverage', 'Placed', 'PSNR', 'SSIM']}>
+                {trends.points.map((point) => (
+                  <tr key={point.session_id}>
+                    <td>{point.session_name}</td>
+                    <td>{formatTrendDate(point.imported_at)}</td>
+                    <td>{formatTrendPercent(point.usable_pct)}</td>
+                    <td>{formatTrendPercent(point.coverage_pct)}</td>
+                    <td>{point.frames_registered ?? '—'}</td>
+                    <td>{formatTrendValue(point.psnr)}</td>
+                    <td>{formatTrendValue(point.ssim, 3)}</td>
+                  </tr>
                 ))}
-              </div>
-            )}
+              </Table>
+              <p className="fm-muted">— stands for a number that is not known yet.</p>
             </>
           )}
         </section>
 
-        <section className="fm-panel p-5 flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
-                Diff Overlay
-              </h2>
-              <p className="text-sm" style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}>
-                {formatComparisonSummary(diff)}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-4 text-xs" style={{ color: 'var(--text-muted)' }}>
-              <label className="flex items-center gap-1">
-                <input
-                  type="checkbox"
-                  checked={showNew}
-                  onChange={(event) => setShowNew(event.target.checked)}
-                />
-                <DiffKey type="new" />
-                New
-              </label>
-              <label className="flex items-center gap-1">
-                <input
-                  type="checkbox"
-                  checked={showRemoved}
-                  onChange={(event) => setShowRemoved(event.target.checked)}
-                />
-                <DiffKey type="removed" />
-                Removed
-              </label>
-              {comparison?.status === 'complete' && (
-                <a
-                  href={apiUrl(`/comparisons/${comparison.id}/diff.geojson`)}
-                  download={`comparison_${comparison.id}.geojson`}
-                  className="fm-button"
-                >
-                  Export GeoJSON
-                </a>
+        <section className="fm-panel fm-part fm-stack">
+          <h2>Compare runs</h2>
+          {isLoading && <p className="fm-muted">Loading the runs…</p>}
+          {!isLoading && runs.length < 2 && <p className="fm-muted">At least two finished runs are needed.</p>}
+          {runs.length >= 2 && (
+            <>
+              <div className="fm-two">
+                {chooser('Baseline', reconstructionAId, setReconstructionAId)}
+                {chooser('Updated', reconstructionBId, setReconstructionBId)}
+              </div>
+              <div className="fm-do">
+                <Button disabled={!canCompare} loading={compareMutation.isPending} loadingLabel="Starting…" onClick={() => compareMutation.mutate()}>
+                  Compare
+                </Button>
+                {recA && recB && recA.id === recB.id && <span className="fm-muted">Choose two different runs.</span>}
+              </div>
+              <div className="fm-two">
+                {chooser('Third view (optional)', reconstructionCId, setReconstructionCId, true)}
+                {chooser('Fourth view (optional)', reconstructionDId, setReconstructionDId, true)}
+              </div>
+              <p className="fm-muted">The maps of up to four runs stand side by side and move together. Only the first two are compared.</p>
+              {gridJobs.length >= 2 && (
+                <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 14rem), 1fr))' }}>
+                  {gridJobs.map((run) => (
+                    <article key={run.id} className="fm-box fm-stack p-3">
+                      <div>
+                        <h3>{sessionOf(run)}</h3>
+                        <p className="fm-muted">{runName(run)} · {countOf(run.frames_used, 'photo')}</p>
+                      </div>
+                      <CompareMapPane reconstructionId={run.id} sessionId={run.session_id} />
+                      <Button variant="ghost" onClick={() => openInViewer(run)}>Open the scene</Button>
+                    </article>
+                  ))}
+                </div>
               )}
+            </>
+          )}
+        </section>
+
+        <section className="fm-panel fm-part fm-stack">
+          <h2>What changed</h2>
+          <div className="fm-do">
+            <p className="flex-1">{formatComparisonSummary(diff)}</p>
+            <div className="flex gap-5">
+              <label className="fm-tick">
+                <input type="checkbox" checked={showNew} onChange={(event) => setShowNew(event.target.checked)} />
+                <span className="flex items-center gap-1"><DiffKey type="new" />New</span>
+              </label>
+              <label className="fm-tick">
+                <input type="checkbox" checked={showRemoved} onChange={(event) => setShowRemoved(event.target.checked)} />
+                <span className="flex items-center gap-1"><DiffKey type="removed" />Removed</span>
+              </label>
             </div>
+            {comparison?.status === 'complete' && (
+              <a href={apiUrl(`/comparisons/${comparison.id}/diff.geojson`)} download={`comparison_${comparison.id}.geojson`} className="fm-button">
+                Download GeoJSON
+              </a>
+            )}
           </div>
 
           {comparison && comparison.status !== 'complete' && (
-            <p className="text-sm" style={{ color: 'var(--text-muted)', margin: 0 }}>
-              Comparison #{comparison.id}: {comparison.status}
-              {comparison.error_msg ? ` · ${comparison.error_msg}` : ''}
-            </p>
-          )}
-
-          {diff && (
-            <div className="text-sm">
-              <Caution>{diff.warning}</Caution>
-              <p style={{ margin: '4px 0 0', color: 'var(--text-muted)' }}>
-                Comparison #{comparisonId} · {formatComparisonDates(diff)}
-              </p>
+            <div role="status">
+              <StatusBadge {...comparisonBadge(comparison.status)} />
+              {comparison.error_msg && <p>{comparison.error_msg}</p>}
             </div>
           )}
-
-          {comparisonFailed || diffFailed ? <ReadError /> : <DiffOverlay cells={visibleCells} />}
+          {diff && (
+            <div>
+              <Caution>{diff.warning}</Caution>
+              <p className="fm-muted">Comparison {comparisonId} · {formatComparisonDates(diff)}</p>
+            </div>
+          )}
+          {comparisonFailed || diffFailed ? <ReadError what="the comparison" /> : <DiffOverlay cells={visibleCells} />}
         </section>
 
-        <section className="fm-panel p-5 flex flex-col gap-3">
-          <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
-            Saved comparisons
-          </h2>
-          {savedFailed ? <ReadError /> : !savedLoading && saved.length === 0 && (
-            <p className="text-sm" style={{ color: 'var(--text-muted)', margin: 0 }}>
-              No saved comparisons.
-            </p>
+        <section className="fm-panel fm-part">
+          <h2>Saved comparisons</h2>
+          {savedFailed ? <ReadError what="the saved comparisons" /> : !savedLoading && saved.length === 0 && <p className="fm-muted">None yet.</p>}
+          {saved.length > 0 && (
+            <Table label="Saved comparisons" columns={['Runs', 'State', '']}>
+              {saved.map((row) => (
+                <tr key={row.id}>
+                  <td>{comparedRuns(row)}</td>
+                  <td><StatusBadge {...comparisonBadge(row.status)} /></td>
+                  <td>
+                    <span className="flex justify-end gap-2">
+                      {row.status === 'complete' && (
+                        <Button variant="ghost" aria-label={`Open comparison ${row.id}`} onClick={() => setComparisonId(row.id)}>Open</Button>
+                      )}
+                      <Button variant="ghost" aria-label={`Delete comparison ${row.id}`} disabled={isLiveJobStatus(row.status)} onClick={() => setToDelete(row)}>
+                        Delete…
+                      </Button>
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </Table>
           )}
-          {saved.map((row) => (
-            <div key={row.id} className="flex items-center justify-between gap-4 text-sm" style={{ borderTop: '1px solid var(--border)', paddingTop: 8 }}>
-              <span>
-                #{row.id} · {sessionsById.get(row.session_a_id) ?? `Session ${row.session_a_id}`} #{row.reconstruction_a_id}
-                {' → '}{sessionsById.get(row.session_b_id) ?? `Session ${row.session_b_id}`} #{row.reconstruction_b_id} · {row.status}
-              </span>
-              <span className="flex gap-2">
-                {row.status === 'complete' && (
-                  <Button
-                    variant="ghost"
-                    aria-label={`Open comparison ${row.id}`}
-                    onClick={() => setComparisonId(row.id)}
-                  >
-                    Open
-                  </Button>
-                )}
-                <Button
-                  variant="ghost"
-                  aria-label={`Delete comparison ${row.id}`}
-                  disabled={isLiveJobStatus(row.status)}
-                  onClick={() => setToDelete(row)}
-                >
-                  Delete
-                </Button>
-              </span>
-            </div>
-          ))}
         </section>
       </div>
-    </div>
       <ConfirmDialog
         open={toDelete !== null}
-        title="Delete comparison?"
-        description={<>Delete comparison #{toDelete?.id} and its diff output. The reconstructions are kept. This cannot be undone.</>}
+        title="Delete this comparison?"
+        description={toDelete && <>{comparedRuns(toDelete)}. The runs stay. This cannot be undone.</>}
         confirmLabel="Delete comparison"
         danger
         loading={deleteMutation.isPending}
@@ -476,6 +352,3 @@ export default function CompareTab() {
     </div>
   )
 }
-
-
-const trendCellStyle = { padding: '8px 10px 8px 0', whiteSpace: 'nowrap' as const }

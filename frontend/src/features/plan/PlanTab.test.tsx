@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import PlanTab from './PlanTab'
 import { ErrorBoundary } from '../../ErrorBoundary'
@@ -96,9 +96,9 @@ describe('PlanTab malformed lane geometry', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Draw area' }))
     await screen.findByText(/Target area saved/)
-    await userEvent.click(screen.getByRole('button', { name: 'Generate Plan' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Generate plan' }))
 
-    expect(await screen.findByText('Plan Summary')).toBeTruthy()
+    expect(await screen.findByText('Plan summary')).toBeTruthy()
     expect(screen.queryByText('Render error. Check console for details')).toBeNull()
     expect(screen.queryByTestId('lanes-overlay')).toBeNull()
   })
@@ -123,11 +123,11 @@ describe('PlanTab outside transits', () => {
       throw new Error(`Unexpected request: ${url}`)
     }))
     renderPlanTab()
-    await userEvent.type(screen.getByPlaceholderText('Coverage run ID'), '15')
+    await userEvent.type(screen.getByRole('spinbutton', { name: 'Coverage run ID' }), '15')
     await userEvent.click(screen.getByRole('button', { name: 'Re-fly' }))
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toMatch(/outside the survey area/i)
-    expect(alert.textContent).toMatch(/3 → 4/)
+    expect(alert.textContent).toMatch(/lane 3 to 4/)
     const route = JSON.parse(screen.getByTestId('lanes-overlay').textContent!)
     expect(route.features[0].geometry.coordinates).toEqual(coordinates.flat())
     expect(route.features[1].properties.outside).toBe(true)
@@ -136,8 +136,8 @@ describe('PlanTab outside transits', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Draw area' }))
     await screen.findByText(/Target area saved/)
-    await userEvent.click(screen.getByRole('button', { name: 'Generate Plan' }))
-    await screen.findByText('Plan Summary')
+    await userEvent.click(screen.getByRole('button', { name: 'Generate plan' }))
+    await screen.findByText('Plan summary')
     expect(screen.queryByRole('alert')).toBeNull()
   })
 })
@@ -156,10 +156,10 @@ describe('PlanTab segment downloads', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Draw area' }))
     await screen.findByText(/Target area saved/)
-    await userEvent.click(screen.getByRole('button', { name: 'Generate Plan' }))
-    await screen.findByText('Plan Summary')
-    await userEvent.click(screen.getByRole('button', { name: 'Segments' }))
-    await screen.findByText('Battery Segments (2)')
+    await userEvent.click(screen.getByRole('button', { name: 'Generate plan' }))
+    await screen.findByText('Plan summary')
+    await userEvent.click(screen.getByRole('button', { name: 'Split by battery' }))
+    await screen.findByText('Battery segments (2)')
 
     const kmlButtons = screen.getAllByRole('button', { name: 'KML' })
     const gpxButtons = screen.getAllByRole('button', { name: 'GPX' })
@@ -190,7 +190,7 @@ describe('PlanTab terrain following', () => {
   async function generate() {
     await userEvent.click(screen.getByRole('button', { name: 'Draw area' }))
     await screen.findByText(/Target area saved/)
-    await userEvent.click(screen.getByRole('button', { name: 'Generate Plan' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Generate plan' }))
   }
 
   it('is off by default, is sent when ticked, and says what the altitudes mean', async () => {
@@ -198,13 +198,13 @@ describe('PlanTab terrain following', () => {
     const sent = stubGenerate(() => jsonResponse({ ...plan, terrain_follow: terrain }))
     renderPlanTab()
     await generate()
-    await screen.findByText('Plan Summary')
+    await screen.findByText('Plan summary')
     expect(sent[0]!.terrain_follow).toBe(false)
     expect(screen.queryByText(/above sea level, not above takeoff/)).toBeNull()
 
     terrain = true
     await userEvent.click(screen.getByRole('checkbox', { name: 'Follow terrain' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Generate Plan' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Generate plan' }))
     expect(await screen.findByText(/above sea level, not above takeoff/)).toBeTruthy()
     expect(sent[1]!.terrain_follow).toBe(true)
   })
@@ -219,11 +219,11 @@ describe('PlanTab terrain following', () => {
       : jsonResponse(plan))
     renderPlanTab()
     await generate()
-    await screen.findByText('Plan Summary')
+    await screen.findByText('Plan summary')
 
     fail = true
     await userEvent.click(screen.getByRole('checkbox', { name: 'Follow terrain' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Generate Plan' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Generate plan' }))
 
     expect((await screen.findByRole('alert')).textContent).toMatch(/no elevation/)
     expect(screen.queryByRole('button', { name: 'KML' })).toBeNull()
@@ -247,14 +247,14 @@ describe('PlanTab distance from edge', () => {
     renderPlanTab()
     await userEvent.click(screen.getByRole('button', { name: 'Draw area' }))
     await screen.findByText(/Target area saved/)
-    await userEvent.click(screen.getByRole('button', { name: 'Generate Plan' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Generate plan' }))
     expect((await screen.findByText('Distance from edge')).parentElement!.textContent).toMatch(/0 m$/)
     expect(screen.queryByRole('alert')).toBeNull()
 
     const input = screen.getByRole('spinbutton', { name: 'Distance from edge (m)' })
     await userEvent.clear(input)
     await userEvent.type(input, '12.5')
-    await userEvent.click(screen.getByRole('button', { name: 'Generate Plan' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Generate plan' }))
     expect(await screen.findByText('12.5 m')).toBeTruthy()
     const alerts = screen.getAllByRole('alert').map(alert => alert.textContent)
     expect(alerts[0]).toMatch(/splits the area/)
@@ -274,7 +274,7 @@ describe('PlanTab distance from edge', () => {
     const input = screen.getByRole('spinbutton', { name: 'Distance from edge (m)' })
     await userEvent.clear(input)
     if (text) await userEvent.type(input, text)
-    for (const name of ['Generate Plan', 'Re-fly']) {
+    for (const name of ['Generate plan', 'Re-fly']) {
       expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true)
     }
     expect(screen.getByText(/Enter 0 or more/)).toBeTruthy()
@@ -313,5 +313,49 @@ describe('PlanTab short coordinate arrays', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Re-fly' }))
 
     expect((await screen.findByRole('listitem')).textContent).toBe('Gap 1 (—): 80 m², 100% covered')
+  })
+})
+
+describe('PlanTab controls', () => {
+  it('fills one button, and names every slider and list', () => {
+    renderPlanTab()
+    expect([...document.querySelectorAll('.fm-button[data-variant="primary"]')].map((button) => button.textContent)).toEqual(['Generate plan'])
+    expect(screen.getAllByRole('slider').map((slider) => [slider.getAttribute('aria-label'), slider.getAttribute('aria-valuetext')])).toEqual([
+      ['Altitude', '200 ft'], ['Side overlap', '75%'], ['Forward overlap', '80%'], ['Flight speed', '5.0 m/s'],
+    ])
+    expect(screen.getByRole('combobox', { name: 'Camera' })).toBeTruthy()
+  })
+
+  it('works out how often to take a photo, and says when that is too often for the drone', () => {
+    renderPlanTab()
+    const every = () => screen.getByText('Photo every').parentElement!.textContent
+    const slow = every()
+    fireEvent.change(screen.getByRole('slider', { name: 'Flight speed' }), { target: { value: '15' } })
+    expect(every()).not.toBe(slow)
+    expect(screen.getByText(/need about 2 s between two photos/)).toBeTruthy()
+  })
+})
+
+describe('PlanTab check', () => {
+  it.each<[{ valid: boolean; violations: string[]; warnings: string[]; info?: string[] }, string, string[]]>([
+    [{ valid: false, violations: ['The way home is too low'], warnings: ['One lane only'], info: ['No terrain here'] }, 'Problem found', ['Problems', 'Warnings', 'Not checked']],
+    [{ valid: true, violations: [], warnings: ['One lane only'], info: [] }, 'Check this', ['Warnings']],
+    [{ valid: true, violations: [], warnings: [] }, 'No problem found', []],
+  ])('says what was found in %j', async (result, word, parts) => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.endsWith('/target-areas/')) return jsonResponse({ id: 7 })
+      if (url.endsWith('/plans/generate')) return jsonResponse(plan)
+      if (url.endsWith('/plans/42/validate')) return jsonResponse(result)
+      throw new Error(`Unexpected request: ${url}`)
+    }))
+    renderPlanTab()
+    await userEvent.click(screen.getByRole('button', { name: 'Draw area' }))
+    await screen.findByText(/Target area saved/)
+    await userEvent.click(screen.getByRole('button', { name: 'Generate plan' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Check plan' }))
+    const found = (await screen.findByRole('heading', { name: 'Check' })).closest('section')!
+    expect(found.textContent).toContain(word)
+    expect([...found.querySelectorAll('h3')].map((part) => part.textContent)).toEqual(parts)
+    expect([...found.querySelectorAll('li')].map((line) => line.textContent)).toEqual([...result.violations, ...result.warnings, ...result.info ?? []])
   })
 })

@@ -1,10 +1,9 @@
 import { useState } from 'react'
-import {
-  CAMERA_PRESETS,
-  DJI_MIN_INTERVAL_S,
-  computeShutterInterval,
-} from './shutterInterval'
 import { Caution } from '../../shared/components/Badge'
+import { Field } from '../../shared/components/Field'
+import { Numbers } from '../../shared/components/Numbers'
+import { CAMERA_PRESETS, DJI_MIN_INTERVAL_S, computeShutterInterval } from './shutterInterval'
+import Slider from './Slider'
 
 interface Props {
   /** Live flight settings from the plan panel, so results stay in sync. */
@@ -25,80 +24,34 @@ export default function ShutterIntervalPanel({ altitudeFt, forwardOverlapPct }: 
   })
 
   return (
-    <div style={{ marginTop: 20 }}>
-      <h3
-        className="text-xs font-semibold"
-        style={{ color: 'var(--text-muted)', marginBottom: 12 }}
-      >
-        Shutter Interval
-      </h3>
-
-      {/* Speed slider */}
-      <div style={{ marginBottom: 12 }}>
-        <div className="flex justify-between text-xs" style={{ color: 'var(--text-muted)', marginBottom: 6 }}>
-          <span>Flight Speed</span>
-          <span style={{ color: 'var(--text)' }}>
-            {speedMs.toFixed(1)} m/s
-          </span>
-        </div>
-        <input
-          type="range"
-          min={0.5}
-          max={15}
-          step={0.5}
-          value={speedMs}
-          onChange={(e) => setSpeedMs(Number(e.target.value))}
-          style={{ width: '100%', cursor: 'pointer' }}
-        />
-      </div>
-
-      {/* Camera preset */}
-      <div style={{ marginBottom: 12 }}>
-        <div className="text-xs" style={{ color: 'var(--text-muted)', marginBottom: 6 }}>
-          Camera
-        </div>
-        <select
-          value={presetIdx}
-          onChange={(e) => setPresetIdx(Number(e.target.value))}
-          style={{ width: '100%' }}
-        >
-          {CAMERA_PRESETS.map((p, i) => (
-            <option key={p.name} value={i}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* Results */}
-      <div className="fm-box" style={{ padding: '10px 12px' }}>
-        {result ? (
-          <>
-            {[
-              ['Photo spacing', `${result.photoSpacingM.toFixed(1)} m`],
-              ['Shutter interval', `${result.shutterIntervalS.toFixed(1)} s`],
-              ['Forward footprint', `${result.footprintForwardM.toFixed(1)} m`],
-            ].map(([label, value]) => (
-              <div key={label} className="flex justify-between text-xs" style={{ marginBottom: 6 }}>
-                <span style={{ color: 'var(--text-muted)' }}>{label}</span>
-                <span style={{ color: 'var(--text)' }}>
-                  {value}
-                </span>
-              </div>
-            ))}
-            {result.belowDjiMinInterval && (
-              <Caution className="text-xs" style={{ marginTop: 4 }}>
-                Below the ~{DJI_MIN_INTERVAL_S} s DJI timed-shot minimum — slow down, fly
-                higher, or reduce overlap.
-              </Caution>
-            )}
-          </>
-        ) : (
-          <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-            Adjust speed, altitude, and overlap to see a recommendation.
-          </div>
+    <section className="fm-stack">
+      <h2>Shutter interval</h2>
+      <Slider
+        label="Flight speed"
+        value={speedMs}
+        min={0.5} max={15} step={0.5}
+        format={(v) => `${v.toFixed(1)} m/s`}
+        onChange={setSpeedMs}
+      />
+      <Field label="Camera">
+        {(control) => (
+          <select {...control} value={presetIdx} onChange={(e) => setPresetIdx(Number(e.target.value))}>
+            {CAMERA_PRESETS.map((p, i) => <option key={p.name} value={i}>{p.name}</option>)}
+          </select>
         )}
-      </div>
-    </div>
+      </Field>
+      {result ? (
+        <Numbers columns={2} of={{
+          'Photo every': `${result.photoSpacingM.toFixed(1)} m, ${result.shutterIntervalS.toFixed(1)} s`,
+          'Each covers': `${result.footprintForwardM.toFixed(1)} m forward`,
+        }} />
+      ) : <p className="fm-muted">Change speed, altitude or overlap to see how often to take a photo.</p>}
+      {result?.belowDjiMinInterval && (
+        <Caution>
+          Most DJI drones need about {DJI_MIN_INTERVAL_S} s between two photos. Fly slower or
+          higher, or choose less overlap.
+        </Caution>
+      )}
+    </section>
   )
 }

@@ -3,6 +3,9 @@ import { expect } from '@playwright/test'
 import { importCapture, photosOn, placeButton, PLACES, reconstruct, selectTab, SURVEY, test } from './fixtures'
 import { expectLook } from './look'
 
+/** Two points of a flight of some other day: no photo matches. */
+const LOG = 'time,latitude,longitude,altitude\n1791972000,40,-81,60\n1791972060,40,-81,60'
+
 for (const theme of ['dark', 'light']) {
   test(`every screen can be read and pressed, ${theme}`, async ({ page, app }) => {
     test.setTimeout(300_000)
@@ -20,13 +23,22 @@ for (const theme of ['dark', 'light']) {
       await page.setViewportSize({ width, height: 900 })
       const look = (where: string) => expectLook(page, `${where} at ${width}, ${theme}`)
 
-      for (const [place, panels, headings] of PLACES) {
-        for (const [i, heading] of headings.entries()) {
-          await selectTab(page, place, panels[i])
-          await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading)
-          await look(`${place} ${panels[i] ?? ''}`)
+      // The lowest window in which the page itself does not scroll yet, too.
+      for (const height of width === 390 ? [480, 900] : [900]) {
+        await page.setViewportSize({ width, height })
+        for (const [place, panels, headings] of PLACES) {
+          for (const [i, heading] of headings.entries()) {
+            await selectTab(page, place, panels[i])
+            await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading)
+            await look(`${place} ${panels[i] ?? ''}, ${height} high`)
+          }
         }
       }
+
+      await selectTab(page, 'Frames', 'GPS Sync')
+      await page.locator('input[type="file"]').setInputFiles({ name: 'flight.csv', mimeType: 'text/csv', buffer: Buffer.from(LOG) })
+      await expect(page.getByRole('heading', { name: 'Matches' })).toBeVisible()
+      await look('GPS Sync, a log chosen')
 
       await selectTab(page, 'Settings')
       for (const section of await page.getByTestId(/^settings-nav-/).all()) {
@@ -92,7 +104,7 @@ for (const theme of ['dark', 'light']) {
     }
 
     await page.goto(app.origin + '/mobile')
-    await expect(page.getByLabel('Select session')).toBeVisible()
+    await expect(page.getByLabel('Session', { exact: true })).toBeVisible()
     await expectLook(page, `Quick check, ${theme}`)
   })
 }

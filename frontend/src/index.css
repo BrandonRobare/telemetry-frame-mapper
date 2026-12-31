@@ -1945,6 +1945,14 @@ select {
   &[aria-current] {
     box-shadow: inset 0 -2px 0 var(--accent);
   }
+
+  @media (max-width: 430px) {
+    padding-inline: 8px;
+  }
+
+  @media (max-width: 359px) {
+    padding-inline: 5px;
+  }
 }
 
 /* The picture, scene or map under the panels. */
@@ -3285,7 +3293,11 @@ select {
 
   @media (max-width: 820px) {
     padding: 12px 16px 16px;
-    overflow: visible;
+
+    /* There both parts scroll as one. */
+    .fm-split > & {
+      overflow: visible;
+    }
   }
 }
 
@@ -3311,6 +3323,118 @@ select {
   }
 }
 
+/* ---------------------------------------------------------------------------
+   Plan: what the flight is set to, beside the map. On a phone above it.
+--------------------------------------------------------------------------- */
+.fm-plan {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+
+  @media (max-width: 820px) {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+}
+
+.fm-plan-panel {
+  flex: none;
+  width: 340px;
+  padding: 10px 20px;
+  overflow-y: auto;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+
+  > section {
+    padding-bottom: 18px;
+
+    + section {
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+  }
+
+  h2 {
+    font-size: var(--text-lg);
+    font-weight: 600;
+  }
+
+  h3 {
+    font-weight: 600;
+  }
+
+  @media (max-width: 820px) {
+    width: auto;
+    max-height: 48dvh;
+    padding-inline: 16px;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+.fm-plan-map {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+
+  @media (max-width: 820px) {
+    flex: 1 1 320px;
+    min-height: 320px;
+  }
+}
+
+/* A name and its value, and the slider below. */
+.fm-slider {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+
+  > strong {
+    font-weight: 600;
+  }
+
+  > input {
+    grid-column: 1 / -1;
+    width: 100%;
+    margin: 0;
+  }
+}
+
+/* What to look at before and after a flight. */
+.fm-checklist {
+  display: grid;
+  gap: 24px;
+  max-width: 560px;
+
+  ul,
+  section > p {
+    margin: 10px 0;
+  }
+}
+
+/* /mobile: what one looks up on a phone in the field, in one column. */
+.fm-quick {
+  align-content: start;
+  gap: 20px;
+  max-width: 480px;
+  margin: 0 auto;
+
+  h2 {
+    font-size: var(--text-lg);
+    font-weight: 600;
+  }
+
+  .fm-panel {
+    padding: 12px 16px;
+  }
+
+  .fm-panel strong {
+    flex: 1;
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+}
+
 /* A part of a screen that is a form or a table in a panel of its own. */
 .fm-part {
   margin-bottom: 20px;
@@ -3321,6 +3445,10 @@ select {
     margin: 0 0 10px;
     font-size: var(--text-lg);
     font-weight: 600;
+  }
+
+  &.fm-stack > h2 {
+    margin: 0;
   }
 }
 
@@ -3410,6 +3538,10 @@ select {
     }
   }
 
+}
+
+/* Too narrow for its columns: a run says under its name what they would. */
+.fm-main .fm-table:has(.fm-run) {
   @container (max-width: 560px) {
     thead {
       display: none;
@@ -4491,40 +4623,6 @@ main:focus-visible {
   }
 }
 
-/* ---------------------------------------------------------------------------
-   Phone-sized responsive layout
-   Keep core controls reachable at 320/375/430px by stacking panels, letting
-   command strips scroll horizontally, and preserving map controls above
-   Leaflet-heavy views instead of clipping them off-canvas.
---------------------------------------------------------------------------- */
-@media (max-width: 430px) {
-  .fm-panel-item {
-    padding-inline: 8px;
-
-    @media (max-width: 359px) {
-      padding-inline: 5px;
-    }
-  }
-
-  .fm-plan-layout {
-    flex-direction: column;
-    overflow-y: auto;
-  }
-
-  .fm-plan-map {
-    min-height: 320px;
-    flex: 1 1 320px;
-  }
-
-  .fm-plan-panel {
-    width: 100% !important;
-    max-height: 48dvh;
-    border-right: 0 !important;
-    border-bottom: 1px solid var(--border);
-    padding: 14px !important;
-  }
-}
-
 /* A low window (a phone on its side, 400% zoom): the page scrolls, bar and all, and a screen
    is as tall as its content. A map or scene fills the window, and leaves a strip to scroll by. */
 @media (max-height: 479px) {
@@ -4541,7 +4639,7 @@ main:focus-visible {
   }
 
   .fm-view,
-  .fm-plan-layout {
+  .fm-plan {
     padding-right: 32px;
   }
 
@@ -4550,12 +4648,12 @@ main:focus-visible {
   }
 
   .fm-ground,
-  .fm-plan-layout .leaflet-container {
+  .fm-plan .leaflet-container {
     min-height: var(--surface-height);
   }
 
   .fm-plan-panel {
-    max-height: var(--surface-height) !important;
+    max-height: var(--surface-height);
   }
 }
 
