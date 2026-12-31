@@ -76,11 +76,12 @@ interface Props {
   shown: Image[]
   selected: Image[]
   current: Image | undefined
+  /** On a phone the large photo is only on its own page. */
+  largeShown: boolean
   captions: Map<number, string>
   ticked: ReadonlySet<number>
   /** The last change, in words, with a way back. */
   last: { message: string; undone: boolean } | null
-  error: Error | null
   onToggleLast: () => void
   onUse: (usable: boolean) => void
   onFlag: (flag: string) => void
@@ -95,7 +96,7 @@ interface Props {
 
 /** The photo chosen last, large, and what can be done to every selected one. */
 export default function PhotoPanel(props: Props) {
-  const { sessionId, shown, selected, current, captions, ticked, last, error } = props
+  const { sessionId, shown, selected, current, largeShown, captions, ticked, last } = props
   const name = (img: Image) => captions.get(img.id) ?? img.filename
   const index = current ? shown.indexOf(current) : -1
   const previous = shown[index - 1]
@@ -109,21 +110,32 @@ export default function PhotoPanel(props: Props) {
   const tickedHere = selected.filter((p) => ticked.has(p.id)).length
   const use = selected.length === 1 ? runUse(selected[0]!, ticked) : null
 
+  // Also with no photo left: a change can take the last one out of the filter.
+  const done = last && (
+    <div className="fm-done-line">
+      <span role="status">{last.undone ? 'Undone.' : last.message}</span>
+      <Button variant="ghost" onClick={props.onToggleLast}>{last.undone ? 'Redo' : 'Undo'}</Button>
+    </div>
+  )
+  const back = (
+    <Button variant="quiet" className="fm-photo-back" onClick={props.onBack}>
+      <Icon name="left" />
+      Frames
+    </Button>
+  )
+
   return (
     <aside className="fm-about fm-photo-panel" aria-label="Selected photos">
       {current && selected.length > 0 ? (
         <>
           <div className="fm-photo-large">
-            <LargePhoto key={current.id} img={current} rest={REST_MS} />
+            <LargePhoto key={current.id} img={current} rest={largeShown ? REST_MS : Infinity} />
             <Button variant="ghost" className="fm-square" data-theme="dark" aria-label="Show full size" title="Show full size (Enter)" onClick={() => props.onFull(current.id)}>
               <Icon name="full" />
             </Button>
           </div>
           <header className="fm-photo-head">
-            <Button variant="quiet" className="fm-photo-back" onClick={props.onBack}>
-              <Icon name="left" />
-              Frames
-            </Button>
+            {back}
             <h2 title={current.filename}>
               <span className="fm-number">{name(current)}</span>{' '}
               <span className="fm-muted">
@@ -148,13 +160,7 @@ export default function PhotoPanel(props: Props) {
           </nav>
 
           <UseChoice photos={selected} onUse={props.onUse} />
-          {error && <p role="alert" className="fm-error">{`Not saved. ${error.message}`}</p>}
-          {last && !error && (
-            <div className="fm-done-line">
-              <span role="status">{last.undone ? 'Undone.' : last.message}</span>
-              <Button variant="ghost" onClick={props.onToggleLast}>{last.undone ? 'Redo' : 'Undo'}</Button>
-            </div>
-          )}
+          {done}
 
           <dl className="fm-numbers">
             <div>
@@ -195,10 +201,14 @@ export default function PhotoPanel(props: Props) {
           {use?.reason && selected[0]!.usable && <p className="fm-muted">{`A run will not use this photo: ${use.reason}.`}</p>}
         </>
       ) : (
-        <div className="fm-photo-none">
-          <h2>{shown.length ? 'Choose a photo' : 'No photo to show'}</h2>
-          <p className="fm-muted">Its details and everything you can change about it appear here.</p>
-        </div>
+        <>
+          <div className="fm-photo-none">
+            {back}
+            <h2>{shown.length ? 'Choose a photo' : 'No photo to show'}</h2>
+            <p className="fm-muted">Its details and everything you can change about it appear here.</p>
+          </div>
+          {done}
+        </>
       )}
 
       <footer className="fm-photo-selection">

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import Button from '../../shared/components/Button'
 import EmptyState from '../../shared/components/EmptyState'
 import ReadError from '../../shared/components/ReadError'
@@ -23,13 +23,16 @@ const byTime = (a: Image, b: Image) => (a.timestamp ?? '9').localeCompare(b.time
 const byError = (a: Image, b: Image) => (a.colmap_error_px ?? Infinity) - (b.colmap_error_px ?? Infinity) || byTime(a, b)
 
 /** A photo opened on a phone is a step of its own, so the phone's Back leads to the photos. */
-function usePhotoPage() {
+function usePhotoPage(onBack: () => void) {
   const [open, setOpen] = useState(false)
   useEffect(() => {
-    const onPop = () => setOpen(false)
+    const onPop = () => {
+      setOpen(false)
+      onBack()
+    }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
-  }, [])
+  }, [onBack])
   // What had the focus is no longer shown.
   useEffect(() => {
     if (!open) return
@@ -49,12 +52,12 @@ function usePhotoPage() {
 function Frames({ sessionId, photos, ticks }: { sessionId: number; photos: Image[]; ticks: ReturnType<typeof useTicks> }) {
   const setRequestedTab = useMapStore((s) => s.setRequestedTab)
   const edits = usePhotoEdits(sessionId)
-  const page = usePhotoPage()
   const [flag, setFlag] = useState(() => getUrlParam('flag'))
   const [sort, setSort] = useState(() => (getUrlParam('sort') === 'reproj' ? 'reproj' : 'time'))
   const [selection, setSelection] = useState(START)
   const [selecting, setSelecting] = useState(false)
   const [full, setFull] = useState<number | null>(null)
+  const page = usePhotoPage(useCallback(() => setFull(null), []))
 
   // The filters are part of the address (?view=frames&flag=blurry&sort=reproj).
   useEffect(() => setUrlParam('flag', flag), [flag])
@@ -83,11 +86,23 @@ function Frames({ sessionId, photos, ticks }: { sessionId: number; photos: Image
   const what = (some: Image[]) => (some.length === 1 ? captions.get(some[0]!.id)! : countOf(some.length, 'photo'))
   function mark(some: Image[], usable: boolean) {
     const others = some.filter((p) => !!p.usable !== usable)
-    edits.edit(others, { usable }, `Now ${usable ? 'used' : 'skipped'}: ${what(others)}.`)
+    edits.edit(others, { usable }, `Now ${usable ? 'used' : 'skipped'}`, what(others))
   }
   function setFlagOf(some: Image[], value: string) {
     const others = some.filter((p) => p.flag !== value)
-    edits.edit(others, { flag: value as Image['flag'] }, `Now flagged ${FLAG_BADGE[value]!.label}: ${what(others)}.`)
+    edits.edit(others, { flag: value as Image['flag'] }, `Now flagged ${FLAG_BADGE[value]!.label}`, what(others))
+  }
+  function tick(on: boolean) {
+    const before = ticks.ticked!
+    const others = selected.filter((p) => ticked.has(p.id) !== on)
+    if (!others.length) return
+    const changed = new Set(others.map((p) => p.id))
+    const after = on ? [...before, ...changed] : before.filter((id) => !changed.has(id))
+    edits.make(
+      `${on ? 'Now ticked' : 'No longer ticked'}: ${what(others)}.`,
+      (onError) => ticks.save(after, onError),
+      (onError) => ticks.save(before, onError),
+    )
   }
   const pick = (id: number, how: 'one' | 'range' | 'toggle' = 'one') => setSelection((s) => choose(s, order, id, how))
   const all = () => setSelection((s) => chooseAll(s, order, order))
@@ -152,6 +167,8 @@ function Frames({ sessionId, photos, ticks }: { sessionId: number; photos: Image
               if (!selecting && onPhone()) page.show()
             }}
             onOpen={(id) => {
+              // Two quick taps on a photo add it and take it away again.
+              if (selecting) return
               pick(id)
               setFull(id)
             }}
@@ -163,14 +180,14 @@ function Frames({ sessionId, photos, ticks }: { sessionId: number; photos: Image
           shown={shown}
           selected={selected}
           current={shown.find((p) => p.id === current)}
+          largeShown={!onPhone() || page.open}
           captions={captions}
           ticked={ticked}
           last={edits.last}
-          error={edits.error}
           onToggleLast={edits.toggle}
           onUse={(value) => mark(selected, value)}
           onFlag={(value) => setFlagOf(selected, value)}
-          onTick={(on) => ticks.tick(ids, on)}
+          onTick={tick}
           onStep={pick}
           onFull={setFull}
           onBack={page.back}

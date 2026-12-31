@@ -3,8 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import ReviewTab from './ReviewTab'
+import { useToast } from '../../shared/hooks/useToast'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
+import '../../test/dialog'
 
 type Row = Record<string, unknown> & { id: number }
 
@@ -14,7 +16,7 @@ const row = (id: number, over: Partial<Row> = {}): Row => ({
 })
 
 /** Acts as the server, so what is on screen after a reload is what was saved. */
-function serve(rows: Row[], ticks: number[] = [], over: (url: string, init: RequestInit) => Response | undefined = () => undefined) {
+function serve(rows: Row[], ticks: number[] = [], over: (url: string, init: RequestInit) => Response | Promise<Response> | undefined = () => undefined) {
   const state = { rows, ticks }
   const fetchMock = mockApi((url, init) => {
     const special = over(url, init)
@@ -49,6 +51,7 @@ const tiles = () => within(screen.getByRole('listbox', { name: 'Photos' })).quer
 const names = () => tiles().map((t) => t.getAttribute('aria-label'))
 const selected = () => tiles().flatMap((t, i) => (t.getAttribute('aria-selected') === 'true' ? [i + 1] : []))
 const panel = () => within(screen.getByRole('complementary', { name: 'Selected photos' }))
+const messages = () => useToast.getState().toasts.map((t) => t.message)
 const click = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }))
 
 afterEach(() => {
@@ -56,6 +59,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.useRealTimers()
   useMapStore.setState({ selectedSessionId: null, requestedTab: null })
+  useToast.setState({ toasts: [] })
   // The filters are part of the address.
   window.history.replaceState(null, '', '/')
 })
@@ -313,7 +317,7 @@ describe('changing photos', () => {
   it('says when a change was not saved, and shows what is stored', async () => {
     await open([row(1)], [], (url) => (url === '/images/bulk' ? jsonResponse({ updated: 0 }) : undefined))
     await click('Skipped')
-    expect((await screen.findByRole('alert')).textContent).toBe('Not saved. Only 0 of 1 photos were changed.')
+    await waitFor(() => expect(messages()).toEqual(['The change to 0001 was not saved. Only 0 of 1 photos were changed.']))
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
     await waitFor(() => expect(names()).toEqual(['DJI_0001.JPG']))
   })
@@ -358,6 +362,66 @@ describe('changing photos', () => {
     await userEvent.click(tiles()[0]!)
     expect(screen.queryByRole('textbox', { name: 'Note' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Flag a defect' })).toBeTruthy()
+  })
+})
+
+describe('after the review', () => {
+  it('keeps Undo when a change takes the last photo out of the filter', async () => {
+    const { state } = await open([row(1, { flag: 'blurry' }), row(2)])
+    await click('Blurry 1')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Flag' }), 'Good')
+    expect(await screen.findByText('No photo to show')).toBeTruthy()
+    expect(panel().getByRole('button', { name: 'Frames' })).toBeTruthy() // the way back on a phone
+    await click('Undo')
+    await waitFor(() => expect(state.rows[0]!.flag).toBe('blurry'))
+  })
+
+  it('says which earlier change was not saved, and can still take back the last one', async () => {
+    let fail: ((answer: Response) => void) | undefined
+    const { state, sent } = await open([row(1), row(2)], [], (url) => (
+      url === '/images/bulk' && !fail ? new Promise((resolve) => { fail = resolve }) : undefined
+    ))
+    tiles()[0]!.focus()
+    await userEvent.keyboard('s{ArrowRight}s')
+    await waitFor(() => expect(names()).toEqual(['DJI_0001.JPG, skipped', 'DJI_0002.JPG, skipped']))
+    fail!(jsonResponse({ detail: 'The disk is full.' }, 400))
+    await waitFor(() => expect(messages()).toEqual(['The change to 0001 was not saved. The disk is full.']))
+    await click('Undo')
+    await waitFor(() => expect(sent('/images/bulk')).toHaveLength(3))
+    expect(state.rows.map((r) => r.usable)).toEqual([true, true])
+    expect(messages()).toHaveLength(1)
+  })
+
+  it('gives a hand-picked set of ticks back', async () => {
+    const { state } = await open([row(1), row(2), row(3)], [2])
+    await click('Select all 3')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'For reconstruction' }))
+    expect(await screen.findByText('Now ticked: 2 photos.')).toBeTruthy()
+    await waitFor(() => expect(state.ticks).toHaveLength(3))
+    await click('Undo')
+    await waitFor(() => expect(state.ticks).toEqual([2]))
+  })
+
+  it('does not open a photo tapped twice while choosing several', async () => {
+    await open([row(1), row(2), row(3)])
+    await click('Select')
+    await userEvent.click(tiles()[0]!)
+    await userEvent.dblClick(tiles()[2]!)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(selected()).toEqual([1])
+  })
+
+  it('closes the full size on Back, and loads no original that a phone does not show', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    await open([row(1), row(2)])
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(screen.queryByTestId('original')).toBeNull()
+    await userEvent.click(tiles()[1]!)
+    expect(await screen.findByTestId('original')).toBeTruthy()
+    await click('Show full size')
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    act(() => { window.dispatchEvent(new PopStateEvent('popstate')) })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
 

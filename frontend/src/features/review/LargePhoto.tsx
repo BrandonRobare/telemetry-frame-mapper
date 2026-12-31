@@ -4,12 +4,13 @@ import type { Image } from '../../types/api'
 import { thumbUrl } from './photo'
 
 /** The small copy at once and the original as soon as it is there. `rest`: how long to wait before
-    asking for it, so that going through the photos does not load every original.
+    asking for it, so that going through the photos does not load every original; Infinity while
+    the photo is not on screen.
     Give it a key: another photo starts anew. */
 export default function LargePhoto({ img, rest = 0 }: { img: Image; rest?: number }) {
   const [original, setOriginal] = useState<'later' | 'loading' | 'shown' | 'failed'>(rest ? 'later' : 'loading')
   useEffect(() => {
-    if (!rest) return
+    if (!rest || rest === Infinity) return
     const timer = setTimeout(() => setOriginal('loading'), rest)
     return () => clearTimeout(timer)
   }, [rest])

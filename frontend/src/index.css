@@ -715,7 +715,9 @@ select {
 /* Choosing several without a Shift or Cmd key. */
 .fm-select-many {
   @media (min-width: 821px) and (pointer: fine) {
-    display: none;
+    &:not([aria-pressed='true']) {
+      display: none;
+    }
   }
 
   /* In view while the filters scroll below it. */

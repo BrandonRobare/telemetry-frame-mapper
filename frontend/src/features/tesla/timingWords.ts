@@ -32,11 +32,14 @@ export function timingWords(minutes: Minute[]): [string, ...string[]] {
     return m.start_us - before > GAP_US ? [`${formatTime(before)} to ${formatTime(m.start_us)}`] : []
   })
   const cameras = `${COUNTS[roles.length]} ${roles.length === 1 ? 'camera lines' : 'cameras line'} up`
+  const without = numbered(missing.map((m) => m.index))
   return [
     unaligned.length
       ? `Not lined up: ${numbered(unaligned.map((m) => m.index))}.`
-      : `${cameras}${minutes.length > 1 ? ` in all ${minutes.length} minutes` : ''}.`,
-    ...(missing.length ? [`A camera has no file: ${numbered(missing.map((m) => m.index))}.`] : []),
+      : missing.length
+        ? `The cameras line up, but one has no file: ${without}.`
+        : `${cameras}${minutes.length > 1 ? ` in all ${minutes.length} minutes` : ''}.`,
+    ...(unaligned.length && missing.length ? [`A camera has no file: ${without}.`] : []),
     ...(gaps.length ? [`Nothing recorded: ${gaps.join(', ')}.`] : []),
     ...(minutes.some((m) => m.cameras.some((c) => c.reason === 'not_enough_evidence'))
       ? ['Parked minutes often cannot be lined up, because their clips carry no telemetry. That is normal.']
