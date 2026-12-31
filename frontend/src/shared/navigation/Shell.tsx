@@ -30,10 +30,10 @@ const CompareTab = lazy(() => import('../../features/compare/CompareTab'))
 const SettingsTab = lazy(() => import('../../features/settings/SettingsTab'))
 const ProjectsPage = lazy(() => import('../../features/sessions/ProjectsPage'))
 
-function renderScreen(screen: ScreenId, source: CaptureSource | undefined, openImport: (kind: CaptureSource) => void) {
+function renderScreen(screen: ScreenId, source: CaptureSource | undefined, first: boolean, openImport: (kind: CaptureSource) => void) {
   const onImport = () => openImport('drone')
   switch (screen) {
-    case 'overview': return <OverviewTab onImport={openImport} />
+    case 'overview': return <OverviewTab onImport={openImport} first={first} />
     case 'splat':
     case 'map':
     case 'side-by-side':
@@ -79,28 +79,26 @@ export default function Shell() {
   const source = useSessionSource()
   // A link or a saved screen can name one the session's source does not have.
   // Until the source is known the screen stays as asked, so its address is not rewritten.
-  const shown = source === undefined || status.sessionFailed ? screen : availableScreen(screen, status.source)
+  const shown = selection.empty && isSessionScreen(screen) ? 'overview'
+    : source === undefined || status.sessionFailed ? screen : availableScreen(screen, status.source)
 
   const select = useCallback((next: ScreenId) => {
     setScreen(next)
     setLastActiveTab(next)
-    writeScreenToUrl(next)
     // In a low window the page scrolls, and a new screen starts at its top.
     document.documentElement.scrollTop = 0
   }, [setLastActiveTab])
 
   // Keep the screen linkable: reflect it in the address (which also rewrites an old
   // `?tab=` link) and follow back/forward.
+  useEffect(() => writeScreenToUrl(shown), [shown])
   useEffect(() => {
-    writeScreenToUrl(screen)
     const onPop = () => {
       const fromUrl = screenFromUrl()
       if (fromUrl) setScreen(fromUrl)
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
-    // Mount-only: later address writes go through `select`.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-running on screen would repeat select's write
   }, [])
 
   useEffect(() => {
@@ -111,10 +109,6 @@ export default function Shell() {
     })
   }, [requestedTab, select, setRequestedTab])
 
-  useEffect(() => {
-    if (shown !== screen) writeScreenToUrl(shown)
-  }, [shown, screen])
-
   // View's panels share one frame, and Settings and Storage another, so switching between
   // them does not remount it.
   const { place } = SCREENS[shown]
@@ -123,7 +117,7 @@ export default function Shell() {
 
   return (
     <div className="fm-app">
-      <TopBar screen={shown} status={status} findingSession={sessionId === null && selection.loading} onSelect={select} onImport={() => setImporting('drone')} />
+      <TopBar screen={shown} status={status} findingSession={sessionId === null && selection.loading} empty={selection.empty} onSelect={select} onImport={() => setImporting('drone')} />
 
       <main id="main" tabIndex={-1}>
         {/*
@@ -138,7 +132,7 @@ export default function Shell() {
             {/* A session screen waits for the source, so it asks only for what that has. */}
             {readFailed ? <ReadError /> : findingSession || (source === undefined && isSessionScreen(shown))
               ? loading
-              : renderScreen(shown, source, setImporting)}
+              : renderScreen(shown, source, selection.empty, setImporting)}
           </Suspense>
         </ErrorBoundary>
       </main>

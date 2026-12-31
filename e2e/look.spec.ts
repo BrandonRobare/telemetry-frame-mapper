@@ -7,6 +7,12 @@ for (const theme of ['dark', 'light']) {
   test(`every screen can be read and pressed, ${theme}`, async ({ page, app }) => {
     test.setTimeout(300_000)
     await page.addInitScript(name => localStorage.setItem('theme', name), theme)
+    await page.goto(app.origin)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Start with a folder of pictures')
+    for (const width of [390, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      await expectLook(page, `First start at ${width}, ${theme}`)
+    }
     await importCapture(page, app)
     await reconstruct(page)
 

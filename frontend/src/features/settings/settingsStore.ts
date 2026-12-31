@@ -73,7 +73,7 @@ function savePrefs(prefs: StoredPrefs) {
 const saved = loadPrefs()
 
 export const useSettingsStore = create<SettingsStore>((set, get) => ({
-  defaultTab: saved.defaultTab ?? 'map',
+  defaultTab: saved.defaultTab ?? 'overview',
   lastActiveTab: saved.lastActiveTab ?? null,
   units: saved.units ?? 'feet',
   coordFormat: saved.coordFormat ?? 'decimal',

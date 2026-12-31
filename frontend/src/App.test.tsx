@@ -5,6 +5,7 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import App from './App'
 import { useMapStore } from './shared/stores/mapStore'
+import { jsonResponse, mockApi } from './test/api'
 
 // Render counter for the mocked Overview tab — App re-rendering drags the
 // whole active-tab subtree with it, so this doubles as an App render counter.
@@ -34,9 +35,8 @@ afterEach(() => {
 })
 
 function renderApp(tab: string) {
-  vi.stubGlobal('fetch', vi.fn(async () =>
-    new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } }),
-  ))
+  // An empty project: with nothing at all the app shows only how to begin.
+  mockApi((url) => jsonResponse(url === '/projects' ? [{ id: 1, name: 'Farm' }] : []))
   window.history.replaceState(null, '', `/?tab=${tab}`)
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
