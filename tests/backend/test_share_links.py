@@ -3,6 +3,7 @@
 import asyncio
 import time
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -634,6 +635,67 @@ class TestPersistedShareLinks:
         )
         assert unlock.status_code == 204
         assert client.get(f"/share/{rec_b.id}/pointcloud").status_code == 403
+
+    def test_two_links_can_be_open_in_one_browser(self, client, tmp_path, monkeypatch):
+        """A customer opens both links of a mail at once. Neither may lock the other out."""
+        import backend.routers.share_links as share_router
+
+        exports_dir = tmp_path / "exports"
+        exports_dir.mkdir()
+        cfg = {"exports_dir": str(exports_dir), "processed_dir": str(tmp_path / "processed")}
+        monkeypatch.setattr(share_router, "get_config", lambda: SimpleNamespace(**cfg))
+        recs, links = [], []
+        for name, password in (("first", "secret"), ("second", None)):
+            cloud = exports_dir / f"{name}.las"
+            cloud.write_bytes(name.encode())
+            recs.append(self._completed_reconstruction(client, pointcloud_path=cloud))
+            links.append(self._create(client, recs[-1], password=password)["share_token"])
+
+        client.post(f"/share/token/{links[0]}/unlock", json={"password": "secret"})
+        assert client.get(f"/share/token/{links[1]}").status_code == 200
+
+        assert client.get(f"/share/{recs[0].id}/pointcloud").content == b"first"
+        assert client.get(f"/share/{recs[1].id}/pointcloud").content == b"second"
+        assert client.get(f"/share/token/{links[0]}").status_code == 200  # no password again
+
+        # Of two links to one run, the one that still works counts.
+        ended = self._create(client, recs[1])
+        client.get(f"/share/token/{ended['share_token']}")
+        client.post(
+            f"/export/reconstructions/{recs[1].id}/share-links/{ended['share_link_id']}/revoke"
+        )
+        assert client.get(f"/share/{recs[1].id}/pointcloud").content == b"second"
+
+    def test_every_refusal_says_what_to_do(self, client):
+        """These words are all that the person sees."""
+        from backend.db.models import ShareLink
+
+        db = _db(client)
+        rec = self._completed_reconstruction(client)
+        ended, revoked, unfinished = (self._create(client, rec) for _ in range(3))
+        link = db.query(ShareLink).filter(ShareLink.id == ended["share_link_id"]).one()
+        link.expires_at = now_utc() - timedelta(seconds=1)
+        db.commit()
+        client.post(
+            f"/export/reconstructions/{rec.id}/share-links/{revoked['share_link_id']}/revoke"
+        )
+
+        def refusal(token):
+            response = client.get(f"/share/token/{token}")
+            assert response.status_code in (403, 410)
+            return response.json()["detail"]
+
+        words = [refusal(ended["share_token"]), refusal(revoked["share_token"]), refusal("nobody")]
+        rec.status = "archived"
+        db.commit()
+        words.append(refusal(unfinished["share_token"]))
+        assert [text.split(".")[0] for text in words] == [
+            "This link has ended",
+            "This link was taken back",
+            "This link is not known here, or it has ended",
+            "What this link showed is no longer here",
+        ]
+        assert all("sent it" in text for text in words)
 
     def test_owner_list_never_returns_bearer_or_password_hash(self, client):
         from backend.db.models import ShareLink

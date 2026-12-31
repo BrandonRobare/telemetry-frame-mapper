@@ -1,6 +1,7 @@
 // level: e2e; area: packaging-release
 import { expect, type Request } from '@playwright/test'
 import { importCapture, reconstruct, selectTab, test, photosOn } from './fixtures'
+import { expectLook } from './look'
 
 test('import a capture, review a frame, reconstruct, share and revoke', async ({ page, app }) => {
   // A cold start stays on this host until a map opens.
@@ -66,8 +67,18 @@ test('import a capture, review a frame, reconstruct, share and revoke', async ({
   const url = await page.getByText(/^http:.*\/view\/share\//).innerText()
   const viewer = await page.context().newPage()
   await viewer.goto(url)
-  await expect(viewer.getByText('Telemetry Frame Mapper · Shared View')).toBeVisible()
+  await expect(viewer.getByRole('heading', { level: 1 })).toHaveText(await page.getByLabel('Session', { exact: true }).locator('option:checked').innerText())
+  await expect(viewer.getByText('Preview: 9% of the scene')).toBeVisible()
+  await viewer.getByRole('button', { name: 'About this scene' }).click()
   await expect(viewer.getByText('128', { exact: true })).toBeVisible()
+  await expectLook(viewer, 'a shared page')
+  await viewer.setViewportSize({ width: 390, height: 844 })
+  await expectLook(viewer, 'a shared page on a phone')
+  await viewer.getByRole('button', { name: 'Download' }).click()
+  const [scene] = await Promise.all([
+    viewer.waitForEvent('download'), viewer.getByRole('link', { name: '3D scene (PLY)' }).click(),
+  ])
+  expect(scene.suggestedFilename()).toMatch(/\.ply$/)
 
   await page.getByRole('button', { name: /^Revoke link \d/ }).click()
   await page.getByRole('button', { name: 'Revoke link', exact: true }).click()
@@ -77,6 +88,6 @@ test('import a capture, review a frame, reconstruct, share and revoke', async ({
     viewer.reload(),
   ])
   expect(revoked.status()).toBe(410)
-  await expect(viewer.getByText('410', { exact: true })).toBeVisible()
-  await expect(viewer.getByText('Available Artifacts')).toBeHidden()
+  await expect(viewer.getByText(/^This link was taken back/)).toBeVisible()
+  await expect(viewer.getByRole('button', { name: 'Download' })).toBeHidden()
 })

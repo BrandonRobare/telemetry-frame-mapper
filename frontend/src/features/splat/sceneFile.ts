@@ -38,17 +38,18 @@ export function shareText(shown: number, all: number): string {
   return `Preview: ${Math.min(99, Math.max(1, Math.round((shown / all) * 100)))}% of the scene`
 }
 
-/** What of the scene the view shows, and the way to all of it. For one run: a new one needs a new key. */
-export function useSceneFile(runId: number, viewerRef: RefObject<SplatViewerHandle | null>, ready: boolean) {
+/** What of the scene the view shows, and the way to all of it, by the addresses of both files. For one
+    scene: another needs a new key. */
+export function useSceneFile(
+  { preview, full }: { preview: string | null; full: string | null }, viewerRef: RefObject<SplatViewerHandle | null>, ready: boolean,
+) {
   const { data: files } = useQuery({
-    queryKey: ['scene-files', runId],
+    queryKey: ['scene-files', preview, full],
     queryFn: async ({ signal }) => {
-      const [preview, full] = await Promise.all([
-        readSceneFile(sceneFileUrl(runId, 'preview'), signal), readSceneFile(sceneFileUrl(runId, 'full'), signal),
-      ])
-      return { preview, full }
+      const [some, all] = await Promise.all([readSceneFile(preview!, signal), readSceneFile(full!, signal)])
+      return { some, all }
     },
-    enabled: ready, // the scene itself comes first
+    enabled: ready && !!preview && !!full, // the scene itself comes first
     staleTime: Infinity,
   })
   const [state, setState] = useState<'preview' | 'loading' | 'full' | 'failed'>('preview')
@@ -58,8 +59,8 @@ export function useSceneFile(runId: number, viewerRef: RefObject<SplatViewerHand
 
   function load() {
     const viewer = viewerRef.current
-    if (!viewer || job.current) return
-    const mine = loadFullScene(viewer, sceneFileUrl(runId, 'full'), setPercent)
+    if (!viewer || !full || job.current) return
+    const mine = loadFullScene(viewer, full, setPercent)
     const end = (next: typeof state) => () => {
       if (job.current !== mine) return
       job.current = null
@@ -77,12 +78,12 @@ export function useSceneFile(runId: number, viewerRef: RefObject<SplatViewerHand
     setState('preview')
   }
 
-  const share = files ? shareText(files.preview.splats, files.full.splats) : 'Preview of the scene'
+  const share = files ? shareText(files.some.splats, files.all.splats) : 'Preview of the scene'
   const whole = share === 'Full scene'
   return {
     text: !ready ? null : state === 'full' ? 'Full scene' : share,
     /** Of the full scene, while it can still be loaded. */
-    size: files && !whole && state !== 'full' ? formatBytes(files.full.bytes) : null,
+    size: files && !whole && state !== 'full' ? formatBytes(files.all.bytes) : null,
     /** undefined: the server did not say how much there is. null: nothing is loading. */
     percent: state === 'loading' ? percent : null,
     failed: state === 'failed',

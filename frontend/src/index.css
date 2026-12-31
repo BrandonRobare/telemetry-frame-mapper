@@ -1978,6 +1978,102 @@ select {
   }
 }
 
+/* The page behind a link. A long title wraps, and the scene gets what is left. */
+.fm-shared-bar {
+  gap: 16px;
+  align-items: flex-start;
+  height: auto;
+  min-height: var(--bar);
+  padding: calc((var(--bar) - 1px - var(--control)) / 2) 12px 4px 16px;
+
+  > div:first-child {
+    flex: 1;
+    min-width: 0;
+    margin-top: calc((var(--control) - 40px) / 2);
+    overflow-wrap: anywhere;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: var(--text-lg);
+    font-weight: 600;
+    line-height: 22px;
+  }
+
+  p {
+    margin: 0;
+    font-size: var(--text-xs);
+    line-height: 18px;
+    color: var(--text-muted);
+  }
+
+  /* Without a date the title stands in the middle. */
+  h1:only-child {
+    line-height: 40px;
+  }
+}
+
+/* No switch of panels lies on its scene. */
+.fm-shared-bar + .fm-view-panel {
+  --switch: 0px;
+}
+
+.fm-shared-files {
+  position: fixed;
+  inset: calc(var(--bar) + 4px) 12px auto auto;
+  margin: 0;
+  padding: 3px;
+
+  &:popover-open {
+    display: grid;
+  }
+
+  > .fm-button {
+    justify-content: flex-start;
+  }
+}
+
+/* The picture of the scene stands in for it. Words on it need a ground. */
+.fm-scene-cover > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+
+  &:not([hidden]) + p {
+    z-index: 1;
+    padding: 10px 16px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+  }
+}
+
+.fm-password {
+  display: grid;
+  gap: 12px;
+  width: min(360px, 100% - 32px);
+  margin: auto;
+  padding: 20px;
+
+  h1 {
+    margin: 0;
+    font-size: var(--text-lg);
+    font-weight: 600;
+  }
+
+  p {
+    margin: 0;
+    color: var(--text-muted);
+  }
+
+  > .fm-button {
+    justify-self: start;
+  }
+}
+
 /* shared/components/Over: two columns, each with panels at the top and more at its foot. */
 .fm-over {
   position: absolute;
