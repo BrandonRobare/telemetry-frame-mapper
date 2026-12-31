@@ -12,10 +12,11 @@ async function requestFile(page: Page, url: string, mediaType: string) {
   return response.body()
 }
 
-async function download(page: Page, name: string) {
+/** Presses the button in the row of a kind of file that the page makes itself. */
+async function download(page: Page, row: string) {
   const [file] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name, exact: true }).click(),
+    page.getByRole('group', { name: row }).getByRole('button').click(),
   ])
   expect(await file.failure()).toBeNull()
   return readFile(await file.path())
@@ -52,23 +53,24 @@ test('export survey reports, WebODM, points and every available geometry downloa
   })
   await expect(run).toBeOK()
 
+  await page.reload() // The page knows only of checks made in it.
   await selectTab(page, 'Export')
   const [report] = await Promise.all([
     page.waitForEvent('popup'),
-    page.getByRole('button', { name: 'View / Print Report' }).click(),
+    page.getByRole('link', { name: 'Open or print' }).click(),
   ])
-  await expect(report.getByRole('heading', { level: 1 })).toHaveText('Survey Report — Synthetic survey')
+  await expect(report.getByRole('heading', { level: 1 })).toHaveText('Synthetic survey')
   await requestFile(page, report.url(), 'text/html')
   await report.close()
 
-  const points = JSON.parse((await download(page, 'Export GeoJSON')).toString())
+  const points = JSON.parse((await download(page, 'Photo positions')).toString())
   expect(points.type).toBe('FeatureCollection')
   expect(points.features).toHaveLength(4)
   expect(points.features[0].geometry.type).toBe('Point')
 
-  checkArchive(await download(page, 'Download georeferencing CSV zip'))
+  checkArchive(await download(page, 'WebODM'))
   const links = page.locator('a[download]')
-  await expect(links).toHaveCount(9)
+  await expect(links).toHaveCount(10)
   const files = await links.evaluateAll(anchors => anchors.map(a => (a as HTMLAnchorElement).href))
   expect(new Set(files).size).toBe(files.length)
   for (const href of files) {
@@ -82,6 +84,9 @@ test('export survey reports, WebODM, points and every available geometry downloa
       })
     } else if (url.pathname === '/export/webodm-georeferencing-csv/download') {
       checkArchive(await requestFile(page, href, 'application/zip'))
+    } else if (url.pathname.endsWith('/splat')) {
+      const ply = await requestFile(page, href, 'application/octet-stream')
+      expect(ply.toString('ascii', 0, 400)).toMatch(/^ply\n[^]*element vertex 128\n/)
     } else if (url.pathname.endsWith('/pointcloud')) {
       const las = await requestFile(page, href, 'application/vnd.las')
       expect(las.toString('ascii', 0, 4)).toBe('LASF')

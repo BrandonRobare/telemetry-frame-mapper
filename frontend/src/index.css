@@ -3290,6 +3290,92 @@ select {
   }
 }
 
+/* Export: a line for each kind of file, with its buttons at the right. */
+.fm-files {
+  border-top: 1px solid var(--border);
+}
+
+.fm-file {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+
+  > :first-child {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  p {
+    margin: 0;
+    color: var(--text-muted);
+  }
+
+  .fm-file-problem {
+    color: var(--danger);
+  }
+
+  @container (max-width: 560px) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.fm-file-do {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 60%;
+
+  > span {
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+  }
+
+  > .fm-progress {
+    flex: 1 1 100%;
+  }
+
+  /* Below the words: from the left, like them, and how it stands after the buttons. */
+  @container (max-width: 560px) {
+    justify-content: flex-start;
+    max-width: none;
+
+    > :is(span, .fm-progress) {
+      order: 1;
+    }
+  }
+}
+
+.fm-links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-top: 1px solid var(--border);
+
+    > div {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  p {
+    margin: 0;
+    color: var(--text-muted);
+  }
+}
+
 /* shared/components/Fold: folded away under its title. */
 .fm-fold {
   > summary {

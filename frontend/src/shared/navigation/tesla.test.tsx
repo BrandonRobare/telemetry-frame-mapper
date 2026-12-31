@@ -83,8 +83,8 @@ it('shows no photo or coverage figure in Overview', async () => {
 it('offers no export for a Tesla session', async () => {
   api()
   renderWithQuery(<ExportTab />)
-  expect(await screen.findByText(/scenes cannot be exported yet/)).toBeTruthy()
-  expect(screen.queryByRole('button')).toBeNull()
+  expect(await screen.findByText(/scene cannot be exported yet/)).toBeTruthy()
+  expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Open View'])
   expect(screen.queryByRole('link')).toBeNull()
 })
 
