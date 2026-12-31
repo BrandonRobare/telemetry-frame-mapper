@@ -122,5 +122,7 @@ function faults() {
 }
 
 export async function expectLook(page: Page, where: string) {
+  // What measures itself is laid out anew in the next frame.
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
   expect.soft(await page.evaluate(faults), where).toEqual([])
 }

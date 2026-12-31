@@ -68,3 +68,25 @@ it('takes its form from its own size, and keeps it while it is hidden', () => {
   now(1000, 400)
   expect(screen.getByText('narrow')).toBeTruthy()
 })
+
+it('brings a panel into view where there is little room: it opens at the bottom', async () => {
+  const shown: string[] = []
+  Element.prototype.scrollIntoView = function (this: Element) { shown.push(this.getAttribute('aria-label')!) }
+  try {
+    size = { width: 300, height: 300 }
+    show()
+    expect(shown).toEqual([])
+    await userEvent.click(button())
+    expect(shown).toEqual(['Layers'])
+  } finally {
+    // jsdom has none.
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  }
+})
+
+it('has its new form at once, before anything is drawn in the old one', () => {
+  show()
+  size = { width: 720, height: 700 }
+  resized() // not in act(), which would wait for a later render
+  expect(screen.getByText('narrow')).toBeTruthy()
+})

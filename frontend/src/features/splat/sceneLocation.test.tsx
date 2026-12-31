@@ -50,7 +50,7 @@ it('tells a failed request apart from no location, and tries again', async () =>
   open(() => (fail ? jsonResponse({ detail: 'database is locked' }, 500) : jsonResponse(GEO)))
   expect(await screen.findByText(/Could not check the scale and location of this scene/)).toBeTruthy()
   expect(screen.queryByText(NO_LOCATION)).toBeNull()
-  for (const name of TOOLS) expect(tool(name)!.disabled).toBe(true)
+  for (const name of TOOLS) await waitFor(() => expect(tool(name)!.disabled).toBe(true))
   fail = false
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
   await waitFor(() => expect(tool(/Distance/)!.disabled).toBe(false))

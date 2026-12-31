@@ -21,6 +21,11 @@ export function Over({ children }: { children: ReactNode }) {
     setOpen(null)
   }
 
+  // Its panel opens at the bottom, which can be below the window's edge where the page scrolls.
+  useEffect(() => {
+    if (narrow && open) box.current!.querySelector('.fm-sheet')?.scrollIntoView?.({ block: 'nearest' })
+  }, [narrow, open])
+
   // A press on the picture closes what lies on it.
   useEffect(() => {
     const around = box.current!.parentElement!

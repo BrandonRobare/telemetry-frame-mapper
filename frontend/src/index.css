@@ -474,6 +474,12 @@ select {
     bottom: calc(var(--tabs, 0px) + 72px);
     max-height: calc(100dvh - var(--tabs, 0px) - 88px);
   }
+
+  /* In its narrow form the panels open at the bottom, so below the row of buttons at the top. */
+  .fm-app:has(.fm-view-panel:not([hidden]) .fm-over[data-narrow]) > & {
+    inset-block: calc(var(--bar) + var(--control) + 28px) auto;
+    max-height: calc(100dvh - var(--bar) - var(--control) - var(--tabs, 0px) - 44px);
+  }
 }
 
 /* The app's places fold into a menu. */
@@ -1773,6 +1779,7 @@ select {
   padding: 0 12px 12px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scroll-padding: calc(var(--control) + 12px) 0 8px;
   font-size: var(--text-xs);
 
   h2,
@@ -1809,8 +1816,9 @@ select {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-right: -9px;
-  padding: 3px 0;
+  /* Around it and below it there is room for the line of a control with the focus. */
+  margin: 0 -8px 4px 0;
+  padding: 4px 0;
   background: var(--surface);
 }
 
@@ -1878,7 +1886,7 @@ select {
 
 .fm-sheet-tools {
   width: auto;
-  padding: 3px;
+  padding: 4px;
 }
 
 /* What the colours in the scene stand for. */
@@ -2178,6 +2186,7 @@ select {
 
     > :is(hr, p) {
       grid-column: 1 / -1;
+      max-width: none;
     }
   }
 
@@ -2194,9 +2203,14 @@ select {
 
     > .fm-picture {
       grid-row: 2 / span 2;
-      width: 112px;
+      width: min(112px, 32cqw);
       height: 100%;
       aspect-ratio: auto;
+    }
+
+    > .fm-numbers {
+      grid-template-columns: repeat(3, auto);
+      gap: 8px;
     }
   }
 
@@ -2279,6 +2293,7 @@ select {
   justify-items: start;
   padding: 4px 0;
   line-height: 1.25;
+  text-align: left;
 
   small {
     color: var(--text-muted);
@@ -2307,6 +2322,17 @@ select {
 
   .fm-view-both > .fm-view-panel {
     flex: 0 0 420px;
+  }
+}
+
+/* The picture of a drive and its slider leave little height for the route there. */
+@media (max-width: 535px) {
+  .fm-view:has(.fm-drive-card) {
+    overflow-y: auto;
+  }
+
+  .fm-view-panel:has(.fm-drive-card) {
+    min-height: 480px;
   }
 }
 
@@ -3457,6 +3483,10 @@ main:focus-visible {
 @media (max-width: 430px) {
   .fm-panel-item {
     padding-inline: 8px;
+
+    @media (max-width: 359px) {
+      padding-inline: 5px;
+    }
   }
 
   .fm-import-dialog {
@@ -3556,13 +3586,6 @@ main:focus-visible {
 
   .fm-settings-sidebar {
     max-height: none;
-  }
-
-  /* The picture of a drive and its slider do not fit beside each other there. */
-  @media (max-width: 535px) {
-    .fm-ground:has(.fm-drive-card) {
-      min-height: 420px;
-    }
   }
 }
 
