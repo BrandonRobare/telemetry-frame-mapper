@@ -33,6 +33,7 @@ for (const theme of ['dark', 'light']) {
         await section.click()
         await look(`Settings, ${await section.textContent()}`)
       }
+      await page.getByTestId('settings-nav-general').click() // it stays open for the next width
 
       await selectTab(page, 'Frames')
       await photosOn(page).first().press('Enter')
