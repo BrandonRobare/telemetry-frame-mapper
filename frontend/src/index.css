@@ -647,6 +647,900 @@ select {
   }
 }
 
+/* Frames: the photos, and beside them the one chosen last with what can be done to all chosen. */
+.fm-frames {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+
+  > .fm-toolbar {
+    align-items: center;
+
+    > .fm-filter {
+      flex: 0 1 auto;
+    }
+
+    > p {
+      flex: 1 1 220px;
+      margin: 0 0 0 6px;
+      line-height: 1.2;
+    }
+  }
+
+  > .fm-error {
+    margin: 0 20px 6px;
+    padding: 6px 12px;
+  }
+
+  > .fm-split {
+    min-height: 0;
+  }
+
+  [data-none]:not([aria-pressed='true']) {
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  .fm-tools label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* The rows above the photos scroll away with them. */
+  @media (max-width: 820px) {
+    overflow-y: auto;
+
+    > .fm-toolbar {
+      padding-inline: 12px;
+
+      > .fm-filter {
+        flex: 1 1 100%;
+      }
+
+      > p {
+        flex-basis: 100%;
+      }
+    }
+
+    > .fm-split {
+      flex: 1 0 auto;
+      overflow: visible;
+    }
+  }
+}
+
+/* Choosing several without a Shift or Cmd key. */
+.fm-select-many {
+  @media (min-width: 821px) and (pointer: fine) {
+    &:not([aria-pressed='true']) {
+      display: none;
+    }
+  }
+
+  /* In view while the filters scroll below it. */
+  position: sticky;
+  right: -4px;
+  z-index: 2;
+  margin-left: auto;
+}
+
+.fm-photos-side {
+  flex: 1 1 560px;
+  min-width: 0;
+  overflow-y: auto;
+
+  > p {
+    margin: 0;
+    padding: 12px 20px;
+  }
+}
+
+.fm-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px 14px;
+  margin: 0;
+  padding: 6px 20px 16px;
+  list-style: none;
+
+  @media (max-width: 820px) {
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    gap: 6px 8px;
+    padding-inline: 16px;
+  }
+}
+
+.fm-photo {
+  min-width: 0;
+  scroll-margin: 12px;
+  cursor: pointer;
+  user-select: none;
+
+  &:focus-visible {
+    outline: none;
+
+    > .fm-photo-picture {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+
+      &.fm-marked {
+        outline-offset: 7px;
+      }
+    }
+  }
+
+  &:hover .fm-number {
+    text-decoration: underline;
+  }
+
+  &[data-skipped] {
+    .fm-picture {
+      opacity: 0.4;
+    }
+
+    .fm-number {
+      color: var(--text-muted);
+    }
+  }
+}
+
+.fm-photo-picture {
+  position: relative;
+  display: block;
+  background: var(--surface);
+
+  > .fm-picture {
+    display: grid;
+    aspect-ratio: 4 / 3;
+  }
+
+  > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    stroke: var(--text);
+    stroke-width: 2;
+  }
+}
+
+.fm-photo-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 8px;
+  padding-top: 6px;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 19px;
+  overflow-wrap: anywhere;
+
+  > .fm-number {
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+}
+
+.fm-about.fm-photo-panel {
+  flex-basis: clamp(340px, 33.4vw, 480px);
+  gap: 16px;
+  padding: 0 20px 16px;
+  border-top: 1px solid var(--border);
+
+  h2,
+  p {
+    margin: 0;
+  }
+
+  > .fm-error {
+    padding: 8px 12px;
+  }
+
+  @media (max-width: 820px) {
+    display: none;
+    padding: 0 16px;
+  }
+}
+
+.fm-photo-large {
+  position: relative;
+  flex: none;
+  margin: 0 -20px;
+
+  > .fm-picture {
+    aspect-ratio: 4 / 3;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  > .fm-button {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+  }
+
+  @media (max-width: 820px) {
+    margin: 0 -16px;
+  }
+}
+
+.fm-photo-head {
+  display: flex;
+  align-items: center;
+  margin-bottom: -10px;
+
+  > h2 {
+    font-size: var(--text-sm);
+    font-weight: 400;
+    line-height: 1.2;
+
+    > .fm-number {
+      font-size: var(--text-xl);
+    }
+  }
+}
+
+.fm-photo-back {
+  display: none;
+}
+
+.fm-photo-head .fm-muted > span {
+  display: inline-block;
+}
+
+/* Beside the name; on a phone at the bottom, with the names of the photos they lead to. */
+.fm-photo-steps {
+  display: flex;
+  gap: 4px;
+
+  @media (min-width: 821px) {
+    align-self: end;
+    margin: -44px -8px 0 0;
+
+    > .fm-button {
+      width: var(--control);
+      padding: 0;
+    }
+
+    .fm-number {
+      display: none;
+    }
+  }
+}
+
+.fm-photo-head > h2 {
+  @media (min-width: 821px) {
+    padding-right: 80px;
+  }
+}
+
+/* Two answers, of which one holds. */
+.fm-choice {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+
+  > .fm-option {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding-block: 0;
+    font-weight: 500;
+
+    &[aria-pressed='true'] {
+      font-weight: 600;
+    }
+
+    &[aria-pressed='false'] {
+      color: var(--text-muted);
+    }
+  }
+}
+
+.fm-done-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fm-photo-panel > .fm-numbers {
+  margin: 0;
+
+  dd {
+    font-size: var(--text-lg);
+    font-weight: 500;
+  }
+}
+
+.fm-photo-marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+
+  > label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: var(--control);
+  }
+
+  > .fm-button {
+    margin-left: auto;
+  }
+
+  @media (max-width: 820px) {
+    > :is(label, .fm-button) {
+      flex: 1 1 100%;
+      margin: 0;
+    }
+
+    select {
+      flex: 1;
+    }
+  }
+}
+
+.fm-defect-form {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  > select {
+    flex: 1 1 140px;
+  }
+
+  > input {
+    flex: 1 1 100%;
+  }
+
+  > .fm-error {
+    flex: 1 1 100%;
+    padding: 8px 12px;
+  }
+}
+
+.fm-photo-none {
+  padding-top: 24px;
+
+  > h2 {
+    margin-bottom: 4px;
+    font-size: var(--text-lg);
+    font-weight: 600;
+  }
+}
+
+.fm-photo-selection {
+  position: sticky;
+  bottom: -16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0;
+  margin: auto 0 -16px;
+  padding: 10px 0 14px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+
+  > strong {
+    margin-right: auto;
+  }
+
+  > .fm-button {
+    padding: 0 8px;
+  }
+
+  > .fm-button:last-of-type {
+    margin-right: -8px;
+  }
+
+  > p {
+    flex: 1 1 100%;
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+  }
+
+  /* Low windows: nothing stays in place over what scrolls. */
+  @media (max-height: 599px) {
+    position: static;
+  }
+}
+
+/* A phone shows the photos, or one photo as a page of its own, or, while several are being
+   chosen, the photos with the changes below them. */
+@media (max-width: 820px) {
+  .fm-frames[data-photo] {
+    > .fm-toolbar,
+    .fm-photos-side,
+    .fm-photo-taken,
+    .fm-photo-selection {
+      display: none;
+    }
+
+    .fm-about.fm-photo-panel {
+      display: flex;
+      min-height: 100%;
+      padding-bottom: 0;
+      border-top: 0;
+    }
+
+    .fm-photo-head {
+      order: -1;
+      gap: 8px;
+      min-height: 52px;
+      margin: 0 0 -16px -12px;
+
+      > h2 {
+        flex: 1;
+        text-align: right;
+      }
+    }
+
+    .fm-photo-back {
+      display: inline-flex;
+    }
+
+    /* The way back stays where it is on the page of a photo. */
+    .fm-photo-none {
+      padding-top: 4px;
+
+      > .fm-photo-back {
+        margin: 0 0 12px -12px;
+      }
+    }
+
+    .fm-photo-steps {
+      position: sticky;
+      bottom: 0;
+      order: 1;
+      margin: auto -16px 0;
+      padding: 8px 16px;
+      background: var(--surface);
+
+      > .fm-button {
+        flex: 1;
+      }
+
+      @media (max-height: 599px) {
+        position: static;
+      }
+    }
+  }
+
+  .fm-frames[data-selecting]:not([data-photo]) {
+    overflow: hidden;
+
+    > .fm-split {
+      flex: 1 1 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .fm-photos-side {
+      flex: 1 1 0;
+      min-height: 0;
+    }
+
+    .fm-about.fm-photo-panel {
+      display: flex;
+      flex: none;
+      gap: 10px;
+      padding-block: 10px;
+
+      > :is(.fm-photo-large, .fm-photo-head, .fm-photo-steps, .fm-numbers, .fm-photo-none) {
+        display: none;
+      }
+    }
+
+    .fm-photo-marks {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: thin;
+
+      > :is(label, .fm-button) {
+        flex: none;
+      }
+    }
+
+    .fm-photo-selection {
+      margin: 0;
+      padding: 4px 0 0;
+
+      > p {
+        display: none;
+      }
+    }
+
+    @media (max-height: 599px) {
+      overflow-y: auto;
+
+      > .fm-split {
+        display: block;
+        flex: none;
+      }
+    }
+  }
+}
+
+/* One photo at full size. */
+.fm-full {
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  color: var(--text);
+  background: var(--bg);
+  border: 0;
+  border-radius: 0;
+
+  &:not([open]) {
+    display: none;
+  }
+
+  > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 6px 12px 6px 20px;
+    background: var(--surface);
+
+    > h2 {
+      margin: 0;
+      font-size: var(--text-lg);
+    }
+
+    > .fm-choice {
+      margin: 0 auto;
+
+      > .fm-option {
+        min-width: 110px;
+      }
+    }
+  }
+
+  > .fm-picture {
+    flex: 1;
+    min-height: 0;
+    object-fit: contain;
+    background: var(--bg);
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  > p {
+    margin: 0;
+    padding: 10px 20px;
+  }
+}
+
+/* Clips: the cameras at one moment, and below them the whole drive as a strip of pictures. */
+.fm-clips {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 6px 20px 18px;
+  overflow-y: auto;
+
+  p {
+    margin: 0;
+  }
+
+  > :is(p, div, details, section) {
+    flex: none;
+  }
+
+  > .fm-toolbar {
+    align-items: center;
+    padding: 0;
+    margin: 0 -10px;
+
+    > .fm-filter {
+      flex: 0 1 auto;
+
+      span {
+        font-weight: 400;
+      }
+    }
+
+    > p {
+      flex: 1 1 220px;
+      margin-left: 10px;
+    }
+  }
+
+  h2 {
+    margin: 0;
+    font-size: var(--text-lg);
+    font-weight: 600;
+  }
+
+  > details {
+    > :not(summary) {
+      margin-top: 8px;
+    }
+
+    > summary {
+      width: fit-content;
+      font-weight: 500;
+    }
+
+    > ul {
+      padding-left: 18px;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  @media (max-width: 820px) {
+    padding: 6px 16px 16px;
+  }
+}
+
+.fm-cameras {
+  display: flex;
+  gap: 14px;
+
+  > figure {
+    flex: 577 1 0;
+    min-width: 0;
+  }
+
+  > div {
+    display: grid;
+    flex: 809 1 0;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    align-content: start;
+    min-width: 0;
+  }
+
+  @media (max-width: 820px) {
+    flex-direction: column;
+
+    > :is(figure, div) {
+      flex: none;
+    }
+
+    > div {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+  }
+}
+
+.fm-camera {
+  margin: 0;
+
+  > img {
+    height: auto;
+  }
+
+  > div {
+    aspect-ratio: 4 / 3;
+    padding: 12px;
+    color: var(--text-muted);
+    text-align: center;
+  }
+
+  > figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 8px;
+    padding-top: 6px;
+
+    > span {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+  }
+}
+
+.fm-cameras-words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+
+  > .fm-button[data-variant='quiet'] {
+    margin-left: -12px;
+  }
+
+  > [role='progressbar'] {
+    width: 100%;
+  }
+
+  @media (max-width: 820px) {
+    grid-column: 1 / -1;
+  }
+}
+
+.fm-headline {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.fm-part-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fm-part-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+
+  > label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    > input {
+      width: 88px;
+    }
+  }
+
+  > [role='status'] {
+    flex: 1 1 260px;
+  }
+
+  @media (max-width: 820px) {
+    > h2 {
+      flex: 1 1 100%;
+    }
+  }
+}
+
+.fm-window-answer {
+  .fm-state {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+}
+
+/* The sliders reach over the strip by the width of a handle, so that the handles stand beside
+   the chosen part and never on each other. */
+.fm-strip-frame {
+  --handle: 24px;
+  margin: 4px 4px 0;
+
+  @media (max-width: 820px) {
+    margin-inline: 8px;
+  }
+}
+
+.fm-drive-strip {
+  --height: clamp(56px, 9vw, 132px);
+  position: relative;
+  height: var(--height);
+}
+
+.fm-strip-pictures {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  height: 100%;
+
+  > .fm-picture {
+    height: 100%;
+    min-height: 0;
+  }
+}
+
+.fm-strip-rest {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--mark-line);
+  opacity: 0.62;
+}
+
+.fm-strip-part {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  border-block: 4px solid var(--mark);
+  box-shadow: 0 0 0 1px var(--mark-line);
+}
+
+.fm-strip-slider {
+  position: absolute;
+  inset: -5px calc(var(--handle) / -2);
+  width: calc(100% + var(--handle));
+  height: calc(100% + 10px);
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+
+  &::-webkit-slider-runnable-track {
+    height: 100%;
+    background: none;
+  }
+
+  &::-moz-range-track {
+    height: 100%;
+    background: none;
+  }
+
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: var(--handle);
+    height: 100%;
+    margin: 0;
+    background: var(--thumb);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    pointer-events: auto;
+  }
+
+  &::-moz-range-thumb {
+    width: var(--handle);
+    height: 100%;
+    background: var(--thumb);
+    border: 0;
+    border-radius: 0;
+    pointer-events: auto;
+  }
+
+  /* The moment shown: a white line with a dark one at each side. */
+  &[data-kind='moment'] {
+    --thumb: linear-gradient(90deg, transparent 9px, var(--mark-line) 9px 11px, #fff 11px 13px, var(--mark-line) 13px 15px, transparent 15px);
+  }
+
+  &:not([data-kind='moment']) {
+    pointer-events: none;
+    cursor: ew-resize;
+  }
+
+  &[data-kind='start'] {
+    --thumb: linear-gradient(90deg, transparent 11px, var(--mark-line) 11px 12px, var(--mark) 12px 17px, var(--mark-line) 17px 19px, var(--mark) 19px);
+    transform: translateX(calc(var(--handle) / -2));
+  }
+
+  &[data-kind='end'] {
+    --thumb: linear-gradient(270deg, transparent 11px, var(--mark-line) 11px 12px, var(--mark) 12px 17px, var(--mark-line) 17px 19px, var(--mark) 19px);
+    transform: translateX(calc(var(--handle) / 2));
+  }
+}
+
+.fm-strip-times {
+  position: relative;
+  height: 20px;
+  margin-top: 8px;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+
+  > span {
+    position: absolute;
+  }
+}
+
 /* The switch between the scene, the map and both. */
 .fm-panel-switch {
   background: var(--surface);
@@ -700,13 +1594,6 @@ select {
 
   summary {
     min-height: var(--control);
-  }
-
-  /* Rows of buttons this tall would push the photos off the screen. */
-  .fm-review-batch {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: thin;
   }
 
   .fm-view {
@@ -1130,6 +2017,19 @@ select {
     > .fm-tools {
       flex: 1 1 100%;
     }
+  }
+}
+
+/* A part of a screen that is a form or a table in a panel of its own. */
+.fm-part {
+  margin-bottom: 20px;
+  padding: 14px 20px 18px;
+  overflow-x: auto;
+
+  > h2 {
+    margin: 0 0 10px;
+    font-size: var(--text-lg);
+    font-weight: 600;
   }
 }
 
@@ -1839,12 +2739,6 @@ main:focus-visible {
   }
 }
 
-/* These rows scroll; without this their buttons shrink until the labels overlap. */
-.fm-review-stats > *,
-.fm-review-batch > * {
-  flex-shrink: 0;
-}
-
 /* ---------------------------------------------------------------------------
    Phone-sized responsive layout
    Keep core controls reachable at 320/375/430px by stacking panels, letting
@@ -1895,30 +2789,6 @@ main:focus-visible {
     padding: 16px 12px 24px !important;
   }
 
-  .fm-review-stats {
-    gap: 10px !important;
-    padding: 10px 12px !important;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    white-space: nowrap;
-    scrollbar-width: thin;
-  }
-
-  .fm-review-stats > span:last-of-type {
-    margin-left: 0 !important;
-  }
-
-  .fm-review-batch {
-    padding-left: 12px !important;
-    padding-right: 12px !important;
-  }
-
-  .fm-review-grid {
-    padding: 10px !important;
-    grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)) !important;
-    gap: 10px !important;
-  }
-
   .fm-map-layout,
   .fm-plan-layout {
     flex-direction: column;
@@ -1957,23 +2827,7 @@ main:focus-visible {
   }
 }
 
-/* A low window: the rows above the photos scroll away with them. */
-@media (max-height: 599px) {
-  .fm-review {
-    overflow-y: auto;
-
-    > * {
-      flex-shrink: 0;
-    }
-
-    > .fm-review-grid {
-      flex: none;
-      overflow: visible;
-    }
-  }
-}
-
-/* Lower still (a phone on its side, 400% zoom): the page scrolls, bar and all, and a screen
+/* A low window (a phone on its side, 400% zoom): the page scrolls, bar and all, and a screen
    is as tall as its content. A map or scene fills the window, and leaves a strip to scroll by. */
 @media (max-height: 479px) {
   .fm-app {
@@ -2031,11 +2885,5 @@ main:focus-visible {
     width: 100%;
     height: 52px;
     padding-bottom: 0;
-  }
-}
-
-@media (max-width: 360px) {
-  .fm-review-grid {
-    grid-template-columns: 1fr !important;
   }
 }

@@ -115,8 +115,8 @@ def check_computer() -> None:
 # ---- starting ----
 
 
-def check(row: TeslaDrive | None) -> dict:
-    """The drive's saved window, if a scene can be built from it on this computer."""
+def check_window(row: TeslaDrive | None) -> dict:
+    """The drive's saved window, if a scene can be built from it on some computer."""
     window = measure.read_window(row)
     if window is None:
         raise Refused(NO_WINDOW)
@@ -126,10 +126,16 @@ def check(row: TeslaDrive | None) -> dict:
         raise Refused(TOO_LONG)
     has = {camera["role"] for camera in window["holes"]}
     if missing := [role for role in inventory.ROLES if role not in has]:
-        raise Refused(MISSING_CAMERA.format(", ".join(missing)))
+        raise Refused(MISSING_CAMERA.format(", ".join(missing).replace("_", " ")))
     answer = next(e for e in window["eligibility"] if e["solver"] == "visual_rig")
     if not answer["eligible"]:
         raise Refused(" ".join(reason["message"] for reason in answer["reasons"]))
+    return window
+
+
+def check(row: TeslaDrive | None) -> dict:
+    """The same, and this computer can build it."""
+    window = check_window(row)
     check_computer()
     return window
 

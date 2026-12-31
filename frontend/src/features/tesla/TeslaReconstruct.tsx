@@ -1,6 +1,7 @@
 import Button from '../../shared/components/Button'
 import { useMapStore } from '../../shared/stores/mapStore'
 import SceneBuild from './SceneBuild'
+import { formatTime } from './time'
 import { driveName, useTeslaCapture, useTeslaDrives, useTeslaTiming, type TeslaDrive } from './useTeslaCapture'
 import WindowAnswer from './WindowAnswer'
 
@@ -12,7 +13,13 @@ function SavedWindow({ sessionId, drive }: { sessionId: number; drive: TeslaDriv
     <div style={{ marginTop: 8 }}>
       <p style={{ ...muted, margin: 0 }}>{driveName(drive)}</p>
       {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error.message}</p>}
-      {data?.window && <WindowAnswer window={data.window} />}
+      {data?.window && (
+        <>
+          <p style={{ margin: '4px 0' }}>{`Saved window: ${formatTime(data.window.start_us)} to ${formatTime(data.window.end_us)}`}</p>
+          {/* Beside the button stands why a scene cannot be built. */}
+          {data.window_blocker === null && <WindowAnswer window={data.window} blocker={null} />}
+        </>
+      )}
       {data?.window && <SceneBuild sessionId={sessionId} timing={data} />}
     </div>
   )

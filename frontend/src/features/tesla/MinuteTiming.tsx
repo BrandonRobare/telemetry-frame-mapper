@@ -1,5 +1,6 @@
 import { formatTime } from './time'
-import { ROLES, type TeslaTiming } from './useTeslaCapture'
+import { rolesOf } from './timingWords'
+import type { TeslaTiming } from './useTeslaCapture'
 import { StatusBadge } from '../../shared/components/Badge'
 
 type Minute = TeslaTiming['minutes'][number]
@@ -11,67 +12,8 @@ const METHODS: Record<string, string> = {
   telemetry: 'telemetry values',
   motion: 'picture motion',
 }
-const GAP_US = 1_000_000 // files lose up to about half a second; a solver bridges up to one
 const muted = { color: 'var(--text-muted)' }
 const seconds = (us: number) => `${(Math.abs(us) / 1e6).toFixed(2)} s`
-
-const rolesOf = (minutes: Minute[]) =>
-  ROLES.filter(([role]) => minutes.some((m) => m.cameras.some((c) => c.role === role)))
-
-/** "minute 2" or "minutes 2 to 5, 9". */
-function numbered(indexes: number[]): string {
-  const runs: [number, number][] = []
-  for (const index of indexes) {
-    const last = runs.at(-1)
-    if (last && last[1] === index) last[1] = index + 1
-    else runs.push([index + 1, index + 1])
-  }
-  const text = runs.map(([a, b]) => (a === b ? `${a}` : `${a} to ${b}`)).join(', ')
-  return `${indexes.length > 1 ? 'minutes' : 'minute'} ${text}`
-}
-
-/** The drive from start to end: minutes, what is not lined up and gaps, then the same in words. */
-export function Strip({ minutes, duration, from, to }: { minutes: Minute[]; duration: number; from: number | null; to: number | null }) {
-  const roles = rolesOf(minutes)
-  const unaligned = minutes.filter((m) => m.cameras.some((c) => c.offset_us === null))
-  const missing = minutes.filter((m) => m.cameras.length < roles.length)
-  const gaps = minutes.flatMap((m, i) => {
-    const before = i ? minutes[i - 1]!.end_us : 0
-    return m.start_us - before > GAP_US ? [[before, m.start_us] as const] : []
-  })
-  const place = (start: number, end: number) =>
-    ({ position: 'absolute', top: 0, bottom: 0, left: `${(start / duration) * 100}%`, width: `${((end - start) / duration) * 100}%` }) as const
-  return (
-    <>
-      <div className="fm-panel" aria-hidden="true" style={{ position: 'relative', height: 20, overflow: 'hidden' }}>
-        {minutes.map((m) => (
-          <div
-            key={m.index}
-            style={{
-              ...place(m.start_us, m.end_us),
-              borderLeft: '1px solid var(--border-strong)',
-              background: unaligned.includes(m)
-                ? 'repeating-linear-gradient(45deg, var(--border-strong) 0 3px, transparent 3px 7px)'
-                : 'var(--surface-2)',
-            }}
-          />
-        ))}
-        {gaps.map(([a, b]) => <div key={a} style={{ ...place(a, b), background: 'var(--danger)' }} />)}
-        {from !== null && to !== null && to > from && (
-          <div style={{ ...place(from, to), border: '3px solid var(--mark)', outline: '1px solid var(--mark-line)' }} />
-        )}
-      </div>
-      <p data-testid="strip-text" className="text-xs" style={{ ...muted, margin: '4px 0 0' }}>
-        {[
-          `${minutes.length} ${minutes.length === 1 ? 'minute' : 'minutes'}, ${formatTime(duration)} long.`,
-          unaligned.length ? `Not lined up: ${numbered(unaligned.map((m) => m.index))}.` : 'Every minute is lined up.',
-          gaps.length ? `Nothing recorded: ${gaps.map(([a, b]) => `${formatTime(a)} to ${formatTime(b)}`).join(', ')}.` : '',
-          missing.length ? `A camera has no file: ${numbered(missing.map((m) => m.index))}.` : '',
-        ].filter(Boolean).join(' ')}
-      </p>
-    </>
-  )
-}
 
 function CameraCell({ camera }: { camera: Camera | undefined }) {
   if (!camera) return <StatusBadge kind="plain" label="No file" />

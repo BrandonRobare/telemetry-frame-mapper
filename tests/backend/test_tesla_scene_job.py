@@ -386,7 +386,7 @@ def test_a_window_that_cannot_be_used_is_refused_at_once(
     measured(local, session_id, digest)
     assert why() == scene_job.NO_WINDOW
     save(local, session_id, digest)
-    assert why() == scene_job.MISSING_CAMERA.format("left_pillar, right_pillar")
+    assert why() == scene_job.MISSING_CAMERA.format("left pillar, right pillar")
     monkeypatch.setattr(scene_job, "MAX_WINDOW_US", 3_999_999)
     assert why() == scene_job.TOO_LONG
     change(session_id, digest, window_measurement="0" * 64)
@@ -729,11 +729,12 @@ def test_the_timing_says_whether_a_scene_can_be_built(local, window, solver):
     assert answer()["moving_cars_blocker"] == traffic.WRONG
     solver.space.free = 0
     assert blocker() == scene_job.NO_SPACE
+    assert answer()["window_blocker"] is None  # the part is fine, this computer is not
     assert answer()["moving_cars_blocker"] is None  # one reason is enough
     with TestSessionLocal() as db:
         db.query(TeslaDrive).update({"window_report": None, "window_digest": None})
         db.commit()
-    assert blocker() == scene_job.NO_WINDOW
+    assert blocker() == scene_job.NO_WINDOW == answer()["window_blocker"]
 
 
 def test_a_window_saved_with_the_dashsplat_answer_has_to_be_saved_again(local, window, solver):

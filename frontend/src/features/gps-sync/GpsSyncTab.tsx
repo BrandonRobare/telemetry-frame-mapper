@@ -5,6 +5,7 @@ import { useApplyFlightSync } from '../../shared/api/mutations'
 import { useToast } from '../../shared/hooks/useToast'
 import { Caution, StatusBadge } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
+import Table from '../../shared/components/Table'
 import BackLine from '../../shared/navigation/BackLine'
 import EmptyState from '../../shared/components/EmptyState'
 import InfoHint from '../../shared/components/InfoHint'
@@ -190,14 +191,9 @@ export default function GpsSyncTab() {
   return (
     <div className="flex flex-col flex-1 overflow-hidden">
       <BackLine to="review" title="GPS Sync" />
-      <div
-        className="flex-1 overflow-y-auto"
-        style={{ padding: '24px 32px', background: 'var(--bg)', color: 'var(--text)' }}
-      >
-        <section className="fm-panel mb-6" style={{ padding: '16px 20px' }}>
-          <h3 className="text-sm font-medium mb-3" style={{ color: 'var(--text)' }}>
-            Flight Log
-          </h3>
+      <div className="fm-main">
+        <section className="fm-panel fm-part">
+          <h2>Flight log</h2>
           <div className="mb-3 text-xs" style={{ color: 'var(--text-muted)' }}>
             <label htmlFor={flightStartId}>Flight start (UTC)</label>
             <input
@@ -232,7 +228,7 @@ export default function GpsSyncTab() {
           </div>
           <div className="flex items-center gap-3">
             <Button variant="ghost" disabled={uploading} onClick={() => fileInputRef.current?.click()}>
-              {uploading ? 'Uploading…' : 'Upload Flight Log (CSV)'}
+              {uploading ? 'Uploading…' : 'Choose flight log (.csv)'}
             </Button>
             <input
               ref={fileInputRef}
@@ -242,10 +238,10 @@ export default function GpsSyncTab() {
               onChange={(e) => { void handleFileChange(e) }}
             />
             {uploadSuccess && !uploadError && (
-              <StatusBadge kind="done" label="Uploaded successfully" />
+              <StatusBadge kind="done" label="Uploaded" />
             )}
             {uploadError && (
-              <span className="text-xs" style={{ color: 'var(--danger)' }}>
+              <span role="alert" className="text-xs" style={{ color: 'var(--danger)' }}>
                 {uploadError}
               </span>
             )}
@@ -253,10 +249,8 @@ export default function GpsSyncTab() {
         </section>
 
         {previewEnabled && (
-          <section className="fm-panel mb-6" style={{ padding: '16px 20px' }}>
-            <h3 className="text-sm font-medium mb-3" style={{ color: 'var(--text)' }}>
-              Offset Tuning
-            </h3>
+          <section className="fm-panel fm-part">
+            <h2>Time offset</h2>
             {zoneUnknown > 0 && (
               <Caution role="status" className="text-xs mb-3">
                 {zoneUnknown === 1 ? '1 photo does' : `${zoneUnknown} photos do`} not record a time zone, so
@@ -266,7 +260,7 @@ export default function GpsSyncTab() {
             )}
             <div className="grid gap-4 md:grid-cols-2">
               <label className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                Time offset (sec)
+                Time offset (seconds)
                 <input
                   type="number"
                   step={0.1}
@@ -275,11 +269,11 @@ export default function GpsSyncTab() {
                   className="mt-1 w-full"
                 />
                 <span className="mt-1 block">
-                  Positive values shift image timestamps later before matching the log.
+                  A positive value moves the photos later in the log.
                 </span>
               </label>
               <label className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                Match tolerance (sec)
+                Match tolerance (seconds)
                 <input
                   type="number"
                   min={0}
@@ -289,7 +283,7 @@ export default function GpsSyncTab() {
                   className="mt-1 w-full"
                 />
                 <span className="mt-1 block">
-                  Used for points near the start/end of the log and for previewing sample spacing.
+                  How far a photo may lie before the start or after the end of the log.
                 </span>
               </label>
             </div>
@@ -298,7 +292,7 @@ export default function GpsSyncTab() {
               <div className="mt-4">
                 <div className="mb-2 flex items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
                   <span>Offset preview</span>
-                  <InfoHint text="Bars show how many images would sync for nearby offsets. Use the peak with the smallest mean Δt." />
+                  <InfoHint text="Each bar is an offset close to this one. The higher it is, the more photos match. Of the highest, take the one with the smallest gap." />
                 </div>
                 {/* Bars carry .fm-target-exempt: their size is the datum, so the
                     24px target floor is waived here (see index.css). The stepper
@@ -311,7 +305,7 @@ export default function GpsSyncTab() {
                       <button
                         key={row.offset_s}
                         type="button"
-                        title={`offset ${row.offset_s}s: ${row.matched}/${row.total} matches, mean Δt ${row.mean_abs_delta_s ?? 'n/a'}s`}
+                        title={`Offset ${row.offset_s} s: ${row.matched} of ${row.total} photos match, mean gap ${row.mean_abs_delta_s ?? 'unknown'} s`}
                         onClick={() => setOffsetS(row.offset_s)}
                         className="fm-target-exempt flex-1"
                         style={{
@@ -335,10 +329,8 @@ export default function GpsSyncTab() {
         )}
 
         {previewEnabled && (
-          <section className="fm-panel mb-6" style={{ padding: '16px 20px' }}>
-            <h3 className="text-sm font-medium mb-3" style={{ color: 'var(--text)' }}>
-              Match Preview
-            </h3>
+          <section className="fm-panel fm-part">
+            <h2>Matches</h2>
 
             {matchPreviewQuery.isLoading && (
               <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
@@ -348,63 +340,34 @@ export default function GpsSyncTab() {
 
             {matchPreviewQuery.isError && (
               <p className="text-xs" style={{ color: 'var(--danger)' }}>
-                Failed to load match preview
+                Could not load the matches.
               </p>
             )}
 
             {matchPreviewQuery.isSuccess && !hasMatches && (
               <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                No matches found
+                No photo matches the log with this offset.
               </p>
             )}
 
             {matchPreviewQuery.isSuccess && hasMatches && (
-              <div style={{ overflowX: 'auto' }}>
-                <table className="w-full text-xs border-collapse">
-                  <thead>
-                    <tr style={{ borderBottom: '1px solid var(--border)' }}>
-                      <th className="text-left py-1 pr-4 font-medium" style={{ color: 'var(--text-muted)' }}>
-                        Filename
-                      </th>
-                      <th className="text-left py-1 pr-4 font-medium" style={{ color: 'var(--text-muted)' }}>
-                        Matched Timestamp
-                      </th>
-                      <th className="text-left py-1 pr-4 font-medium" style={{ color: 'var(--text-muted)' }}>
-                        Interpolation
-                      </th>
-                      <th className="text-left py-1 font-medium" style={{ color: 'var(--text-muted)' }}>
-                        &Delta;t (sec){' '}
-                        <InfoHint text="Δt: the time gap between the adjusted frame timestamp and the nearest raw flight-log entry. Smaller is a tighter match." />
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {matches.map((row) => (
-                      <tr key={row.image_id} style={{ borderBottom: '1px solid var(--border)' }}>
-                        <td className="py-1 pr-4" style={{ color: 'var(--text)' }}>
-                          {row.filename}
-                        </td>
-                        <td className="py-1 pr-4" style={{ color: 'var(--text)' }}>
-                          {row.matched_timestamp !== null ? row.matched_timestamp.toFixed(3) : '—'}
-                        </td>
-                        <td className="py-1 pr-4" style={{ color: 'var(--text)' }}>
-                          {row.interpolated ? `${Math.round(row.interpolation_ratio * 100)}%` : 'edge'}
-                        </td>
-                        <td className="py-1" style={{ color: 'var(--text)' }}>
-                          {row.delta_s !== null ? row.delta_s.toFixed(2) : '—'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <Table label="Matches" columns={['Photo', 'Time in the log', 'Between two points', 'Gap']}>
+                {matches.map((row) => (
+                  <tr key={row.image_id}>
+                    <td>{row.filename}</td>
+                    <td>{row.matched_timestamp !== null ? row.matched_timestamp.toFixed(3) : '–'}</td>
+                    <td>{row.interpolated ? `${Math.round(row.interpolation_ratio * 100)}%` : 'At the edge'}</td>
+                    <td>{row.delta_s !== null ? `${row.delta_s.toFixed(2)} s` : '–'}</td>
+                  </tr>
+                ))}
+              </Table>
             )}
           </section>
         )}
 
         <div className="flex items-center gap-3">
           <Button
-            variant="primary"
+            variant="ghost"
             disabled={!hasMatches || applySync.isPending}
             onClick={() => {
               if (selectedSessionId !== null) {
@@ -412,11 +375,11 @@ export default function GpsSyncTab() {
               }
             }}
           >
-            {applySync.isPending ? 'Applying…' : 'Apply Sync'}
+            {applySync.isPending ? 'Applying…' : 'Apply to the photos'}
           </Button>
           {!hasMatches && previewEnabled && !matchPreviewQuery.isLoading && (
             <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
-              Upload a flight log to enable sync
+              Nothing to apply yet.
             </span>
           )}
         </div>

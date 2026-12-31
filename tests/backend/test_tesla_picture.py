@@ -1,4 +1,4 @@
-"""One camera's picture at one time of a drive's saved window.
+"""One camera's picture at one time of a drive, inside its saved window or anywhere.
 
 Made-up clips. The time-to-frame rules run with a stand-in ffprobe and decoder; the tests
 marked as needing FFmpeg decode pictures whose grey level gives their moment.
@@ -149,6 +149,67 @@ def test_a_camera_without_a_file_or_not_lined_up_has_no_picture(local, root, pro
     unaligned = ask(local, made, 0, "back")
     assert (unaligned.status_code, unaligned.json()["detail"]) == (404, picture_service.NOT_LINED)
     assert ask(local, made, 0, "roof").status_code == 422
+
+
+def anywhere(client, made, t_us, role="front"):
+    session_id, digest = made
+    url = f"{base(session_id)}/drives/{digest}/picture"
+    return client.get(url, params={"role": role, "t_us": t_us, "clock": "drive"})
+
+
+def test_a_drive_shows_its_pictures_before_it_is_measured(local, root, probe, decoded):
+    """Each camera counts from the start of its own file, and minutes follow their names."""
+    for stamp in (FIRST, SECOND):
+        plain(root, probe, stamp=stamp)
+        plain(root, probe, count=100, role="back", stamp=stamp)
+    session_id = create(local, root)
+    inspect(local, session_id)
+    (drive,) = drives(local, session_id)
+    made = session_id, drive["digest"]
+
+    def seen(t_us, role="front"):
+        answer = anywhere(local, made, t_us, role)
+        return answer.content.decode() if answer.status_code == 200 else answer.json()["detail"]
+
+    minute = 60_000_000
+    assert seen(0) == f"{FRONT} 0"
+    assert seen(50 * STEP_US, "back") == f"{FIRST}-back.mp4 50"
+    assert seen(minute + 50 * STEP_US) == f"{SECOND}-front.mp4 50"
+    assert seen(150 * STEP_US, "back") == picture_service.IN_HOLE  # its file is over
+    assert seen(200 * STEP_US) == picture_service.NO_FILE_NOW  # between the two minutes
+    assert seen(0, "left_pillar") == picture_service.NO_FILE_NOW
+    for outside in (-1, minute + 200 * STEP_US):
+        refused = anywhere(local, made, outside)
+        assert (refused.status_code, refused.json()["detail"]) == (
+            422,
+            "That time is not in this drive.",
+        )
+
+
+def test_a_measured_drive_shows_its_pictures_on_the_measured_clock(local, root, probe, decoded):
+    """Ten frames later is where the back camera began. The pillar cannot be lined up."""
+    film(root, probe, "front", list(packets(1000, True)), [n * STEP for n in range(200)])
+    film(root, probe, "back", list(packets(1000, True))[10:], [n * STEP for n in range(190)])
+    plain(root, probe, role="left_pillar")
+    made = ready(local, root, 0, 1_000_000)
+    late = 60 * STEP_US + 1000  # after the saved window
+    assert ask(local, made, late).status_code == 422
+    assert anywhere(local, made, late).content.decode() == f"{FRONT} 60"
+    assert anywhere(local, made, late, "back").content.decode() == f"{FIRST}-back.mp4 50"
+    assert anywhere(local, made, 0, "back").json()["detail"] == picture_service.IN_HOLE
+    pillar = anywhere(local, made, late, "left_pillar")
+    assert pillar.content.decode() == f"{FIRST}-left_pillar.mp4 60"
+    assert ask(local, made, 0, "left_pillar").json()["detail"] == picture_service.NOT_LINED
+
+
+def test_a_frame_the_file_lost_is_not_replaced_by_another(local, root, probe, decoded):
+    plain(root, probe, ticks=[n * STEP for n in range(200) if not 50 <= n < 100])
+    session_id = create(local, root)
+    inspect(local, session_id)
+    made = session_id, drives(local, session_id)[0]["digest"]
+    assert anywhere(local, made, 49 * STEP_US).content.decode() == f"{FRONT} 49"
+    assert anywhere(local, made, 75 * STEP_US).json()["detail"] == picture_service.IN_HOLE
+    assert anywhere(local, made, 100 * STEP_US).content.decode() == f"{FRONT} 50"
 
 
 def test_refusals_are_like_the_routes_and_hold_nothing_private(

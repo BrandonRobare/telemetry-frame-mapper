@@ -208,8 +208,8 @@ and the app remembers the last selection in this browser. Old `?tab=` links stil
 | **Projects** | (top bar) | Every session as a picture; projects, search, tags, changing several sessions at once |
 | **Session > Overview** | Overview | The session's 3D scene, or a photo until there is one, with some of its photos below. Beside it: what each step came to and what comes next, the photo check, notes and tags |
 | **Session > Overview, Open the log** | Session Log | The defects as pictures (category, severity, photo number, note), the batteries (charge at the start and the end, time, note), notes and tags, and what happened from the first photo to the last run |
-| **Session > Frames** | Review | Thumbnail grid, quality flags, COLMAP reprojection-error badges, per-session frame selection for reconstruction, flag a defect (category + optional severity/note) directly from a photo. A thumbnail opens the photo large; see below |
-| **Session > Frames, GPS Sync** | GPS Sync | DJI FlightRecord CSV matching with timing deltas |
+| **Session > Frames** | Review | The photos, as many as fit, and beside them everything about the selected one: quality, place, COLMAP's error, whether a run uses it, and its defects. Several can be changed at once; see below |
+| **Session > Frames, GPS Sync** | GPS Sync | Gives photos without a location one from a DJI flight log (.csv): choose the log, correct the time offset, read which photo gets which time, then apply |
 | **Session > Reconstruct** | Reconstruct | Start quick/full reconstruction jobs |
 | **Session > View, Map** | Map | Leaflet + ESRI satellite basemap, footprint polygons, coverage overlay, session stats sidebar. While a session is still importing, footprints stream in live (an "Importing…" badge shows frame progress) so coverage gaps are visible before the import finishes — the coverage-gap analysis itself still requires the explicit "Run coverage analysis" button |
 | **Session > View, Scene** | Splat Viewer | In-browser gaussian-splat rendering, PSNR/SSIM sparklines, coverage-gap heatmap, GPS-pinned annotations, distance/area/profile/volume measurement with saved distances and areas, flythrough recording, presentation/narration mode. See **View** below |
@@ -222,15 +222,23 @@ and the app remembers the last selection in this browser. Old `?tab=` links stil
 | **Settings** | Settings | App preferences, import/storage paths, mission parameters, reconstruction presets, rendering/export defaults |
 | **Settings, Storage** | Storage | Disk usage by category, a file browser, and configured artifact backups |
 
-**Enlarging a photo.** Click a thumbnail in Frames, or focus it and press Enter. The large view
-shows the original (JPEG or PNG; otherwise the thumbnail stays, with a note), its flag and scores,
-and the same **Usable** and **For reconstruction** controls as the card. The arrow keys and the
-buttons step through the photos as filtered and sorted. Escape closes it.
+**Looking at photos and choosing them.** **Frames** fills the window with the photos. Beside them is
+the selected one, large, with its quality, its place and height, whether a run uses it, and a form to
+add a defect. On a phone it opens as a page of its own, and the phone's Back leads back.
 
-**Which photos a run uses.** A run uses the photos marked **Usable**. If any photo is ticked **For
-reconstruction**, it uses only the ticked ones that are also usable. The quality flag (Good,
-Blurry, No GPS) sets **Usable** at import and does not decide anything after that. A target area
-chosen in Reconstruct narrows the photos further.
+- Click a photo to select it, with Shift to select up to it, with Ctrl or ⌘ to add it. **Select all** and
+  **Select usable** take what the filter shows. On a phone, press **Select** first, then tap photos.
+- **Used** and **Skipped**, **Flag** and **Tick for reconstruction** change every selected photo at once.
+  **Undo** gives each photo its earlier mark back, and **Redo** makes the change again.
+- By keyboard: the arrow keys move, Shift with an arrow selects on, Space adds or takes away, **S** skips
+  or uses, **A** selects all, **U** selects the usable ones, Escape selects none.
+- Enter, a double click or **Show full size** opens the original (JPEG or PNG; otherwise the small copy
+  stays, with a note). The arrow keys step through the photos as filtered and sorted, Escape closes it.
+
+**Which photos a run uses.** A run uses the photos marked **Used**. If any photo is ticked **for
+reconstruction**, it uses only the ticked ones that are also marked **Used**. A skipped photo is
+crossed out and says why. The quality flag (Good, Blurry, No GPS) decides at import whether a photo is
+used, and nothing after that. A target area chosen in Reconstruct narrows the photos further.
 
 **Before you press Start.** The line above **Start** says what the run will give. Without COLMAP it
 cannot start, and the line has the install command. Without a splat trainer you get camera positions
@@ -882,27 +890,31 @@ from up to 30 seconds of a drive. It only reads the recordings and never changes
    line.
 3. **Inspect.** The first inspection starts by itself and the session opens on **Clips**. You can
    cancel it there, or inspect again later. It needs `ffprobe`.
-4. **Read the table.** There is one row per minute and one column per camera. A cell says
-   **Usable**, **Missing**, **Not recorded** (a camera this car does not have), or what is wrong;
-   open it to read why. Files that could not be placed are listed below as set aside.
+4. **Look.** **Clips** shows every camera of the drive at one moment and, below, the drive from start to
+   end as a strip of pictures. The line at the top says how many minutes have every camera. **Files of
+   each minute** has one row per minute and one column per camera. A cell says **Usable**, **Missing**,
+   **Not recorded** (a camera this car does not have), or what is wrong; open it to read why. Files
+   that could not be placed are listed below it as set aside.
 
-If the drive is not connected, the last result stays readable. Connect it and return to the window.
+If the drive with the recordings is not connected, the last result stays readable, without pictures.
+Connect it and return to the window.
 
-**Choose a window.** Above the table, **Drives** lists what was found, each as not measured,
-measuring, measured, failed, or window saved. Pick one if there are several.
+**Choose a window.** With several drives in the folder, choose one at the top. Each says how long it is
+and whether it is measured or has a saved window.
 
-1. **Measure timing** works out how the cameras of that drive line up. It starts only when you ask,
+1. **Look around.** Click the strip, or move **Moment shown**, to see the cameras at another time. Before
+   measuring, each camera counts from the start of its own file, so they can be up to seconds apart.
+2. **Measure timing** works out how the cameras of that drive line up. It starts only when you ask,
    took about 5 seconds per recorded minute on one Mac, and can be cancelled. It needs the
-   recordings to be connected.
-2. **What was measured** shows each minute and camera. Open a cell to see whether it is lined up,
-   how far it starts from the front camera, lost frames, and whether telemetry and a position were
-   found (never the position itself). **Details** lists what each method found. Parked minutes
-   carry no telemetry and often cannot be lined up; that is normal.
-3. **Window.** The first 30 seconds are suggested, the most a 3D scene uses. Route can show a window
-   of up to 5 minutes. Set the start and end with the sliders or type them as minutes:seconds, then press
-   **Save window**. The strip shows minutes, those not lined up, and gaps, and says the same in
-   words. The answer is **Ready** or **Blocked** with the reasons, and says separately whether the
-   window qualifies for a 3D scene. A window can be saved while the recordings are not connected.
+   recordings to be connected. After that every camera says **Lined up**, **Not lined up** or **No file**
+   for the moment shown. **Timing of each camera** has the details: how far each starts from the front
+   camera, lost frames, and whether telemetry and a position were found (never the position itself).
+   Parked minutes carry no telemetry and often cannot be lined up; that is normal.
+3. **Part to use.** The first 30 seconds are suggested, the most a 3D scene uses. Route can show a part
+   of up to 5 minutes. Drag the two yellow edges, or type the start and end as minutes:seconds; the
+   cameras show the edge you move. By keyboard an arrow moves an edge by a second, with Shift by a tenth.
+   Then press **Save window**. The app says **Ready for a 3D scene**, or why it is not, such as cameras
+   the car does not have. A window can be saved while the recordings are not connected.
 
 **Build a scene.** **Reconstruct** shows each saved window with a **Build scene** button. When a scene
 cannot be built, the button is off and the reason is written below it: scenes need a Mac with Apple

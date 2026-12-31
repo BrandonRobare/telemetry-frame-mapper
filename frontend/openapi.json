@@ -10447,6 +10447,10 @@
             "title": "Minutes",
             "type": "integer"
           },
+          "scene_possible": {
+            "title": "Scene Possible",
+            "type": "boolean"
+          },
           "start_time": {
             "title": "Start Time",
             "type": "string"
@@ -10463,7 +10467,8 @@
           "start_time",
           "minutes",
           "measurement_state",
-          "window_saved"
+          "window_saved",
+          "scene_possible"
         ],
         "title": "TeslaDriveOut",
         "type": "object"
@@ -11273,20 +11278,20 @@
       },
       "TeslaTimingOut": {
         "properties": {
+          "cameras": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cameras",
+            "type": "array"
+          },
           "digest": {
             "title": "Digest",
             "type": "string"
           },
           "duration_us": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Duration Us"
+            "title": "Duration Us",
+            "type": "integer"
           },
           "error": {
             "anyOf": [
@@ -11393,6 +11398,17 @@
                 "type": "null"
               }
             ]
+          },
+          "window_blocker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Blocker"
           }
         },
         "required": [
@@ -11403,12 +11419,14 @@
           "job_id",
           "measurement",
           "duration_us",
+          "cameras",
           "max_window_us",
           "max_scene_us",
           "total_minutes",
           "offset",
           "minutes",
           "window",
+          "window_blocker",
           "scene_blocker",
           "moving_cars_blocker"
         ],
@@ -18628,7 +18646,7 @@
     },
     "/sessions/{session_id}/tesla/drives/{digest}/picture": {
       "get": {
-        "description": "One camera's frame at one time of the saved window, decoded now and kept nowhere.",
+        "description": "One camera's frame at one time, decoded now and kept nowhere.\n\n``clock`` says which times are allowed: those of the saved window, only for cameras that are\nlined up, or any of the drive, where a camera that is not lined up counts from the start of\nits own file.",
         "operationId": "get_tesla_picture_sessions__session_id__tesla_drives__digest__picture_get",
         "parameters": [
           {
@@ -18673,6 +18691,20 @@
             "schema": {
               "title": "T Us",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "clock",
+            "required": false,
+            "schema": {
+              "default": "window",
+              "enum": [
+                "window",
+                "drive"
+              ],
+              "title": "Clock",
+              "type": "string"
             }
           }
         ],

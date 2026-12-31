@@ -1,11 +1,19 @@
-// level: component; area: import
-import { afterEach, expect, it, vi } from 'vitest'
+// level: component; area: ingest-import
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ClipsTab from './ClipsTab'
+import { ROLES } from './useTeslaCapture'
 import ReconstructSection from '../reconstruct/ReconstructSection'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import { useMapStore } from '../../shared/stores/mapStore'
+
+// jsdom has no addresses for pictures in memory.
+beforeEach(() => {
+  let n = 0
+  URL.createObjectURL = vi.fn(() => `blob:${++n}`)
+  URL.revokeObjectURL = vi.fn()
+})
 
 afterEach(() => {
   cleanup()
@@ -18,7 +26,7 @@ const SECOND = 1_000_000
 
 const drive = (digest: string, over: Record<string, unknown> = {}) => ({
   digest, folder: 'RecentClips', event: '', start_time: '2026-01-02T03:00:00', minutes: 3,
-  measurement_state: 'not_measured', window_saved: false, ...over,
+  measurement_state: 'not_measured', window_saved: false, scene_possible: false, ...over,
 })
 
 const camera = (role: string, over: Record<string, unknown> = {}) => ({
@@ -52,15 +60,16 @@ const saved = (over: Record<string, unknown> = {}) => ({
 function timing(digest: string, over: Record<string, unknown> = {}) {
   return {
     session_id: 4, digest, state: 'complete', error: null, job_id: 7, measurement: 'm1', duration_us: 210 * SECOND,
-    max_window_us: 120 * SECOND, max_scene_us: 20 * SECOND, total_minutes: 3, offset: 0, minutes: MINUTES, window: null, ...over,
+    max_window_us: 120 * SECOND, max_scene_us: 20 * SECOND, total_minutes: 3, offset: 0, minutes: MINUTES, window: null,
+    cameras: ROLES.map(([role]) => role), window_blocker: 'Save a time window of this drive first.', ...over,
   }
 }
 
 const unmeasured = (digest: string, over: Record<string, unknown> = {}) =>
-  timing(digest, { state: 'not_measured', job_id: null, measurement: null, duration_us: null, total_minutes: 0, minutes: [], ...over })
+  timing(digest, { state: 'not_measured', job_id: null, measurement: null, total_minutes: 0, minutes: [], ...over })
 
 /** A server that keeps what the screen does to it. */
-function api(start: { drives?: unknown[]; timings?: Record<string, unknown>; capture?: Record<string, unknown> } = {}) {
+function api(start: { drives?: unknown[]; timings?: Record<string, unknown>; capture?: Record<string, unknown>; blocker?: string; picture?: (url: URL) => Response | Promise<Response> } = {}) {
   const state = {
     drives: (start.drives ?? [drive('a')]) as ReturnType<typeof drive>[],
     timings: (start.timings ?? { a: unmeasured('a') }) as Record<string, ReturnType<typeof timing>>,
@@ -69,6 +78,7 @@ function api(start: { drives?: unknown[]; timings?: Record<string, unknown>; cap
   }
   const posts: string[] = []
   const gets: string[] = []
+  const pictures: string[] = []
   const saves: { start_us: number; end_us: number; measurement: string }[] = []
   mockApi(async (url, init) => {
     const digest = /drives\/(\w+)\//.exec(url)?.[1] ?? ''
@@ -95,9 +105,14 @@ function api(start: { drives?: unknown[]; timings?: Record<string, unknown>; cap
         return jsonResponse({ detail: 'The drive was measured again since. Reload and choose the window again.' }, 409)
       }
       const window = saved({ start_us: body.start_us, end_us: body.end_us })
-      state.timings[digest] = { ...state.timings[digest]!, window } as never
+      state.timings[digest] = { ...state.timings[digest]!, window, window_blocker: start.blocker ?? null } as never
       state.drives = state.drives.map((d) => (d.digest === digest ? { ...d, window_saved: true } : d))
       return jsonResponse(window)
+    }
+    if (url.includes('/picture')) {
+      const asked = new URL(url, 'http://x')
+      pictures.push(`${asked.searchParams.get('role')} ${asked.searchParams.get('t_us')}`)
+      return start.picture?.(asked) ?? new Response('jpeg')
     }
     gets.push(url)
     if (url === '/sessions/4') return jsonResponse(SESSION)
@@ -112,13 +127,13 @@ function api(start: { drives?: unknown[]; timings?: Record<string, unknown>; cap
     return jsonResponse(null)
   })
   useMapStore.setState({ selectedSessionId: 4, selectedProjectId: 1 })
-  return { state, posts, gets, saves }
+  return { state, posts, gets, saves, pictures }
 }
 
 const field = (name: string) => screen.getByRole('textbox', { name }) as HTMLInputElement
 const save = () => screen.getByRole('button', { name: 'Save window' }) as HTMLButtonElement
-const measuredApi = (over: Record<string, unknown> = {}) =>
-  api({ drives: [drive('a', { measurement_state: 'complete' })], timings: { a: timing('a', over) } })
+const measuredApi = (over: Record<string, unknown> = {}, picture?: NonNullable<Parameters<typeof api>[0]>['picture']) =>
+  api({ drives: [drive('a', { measurement_state: 'complete' })], timings: { a: timing('a', over) }, picture })
 
 async function retype(name: string, value: string) {
   await userEvent.clear(field(name))
@@ -131,7 +146,6 @@ it('measures only when asked, shows the run, cancels it and starts again', async
   const measure = await screen.findByRole('button', { name: 'Measure timing' })
   expect(screen.getByText(/about 5 seconds per recorded minute/)).toBeTruthy()
   expect(posts).toEqual([])
-  expect(screen.queryByRole('radio')).toBeNull() // one drive needs no choosing
   await userEvent.dblClick(measure)
   expect(await screen.findByRole('progressbar', { name: 'Measurement progress' })).toBeTruthy()
   expect(posts).toEqual(['/sessions/4/tesla/drives/a/timing'])
@@ -150,7 +164,7 @@ it('keeps the earlier result readable after a second measurement failed', async 
   measuredApi({ state: 'failed', error: 'The measurement failed (OSError).' })
   renderWithQuery(<ClipsTab />)
   expect(await screen.findByText('The measurement failed (OSError).')).toBeTruthy()
-  expect(screen.getByText(/earlier result is shown below/)).toBeTruthy()
+  expect(screen.getByText(/earlier result is shown here/)).toBeTruthy()
   expect(screen.getByRole('table', { name: 'Timing by minute' })).toBeTruthy()
 })
 
@@ -177,12 +191,11 @@ it('says per minute and camera what was measured, with the methods behind Detail
   expect(details.textContent).toContain('clip end')
   expect(rows[1]!.textContent).toContain('Too little agrees to line up every camera.')
   expect(rows[1]!.textContent).toContain('Telemetry: none. Position: none.')
-  expect(screen.getByText(/Parked minutes often cannot be lined up/)).toBeTruthy()
-  // The strip in words.
-  const strip = screen.getByTestId('strip-text').textContent
-  expect(strip).toContain('Not lined up: minute 2.')
-  expect(strip).toContain('Nothing recorded: 02:00.0 to 02:30.0.')
-  expect(strip).toContain('A camera has no file: minute 3.')
+  // The whole drive in words, the main thing first.
+  for (const words of [
+    'Not lined up: minute 2.', 'A camera has no file: minute 3.', 'Nothing recorded: 02:00.0 to 02:30.0.',
+    /^Parked minutes often cannot be lined up/,
+  ]) expect(screen.getByText(words)).toBeTruthy()
 })
 
 it('chooses a window with the keyboard alone, saves it once and shows the answer', async () => {
@@ -193,26 +206,23 @@ it('chooses a window with the keyboard alone, saves it once and shows the answer
   // The longest window the server builds a scene from, not the longest it saves.
   expect([field('Start time').value, field('End time').value]).toEqual(['00:00.0', '00:20.0'])
   expect(to.getAttribute('aria-valuetext')).toBe('00:20.0')
-  expect(screen.getByText('A 3D scene uses up to 20 seconds. Route can show up to 2 minutes.')).toBeTruthy()
-  expect([from.step, to.step, from.max]).toEqual(['1', '1', '210'])
+  expect(screen.getByText(/^A 3D scene uses up to 20 seconds\. Route can show up to 2 minutes\./)).toBeTruthy()
 
-  // Native inputs, so arrows move the slider in a browser; jsdom needs the change event.
   from.focus()
-  expect(document.activeElement).toBe(from)
-  fireEvent.change(from, { target: { value: '30' } })
+  await userEvent.keyboard('{ArrowLeft}{ArrowRight}{ArrowRight}{Shift>}{ArrowRight}{/Shift}')
+  expect(field('Start time').value).toBe('00:02.1') // a second each, and a tenth with Shift
+  fireEvent.change(from, { target: { value: '300' } }) // dragged
   expect(field('Start time').value).toBe('00:30.0')
   await retype('End time', '01:35.5')
-  expect(to.value).toBe('96') // the slider snaps, the field keeps the tenth
-  expect(screen.getByText('Length: 01:05.5')).toBeTruthy()
-  expect(screen.getByText('Not saved yet.')).toBeTruthy()
+  expect(to.getAttribute('aria-valuetext')).toBe('01:35.5')
+  expect(screen.getByText('Length 01:05.5 of 03:30.0')).toBeTruthy()
+  expect(screen.getByText('Not saved yet. Too long for a 3D scene, but Route can show it.')).toBeTruthy()
 
   save().focus()
   await userEvent.keyboard('{Enter}')
-  expect(await screen.findByText('Saved window: 00:30.0 to 01:35.5')).toBeTruthy()
+  expect(await screen.findByText('Ready for a 3D scene')).toBeTruthy()
   expect(saves).toEqual([{ start_us: 30 * SECOND, end_us: 95_500_000, measurement: 'm1' }])
-  expect(screen.getByText('Ready')).toBeTruthy()
-  expect(screen.getByText('Its cameras can be lined up for a 3D scene.')).toBeTruthy()
-  expect(screen.queryByText('Not saved yet.')).toBeNull()
+  expect(screen.queryByText(/^Not saved yet/)).toBeNull()
 
   await userEvent.dblClick(save())
   await waitFor(() => expect(saves).toHaveLength(2))
@@ -235,8 +245,25 @@ it('refuses a range that cannot be saved, in words', async () => {
   }
 })
 
+it('names the cameras a drive does not have before anything is saved', async () => {
+  measuredApi({ cameras: ['front', 'back', 'left_repeater', 'right_repeater'] })
+  renderWithQuery(<ClipsTab />)
+  expect(await screen.findByText(
+    'Not saved yet. A 3D scene needs all six cameras; this drive has no left pillar and no right pillar. Route can show it.',
+  )).toBeTruthy()
+})
+
+it('says why the saved part cannot become a 3D scene, and that Route can show it', async () => {
+  const blocker = 'A scene needs all six cameras. This window has no file of: left pillar, right pillar.'
+  measuredApi({ window: saved(), window_blocker: blocker })
+  renderWithQuery(<ClipsTab />)
+  expect(await screen.findByText(`${blocker} Route can still show this part.`)).toBeTruthy()
+  expect(screen.queryByText('Ready for a 3D scene')).toBeNull()
+})
+
 it('shows the saved window again, blocked with its reasons and gaps', async () => {
   measuredApi({
+    window_blocker: 'The saved window is out of date. Save it again.',
     window: saved({
       status: 'blocked', measurement_current: false,
       reasons: [{ code: 'not_enough_evidence', message: 'Too little agrees to line up every camera.' }],
@@ -244,11 +271,12 @@ it('shows the saved window again, blocked with its reasons and gaps', async () =
     }),
   })
   renderWithQuery(<ClipsTab />)
-  expect(await screen.findByText('Blocked')).toBeTruthy()
+  expect(await screen.findByText('The saved window is out of date. Save it again.')).toBeTruthy()
+  expect(screen.getAllByText('Too little agrees to line up every camera.').length).toBeGreaterThan(0)
+  expect(screen.getByText('Gaps in 2 cameras')).toBeTruthy()
   expect([field('Start time').value, field('End time').value]).toEqual(['00:10.0', '01:10.0'])
   expect(screen.getByText('Front: gaps at 00:20.0 (5.00 s), 01:00.0 (0.03 s).')).toBeTruthy()
   expect(screen.getByText('Back: gaps not known, not lined up.')).toBeTruthy()
-  expect(screen.getByText(/This saved window is out of date\. Save it again\./)).toBeTruthy()
 })
 
 it('keeps unsaved edits while the answer is refreshed', async () => {
@@ -256,11 +284,11 @@ it('keeps unsaved edits while the answer is refreshed', async () => {
   const { client } = renderWithQuery(<ClipsTab />)
   await screen.findByRole('slider', { name: 'Start' })
   await retype('Start time', '00:12.5')
-  state.timings.a = timing('a', { window: saved() }) as never
+  state.timings.a = timing('a', { window: saved(), state: 'cancelled' }) as never
   await client.refetchQueries()
-  expect(await screen.findByText('Saved window: 00:10.0 to 01:10.0')).toBeTruthy()
+  expect(await screen.findByText(/^The measurement was cancelled/)).toBeTruthy()
   expect(field('Start time').value).toBe('00:12.5')
-  expect(screen.getByText('Not saved yet.')).toBeTruthy()
+  expect(screen.getByText(/^Not saved yet\./)).toBeTruthy()
   expect(saves).toEqual([])
 })
 
@@ -275,7 +303,8 @@ it('reloads a changed measurement, keeps the typed range and lets it be saved ag
   expect(field('Start time').value).toBe('00:05.0')
   await userEvent.click(save())
   await waitFor(() => expect(saves.map((s) => s.measurement)).toEqual(['m1', 'm2']))
-  expect(await screen.findByText('Saved window: 00:05.0 to 00:20.0')).toBeTruthy()
+  expect(await screen.findByText('Ready for a 3D scene')).toBeTruthy()
+  expect(field('Start time').value).toBe('00:05.0')
   expect(screen.queryByRole('alert')).toBeNull()
 })
 
@@ -287,14 +316,14 @@ it('keeps several drives apart', async () => {
   const { gets } = api({ drives: two, timings: { a: timing('a'), b: unmeasured('b') } })
   renderWithQuery(<ClipsTab />)
   await screen.findByRole('table', { name: 'Timing by minute' })
-  expect(screen.getByRole('radio', { name: /03:00.*3 minutes.*measured/ })).toBeTruthy()
+  expect(screen.getByRole('button', { name: /3:00.*3 minutes, measured/, pressed: true })).toBeTruthy()
   await retype('Start time', '00:07.0')
-  await userEvent.click(screen.getByRole('radio', { name: /05:00.*1 minute.*not measured/ }))
+  await userEvent.click(screen.getByRole('button', { name: /5:00.*1 minute, not measured/ }))
   // Not for a moment the other drive's result.
   expect(screen.queryByRole('table', { name: 'Timing by minute' })).toBeNull()
-  expect(screen.queryByRole('slider')).toBeNull()
+  expect(screen.queryByRole('slider', { name: 'Start' })).toBeNull()
   expect(await screen.findByRole('button', { name: 'Measure timing' })).toBeTruthy()
-  await userEvent.click(screen.getByRole('radio', { name: /03:00/ }))
+  await userEvent.click(screen.getByRole('button', { name: /3:00/ }))
   await waitFor(() => expect(field('Start time').value).toBe('00:07.0'))
   expect(gets.filter((u) => u.includes('/drives/b/'))).toHaveLength(1)
 })
@@ -308,11 +337,11 @@ it('follows a measurement although an earlier question was answered before it st
   state.timings.a = timing('a') as never
   state.drives = [drive('a', { measurement_state: 'complete' })]
   expect(await screen.findByRole('table', { name: 'Timing by minute' }, { timeout: 4000 })).toBeTruthy()
-  await waitFor(() => expect(screen.getByText(/· measured/)).toBeTruthy(), { timeout: 4000 })
+  await waitFor(() => expect(screen.getByText('3 minutes, measured')).toBeTruthy(), { timeout: 4000 })
 }, 10_000)
 
 it('can still save a window while the drive is away, and offers no measurement', async () => {
-  const { saves } = api({
+  const { saves, pictures } = api({
     capture: { media_available: false },
     drives: [drive('a', { measurement_state: 'complete' })],
     timings: { a: timing('a') },
@@ -322,6 +351,66 @@ it('can still save a window while the drive is away, and offers no measurement',
   expect((screen.getByRole('button', { name: 'Measure again' }) as HTMLButtonElement).disabled).toBe(true)
   await userEvent.click(save())
   await waitFor(() => expect(saves).toHaveLength(1))
+  expect(pictures).toEqual([]) // there is nothing to read them from
+})
+
+// ---- Pictures ----
+
+const figure = (name: string) => screen.getByText(name, { selector: 'figcaption strong' }).closest('figure')!
+const shows = (name: string) => within(figure(name)).queryByRole('img')?.getAttribute('alt')
+
+it('shows every camera and the strip before measuring, and does not claim that they match', async () => {
+  const { pictures } = api({ timings: { a: unmeasured('a', { cameras: ['front', 'back', 'left_pillar'] }) } })
+  renderWithQuery(<ClipsTab />)
+  // The middle of the drive.
+  await waitFor(() => expect(shows('Left pillar')).toBe('Left pillar camera at 01:45.0'))
+  expect(shows('Front')).toBe('Front camera at 01:45.0')
+  expect(screen.getByText(/^Each camera counts from the start of its own file/)).toBeTruthy()
+  expect(screen.queryByText('Lined up')).toBeNull()
+  expect(screen.queryByRole('slider', { name: 'Start' })).toBeNull()
+  await waitFor(() => expect(pictures.filter((p) => p.startsWith('front'))).toHaveLength(9)) // one and the strip's eight
+  fireEvent.change(screen.getByRole('slider', { name: 'Moment shown' }), { target: { value: '30' } })
+  await waitFor(() => expect(shows('Back')).toBe('Back camera at 00:03.0'))
+})
+
+it('never asks for more than two pictures at once, and asks again when the server is busy', async () => {
+  let now = 0
+  let most = 0
+  let busy = 1
+  const { pictures } = measuredApi({}, async () => {
+    most = Math.max(most, ++now)
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    now--
+    return busy-- > 0 ? jsonResponse({ detail: 'Other pictures are still being read.' }, 503) : new Response('jpeg')
+  })
+  renderWithQuery(<ClipsTab />)
+  await waitFor(() => expect(pictures).toHaveLength(15), { timeout: 4000 }) // six cameras, eight of the strip, one again
+  await waitFor(() => expect(shows('Front')).toBe('Front camera at 00:10.0'))
+  expect(most).toBe(2)
+})
+
+it('shows the edge that is moved, and says how each camera is lined up there', async () => {
+  measuredApi()
+  renderWithQuery(<ClipsTab />)
+  await waitFor(() => expect(shows('Back')).toBe('Back camera at 00:10.0')) // the middle of the part
+  expect(figure('Back').textContent).toBe('BackLined up')
+  await retype('End time', '01:35.0')
+  await waitFor(() => expect(shows('Back')).toBe('Back camera at 01:35.0'))
+  expect(figure('Back').textContent).toBe('BackNot lined up')
+  fireEvent.change(screen.getByRole('slider', { name: 'Start' }), { target: { value: '1600' } })
+  await waitFor(() => expect(shows('Front')).toBe('Front camera at 02:40.0'))
+  expect(figure('Back').textContent).toBe('BackNo file')
+})
+
+it('says in place of a picture why there is none, and gives the memory of old ones back', async () => {
+  measuredApi({}, (url) => (url.searchParams.get('role') === 'back' && url.searchParams.get('t_us') === '10000000'
+    ? jsonResponse({ detail: 'This camera has a gap here.' }, 404)
+    : new Response('jpeg')))
+  renderWithQuery(<ClipsTab />)
+  expect(await screen.findByText('This camera has a gap here.')).toBeTruthy()
+  fireEvent.change(screen.getByRole('slider', { name: 'Moment shown' }), { target: { value: '50' } })
+  await waitFor(() => expect(shows('Back')).toBe('Back camera at 00:05.0'))
+  expect(URL.revokeObjectURL).toHaveBeenCalled()
 })
 
 // ---- Reconstruct ----

@@ -16,6 +16,12 @@ All notable changes to this project are documented here. The format follows [Kee
 - Every new scene gets a large picture, on a Mac and for dashcam drives too, taken from where one of
   its photos was. Scenes made earlier are shown by a photo of their session. The small copies of photos
   are 480 px wide now, and the three settings for their size and quality are gone.
+- **Frames** fills the window with the photos. Beside them is the selected one, large, with its quality,
+  place, defects and whether a run uses it; on a phone it is a page of its own. Several photos are
+  selected as in other programs, also by keyboard. **GPS Sync** follows the same look.
+- **Clips** shows every camera of a drive at one moment, also before measuring, and the whole drive as a
+  strip of pictures: drag its two edges to choose the part for the scene, and the cameras show where you
+  are. In the API, `GET /sessions/{id}/tesla/drives/{digest}/picture` takes `clock=drive`.
 - **Projects** has one search for names, notes, tags, logs and defects, and one window to tag, move,
   save or delete a session, or several at once.
 - The check before a run says "Problem found", "Check this" or "No problem found", with the reason first.
@@ -30,6 +36,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- A drive whose car records four cameras no longer says that its cameras can be lined up for a 3D scene.
+  **Clips** names the missing cameras, and the button at the top right no longer offers to build a scene from it
+  ([#1254](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1254)).
 - A session's scene is found however many newer runs other sessions have. The bar, **Overview**, **View**
   and **Export** looked only through the 50 newest runs of all sessions. In the API, `GET /jobs/` takes
   a `session_id`.
@@ -71,8 +80,8 @@ All notable changes to this project are documented here. The format follows [Kee
   height, so coverage is not overstated. The map draws it as a point, and the check before a run and
   the run log both warn when a run mixes the two kinds of height. Import older sessions again to correct them
   ([#1210](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1210)).
-- **Frames**: the edit bar says how many photos each button changes, such as **Skip all 26 shown**, and
-  offers **Undo**, which gives every photo its earlier mark back. In the API, `PATCH /images/bulk` now
+- **Frames**: every button says how many photos it changes, such as **Skip 26 photos**, and
+  **Undo** gives every photo its earlier mark back. In the API, `PATCH /images/bulk` now
   clears a mark that is sent as `null`; a mark that is left out stays as it is
   ([#1237](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1237)).
 - The photo report in **Overview** and in the import window shows the final numbers when an import

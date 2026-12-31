@@ -105,6 +105,14 @@ class WindowError(ValueError):
     """The window is empty, reversed, too long or outside the recording."""
 
 
+class NoFrame(ValueError):
+    """The camera shows nothing at this time. ``no_file``: it has no file there either."""
+
+    def __init__(self, no_file: bool):
+        super().__init__("no frame")
+        self.no_file = no_file
+
+
 class SeveralDrives(CaptureError):
     pass
 
@@ -772,6 +780,58 @@ def _timeline(
                 group.start = max(group.start, before.end)
         group.end = group.start + length
     return groups
+
+
+def file_places(manifest: CaptureManifest) -> list[_Group]:
+    """Each group placed by file names and lengths alone: `_timeline` without any evidence.
+
+    It reads one camera's frame times a group, so it is quick enough for every picture.
+    """
+    groups = [
+        _Group(index, {c.role: c for c in _usable(group)}, {}, file_us)
+        for index, (group, file_us) in enumerate(_drive(manifest))
+    ]
+    for before, group in pairwise([None, *groups]):
+        front = group.clips.get("front")
+        times = [_local_times(c) for c in ([front] if front else group.clips.values())]
+        length = max((int(t[-1]) + _step(t) for t in times), default=0)
+        if before is not None:
+            group.placement = "filename"
+            group.start = max(before.start + group.file_us - before.file_us, before.end)
+        group.end = group.start + length
+    return groups
+
+
+def frame_at(
+    manifest: CaptureManifest, known: Alignments | None, role: str, t_us: int
+) -> tuple[Clip, int]:
+    """The clip and native frame of ``role`` on screen at any time of the drive.
+
+    A camera that is not lined up counts from the start of its own file. Raises `WindowError`
+    outside the recording and `NoFrame`.
+    """
+    groups = _timeline(manifest, {}, known) if known else file_places(manifest)
+    if not 0 <= t_us < max((g.end for g in groups), default=0):
+        raise WindowError("the time is not in the recording")
+    for group in reversed(groups):  # where two files overlap, the later one is on screen
+        clip = group.clips.get(role)
+        if clip is None:
+            continue
+        found = known.groups[group.index].cameras.get(role) if known else None
+        local = t_us - group.start - ((found and found.offset) or 0)
+        if local < 0:
+            continue
+        times = _local_times(clip)
+        step = _step(times)
+        native = bisect_right(times, local) - 1
+        after = int(times[native + 1]) if native + 1 < len(times) else None
+        hole = after is None or after - int(times[native]) > HOLE_FACTOR * step
+        if not (hole and local >= int(times[native]) + step):
+            return clip, native
+        if after is not None:
+            raise NoFrame(no_file=False)
+        break  # past the end of this file, and no later one has started
+    raise NoFrame(no_file=not any(role in g.clips for g in groups if g.start <= t_us < g.end))
 
 
 _STALE = "the evidence belongs to other files; collect it again"

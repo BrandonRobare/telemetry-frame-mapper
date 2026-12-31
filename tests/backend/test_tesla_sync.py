@@ -1017,3 +1017,12 @@ def test_with_real_ffmpeg(tmp_path):
     frames = report.frames("back")
     for native, index in zip(front, report.pairs("back"), strict=True):
         assert index is None if native < 11 else frames[index][1] == native - 11
+
+
+def test_minutes_are_placed_by_name_as_the_timeline_places_them_without_evidence(world):
+    manifest, _ = capture(world, *minutes(3), stamps=None)
+    without = sync._timeline(manifest, {})
+    assert len(without) == 3
+    assert [(g.start, g.end, g.placement) for g in sync.file_places(manifest)] == [
+        (g.start, g.end, g.placement) for g in without
+    ]

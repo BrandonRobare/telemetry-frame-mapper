@@ -1,645 +1,251 @@
-import ReadError from '../../shared/components/ReadError'
-import { useState, useEffect, useRef, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { get, patch, post } from '../../shared/api/client'
-import { useMapStore } from '../../shared/stores/mapStore'
-import { Icon } from '../../shared/components/Icon'
-import { Button } from '../../shared/components/Button'
-import { StatusBadge } from '../../shared/components/Badge'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import Button from '../../shared/components/Button'
 import EmptyState from '../../shared/components/EmptyState'
-import ConfirmDialog from '../../shared/components/ConfirmDialog'
-import InfoHint from '../../shared/components/InfoHint'
-import { ScreenLoading } from '../../shared/navigation/ScreenLoading'
-import { useToast } from '../../shared/hooks/useToast'
+import ReadError from '../../shared/components/ReadError'
 import { getUrlParam, setUrlParam } from '../../shared/hooks/useUrlState'
-import { CATEGORY_LABELS, SEVERITY_LABELS } from '../session-log/defects'
+import { ScreenLoading } from '../../shared/navigation/ScreenLoading'
+import { useMapStore } from '../../shared/stores/mapStore'
+import { countOf } from '../../shared/utils/count'
+import type { Image } from '../../types/api'
+import { captions as captionsOf, FLAG_BADGE } from './photo'
+import PhotoGrid from './PhotoGrid'
+import PhotoPanel from './PhotoPanel'
 import PhotoViewer from './PhotoViewer'
-import { ReconstructionTick, UsableButton } from './PhotoControls'
-import { FLAG_BADGE, invalidateUsableCount, thumbUrl } from './photo'
 import { runSummary } from './runSelection'
+import { choose, chooseAll, clear, inView, START } from './selection'
 import { useImages } from './useImages'
-import type { Defect, DefectCategory, DefectSeverity, Image } from '../../types/api'
+import { usePhotoEdits, useTicks } from './usePhotoEdits'
 
+/* As in index.css: panels go below the picture, and a photo opens as its own page. */
+const onPhone = () => !!globalThis.matchMedia?.('(max-width: 820px)').matches
 
-// ---- inline hooks ----
-function useFrameSelection(sessionId: number | null) {
-  return useQuery<{ image_ids: number[] }>({
-    queryKey: ['frame-selection', sessionId],
-    queryFn: () => get(`/reconstruction/frame-selection/${sessionId}`),
-    enabled: sessionId !== null,
-  })
-}
+const byTime = (a: Image, b: Image) => (a.timestamp ?? '9').localeCompare(b.timestamp ?? '9') || a.id - b.id
+const byError = (a: Image, b: Image) => (a.colmap_error_px ?? Infinity) - (b.colmap_error_px ?? Infinity) || byTime(a, b)
 
-function useSetFrameSelection(sessionId: number | null) {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (imageIds: number[]) =>
-      post<void>('/reconstruction/frame-selection', { session_id: sessionId, image_ids: imageIds }),
-    onSettled: () => qc.invalidateQueries({ queryKey: ['frame-selection', sessionId] }),
-  })
-}
-
-type BulkPatch = { image_ids: number[] } & Partial<Pick<Image, 'flag' | 'usable'>>
-
-function useBulkPatch(sessionId: number) {
-  const qc = useQueryClient()
-  const queryKey = ['images', sessionId]
-  return useMutation({
-    mutationFn: async (edits: BulkPatch[]) => {
-      await qc.cancelQueries({ queryKey })
-      for (const edit of edits) {
-        const { updated } = await patch<{ updated: number }>('/images/bulk', edit)
-        const { image_ids, ...mark } = edit
-        if (updated !== image_ids.length) throw new Error(`Only ${updated} of ${image_ids.length} photos were updated.`)
-        const ids = new Set(image_ids)
-        qc.setQueryData<Image[]>(queryKey, (old) =>
-          old?.map((im) => ids.has(im.id) ? { ...im, ...mark } : im),
-        )
-      }
+/** A photo opened on a phone is a step of its own, so the phone's Back leads to the photos. */
+function usePhotoPage(onBack: () => void) {
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const onPop = () => {
+      setOpen(false)
+      onBack()
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [onBack])
+  // What had the focus is no longer shown.
+  useEffect(() => {
+    if (!open) return
+    document.querySelector<HTMLElement>('.fm-photo-back')?.focus()
+    return () => document.querySelector<HTMLElement>('.fm-photo[tabindex="0"]')?.focus()
+  }, [open])
+  return {
+    open,
+    show: () => {
+      window.history.pushState({ photo: true }, '')
+      setOpen(true)
     },
-    onSettled: (_d, _e, edits) => {
-      if (edits.some((edit) => 'usable' in edit)) invalidateUsableCount(qc, sessionId)
-      return qc.invalidateQueries({ queryKey })
-    },
-  })
-}
-
-// ---- flag cycling ----
-const FLAG_CYCLE: [string, ...string[]] = ['good', 'blurry', 'no_gps']
-
-function nextFlag(current: string): string {
-  // indexOf is -1 off the cycle, so those restart at the first flag.
-  return FLAG_CYCLE[(FLAG_CYCLE.indexOf(current) + 1) % FLAG_CYCLE.length] ?? FLAG_CYCLE[0]
-}
-
-// ---- filename initials ----
-function initials(filename: string): string {
-  return filename.slice(0, 2).toUpperCase()
-}
-
-// ---- stats bar ----
-interface StatsBarProps {
-  images: Image[]
-  activeFlag: Image['flag'] | null
-  onFlagClick: (flag: Image['flag']) => void
-  visibleCount: number
-  selectedCount: number
-  sortBy: 'none' | 'reproj'
-  onSortChange: (sort: 'none' | 'reproj') => void
-  onGpsSync: () => void
-}
-
-function StatsBar({ images, activeFlag, onFlagClick, visibleCount, selectedCount, sortBy, onSortChange, onGpsSync }: StatsBarProps) {
-  const counts = new Map<string, number>()
-  for (const img of images) if (img.flag) counts.set(img.flag, (counts.get(img.flag) ?? 0) + 1)
-  const countOf = (flag: string) => counts.get(flag) ?? 0
-  const usableCount = images.filter((img) => img.usable).length
-
-  const items: { label: string; flag: Image['flag']; count: number }[] = [
-    { label: 'Good',   flag: 'good',   count: countOf('good') },
-    { label: 'Blurry', flag: 'blurry', count: countOf('blurry') },
-    { label: 'No GPS', flag: 'no_gps', count: countOf('no_gps') },
-    { label: 'Dark',   flag: 'dark',   count: countOf('dark') },
-    { label: 'Bright', flag: 'bright', count: countOf('bright') },
-  ]
-  // Scoring failures are rare, so only offer that filter when there is something to show.
-  if (countOf('unscored') > 0 || activeFlag === 'unscored') {
-    items.push({ label: 'Unscored', flag: 'unscored', count: countOf('unscored') })
+    back: () => window.history.back(),
   }
+}
 
-  return (
-    <div
-      className="fm-review-stats flex flex-wrap gap-x-2 items-center shrink-0 px-5 py-2 text-sm"
-      style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}
-    >
-      <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>
-        {activeFlag ? `${visibleCount} / ${images.length}` : `${images.length}`} frames
-      </span>
-      {items.map(({ label, flag, count }) => {
-        const active = activeFlag === flag
-        return (
-          <Button variant="quiet" key={flag} onClick={() => onFlagClick(flag)} aria-pressed={active}>
-            {count} <span style={{ color: 'var(--text-muted)' }}>{label}</span>
-          </Button>
-        )
-      })}
-      {activeFlag && (
-        <Button variant="quiet" onClick={() => onFlagClick(activeFlag)}>
-          <Icon name="close" size={14} />
-          Clear
-        </Button>
-      )}
-      <Button
-        variant="quiet"
-        onClick={() => onSortChange(sortBy === 'reproj' ? 'none' : 'reproj')}
-        title="Sort by reprojection error (ascending)"
-        aria-pressed={sortBy === 'reproj'}
-      >
-        reproj
-      </Button>
-      <InfoHint text="Reprojection error: how far COLMAP's solved 3D point lands from where the camera actually saw it. Lower is better. Under 1px is good." />
-      <span style={{ marginLeft: 'auto', color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}>
-        {selectedCount > 0 && (
-          <span style={{ color: 'var(--accent)', fontWeight: 600, marginRight: 8 }}>
-            {selectedCount} selected for reconstruction
-          </span>
-        )}
-        <span style={{ color: 'var(--text)', fontWeight: 600 }}>{usableCount}</span>
-        {' / '}{images.length}{' usable'}
-      </span>
-      <Button variant="ghost" onClick={onGpsSync}>GPS Sync</Button>
-    </div>
+function Frames({ sessionId, photos, ticks }: { sessionId: number; photos: Image[]; ticks: ReturnType<typeof useTicks> }) {
+  const setRequestedTab = useMapStore((s) => s.setRequestedTab)
+  const edits = usePhotoEdits(sessionId)
+  const [flag, setFlag] = useState(() => getUrlParam('flag'))
+  const [sort, setSort] = useState(() => (getUrlParam('sort') === 'reproj' ? 'reproj' : 'time'))
+  const [selection, setSelection] = useState(START)
+  const [selecting, setSelecting] = useState(false)
+  const [full, setFull] = useState<number | null>(null)
+  const page = usePhotoPage(useCallback(() => setFull(null), []))
+
+  // The filters are part of the address (?view=frames&flag=blurry&sort=reproj).
+  useEffect(() => setUrlParam('flag', flag), [flag])
+  useEffect(() => setUrlParam('sort', sort === 'reproj' ? sort : null), [sort])
+
+  const captions = useMemo(() => {
+    const names = captionsOf(photos.map((p) => p.filename))
+    return new Map(photos.map((p, i) => [p.id, names[i]!]))
+  }, [photos])
+  const shown = useMemo(
+    () => photos.filter((p) => !flag || p.flag === flag).sort(sort === 'reproj' ? byError : byTime),
+    [photos, flag, sort],
   )
-}
+  const order = shown.map((p) => p.id)
+  const { ids, current } = inView(selection, order)
+  const chosen = new Set(ids)
+  const selected = shown.filter((p) => chosen.has(p.id))
+  const ticked = new Set(ticks.ticked)
 
-// ---- image card ----
-interface CardProps {
-  img: Image
-  sessionId: number
-  isSelected: boolean
-  onSelect: (id: number, selected: boolean) => void
-  onOpen: (id: number, thumbnail: HTMLElement) => void
-}
+  const count = (value: string) => photos.filter((p) => p.flag === value).length
+  const filters = Object.entries(FLAG_BADGE)
+    .map(([value, { label }]) => ({ value, label, n: count(value) }))
+    // Photos that could not be checked are rare.
+    .filter(({ value, n }) => value !== 'unscored' || n > 0 || flag === value)
 
-function ImageCard({ img, sessionId, isSelected, onSelect, onOpen }: CardProps) {
-  const qc = useQueryClient()
-  const addToast = useToast((s) => s.addToast)
-  const [showDefectForm, setShowDefectForm] = useState(false)
+  const what = (some: Image[]) => (some.length === 1 ? captions.get(some[0]!.id)! : countOf(some.length, 'photo'))
+  function mark(some: Image[], usable: boolean) {
+    const others = some.filter((p) => !!p.usable !== usable)
+    edits.edit(others, { usable }, `Now ${usable ? 'used' : 'skipped'}`, what(others))
+  }
+  function setFlagOf(some: Image[], value: string) {
+    const others = some.filter((p) => p.flag !== value)
+    edits.edit(others, { flag: value as Image['flag'] }, `Now flagged ${FLAG_BADGE[value]!.label}`, what(others))
+  }
+  function tick(on: boolean) {
+    const before = ticks.ticked!
+    const others = selected.filter((p) => ticked.has(p.id) !== on)
+    if (!others.length) return
+    const changed = new Set(others.map((p) => p.id))
+    const after = on ? [...before, ...changed] : before.filter((id) => !changed.has(id))
+    edits.make(
+      `${on ? 'Now ticked' : 'No longer ticked'}: ${what(others)}.`,
+      (onError) => ticks.save(after, onError),
+      (onError) => ticks.save(before, onError),
+    )
+  }
+  const pick = (id: number, how: 'one' | 'range' | 'toggle' = 'one') => setSelection((s) => choose(s, order, id, how))
+  const all = () => setSelection((s) => chooseAll(s, order, order))
+  const usable = () => setSelection((s) => chooseAll(s, order, shown.filter((p) => p.usable).map((p) => p.id)))
+  const none = () => setSelection(clear)
 
-  const flagMutation = useMutation({
-    mutationFn: ({ id, flag }: { id: number; flag: string }) =>
-      patch<Image>(`/images/${id}`, { flag }),
-    onMutate: async ({ id, flag }) => {
-      await qc.cancelQueries({ queryKey: ['images', sessionId] })
-      const previous = qc.getQueryData<Image[]>(['images', sessionId])
-      qc.setQueryData<Image[]>(['images', sessionId], (old) =>
-        old?.map((item) => (item.id === id ? { ...item, flag: flag as Image['flag'] } : item))
-      )
-      return { previous }
-    },
-    onError: (_err, _vars, context) => {
-      if (context?.previous) qc.setQueryData(['images', sessionId], context.previous)
-    },
-    onSettled: () => qc.invalidateQueries({ queryKey: ['images', sessionId] }),
-  })
-
-  const createDefect = useMutation({
-    mutationFn: (body: { category: DefectCategory; severity: DefectSeverity | null; note: string | null }) =>
-      post<Defect>(`/sessions/${sessionId}/defects`, { ...body, image_ids: [img.id] }),
-    onSuccess: (defect) => {
-      void qc.invalidateQueries({ queryKey: ['defects', sessionId] })
-      setShowDefectForm(false)
-      addToast(`${img.filename} → flagged as ${defect.category}`, 'success')
-    },
-    onError: (err: Error) => addToast(err.message, 'error'),
-  })
-
-  const badge = FLAG_BADGE[img.flag ?? ''] ?? { label: img.flag ?? 'Unknown', kind: 'plain' as const }
+  const filter = (value: string | null, label: string, n: number) => (
+    <button key={label} type="button" className="fm-option" aria-pressed={flag === value} data-none={n ? undefined : ''} onClick={() => setFlag(value)}>
+      {label} {n}
+    </button>
+  )
 
   return (
-    <div
-      className={`flex flex-col ${isSelected ? 'fm-marked' : ''}`}
-      style={{ background: 'var(--surface)', position: 'relative', minHeight: 152 }}
-    >
-      <button
-        type="button"
-        aria-label={`Enlarge ${img.filename}`}
-        onClick={(e) => onOpen(img.id, e.currentTarget)}
-        className="flex items-center justify-center text-sm font-semibold"
-        style={{
-          width: '100%', height: 120, padding: 0, border: 'none', cursor: 'zoom-in',
-          background: 'var(--surface-2)', overflow: 'hidden',
-        }}
-      >
-        {img.thumb_path ? (
-          <img
-            src={thumbUrl(img)}
-            alt={img.filename}
-            style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: img.usable ? 1 : 0.4 }}
-            onError={(e) => {
-              const target = e.currentTarget
-              target.style.display = 'none'
-              const parent = target.parentElement
-              if (parent && !parent.querySelector('.initials-fallback')) {
-                const fb = document.createElement('div')
-                fb.className = 'initials-fallback'
-                fb.textContent = initials(img.filename)
-                fb.style.cssText = 'color:var(--text-muted);'
-                parent.appendChild(fb)
-              }
+    <div className="fm-frames" data-photo={page.open || undefined} data-selecting={selecting || undefined}>
+      <h1 className="sr-only">Frames</h1>
+      <div className="fm-toolbar">
+        <div className="fm-filter" role="group" aria-label="Show">
+          {filter(null, 'All', photos.length)}
+          {filters.map(({ value, label, n }) => filter(value, label, n))}
+          <Button
+            variant="ghost"
+            className="fm-select-many"
+            aria-pressed={selecting}
+            onClick={() => {
+              setSelecting(!selecting)
+              if (selecting) setSelection(START)
+              else none()
             }}
-          />
-        ) : (
-          <span style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xl)' }}>
-            {initials(img.filename)}
-          </span>
-        )}
-      </button>
-
-      {/* flag badge — top-right, clickable */}
-      <Button
-        variant="ghost"
-        onClick={() => {
-          const prev = img.flag ?? 'good'
-          const next = nextFlag(prev)
-          flagMutation.mutate(
-            { id: img.id, flag: next },
-            {
-              onSuccess: () =>
-                addToast(`${img.filename} → ${FLAG_BADGE[next]?.label ?? next}`, 'info', {
-                  label: 'Undo',
-                  onClick: () => flagMutation.mutate({ id: img.id, flag: prev }),
-                }),
-            },
-          )
-        }}
-        title="Click to cycle flag"
-        aria-label={`Flag: ${badge.label}, click to cycle`}
-        disabled={flagMutation.isPending}
-        style={{ position: 'absolute', top: 6, right: 6, minHeight: 28, padding: '0 8px' }}
-        data-theme="dark"
-      >
-        <StatusBadge {...badge} />
-      </Button>
-
-      {/* filename + scores */}
-      <div className="px-2 pt-1.5 text-xs" style={{ color: 'var(--text-muted)' }}>
-        <div className="truncate" title={img.filename}>{img.filename}</div>
-        <div className="flex flex-wrap gap-x-2 mt-0.5">
-          {img.sharpness_score != null && (
-            <span title="Sharpness (Laplacian variance)">Sharp {img.sharpness_score.toFixed(0)}</span>
-          )}
-          {img.brightness_score != null && (
-            <span title="Brightness (mean pixel 0-255)">Bright {img.brightness_score.toFixed(0)}</span>
-          )}
-          {img.colmap_error_px != null && (
-            <span title="COLMAP mean reprojection error">Error {img.colmap_error_px.toFixed(1)} px</span>
-          )}
+          >
+            {selecting ? 'Done' : 'Select'}
+          </Button>
+        </div>
+        <p className="fm-muted">{runSummary(photos, ticked)}</p>
+        <div className="fm-tools">
+          <label>
+            <span className="fm-muted">Sort by</span>
+            <select value={sort} onChange={(e) => setSort(e.target.value)}>
+              <option value="time">Time taken</option>
+              <option value="reproj">Reprojection error</option>
+            </select>
+          </label>
+          <Button variant="quiet" onClick={() => setRequestedTab('gps-sync')}>GPS Sync</Button>
         </div>
       </div>
-
-      <ReconstructionTick
-        checked={isSelected}
-        onChange={(checked) => onSelect(img.id, checked)}
-        style={{ margin: '4px 8px 0' }}
-      />
-
-      <UsableButton img={img} sessionId={sessionId} style={{ margin: '4px 8px 8px', width: 'calc(100% - 16px)' }} />
-
-      {/* flag defect toggle + inline form */}
-      <Button
-        variant="ghost"
-        onClick={() => setShowDefectForm((v) => !v)}
-        aria-expanded={showDefectForm}
-        title="Flag a defect on this photo"
-        style={{ margin: '0 8px 8px' }}
-      >
-        Flag defect
-      </Button>
-      {showDefectForm && (
-        <DefectQuickForm
-          isSubmitting={createDefect.isPending}
-          onCancel={() => setShowDefectForm(false)}
-          onSubmit={(category, severity, note) => createDefect.mutate({ category, severity, note })}
+      {ticks.error && <p role="alert" className="fm-error">{`The ticks were not saved. ${ticks.error.message}`}</p>}
+      <div className="fm-split">
+        <div className="fm-photos-side">
+          {shown.length === 0 && (
+            <p className="fm-muted">
+              No photo has this flag. <Button variant="ghost" onClick={() => setFlag(null)}>{`Show all ${photos.length}`}</Button>
+            </p>
+          )}
+          <PhotoGrid
+            photos={shown}
+            captions={captions}
+            selected={chosen}
+            current={current}
+            ticked={ticked}
+            onChoose={pick}
+            onPress={(id) => {
+              pick(id, selecting ? 'toggle' : 'one')
+              if (!selecting && onPhone()) page.show()
+            }}
+            onOpen={(id) => {
+              // Two quick taps on a photo add it and take it away again.
+              if (selecting) return
+              pick(id)
+              setFull(id)
+            }}
+            onKey={{ s: () => mark(selected, !selected.some((p) => p.usable)), a: all, u: usable, Escape: none }}
+          />
+        </div>
+        <PhotoPanel
+          sessionId={sessionId}
+          shown={shown}
+          selected={selected}
+          current={shown.find((p) => p.id === current)}
+          largeShown={!onPhone() || page.open}
+          captions={captions}
+          ticked={ticked}
+          last={edits.last}
+          onToggleLast={edits.toggle}
+          onUse={(value) => mark(selected, value)}
+          onFlag={(value) => setFlagOf(selected, value)}
+          onTick={tick}
+          onStep={pick}
+          onFull={setFull}
+          onBack={page.back}
+          onAll={all}
+          onUsable={usable}
+          onClear={none}
+        />
+      </div>
+      {full !== null && (
+        <PhotoViewer
+          photos={shown}
+          openId={full}
+          captions={captions}
+          onOpen={(id) => {
+            pick(id)
+            setFull(id)
+          }}
+          onUse={(photo, value) => mark([photo], value)}
+          onClose={() => setFull(null)}
         />
       )}
     </div>
   )
 }
 
-// ---- inline defect quick-flag form (category + optional severity/note) ----
-interface DefectQuickFormProps {
-  isSubmitting: boolean
-  onCancel: () => void
-  onSubmit: (category: DefectCategory, severity: DefectSeverity | null, note: string | null) => void
-}
-
-const DEFECT_CATEGORIES = Object.keys(CATEGORY_LABELS) as DefectCategory[]
-const DEFECT_SEVERITIES = Object.keys(SEVERITY_LABELS) as DefectSeverity[]
-
-function DefectQuickForm({ isSubmitting, onCancel, onSubmit }: DefectQuickFormProps) {
-  const [category, setCategory] = useState<DefectCategory>('crack')
-  const [severity, setSeverity] = useState<DefectSeverity | ''>('')
-  const [note, setNote] = useState('')
-
-
-  return (
-    <div
-      className="flex flex-col gap-1.5"
-      style={{ margin: '0 8px 8px' }}
-    >
-      <select
-        aria-label="Defect category"
-        value={category}
-        onChange={(e) => setCategory(e.target.value as DefectCategory)}
-        className="w-full"
-      >
-        {DEFECT_CATEGORIES.map((c) => (
-          <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>
-        ))}
-      </select>
-      <select
-        aria-label="Defect severity"
-        value={severity}
-        onChange={(e) => setSeverity(e.target.value as DefectSeverity | '')}
-        className="w-full"
-      >
-        <option value="">Severity (optional)</option>
-        {DEFECT_SEVERITIES.map((s) => (
-          <option key={s} value={s}>{SEVERITY_LABELS[s]}</option>
-        ))}
-      </select>
-      <input
-        aria-label="Defect note"
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-        placeholder="Note (optional)"
-        className="w-full"
-      />
-      <div className="flex gap-1.5">
-        <Button
-          onClick={() => onSubmit(category, severity === '' ? null : severity, note.trim() === '' ? null : note.trim())}
-          disabled={isSubmitting}
-          style={{ flex: 1 }}
-        >
-          {isSubmitting ? 'Saving…' : 'Save'}
-        </Button>
-        <Button variant="ghost" onClick={onCancel}>
-          Cancel
-        </Button>
-      </div>
-    </div>
-  )
-}
-
-// ---- batch selection toolbar ----
-function BatchToolbar({
-  sessionId,
-  shown,
-  usableCount,
-  selectedCount,
-  onSelectAllShown,
-  onSelectUsable,
-  onClear,
-}: {
-  sessionId: number
-  shown: Image[]
-  usableCount: number
-  selectedCount: number
-  onSelectAllShown: () => void
-  onSelectUsable: () => void
-  onClear: () => void
-}) {
-  const bulk = useBulkPatch(sessionId)
-  const [undo, setUndo] = useState<{ message: string; edits: BulkPatch[] } | null>(null)
-  const shownCount = shown.length
-  const disabled = bulk.isPending || shownCount === 0
-
-  function editShown(field: 'usable' | 'flag', value: boolean | string, label: string) {
-    const groups = new Map<boolean | string | null, number[]>()
-    for (const photo of shown) {
-      const previous = photo[field]
-      const ids = groups.get(previous) ?? []
-      ids.push(photo.id)
-      groups.set(previous, ids)
-    }
-    const edits = Array.from(groups, ([previous, image_ids]) => ({ image_ids, [field]: previous }))
-    setUndo(null)
-    bulk.mutate([{ image_ids: shown.map((photo) => photo.id), [field]: value }], {
-      onSuccess: () => setUndo({
-        message: `Marked ${shownCount} ${shownCount === 1 ? 'photo' : 'photos'} as ${label}.`,
-        edits,
-      }),
-    })
-  }
-
-  const groupLabel: CSSProperties = {
-    fontSize: 'var(--text-xs)', color: 'var(--text-faint)',
-  }
-  const divider = <span aria-hidden="true" style={{ width: 1, height: 14, background: 'var(--border)', margin: '0 2px', flexShrink: 0 }} />
-  return (
-    <>
-    <div
-      className="fm-review-batch flex flex-wrap items-center gap-2 px-5 py-1.5 shrink-0"
-      style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}
-    >
-      <span style={groupLabel}>Select</span>
-      <Button variant="ghost" onClick={onSelectAllShown}>All shown ({shownCount})</Button>
-      <Button variant="ghost" onClick={onSelectUsable}>Usable ({usableCount})</Button>
-      <Button variant="ghost" onClick={onClear} disabled={selectedCount === 0}>
-        Clear
-      </Button>
-      {divider}
-      <Button variant="ghost" disabled={disabled} onClick={() => editShown('usable', true, 'Usable')}>Mark all {shownCount} shown usable</Button>
-      <Button variant="ghost" disabled={disabled} onClick={() => editShown('usable', false, 'Skip')}>Skip all {shownCount} shown</Button>
-      {FLAG_CYCLE.map((flag) => {
-        const label = FLAG_BADGE[flag]?.label ?? flag
-        return (
-          <Button key={flag} variant="ghost" disabled={disabled} onClick={() => editShown('flag', flag, label)}>
-            Flag all {shownCount} shown as {label}
-          </Button>
-        )
-      })}
-    </div>
-    {!bulk.isPending && (undo || bulk.isError) && (
-      <div className="shrink-0 px-5 py-1.5 text-sm" role={bulk.isError ? 'alert' : 'status'}>
-        {bulk.isError ? `Could not save all edits. ${bulk.error.message}` : undo?.message}
-        {undo && (
-          <Button
-            variant="ghost"
-            autoFocus
-            style={{ marginLeft: 8 }}
-            onClick={() => bulk.mutate(undo.edits, { onSuccess: () => setUndo(null) })}
-          >
-            Undo
-          </Button>
-        )}
-      </div>
-    )}
-    </>
-  )
-}
-
-// ---- main export ----
-export default function ReviewTab() {
-  const { selectedSessionId, setRequestedTab } = useMapStore()
-  const { data: images, isLoading, isLoadingError: imagesFailed } = useImages(selectedSessionId)
-  const { data: selectionData, isLoadingError: selectionFailed } = useFrameSelection(selectedSessionId)
-  const setSelectionMutation = useSetFrameSelection(selectedSessionId)
-  const [activeFlag, setActiveFlag] = useState<Image['flag'] | null>(() => {
-    const f = getUrlParam('flag')
-    return f ? (f as Image['flag']) : null
-  })
-  const [sortBy, setSortBy] = useState<'none' | 'reproj'>(() =>
-    getUrlParam('sort') === 'reproj' ? 'reproj' : 'none',
-  )
-  const [clearConfirmationOpen, setClearConfirmationOpen] = useState(false)
-  const [openId, setOpenId] = useState<number | null>(null)
-  const opener = useRef<HTMLElement | null>(null)
-  // After the dialog has gone: while it is modal, the page behind it cannot take focus.
-  useEffect(() => {
-    if (openId !== null) return
-    opener.current?.focus()
-    opener.current = null
-  }, [openId])
-
-  // Deep-link the Review filters (e.g. ?tab=review&flag=blurry&sort=reproj).
-  useEffect(() => { setUrlParam('flag', activeFlag ?? null) }, [activeFlag])
-  useEffect(() => { setUrlParam('sort', sortBy === 'reproj' ? 'reproj' : null) }, [sortBy])
-
-  if (selectedSessionId === null) {
+function Loaded({ sessionId }: { sessionId: number }) {
+  const setRequestedTab = useMapStore((s) => s.setRequestedTab)
+  const { data: photos, isLoadingError } = useImages(sessionId)
+  const ticks = useTicks(sessionId)
+  if (isLoadingError || ticks.failed) return <ReadError what="the photos" />
+  if (!photos || !ticks.ticked) return <ScreenLoading />
+  if (photos.length === 0) {
     return (
       <EmptyState
-        title="No session selected"
-        description="Pick a session above, or use Import to add a capture. Review lets you flag frames and choose what to reconstruct."
+        title="No photos yet"
+        description="The photos of this session will be here once they are imported."
         actionLabel="Open Overview"
         onAction={() => setRequestedTab('overview')}
       />
     )
   }
+  return <Frames sessionId={sessionId} photos={photos} ticks={ticks} />
+}
 
-  if (imagesFailed || selectionFailed) return <ReadError />
-
-  if (isLoading) {
+/** Frames: the photos, and beside them the selected one with everything you can do to it. */
+export default function ReviewTab() {
+  const sessionId = useMapStore((s) => s.selectedSessionId)
+  const setRequestedTab = useMapStore((s) => s.setRequestedTab)
+  if (sessionId === null) {
     return (
-      <ScreenLoading />
+      <EmptyState
+        title="No session selected"
+        description="Choose a session to see its photos and decide which ones a run uses."
+        actionLabel="Open Overview"
+        onAction={() => setRequestedTab('overview')}
+      />
     )
   }
-
-  const list = images ?? []
-  let filtered = activeFlag ? list.filter((img) => img.flag === activeFlag) : list
-  if (sortBy === 'reproj') {
-    filtered = [...filtered].sort((a, b) => {
-      if (a.colmap_error_px == null && b.colmap_error_px == null) return 0
-      if (a.colmap_error_px == null) return 1
-      if (b.colmap_error_px == null) return -1
-      return a.colmap_error_px - b.colmap_error_px
-    })
-  }
-  const selectedSet = new Set(selectionData?.image_ids ?? [])
-  const usableIds = list.filter((img) => img.usable).map((img) => img.id)
-
-  function handleFlagClick(flag: Image['flag']) {
-    setActiveFlag((prev) => (prev === flag ? null : flag))
-  }
-
-  function selectAllShown() {
-    setSelectionMutation.mutate(filtered.map((img) => img.id))
-  }
-  function selectUsable() {
-    setSelectionMutation.mutate(usableIds)
-  }
-  function requestClearSelection() {
-    setClearConfirmationOpen(true)
-  }
-  function clearSelection() {
-    setSelectionMutation.mutate([])
-    setClearConfirmationOpen(false)
-  }
-
-  function handleGridKeyDown(e: ReactKeyboardEvent<HTMLDivElement>) {
-    if (e.target !== e.currentTarget || e.metaKey || e.ctrlKey || e.altKey) return
-    if (e.key === 'a') {
-      e.preventDefault()
-      selectAllShown()
-    } else if (e.key === 'u') {
-      selectUsable()
-    } else if (e.key === 'Escape') {
-      requestClearSelection()
-    }
-  }
-
-  function handleSelect(id: number, checked: boolean) {
-    const newIds = checked
-      ? [...selectedSet, id]
-      : [...selectedSet].filter((x) => x !== id)
-    setSelectionMutation.mutate(newIds)
-  }
-
-  function openViewer(id: number, thumbnail: HTMLElement) {
-    opener.current = thumbnail
-    setOpenId(id)
-  }
-
-  return (
-    <div className="fm-review flex flex-col flex-1 overflow-hidden">
-      <h1 className="sr-only">Frames</h1>
-      <StatsBar
-        images={list}
-        activeFlag={activeFlag}
-        onFlagClick={handleFlagClick}
-        visibleCount={filtered.length}
-        selectedCount={selectedSet.size}
-        sortBy={sortBy}
-        onSortChange={setSortBy}
-        onGpsSync={() => setRequestedTab('gps-sync')}
-      />
-      <BatchToolbar
-        key={selectedSessionId}
-        sessionId={selectedSessionId}
-        shown={filtered}
-        usableCount={usableIds.length}
-        selectedCount={selectedSet.size}
-        onSelectAllShown={selectAllShown}
-        onSelectUsable={selectUsable}
-        onClear={requestClearSelection}
-      />
-      {selectionData && (
-        <p className="flex flex-wrap justify-between gap-x-4 shrink-0 px-5 py-1.5 text-xs" style={{ color: 'var(--text-muted)', margin: 0, borderBottom: '1px solid var(--border)' }}>
-          <span>{runSummary(list, selectedSet)}</span>
-          <span style={{ color: 'var(--text-faint)' }}>{selectedSet.size} selected · a · u · esc</span>
-        </p>
-      )}
-      {openId !== null && (
-        <PhotoViewer
-          photos={filtered}
-          openId={openId}
-          sessionId={selectedSessionId}
-          ticked={selectedSet}
-          onOpen={setOpenId}
-          onSelect={handleSelect}
-          onClose={() => setOpenId(null)}
-        />
-      )}
-      <ConfirmDialog
-        open={clearConfirmationOpen}
-        title="Clear reconstruction selection?"
-        description={`This will remove all ${selectedSet.size} selected frame${selectedSet.size === 1 ? '' : 's'} from the next reconstruction.`}
-        confirmLabel="Clear selection"
-        danger
-        loading={setSelectionMutation.isPending}
-        onConfirm={clearSelection}
-        onCancel={() => setClearConfirmationOpen(false)}
-      />
-      <div
-        className="fm-review-grid flex-1 overflow-y-auto p-4"
-        tabIndex={-1}
-        onKeyDown={handleGridKeyDown}
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))',
-          gap: 12,
-          alignContent: 'start',
-          // Automatic rows shrink to the cards' minHeight and cut off their controls.
-          gridAutoRows: 'max-content',
-        }}
-      >
-        {filtered.map((img) => (
-          <ImageCard
-            key={img.id}
-            img={img}
-            sessionId={selectedSessionId}
-            isSelected={selectedSet.has(img.id)}
-            onSelect={handleSelect}
-            onOpen={openViewer}
-          />
-        ))}
-        {filtered.length === 0 && (
-          <div style={{ gridColumn: '1 / -1', color: 'var(--text-muted)', textAlign: 'center', padding: '3rem 0' }}>
-            No images match this filter.
-          </div>
-        )}
-      </div>
-    </div>
-  )
+  // Another session starts with nothing selected.
+  return <Loaded key={sessionId} sessionId={sessionId} />
 }
