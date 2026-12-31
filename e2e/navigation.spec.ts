@@ -1,6 +1,6 @@
 // level: e2e; area: frontend-shared
 import { expect, type Locator, type Page } from '@playwright/test'
-import { importCapture, panelButton, placeButton, PLACES, selectTab, test, upload } from './fixtures'
+import { importCapture, panelButton, placeButton, PLACES, selectTab, SURVEY, test, upload } from './fixtures'
 
 const CONTROLS = '.fm-bar select, .fm-bar button, .fm-panel-switch button, .fm-back button'
 
@@ -32,7 +32,7 @@ async function expectUsableLayout(page: Page, where: string) {
   }
 }
 
-/** A dropdown or result list stays inside the page. */
+/** A window stays inside the page. */
 async function expectInside(page: Page, popup: Locator) {
   const box = (await popup.boundingBox())!
   expect(box.x).toBeGreaterThanOrEqual(0)
@@ -53,15 +53,20 @@ test('reach every place, section and panel at four widths', async ({ page, app }
     }
 
     await selectTab(page, 'Projects')
-    await page.getByLabel('Search all sessions').fill('Synthetic')
-    await expectInside(page, page.getByRole('listbox', { name: 'Session search results' }))
-    await page.getByRole('main').getByRole('option', { name: /Synthetic survey/ }).click()
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview')
+    const search = page.getByRole('searchbox', { name: 'Search sessions' })
+    await search.fill('nothing has this name')
+    await expect(page.getByRole('heading', { name: /matches/ })).toBeVisible()
+    await search.fill('Synthetic')
+    await page.getByRole('main').getByRole('button', { name: new RegExp(`^${SURVEY}`) }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(SURVEY)
 
     await selectTab(page, 'Projects')
-    await page.getByText('Bulk', { exact: true }).click()
-    await expectInside(page, page.locator('details > div').filter({ hasText: 'Selected sessions' }))
-    await page.getByText('Bulk', { exact: true }).click()
+    await page.getByRole('button', { name: 'Select', exact: true }).click()
+    await page.getByRole('checkbox', { name: new RegExp(SURVEY) }).check()
+    await page.getByRole('button', { name: 'Change', exact: true }).click()
+    await expectInside(page, page.getByRole('dialog', { name: SURVEY }))
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: 'Done', exact: true }).click()
   }
 })
 
@@ -84,7 +89,7 @@ test('reach every place, section and panel by keyboard', async ({ page, app }) =
     await page.setViewportSize({ width, height: 800 })
     for (const [place, panels, headings] of PLACES) {
       const button = page.locator('.fm-bar').getByRole('button', { name: place, exact: true })
-      if (!await button.isVisible()) await press(page, page.getByRole('button', { name: 'Menu' }))
+      if (!await button.isVisible()) await press(page, page.getByRole('button', { name: 'Menu', exact: true }))
       await press(page, button)
       for (const [i, heading] of headings.entries()) {
         if (panels[i]) await press(page, panelButton(page, panels[i]))
@@ -98,7 +103,7 @@ test('reach every place, section and panel by keyboard', async ({ page, app }) =
 test('the menu gives focus back after Import and closes in a wide window', async ({ page, app }) => {
   await importCapture(page, app)
   await page.setViewportSize({ width: 1024, height: 800 })
-  const menu = page.getByRole('button', { name: 'Menu' })
+  const menu = page.getByRole('button', { name: 'Menu', exact: true })
   const open = page.locator('#fm-menu:popover-open')
   await press(page, menu)
   await press(page, await placeButton(page, 'Import'))

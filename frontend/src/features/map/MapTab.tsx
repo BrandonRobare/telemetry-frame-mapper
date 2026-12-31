@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '../../shared/components/Button'
 import EmptyState from '../../shared/components/EmptyState'
 import { useMapStore } from '../../shared/stores/mapStore'
@@ -30,7 +29,6 @@ export default function MapTab({ onImport, secondary = false, follow = false }: 
   const [picked, setPicked] = useState<{ sessionId: number | null; id: number } | null>(null)
   const selected = picked?.sessionId === selectedSessionId ? picked.id : null
   const select = (id: number) => setPicked({ sessionId: selectedSessionId, id })
-  const queryClient = useQueryClient()
 
   const { data: session, isLoading: sessionLoading, isLoadingError: sessionFailed } = useSession(selectedSessionId)
   const { data: importProgress, isLoading: progressLoading } = useSessionProgress(selectedSessionId)
@@ -48,19 +46,6 @@ export default function MapTab({ onImport, secondary = false, follow = false }: 
   const outlined = new Set(footprints.map((footprint) => footprint.image_id))
   const points = location.located?.filter((img) => !outlined.has(img.id)) ?? []
   const noLocation = empty && location.located?.length === 0
-
-  // Once the live import settles (done/error), refetch once more so the map
-  // reflects the authoritative final footprint/session state, then drop back
-  // to the normal (non-polling) fetch policy.
-  const wasImporting = useRef(false)
-  useEffect(() => {
-    if (wasImporting.current && !isImporting) {
-      void queryClient.invalidateQueries({ queryKey: ['footprints', selectedSessionId] })
-      void queryClient.invalidateQueries({ queryKey: ['session', selectedSessionId] })
-      void queryClient.invalidateQueries({ queryKey: ['images', selectedSessionId] })
-    }
-    wasImporting.current = isImporting
-  }, [isImporting, selectedSessionId, queryClient])
 
   const sidebarWidth = sidebarOpen ? 200 : 20
 

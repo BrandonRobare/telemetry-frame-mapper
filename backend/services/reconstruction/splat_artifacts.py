@@ -1,4 +1,4 @@
-"""Files derived from a trained splat: LODs, thumbnail and coverage gaps."""
+"""Files derived from a trained splat: LODs and coverage gaps."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from backend.core.config import get_render_config
-from backend.services import ply_io, splat_trainer
+from backend.services import ply_io
 from backend.services.reconstruction.paths import (
     _lod_paths,
     _splat_output_path,
@@ -86,19 +86,6 @@ def _generate_lod(splat_path: Path) -> tuple[Path, Path]:
     ply_io.prune_by_opacity(splat_path, preview, keep_ratio=preview_ratio)
     ply_io.prune_by_opacity(splat_path, medium, keep_ratio=medium_ratio)
     return preview, medium
-
-
-def _generate_thumbnail(splat_path: Path, out_path: Path) -> Path | None:
-    """Render a JPEG thumbnail of the splat at the configured size/quality.
-
-    Best-effort: returns out_path on success, None when the GPU stack is
-    unavailable or rendering fails (the trainer never raises here)."""
-    render_cfg = get_render_config()
-    size = int(render_cfg.get("thumbnail_size_px", 512))
-    quality = int(render_cfg.get("thumbnail_quality", 85))
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    return splat_trainer.render_thumbnail(splat_path, out_path, width=size, height=size,
-                                          quality=quality)
 
 
 def _shared_splat_artifacts(reconstruction_id: int) -> dict[str, str | None] | None:

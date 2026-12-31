@@ -3,7 +3,9 @@ from __future__ import annotations
 import logging
 import os
 import re
+import threading
 from datetime import UTC, datetime, timedelta, timezone
+from pathlib import Path
 
 import piexif
 from PIL import Image
@@ -251,8 +253,12 @@ def extract_exif(filepath: str) -> dict:
     return result
 
 
-def generate_thumbnail(src_path: str, dest_path: str, size: int = 200) -> None:
-    """Generate a thumbnail JPEG preserving aspect ratio. Max dimension = size px.
+THUMBNAIL_PX = 480  # the longest side of a photo's small copy
+_renewing = threading.Lock()
+
+
+def generate_thumbnail(src_path: str, dest_path: str) -> None:
+    """Save a small copy of a photo as a JPEG, in the photo's own proportions.
 
     This is the first step that decodes the pixel data, so a file whose header
     parses but whose data does not (for example a copy cut short) raises
@@ -273,7 +279,29 @@ def generate_thumbnail(src_path: str, dest_path: str, size: int = 200) -> None:
         raise UnreadableImageError(f"cannot open image: {exc}") from exc
     with img:
         try:
-            img.thumbnail((size, size), Image.LANCZOS)
+            img.thumbnail((THUMBNAIL_PX, THUMBNAIL_PX), Image.LANCZOS)
+            img.load()  # a photo that is already small has not been decoded yet
         except Exception as exc:
             raise UnreadableImageError(f"image data does not decode: {exc}") from exc
-        img.save(dest_path, "JPEG", quality=quality)
+        # An older copy may be on its way to the browser: swap it for a complete one.
+        img.save(f"{dest_path}.part", "JPEG", quality=quality)
+        os.replace(f"{dest_path}.part", dest_path)
+
+
+def _longest_side(path: Path) -> int:
+    with Image.open(path) as img:
+        return max(img.size)
+
+
+def renew_thumbnail(thumb: Path, original: Path) -> None:
+    """Earlier versions made smaller copies: replace this one, if the photo is still there."""
+    try:
+        if _longest_side(thumb) >= THUMBNAIL_PX:
+            return
+        if not original.is_absolute() or original.is_symlink() or not original.is_file():
+            return
+        with _renewing:  # a page asks for many at once, and a photo takes a lot of memory
+            if _longest_side(thumb) < min(THUMBNAIL_PX, _longest_side(original)):
+                generate_thumbnail(str(original), str(thumb))
+    except Exception:  # noqa: BLE001 - the old copy is still good enough to show
+        logger.warning("Could not renew the small copy %s", thumb.name, exc_info=True)

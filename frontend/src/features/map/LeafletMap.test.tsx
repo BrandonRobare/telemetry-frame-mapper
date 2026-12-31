@@ -94,8 +94,7 @@ describe('LeafletMap auto-fit', () => {
     const { rerender } = render(mapView([footprint(1, 0)]))
     expect(fitBounds).toHaveBeenCalledTimes(1)
 
-    // mergeFootprintPage returns a brand-new array for every non-empty poll
-    // page, so the map sees a fresh identity roughly every 1.5s during an
+    // Every poll that finds new footprints gives a brand-new array, so the map sees a fresh identity roughly every 1.5s during an
     // import. Re-fitting on those would yank the view away from an operator
     // who has panned or zoomed (#662).
     rerender(mapView([footprint(1, 0), footprint(2, 2)]))

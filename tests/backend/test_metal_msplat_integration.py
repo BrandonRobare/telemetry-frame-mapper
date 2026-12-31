@@ -87,6 +87,7 @@ def test_real_msplat_trains_and_exports_viewer_compatible_ply(tmp_path: Path) ->
 
     workspace = _write_colmap_fixture(tmp_path / "colmap")
     output = tmp_path / "splat.ply"
+    picture = tmp_path / "splat.jpg"
     progress: list[tuple[str, float]] = []
 
     try:
@@ -96,6 +97,7 @@ def test_real_msplat_trains_and_exports_viewer_compatible_ply(tmp_path: Path) ->
             _config(iterations=3),
             lambda message, pct: progress.append((message, pct)),
             threading.Event(),
+            picture=picture,
         )
     except RuntimeError as exc:
         # #849: msplat 1.1.4 exports non-finite Gaussians on real arm64.
@@ -111,6 +113,11 @@ def test_real_msplat_trains_and_exports_viewer_compatible_ply(tmp_path: Path) ->
         assert cloud.means.shape == (result["gaussian_count"], 3)
         assert result["gaussian_count"] == 18
         assert progress[-1] == ("exporting splat PLY", 99.0)
+        with Image.open(picture) as drawn:
+            assert drawn.size == (1600, 1200)
+            # The points lie in the middle, before black.
+            assert max(drawn.getpixel((800, 600))) > 60
+            assert max(drawn.getpixel((5, 5))) < 20
 
 
 def test_real_msplat_cancels_mid_training_with_recoverable_outputs(tmp_path: Path) -> None:

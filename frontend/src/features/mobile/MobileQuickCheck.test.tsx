@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import MobileQuickCheck from './MobileQuickCheck'
-import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
+import { asksForRuns, jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import { useMapStore } from '../../shared/stores/mapStore'
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); useMapStore.setState({ selectedSessionId: null }) })
@@ -15,7 +15,7 @@ it('auto-selects a session and updates its status and jobs when the operator cha
     if (url === '/sessions/1' || url === '/sessions/2') return jsonResponse(sessions[Number(url.slice(-1)) - 1])
     if (url.endsWith('/quick-report')) return jsonResponse(null)
     if (url.startsWith('/coverage/results')) return jsonResponse(null)
-    if (url === '/jobs/') return jsonResponse([{ id: 8, session_id: 2, status: 'failed', progress_pct: 25, step: 'Alignment failed', started_at: null }])
+    if (asksForRuns(url)) return jsonResponse([{ id: 8, session_id: 2, status: 'failed', progress_pct: 25, step: 'Alignment failed', started_at: null }])
     throw new Error(`Unexpected request: ${url}`)
   })
   renderWithQuery(<MobileQuickCheck />)
@@ -40,7 +40,7 @@ it('promises no time remaining for a job that failed', async () => {
   }
   mockApi((url) => {
     if (url === '/sessions') return jsonResponse([{ id: 1, name: 'North' }])
-    if (url === '/jobs/') return jsonResponse([job])
+    if (asksForRuns(url)) return jsonResponse([job])
     if (url === '/sessions/1') return jsonResponse({ id: 1, name: 'North', photo_count: 1, usable_count: 1 })
     return jsonResponse(null)
   })

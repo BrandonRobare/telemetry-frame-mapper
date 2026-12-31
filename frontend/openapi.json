@@ -3431,18 +3431,6 @@
               }
             ],
             "title": "Thumbnail Jpeg Quality"
-          },
-          "thumbnail_size_px": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Thumbnail Size Px"
           }
         },
         "title": "IngestSettings",
@@ -3477,14 +3465,9 @@
           "thumbnail_jpeg_quality": {
             "title": "Thumbnail Jpeg Quality",
             "type": "integer"
-          },
-          "thumbnail_size_px": {
-            "title": "Thumbnail Size Px",
-            "type": "integer"
           }
         },
         "required": [
-          "thumbnail_size_px",
           "thumbnail_jpeg_quality",
           "accepted_extensions",
           "blur_threshold",
@@ -3549,6 +3532,17 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
           },
           "preset": {
             "title": "Preset",
@@ -3629,7 +3623,8 @@
           "started_at",
           "completed_at",
           "error_msg",
-          "effective_splat_settings"
+          "effective_splat_settings",
+          "picture"
         ],
         "title": "Job",
         "type": "object"
@@ -5927,6 +5922,10 @@
             "title": "Blur Pct",
             "type": "number"
           },
+          "blurry_frames": {
+            "title": "Blurry Frames",
+            "type": "integer"
+          },
           "estimated_overlap_pct": {
             "anyOf": [
               {
@@ -5998,6 +5997,7 @@
           "session_id",
           "total_frames",
           "usable_frames",
+          "blurry_frames",
           "safe_to_reconstruct",
           "recommended_action",
           "warnings",
@@ -7193,31 +7193,6 @@
               }
             ],
             "title": "Lod Preview Ratio"
-          },
-          "thumbnail_quality": {
-            "anyOf": [
-              {
-                "maximum": 100.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Thumbnail Quality"
-          },
-          "thumbnail_size_px": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Thumbnail Size Px"
           }
         },
         "title": "RenderSettings",
@@ -7245,22 +7220,12 @@
           "lod_preview_ratio": {
             "title": "Lod Preview Ratio",
             "type": "number"
-          },
-          "thumbnail_quality": {
-            "title": "Thumbnail Quality",
-            "type": "integer"
-          },
-          "thumbnail_size_px": {
-            "title": "Thumbnail Size Px",
-            "type": "integer"
           }
         },
         "required": [
           "flythrough_fps",
           "flythrough_width",
           "flythrough_height",
-          "thumbnail_size_px",
-          "thumbnail_quality",
           "lod_preview_ratio",
           "lod_medium_ratio"
         ],
@@ -7633,6 +7598,138 @@
           "meta"
         ],
         "title": "SemanticSummary",
+        "type": "object"
+      },
+      "SessionListOut": {
+        "properties": {
+          "folder_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder Path"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "imported_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imported At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "photo_count": {
+            "title": "Photo Count",
+            "type": "integer"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "source": {
+            "default": "drone",
+            "enum": [
+              "drone",
+              "tesla"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "importing",
+              "no_photos",
+              "no_usable_photos",
+              "no_run",
+              "running",
+              "failed",
+              "positions_only",
+              "ready"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "tags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "taken_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taken At"
+          },
+          "usable_count": {
+            "title": "Usable Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "folder_path",
+          "imported_at",
+          "photo_count",
+          "usable_count",
+          "state",
+          "picture",
+          "taken_at"
+        ],
+        "title": "SessionListOut",
         "type": "object"
       },
       "SessionOut": {
@@ -10965,6 +11062,17 @@
             "title": "Job Id",
             "type": "integer"
           },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
+          },
           "pictures": {
             "anyOf": [
               {
@@ -11020,6 +11128,7 @@
           "progress_pct",
           "pictures",
           "gaussian_count",
+          "picture",
           "created_at"
         ],
         "title": "TeslaSceneOut",
@@ -14021,7 +14130,7 @@
     },
     "/images/{image_id}/thumb": {
       "get": {
-        "description": "Redirect to the web-accessible thumbnail for an image.\n\nThe frontend resolves every thumbnail through this endpoint so a single\npolicy handles relative processed/ paths, absolute under-processed\npaths, and absolute app-data paths on macOS (#857); clients must never\nreconstruct thumbnail URLs from raw ``thumb_path`` values.",
+        "description": "Redirect to the web-accessible thumbnail for an image, made larger first if it is old.\n\nThe frontend resolves every thumbnail through this endpoint so a single\npolicy handles relative processed/ paths, absolute under-processed\npaths, and absolute app-data paths on macOS (#857); clients must never\nreconstruct thumbnail URLs from raw ``thumb_path`` values.",
         "operationId": "get_thumb_images__image_id__thumb_get",
         "parameters": [
           {
@@ -14102,6 +14211,22 @@
                 }
               ],
               "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
             }
           }
         ],
@@ -14881,7 +15006,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/SessionOut"
+                    "$ref": "#/components/schemas/SessionListOut"
                   },
                   "title": "Response List Project Sessions Projects  Project Id  Sessions Get",
                   "type": "array"
@@ -17449,7 +17574,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/SessionOut"
+                    "$ref": "#/components/schemas/SessionListOut"
                   },
                   "title": "Response List Sessions Sessions  Get",
                   "type": "array"
@@ -17590,7 +17715,7 @@
     },
     "/sessions/search": {
       "get": {
-        "description": "Search session metadata, timeline messages, and defects with SQLite FTS5.",
+        "description": "Search session metadata, timeline messages, and defects with SQLite FTS5.\n\n``limit`` counts sessions. Each comes with its two best matches, so that one with\nthousands of log lines leaves room for the others.",
         "operationId": "search_sessions_sessions_search_get",
         "parameters": [
           {
@@ -17631,7 +17756,7 @@
             "required": false,
             "schema": {
               "default": 20,
-              "maximum": 100,
+              "maximum": 1000,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
@@ -19012,6 +19137,51 @@
           }
         },
         "summary": "Delete Tesla Scene",
+        "tags": [
+          "tesla"
+        ]
+      }
+    },
+    "/sessions/{session_id}/tesla/scenes/{scene_id}/picture": {
+      "get": {
+        "description": "The scene as the front camera would see it, in the middle of the drive.",
+        "operationId": "get_tesla_scene_picture_sessions__session_id__tesla_scenes__scene_id__picture_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scene_id",
+            "required": true,
+            "schema": {
+              "title": "Scene Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Tesla Scene Picture",
         "tags": [
           "tesla"
         ]

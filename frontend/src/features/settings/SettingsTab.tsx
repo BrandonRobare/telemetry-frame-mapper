@@ -35,11 +35,11 @@ interface SectionEntry {
 
 const SECTIONS: SectionEntry[] = [
   { id: 'general',        label: 'General',              description: 'Theme, display prefs, storage paths' },
-  { id: 'ingest',         label: 'Import & Ingest',      description: 'Thumbnail, filters, accepted files' },
+  { id: 'ingest',         label: 'Import & Ingest',      description: 'Filters, accepted files' },
   { id: 'mission',        label: 'Mission Planning',     description: 'Altitude, FOV, overlap, battery' },
   { id: 'reconstruction', label: 'Reconstruction',       description: 'COLMAP, SIFT, preset selection' },
   { id: 'splat',          label: 'Splat Training',       description: 'Gaussian splat training presets' },
-  { id: 'render',         label: 'Rendering & Export',   description: 'Flythrough, LOD, thumbnail output' },
+  { id: 'render',         label: 'Rendering & Export',   description: 'Flythrough and LOD output' },
 ]
 
 const STORAGE = { label: 'Storage', description: 'Disk usage by category; browse and clean up files.' }

@@ -67,6 +67,15 @@ def test_cuda_backend_delegates_the_complete_training_contract(monkeypatch, tmp_
     assert result == expected
     train.assert_called_once_with(colmap_dir, output_path, config, progress, cancel)
 
+    # The picture of the scene is drawn after it is trained.
+    draw = MagicMock(return_value=None)  # it could not be drawn
+    monkeypatch.setattr(cuda_gsplat, "render_thumbnail", draw)
+    picture = tmp_path / "splat_1.jpg"
+    assert expected == cuda_gsplat.CUDA_GSPLAT_BACKEND.train(
+        colmap_dir, output_path, config, progress, cancel, picture=picture
+    )
+    draw.assert_called_once_with(output_path, picture, colmap_dir)
+
 
 def test_backend_protocol_has_only_training_boundary_responsibilities() -> None:
     from backend.services.splat_backends.base import SplatTrainerBackend
@@ -172,7 +181,9 @@ def test_thumbnail_returns_none_before_importing_unusable_renderer(monkeypatch, 
     import_deps = MagicMock(side_effect=AssertionError("renderer dependencies must not import"))
     monkeypatch.setattr(splat_trainer, "_import_training_deps", import_deps)
 
-    assert splat_trainer.render_thumbnail(tmp_path / "input.ply", tmp_path / "out.jpg") is None
+    assert splat_trainer.render_thumbnail(
+        tmp_path / "input.ply", tmp_path / "out.jpg", tmp_path
+    ) is None
     import_deps.assert_not_called()
 
 
@@ -222,6 +233,12 @@ def test_cuda_renderer_preserves_flythrough_sh_degree_derivation(monkeypatch) ->
 
     assert result == "render"
     assert rasterize.call_args.kwargs["sh_degree"] is None
+
+    # A picture through a given lens goes the same way.
+    cuda_gsplat.CUDA_GSPLAT_RENDERER_BACKEND.rasterize(
+        "torch", "cloud", "view", 1600, 1200, "cuda", intrinsics="lens"
+    )
+    assert rasterize.call_args.kwargs["intrinsics"] == "lens"
 
 
 def test_cuda_renderer_preserves_expected_depth_gsplat_contract(monkeypatch) -> None:
@@ -284,9 +301,43 @@ def test_thumbnail_render_failure_is_logged_and_returns_none(monkeypatch, tmp_pa
         cuda_gsplat.ply_io, "read_3dgs_ply", MagicMock(side_effect=RuntimeError("out of memory"))
     )
 
-    assert cuda_gsplat.render_thumbnail(tmp_path / "a.ply", tmp_path / "a.jpg") is None
+    monkeypatch.setattr(cuda_gsplat.colmap_io, "read_model", MagicMock())
+    monkeypatch.setattr(cuda_gsplat, "scene_view", lambda _model: (np.eye(4), 1000.0))
+
+    assert cuda_gsplat.render_thumbnail(tmp_path / "a.ply", tmp_path / "a.jpg", tmp_path) is None
     assert "out of memory" in caplog.text and "Traceback" in caplog.text
     assert not cuda_gsplat._GPU_LOCK.locked()
+
+
+def test_thumbnail_is_taken_from_the_place_the_rule_names(monkeypatch, tmp_path):
+    from PIL import Image
+
+    from backend.services import splat_backends
+    from backend.services.splat_backends import cuda_gsplat
+
+    view = np.arange(16.0).reshape(4, 4)
+    rendered = MagicMock()
+    rendered.cpu().numpy.return_value = np.full((1200, 1600, 3), 0.5)
+    rasterize = MagicMock(return_value=rendered)
+    renderer = SimpleNamespace(is_available=lambda: True, rasterize=rasterize)
+    monkeypatch.setattr(splat_backends, "get_renderer_backend", lambda: renderer)
+    monkeypatch.setattr(cuda_gsplat, "_import_training_deps", lambda: (MagicMock(), None))
+    monkeypatch.setattr(cuda_gsplat.accelerator, "device_str", lambda *_args, **_kwargs: "cuda")
+    monkeypatch.setattr(cuda_gsplat.ply_io, "read_3dgs_ply", lambda _path: "cloud")
+    monkeypatch.setattr(cuda_gsplat.colmap_io, "_pick_best_submodel", lambda sparse: sparse / "1")
+    read = MagicMock(return_value="model")
+    monkeypatch.setattr(cuda_gsplat.colmap_io, "read_model", read)
+    monkeypatch.setattr(cuda_gsplat, "scene_view", lambda _model: (view, 1234.0))
+
+    out = tmp_path / "thumbs" / "splat_1.jpg"
+    assert cuda_gsplat.render_thumbnail(tmp_path / "a.ply", out, tmp_path) == out
+
+    read.assert_called_once_with(tmp_path / "sparse" / "1")
+    assert rasterize.call_args.args[1:] == ("cloud", view, 1600, 1200, "cuda")
+    lens = rasterize.call_args.kwargs["intrinsics"]
+    assert lens.tolist() == [[1234.0, 0.0, 800.0], [0.0, 1234.0, 600.0], [0.0, 0.0, 1.0]]
+    with Image.open(out) as drawn:
+        assert (drawn.size, drawn.format) == ((1600, 1200), "JPEG")
 
 
 @pytest.mark.parametrize("background", [None, (0.6, 0.0, 0.4)])

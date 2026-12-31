@@ -3,6 +3,7 @@ stand-ins that leave the files the real ones do."""
 
 # ruff: noqa: F811 - the fixtures are imported, then named as arguments
 
+import io
 import json
 import subprocess
 import sys
@@ -12,6 +13,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from PIL import Image
 from sqlalchemy.exc import OperationalError
 
 from backend import main
@@ -112,6 +114,13 @@ def solver(monkeypatch, tmp_path):
             output.write_bytes(b"half")
             raise ReconstructionCancelled("Cancelled by user")
         write_3dgs_ply(output, cloud(INSIDE + OUTSIDE))
+        if callable(finished):
+            finished(SimpleNamespace(render=render))
+
+    def render(index, held_out):
+        reach("draw")
+        seen.drawn = index, held_out
+        return np.full((60, 80, 3), 0.5, np.float32)
 
     for name, fake in (
         ("stage", stage),
@@ -190,11 +199,11 @@ def test_a_window_becomes_a_scene_and_nothing_else_is_kept(local, window, solver
     assert (scene["start_us"], scene["end_us"]) == (0, 4_000_000)
     assert (scene["pictures"], scene["gaussian_count"]) == (3, len(OUTSIDE))
     assert (scene["step"], scene["progress_pct"]) == (None, 100)
-    slow = ["stage 4", "solve", "undistort", "stage 8", "prepare", "train"]
+    slow = ["stage 4", "solve", "undistort", "stage 8", "prepare", "train", "draw"]
     assert solver.calls == slow
     assert solver.config == replace(scene_job.TRAINING, background_color=solver.background)
 
-    assert kept(solver) == ["scene.json", "scene.ply"]
+    assert kept(solver) == ["scene.jpg", "scene.json", "scene.ply"]
     assert solver.root.stat().st_mode & 0o077 == 0
     (ply,) = solver.root.rglob("scene.ply")
     left, all_of = read_3dgs_ply(ply), cloud(INSIDE + OUTSIDE)
@@ -204,6 +213,39 @@ def test_a_window_becomes_a_scene_and_nothing_else_is_kept(local, window, solver
     assert (about["metres_per_unit"], about["background"]) == (SCALE, [0.5, 0.6, 0.7])
     assert [pose["drive_us"] for pose in about["front_camera"]] == [0, 7]
     np.testing.assert_allclose(about["front_camera"][1]["rotation"], TURN, atol=1e-9)
+
+
+def test_a_scene_has_a_picture_from_the_front_camera_in_the_middle_of_the_drive(
+    local, window, solver
+):
+    scene_id = built(local, window)
+    # The trainer counts by name: back/000002, front/000000, front/000001.
+    assert solver.drawn == (2, False)
+    (scene,) = scenes(local, window)
+    assert scene["picture"] == f"{base(window[0])}/scenes/{scene_id}/picture"
+    answer = local.get(scene["picture"])
+    assert (answer.status_code, answer.headers["content-type"]) == (200, "image/jpeg")
+    assert "no-store" in answer.headers["cache-control"]
+    with Image.open(io.BytesIO(answer.content)) as drawn:
+        assert (drawn.size, drawn.getpixel((40, 30))) == ((80, 60), (128, 128, 128))
+
+    # Scenes built before there were pictures.
+    next(solver.root.rglob("scene.jpg")).unlink()
+    assert scenes(local, window)[0]["picture"] is None
+    assert local.get(scene["picture"]).status_code == 404
+
+
+def test_a_scene_is_kept_when_its_picture_cannot_be_drawn(local, window, solver, caplog):
+    def fail():
+        raise RuntimeError("51.5007, -0.1246")
+
+    solver.at["draw"] = fail
+    built(local, window)
+    (scene,) = scenes(local, window)
+    assert (scene["state"], scene["picture"]) == ("complete", None)
+    assert kept(solver) == ["scene.json", "scene.ply"]
+    assert "Could not draw a picture" in caplog.text
+    assert "51.5007" not in caplog.text
 
 
 @pytest.mark.parametrize("weights", [True, False])
@@ -238,7 +280,7 @@ def test_moving_cars_are_taken_out_first_where_the_detector_is_installed(
     (scene,) = scenes(local, window)
     assert (scene["state"], scene["pictures"]) == ("complete", 3)
     assert asked == [solver.root.parent / "models"]
-    assert solver.calls[5:] == (["remove", "train", "train"] if weights else ["train"])
+    assert solver.calls[5:] == [*(["remove", "train"] if weights else []), "train", "draw"]
     assert solver.config == replace(scene_job.TRAINING, background_color=solver.background)
     stored = next(solver.root.rglob("scene.json"))
     about = json.loads(stored.read_text())
@@ -661,7 +703,7 @@ def test_only_a_finished_scene_of_its_own_session_opens(local, window, solver):
         db.add(other)
         db.commit()
         other_id = other.id
-    for what in ("view", "splat"):
+    for what in ("view", "splat", "picture"):
         assert opened(local, window, scene["id"], what).status_code == 200
         assert opened(local, window, started["scene_id"], what).status_code == 404
         assert opened(local, window, 999, what).status_code == 404
@@ -728,13 +770,15 @@ def test_deleting_the_session_waits_for_the_build_and_takes_the_scene(
     refused = local.delete(f"/sessions/{window[0]}")
     assert refused.status_code == 409 and "scene" in refused.text
     run_job(started["job_id"])
-    assert len(kept(solver)) == 4
+    assert len(kept(solver)) == 6  # three files each
     other = solver.root / "999" / "a" / "scene.ply"
     other.parent.mkdir(parents=True)
     other.write_bytes(b"another session's")
 
     assert local.delete(f"/sessions/{window[0]}").status_code == 200
     assert kept(solver) == ["scene.ply"] and other.exists()
+    # A later session can get its number, and would show its builds.
+    assert local.get("/jobs/queue").json() == []
     with TestSessionLocal() as db:
         assert db.query(TeslaScene).count() == db.query(TeslaDrive).count() == 0
 
@@ -771,7 +815,7 @@ def test_one_finished_scene_is_deleted_and_the_others_stay(local, window, solver
     first, second = built(local, window), built(local, window)
     assert remove(local, window, first).status_code == 200
     assert [s["id"] for s in scenes(local, window)] == [second]
-    assert kept(solver) == ["scene.json", "scene.ply"]
+    assert kept(solver) == ["scene.jpg", "scene.json", "scene.ply"]
     assert len(list((solver.root / str(window[0])).iterdir())) == 1
     assert opened(local, window, second, "splat").status_code == 200
     assert remove(local, window, first).status_code == 404
@@ -797,7 +841,7 @@ def test_only_a_finished_scene_of_this_session_is_deleted(local, window, solver,
     monkeypatch.setitem(main.pin_lock_config, "enabled", False)
     assert local.post(f"/jobs/queue/{live['job_id']}/cancel").status_code == 200
     assert remove(local, window, live["scene_id"]).status_code == 404  # never finished
-    assert len(scenes(local, window)) == 2 and len(kept(solver)) == 2
+    assert len(scenes(local, window)) == 2 and len(kept(solver)) == 3
 
 
 def test_a_file_that_cannot_be_removed_keeps_the_scene_listed(local, window, solver, monkeypatch):

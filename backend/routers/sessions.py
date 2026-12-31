@@ -22,6 +22,7 @@ from ..db.models import Image, Project, Reconstruction
 from ..db.models import Session as SessionModel
 from ..db.session_search import install_session_search_schema
 from ..response_schemas import SessionProgress
+from ..services import session_list
 from ..services.artifact_cleanup import (
     remove_artifacts,
     remove_browser_upload,
@@ -32,7 +33,7 @@ from ..services.ingest_orchestrator import get_progress, start_import
 from ..services.preflight_quality import build_quick_report
 from ..services.reconstruction.pipeline import cancel_reconstruction
 from ..services.tesla.guard import refuse_tesla_session
-from ..services.tesla.store import refuse_if_inspecting
+from ..services.tesla.store import finished_jobs, refuse_if_inspecting
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +67,20 @@ class SessionOut(BaseModel):
         if isinstance(v, str):
             return json.loads(v)
         return v  # type: ignore[return-value]
+
+
+class SessionListOut(SessionOut):
+    state: session_list.SessionState
+    picture: str | None  # an address: the newest scene's picture, else the first usable photo
+    taken_at: datetime.datetime | None  # when that photo was taken, without a zone if unknown
+
+
+def with_details(db: DBSession, sessions: list[SessionModel]) -> list[SessionListOut]:
+    details = session_list.details(db, sessions)
+    return [
+        SessionListOut(**SessionOut.model_validate(s).model_dump(), **vars(details[s.id]))
+        for s in sessions
+    ]
 
 
 class SessionPatch(BaseModel):
@@ -167,9 +182,9 @@ class BulkSessionResponse(BaseModel):
     outcomes: list[BulkSessionOutcome]
 
 
-@router.get("/", response_model=list[SessionOut])
+@router.get("/", response_model=list[SessionListOut])
 def list_sessions(db: DBSession = Depends(get_db)):
-    return db.query(SessionModel).order_by(SessionModel.imported_at.desc()).all()
+    return with_details(db, db.query(SessionModel).order_by(SessionModel.imported_at.desc()).all())
 
 
 def _ensure_session_search_schema(db: DBSession) -> None:
@@ -196,7 +211,7 @@ def _fts_query(query: str) -> str:
     terms = re.findall(r"\w+", query, flags=re.UNICODE)
     if not terms:
         raise HTTPException(status_code=422, detail="Search query must include letters or numbers")
-    return " AND ".join(f'"{term}"' for term in terms)
+    return " AND ".join(f'"{term}"*' for term in terms)  # each word may be half typed
 
 
 @router.get(
@@ -207,28 +222,42 @@ def _fts_query(query: str) -> str:
 def search_sessions(
     q: str = Query(min_length=1, max_length=100),
     source: SearchSource | None = None,
-    limit: int = Query(default=20, ge=1, le=100),
+    limit: int = Query(default=20, ge=1, le=1000),
     db: DBSession = Depends(get_db),
 ):
-    """Search session metadata, timeline messages, and defects with SQLite FTS5."""
+    """Search session metadata, timeline messages, and defects with SQLite FTS5.
+
+    ``limit`` counts sessions. Each comes with its two best matches, so that one with
+    thousands of log lines leaves room for the others.
+    """
     _ensure_session_search_schema(db)
     rows = db.execute(
         text("""
-            SELECT session_id, source, snippet(session_search, 3, '', '', '…', 14) AS snippet
-            FROM session_search
-            WHERE session_search MATCH :query
-              AND (:source IS NULL OR source = :source)
-            ORDER BY bm25(session_search, 2.0, 0.0, 0.0, 1.0)
+            WITH found AS MATERIALIZED (
+              SELECT rowid AS entry, session_id, source,
+                snippet(session_search, 3, '', '', '…', 14) AS snippet,
+                bm25(session_search, 2.0, 0.0, 0.0, 1.0) AS score
+              FROM session_search
+              WHERE session_search MATCH :query
+                AND (:source IS NULL OR source = :source)
+            ), placed AS (
+              SELECT *, min(score) OVER (PARTITION BY session_id) AS best,
+                row_number() OVER (PARTITION BY session_id ORDER BY score, entry) AS place
+              FROM found
+            )
+            SELECT session_id, source, snippet FROM placed
+            WHERE place <= 2
+            ORDER BY best, session_id, place
             LIMIT :row_limit
         """),
-        {"query": _fts_query(q), "source": source, "row_limit": limit * 4},
+        {"query": _fts_query(q), "source": source, "row_limit": limit * 2},
     ).mappings().all()
     matches_by_session: dict[int, list[SessionSearchMatchOut]] = {}
     for row in rows:
         session_id = int(row["session_id"])
-        matches = matches_by_session.setdefault(session_id, [])
-        if len(matches) < 2:
-            matches.append(SessionSearchMatchOut(source=row["source"], snippet=row["snippet"]))
+        matches_by_session.setdefault(session_id, []).append(
+            SessionSearchMatchOut(source=row["source"], snippet=row["snippet"])
+        )
 
     session_ids = list(matches_by_session)[:limit]
     if not session_ids:
@@ -290,6 +319,9 @@ def _stage_session_delete(s: SessionModel, db: DBSession) -> Callable[[], object
     for rec in reconstructions:
         cancel_reconstruction(rec.id)
     folder_path = s.folder_path
+    # SQLite gives the number to a later session, which must not get these as its own.
+    for job in finished_jobs(db, s.id):
+        db.delete(job)
     db.delete(s)
 
     def remove_files() -> None:
@@ -449,6 +481,7 @@ class QuickReportOut(BaseModel):
     session_id: int
     total_frames: int
     usable_frames: int
+    blurry_frames: int
     safe_to_reconstruct: str
     recommended_action: str
     warnings: list[str]
@@ -475,6 +508,7 @@ def get_quick_report(session_id: int, db: DBSession = Depends(get_db)):
         session_id=report["session_id"],
         total_frames=report["total_frames"],
         usable_frames=report["usable_frames"],
+        blurry_frames=report["blurry_frames"],
         safe_to_reconstruct=report["safe_to_reconstruct"],
         recommended_action=report["recommended_action"],
         warnings=report["warnings"],

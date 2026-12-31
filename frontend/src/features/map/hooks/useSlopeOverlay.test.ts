@@ -10,7 +10,7 @@ function job(id: number, sessionId: number): Job {
   return {
     id,
     type: 'reconstruction',
-    effective_splat_settings: null,
+    effective_splat_settings: null, picture: null,
     session_id: sessionId,
     source_session_ids: null, sessions_left_out: [],
     status: 'complete',

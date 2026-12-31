@@ -22,7 +22,8 @@ AREA_FILES = {
         backend/test_images_router.py backend/test_ingest.py
         backend/test_ingest_orchestrator.py backend/test_preflight_quality.py
         backend/test_quality.py
-        backend/test_session_bundle.py backend/test_session_merge.py backend/test_sessions_router.py
+        backend/test_session_bundle.py backend/test_session_list.py backend/test_session_merge.py
+        backend/test_sessions_router.py
         backend/test_upload_reader.py backend/test_upload_reservation_cap.py
         backend/test_uploads_router.py
     """,
@@ -58,6 +59,7 @@ AREA_FILES = {
         backend/test_reconstruction_lineage.py backend/test_reconstruction_router.py
         backend/test_reconstruction_service.py backend/test_remote_worker.py
         backend/test_semantic_labels.py backend/test_semantic_segmenter.py
+        backend/test_scene_view.py
         backend/test_splat_backends.py backend/test_splat_thumbnail_route.py
         perf/test_splat_neighbours_scaling.py
         backend/test_splat_cleanup.py backend/test_splat_trainer.py backend/test_splat_transform.py

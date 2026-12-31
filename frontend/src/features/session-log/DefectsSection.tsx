@@ -1,38 +1,34 @@
-import ReadError from '../../shared/components/ReadError'
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { apiUrl, del, get } from '../../shared/api/client'
-import { Icon } from '../../shared/components/Icon'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { del } from '../../shared/api/client'
+import { StatusBadge } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
+import { Icon } from '../../shared/components/Icon'
+import Picture from '../../shared/components/Picture'
+import ReadError from '../../shared/components/ReadError'
+import { SkeletonRow } from '../../shared/components/Skeleton'
 import { useToast } from '../../shared/hooks/useToast'
-import type { Defect, DefectSeverity, Image } from '../../types/api'
-import { StatusBadge } from '../../shared/components/Badge'
-import { formatCategoryLabel, SEVERITY_LABELS } from './defects'
+import type { Defect, DefectSeverity } from '../../types/api'
+import { photoNumber } from '../review/photo'
+import { formatCategoryLabel, SEVERITY_LABELS, useDefects } from './defects'
 
-/** Names the specific row a delete button acts on. */
+/** Names the defect a delete button acts on. */
 function defectLabel(defect: Defect): string {
   return `${formatCategoryLabel(defect.category)} defect${defect.note ? `: ${defect.note}` : ''}`
 }
 
-function useDefects(sessionId: number) {
-  return useQuery<Defect[]>({
-    queryKey: ['defects', sessionId],
-    queryFn: () => get<Defect[]>(`/sessions/${sessionId}/defects`),
-  })
+/** "Photo 0246. Near the house." */
+function describe({ images, note }: Defect): string {
+  const photos = images.map((photo) => photoNumber(photo.filename)).join(', ')
+  return [photos && `${images.length === 1 ? 'Photo' : 'Photos'} ${photos}.`, note].filter(Boolean).join(' ')
 }
 
-function thumbUrl(img: Pick<Image, 'id' | 'thumb_path'>): string | null {
-  if (!img.thumb_path) return null
-  // Resolve through the backend endpoint (#857): raw paths can be absolute
-  // app-data paths on macOS or collide across sessions.
-  return apiUrl(`/images/${img.id}/thumb`)
-}
-
+/** The defects of a session as pictures: the photo, what it is, and how bad. */
 export default function DefectsSection({ sessionId }: { sessionId: number }) {
   const queryClient = useQueryClient()
   const { addToast } = useToast()
-  const { data: defects = [], isLoadingError, isLoading } = useDefects(sessionId)
+  const { data: defects, isLoadingError } = useDefects(sessionId)
   const [defectToDelete, setDefectToDelete] = useState<Defect | null>(null)
 
   const deleteDefect = useMutation({
@@ -42,114 +38,34 @@ export default function DefectsSection({ sessionId }: { sessionId: number }) {
     onSettled: () => setDefectToDelete(null),
   })
 
-  if (isLoadingError) return <ReadError />
-  if (isLoading) return null
-
   return (
-    <section style={{ padding: '16px 24px 0' }}>
-      <div className="text-xs" style={{ color: 'var(--text-muted)', marginBottom: 8 }}>
-        Defects ({defects.length})
-      </div>
-
-      {defects.length === 0 && (
-        <div className="text-xs" style={{ color: 'var(--text-faint)', marginBottom: 10 }}>
-          No defects flagged yet. Flag one from a photo under Frames, Review.
-        </div>
-      )}
-
-      {/* Scrolls in its own box: the 24px target floor (#606) keeps the action
-            column from shrinking, and the app shell is overflow-hidden, so at 320px
-            an unwrapped table is clipped rather than reachable. */}
-      {defects.length > 0 && (
-        <div style={{ overflowX: 'auto' }}>
-          <table
-            style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-xs)', color: 'var(--text)' }}
-          >
-            <thead>
-              <tr style={{ borderBottom: '1px solid var(--border)' }}>
-                {['Category', 'Severity', 'Note', 'Photos', ''].map((h, i) => (
-                  <th
-                    key={i}
-                    className="text-left text-xs font-medium"
-                    style={{ padding: '6px 12px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}
-                  >
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {defects.map((defect) => (
-                <tr key={defect.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                  <td style={{ padding: '8px 12px' }}>
-                    {formatCategoryLabel(defect.category)}
-                  </td>
-                  <td style={{ padding: '8px 12px' }}>
-                    {defect.severity ? (
-                      <StatusBadge
-                        kind={defect.severity === 'high' ? 'caution' : 'plain'}
-                        label={SEVERITY_LABELS[defect.severity as DefectSeverity] ?? defect.severity}
-                      />
-                    ) : (
-                      <span style={{ color: 'var(--text-faint)' }}>—</span>
-                    )}
-                  </td>
-                  <td style={{ padding: '8px 12px', color: 'var(--text-muted)', maxWidth: 260 }}>
-                    {defect.note ?? '—'}
-                  </td>
-                  <td style={{ padding: '8px 12px' }}>
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      {defect.images.map((img) => {
-                        const url = thumbUrl(img)
-                        return (
-                          <span
-                            key={img.id}
-                            title={
-                              img.latitude != null && img.longitude != null
-                                ? `${img.filename} (${img.latitude.toFixed(5)}, ${img.longitude.toFixed(5)})`
-                                : img.filename
-                            }
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              width: 24,
-                              height: 24,
-                              background: 'var(--surface-2)',
-                              fontSize: 'var(--text-xs)',
-                              color: 'var(--text-muted)',
-                            }}
-                          >
-                            {url ? (
-                              <img
-                                src={url}
-                                alt={img.filename}
-                                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                              />
-                            ) : (
-                              img.filename.slice(0, 2).toUpperCase()
-                            )}
-                          </span>
-                        )
-                      })}
-                    </div>
-                  </td>
-                  <td style={{ padding: '8px 12px', textAlign: 'right' }}>
-                    <Button
-                      variant="quiet"
-                      onClick={() => setDefectToDelete(defect)}
-                      aria-label={`Delete ${defectLabel(defect)}`}
-                      title={`Delete ${defectLabel(defect)}`}
-                      className="fm-square"
-                    >
+    <section aria-label="Defects">
+      <div className="fm-head"><h2>Defects{!!defects?.length && `, ${defects.length}`}</h2></div>
+      {isLoadingError ? <ReadError what="the defects" /> : !defects ? <SkeletonRow /> : (
+        <>
+          <ul className="fm-defects">
+            {defects.map((defect) => {
+              const severity = SEVERITY_LABELS[defect.severity as DefectSeverity] ?? defect.severity
+              return (
+                <li key={defect.id}>
+                  <div>
+                    {defect.images.map((photo) => <Picture key={photo.id} src={`/images/${photo.id}/thumb`} alt="" />)}
+                    {defect.images.length === 0 && <Picture src={null} alt="" />}
+                  </div>
+                  <div className="fm-head">
+                    <h3>{formatCategoryLabel(defect.category)}</h3>
+                    {severity && <StatusBadge kind={defect.severity === 'high' ? 'caution' : 'plain'} label={severity} />}
+                    <Button variant="quiet" className="fm-square" aria-label={`Delete ${defectLabel(defect)}`} onClick={() => setDefectToDelete(defect)}>
                       <Icon name="close" />
                     </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  </div>
+                  <p className="fm-muted">{describe(defect)}</p>
+                </li>
+              )
+            })}
+          </ul>
+          <p className="fm-muted">{defects.length === 0 && 'No defects noted. '}Flag a defect on a photo in Frames.</p>
+        </>
       )}
 
       <ConfirmDialog

@@ -245,7 +245,7 @@ def _image_row(session_id: int, path: Path, filename: str, exif: dict) -> Image:
     )
 
 
-def _make_thumbnail(db: DBSession, img: Image, path: Path, cfg, size: int) -> None:
+def _make_thumbnail(db: DBSession, img: Image, path: Path, cfg) -> None:
     """Give *img* its preview. UnreadableImageError means the file itself is bad."""
     # Generated after the row exists so the file name can carry the image id:
     # case-variant sibling basenames (IMG.JPG vs img.jpg) collapse to the same path
@@ -255,7 +255,7 @@ def _make_thumbnail(db: DBSession, img: Image, path: Path, cfg, size: int) -> No
         thumb_dir = Path(cfg.processed_dir) / str(img.session_id) / "thumbs"
         thumb_dir.mkdir(parents=True, exist_ok=True)
         dest = thumb_dir / f"{img.id}_{img.filename}"
-        generate_thumbnail(str(path), str(dest), size=size)
+        generate_thumbnail(str(path), str(dest))
         img.thumb_path = str(dest)
     except UnreadableImageError:
         raise
@@ -302,7 +302,7 @@ def _add_footprint(db: DBSession, img: Image, cfg) -> None:
 
 
 def _add_image(
-    db: DBSession, session_id: int, path: Path, filename: str, exif: dict, cfg, size: int
+    db: DBSession, session_id: int, path: Path, filename: str, exif: dict, cfg
 ) -> Exception | None:
     """Add one image and its derived rows, uncommitted.
 
@@ -313,7 +313,7 @@ def _add_image(
     db.add(img)
     db.flush()
     try:
-        _make_thumbnail(db, img, path, cfg, size)
+        _make_thumbnail(db, img, path, cfg)
     except UnreadableImageError as exc:
         db.rollback()
         return exc
@@ -338,7 +338,6 @@ def _import_files(
     imported = 0
     skipped = 0
     cfg = load_config()
-    thumb_size = int(ingest_cfg.get("thumbnail_size_px", cfg.thumbnail_size_px))
 
     for i, path in enumerate(files):
         filename = _unique_filename(path, root, duplicate_basenames)
@@ -358,7 +357,7 @@ def _import_files(
                 _progress[session_id]["processed"] = i + 1
             continue
 
-        unreadable = _add_image(db, session_id, path, filename, exif, cfg, thumb_size)
+        unreadable = _add_image(db, session_id, path, filename, exif, cfg)
         if unreadable is not None:
             skipped += 1
             _skip_image(db, session_id, i, skipped, path, unreadable)
@@ -385,7 +384,8 @@ def _record_completed_import(db: DBSession, session_id: int, imported: int, skip
         session_id=session_id,
         event_type="import_complete",
         photo_count=imported,
-        message=f"Imported {imported} images, {session.usable_count} usable, {skipped} skipped",
+        message=f"Imported {imported} photos, {session.usable_count} usable"
+        + (f", {skipped} skipped" if skipped else ""),
     ))
     db.commit()
 

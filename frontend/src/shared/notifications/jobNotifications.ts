@@ -3,7 +3,9 @@ import { ALIGNMENT_ONLY_MESSAGE, hasScene } from '../pipeline/stages'
 import { useMapStore } from '../stores/mapStore'
 import type { ToastAction, ToastType } from '../hooks/useToast'
 import { isLiveReconstructionStatus } from '../api/reconstructionStatusEvents'
-import { RECONSTRUCTION_ACTIVITY_LABELS } from '../jobs/status'
+import { RECONSTRUCTION_ACTIVITY_LABELS, runSession } from '../jobs/status'
+import { capital } from '../utils/capital'
+import { countOf } from '../utils/count'
 
 export type JobOutcome = 'succeeded' | 'failed' | 'cancelled'
 
@@ -73,16 +75,18 @@ export function shouldShowDesktopNotification(
   return documentHidden && permission === 'granted'
 }
 
-export function formatJobNotification(job: Job, outcome: JobOutcome): JobNotificationContent {
-  const label = `Reconstruction #${job.id}`
-  const context = `Session ${job.session_id} · ${job.preset} · ${job.frames_used} frames`
+const openActivity: ToastAction = { label: 'Open Activity', onClick: () => useMapStore.getState().setRequestedTab('jobs') }
+
+export function formatJobNotification(job: Job, outcome: JobOutcome, session: string): JobNotificationContent {
+  const label = `${runSession(session, job)}: run ${job.id}`
+  const context = `${capital(job.preset)}, ${countOf(job.frames_used, 'photo')}.`
   if (outcome === 'succeeded') {
     if (!hasScene(job)) {
       return {
         title: label,
         body: ALIGNMENT_ONLY_MESSAGE,
         toastType: 'info',
-        action: { label: 'Open Activity', onClick: () => useMapStore.getState().setRequestedTab('jobs') },
+        action: openActivity,
       }
     }
     const leftOut = job.sessions_left_out?.length ?? 0
@@ -99,8 +103,9 @@ export function formatJobNotification(job: Job, outcome: JobOutcome): JobNotific
     const reason = job.error_msg?.trim()
     return {
       title: `${label} failed`,
-      body: reason ? `${context} — ${reason}` : context,
+      body: reason ? `${context} ${reason}` : context,
       toastType: 'error',
+      action: openActivity,
     }
   }
   return { title: `${label} cancelled`, body: context, toastType: 'info' }

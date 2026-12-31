@@ -1,385 +1,241 @@
-// @vitest-environment jsdom
+// level: component; area: reconstruction-splat
 import userEvent from '@testing-library/user-event'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
+import { computer } from '../../test/computer'
+import { listed } from '../../test/sessions'
+import { useMapStore } from '../../shared/stores/mapStore'
+import { useToast } from '../../shared/hooks/useToast'
+import type { Job } from '../../types/api'
 import JobsTab from './JobsTab'
-import { formatEffectiveSplatSettings, formatInstallCommands } from './systemHealth'
-import { ErrorBoundary } from '../../ErrorBoundary'
-import type { Job, SystemResources } from '../../types/api'
+import { settingsLine } from './settingsLine'
 
 vi.mock('../../shared/api/reconstructionStatusEvents', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../shared/api/reconstructionStatusEvents')>()),
   useReconstructionStatusEvents: () => undefined,
 }))
 
-const resources: SystemResources = {
-  cpu_pct: 0,
-  ram_used_gb: 0,
-  ram_total_gb: 1,
-  disk_used_gb: 0,
-  disk_total_gb: 1,
-  disk_io_mbps: null,
-  gpu_pct: null,
-  vram_used_gb: null,
-  vram_total_gb: null,
-  gpu_name: null,
-  accelerator: {
-    kind: 'cpu',
-    device: 'cpu',
-    description: 'CPU',
-    splat_backend: null,
-    splat_backend_available: false,
-  },
-  colmap_capabilities: {},
-  splat_transform_available: false,
-  colmap_available: false,
-  remote_worker_enabled: false,
-  tools: [],
-  workflows: [],
-}
-
-const cancellingJob: Job = {
-  id: 654,
-  type: 'reconstruction',
-  session_id: 12,
-  source_session_ids: null, sessions_left_out: [],
-  status: 'cancelling',
-  preset: 'balanced',
-  progress_pct: 42,
-  step: 'Stopping reconstruction',
-  frames_used: 120,
-  started_at: '2026-08-12T00:00:00Z',
-  completed_at: null,
-  error_msg: null,
-  effective_splat_settings: null,
-}
-
-/** 25 finished jobs, newest id first — the order `/jobs/` returns them in. */
-const historyFixture: Job[] = Array.from({ length: 25 }, (_, index) => {
-  const id = 25 - index
-  return {
-    ...cancellingJob,
-    id,
-    session_id: id,
-    status: id % 2 === 0 ? 'complete' : 'failed',
-    step: 'Finished',
-    completed_at: '2026-08-12T00:10:00Z',
-    error_msg: id === 12 ? 'CUDA out of memory' : null,
-  }
-})
-
-/** Stand-in for `GET /jobs/`: honours skip/limit/status the way the router does. */
-function paginatedJobs(url: string): Job[] {
-  const query = new URLSearchParams(url.slice(url.indexOf('?') + 1))
-  const skip = Number(query.get('skip'))
-  const limit = Number(query.get('limit'))
-  // backend/routers/jobs.py declares limit as Query(50, ge=1, le=200).
-  if (limit > 200) throw new Error(`limit=${limit} exceeds the backend maximum of 200`)
-  const status = query.get('status')
-  const matching = status ? historyFixture.filter((job) => job.status === status) : historyFixture
-  return matching.slice(skip, skip + limit)
-}
-
-function jsonResponse(body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  })
-}
-
-function renderJobsTab() {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  })
-  return render(
-    <ErrorBoundary>
-      <QueryClientProvider client={queryClient}>
-        <JobsTab />
-      </QueryClientProvider>
-    </ErrorBoundary>,
-  )
-}
-
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  useMapStore.setState({ selectedSessionId: null, requestedTab: null })
+  useToast.setState({ toasts: [] })
 })
 
-describe('JobsTab system accelerator', () => {
-  it('formats a single platform install as a runnable command', () => {
-    expect(formatInstallCommands({})).toBe('')
-    expect(formatInstallCommands({ macos: 'uv pip install torch torchvision' })).toBe(
-      'uv pip install torch torchvision',
-    )
+const longError = `COLMAP mapper failed: ${'no initial image pair found. '.repeat(40)}END`
+
+const run = (id: number, status: string, over: Partial<Job> = {}) => ({
+  id, type: 'reconstruction', session_id: 3, source_session_ids: null, sessions_left_out: [], status, preset: 'quick',
+  progress_pct: 25, step: 'mapping', frames_used: 40, started_at: `2026-08-12T00:${String(id % 60).padStart(2, '0')}:00Z`,
+  completed_at: '2026-08-12T01:00:00Z', error_msg: null, effective_splat_settings: null, picture: null, ...over,
+}) as Job
+const live = { completed_at: null }
+const failed = run(5, 'failed', { error_msg: longError })
+
+interface Setup {
+  runs?: Job[]
+  lines?: string[]
+  plan?: object
+  builds?: object[]
+}
+
+function setup({ runs = [failed], lines = [], plan, builds = [] }: Setup = {}) {
+  let all = runs
+  const posts: unknown[] = []
+  const pages: string[] = []
+  mockApi((url, init) => {
+    if (url.startsWith('/jobs/?')) {
+      const query = new URLSearchParams(url.split('?')[1])
+      const [skip, limit] = [Number(query.get('skip')), Number(query.get('limit'))]
+      if (limit > 200) throw new Error('/jobs/ gives at most 200')
+      pages.push(url)
+      return jsonResponse(all.slice(skip, skip + limit))
+    }
+    if (url.startsWith('/jobs/queue')) return jsonResponse(builds)
+    if (url === '/sessions/5/tesla/scenes') return jsonResponse({ scenes: [] })
+    if (url === '/system/resources') return jsonResponse({ ...computer, colmap_available: true })
+    if (url === '/sessions') return jsonResponse([listed(3, 'Barn roof', { picture: '/images/7/thumbnail' }), listed(4, 'North field'), listed(5, 'Harbour road', { source: 'tesla', imported_at: '2026-08-10T00:00:00Z' })])
+    if (/^\/reconstruction\/\d+\/log/.test(url)) return jsonResponse({ lines })
+    if (url.endsWith('/restart-plan')) return jsonResponse(plan ?? { allowed: true, reason: null, preset: 'quick', photo_count: 40 })
+    if (url === '/reconstruction/5/restart') {
+      posts.push(JSON.parse(init.body as string))
+      const next = run(6, 'pending', { ...live, started_at: null, progress_pct: 0 })
+      all = [next, ...all]
+      return jsonResponse(next)
+    }
+    throw new Error(`Unexpected request: ${url}`)
+  })
+  const { container } = renderWithQuery(<JobsTab />)
+  return { posts, pages, container }
+}
+
+/** The rows that name a run, without those that show its details. */
+const rows = async () => (await screen.findAllByRole('row')).slice(1).filter((row) => row.childElementCount > 1)
+const names = async () => (await rows()).map((row) => within(row).getAllByRole('button')[0]!.querySelector('strong')!.textContent)
+const cells = (row: HTMLElement) => within(row).getAllByRole('cell').slice(1).map((cell) => cell.textContent)
+const nameOf = (row: HTMLElement) => within(row).getByRole('button')
+
+describe('the list', () => {
+  it('shows what is being worked on, then what waits, then the newest', async () => {
+    const { container } = setup({
+      runs: [
+        run(9, 'pending', { ...live, started_at: null }),
+        run(8, 'complete', { session_id: 4, picture: '/reconstruction/8/thumbnail' }),
+        run(2, 'running_gsplat', { ...live, progress_pct: 62.7, source_session_ids: [3, 4] }),
+        run(4, 'cancelled'),
+      ],
+    })
+    await screen.findByText('Barn roof and 1 more')
+    const [first, ...rest] = await rows()
+    expect(await names()).toEqual(['Barn roof and 1 more', 'Barn roof', 'North field', 'Barn roof'])
+    expect(nameOf(first!).textContent).toContain('Run 2, quick')
+    expect(cells(first!)[0]).toBe('62%, training')
+    expect(screen.getByRole('progressbar', { name: 'Run 2, quick: progress' }).getAttribute('aria-valuenow')).toBe('62')
+    expect(rest.map((row) => cells(row)[0])).toEqual(['Queued', 'Complete', 'Cancelled'])
+    expect(cells(rest[0]!).slice(1)).toEqual(['40', '–', '–'])
+    // Its scene, or a photo of its session until there is one.
+    expect([...container.querySelectorAll('img')].map((img) => new URL(img.src).pathname)).toEqual([
+      '/images/7/thumbnail', '/images/7/thumbnail', '/reconstruction/8/thumbnail', '/images/7/thumbnail',
+    ])
   })
 
   it.each([
-    ['cuda', 'cuda', 'NVIDIA RTX', 'cuda_gsplat', true, 'NVIDIA RTX · cuda · CUDA gsplat ready'],
-    ['metal', 'mps', 'Apple Metal', 'metal_msplat', true, 'Apple Metal · mps · Metal msplat ready'],
-    ['cpu', 'cpu', 'CPU', null, false, 'CPU · cpu · No splat backend'],
-  ] as const)(
-    'renders %s hardware truthfully',
-    async (
-      kind: 'cuda' | 'metal' | 'cpu',
-      device: 'cuda' | 'mps' | 'cpu',
-      description: string,
-      backend: 'cuda_gsplat' | 'metal_msplat' | null,
-      available: boolean,
-      expected: string,
-    ) => {
-      const systemResources: SystemResources = {
-        ...resources,
-        accelerator: {
-          kind,
-          device,
-          description,
-          splat_backend: backend,
-          splat_backend_available: available,
-        },
-      }
-      vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-        if (url.startsWith('/jobs/?')) return jsonResponse([])
-        if (url === '/system/resources') return jsonResponse(systemResources)
-        throw new Error(`Unexpected request: ${url}`)
-      }))
+    ['cancelling', 'Cancelling'], ['running_remote', '25%, remote worker'], ['waiting_for_operator', 'waiting_for_operator'],
+  ])('says "%s" as "%s"', async (status, words) => {
+    setup({ runs: [run(1, status, live)] })
+    expect(cells((await rows())[0]!)[0]).toBe(words)
+  })
 
-      renderJobsTab()
+  it('leaves out the builds of drives that were deleted, whoever has their number now', async () => {
+    const build = (id: number, target: number, day: string) =>
+      ({ id, target_id: target, status: 'completed', error_msg: null, created_at: `${day}T00:00:00Z`, started_at: `${day}T00:00:00Z`, completed_at: `${day}T01:00:00Z` })
+    setup({ runs: [run(8, 'complete')], builds: [build(1, 5, '2026-08-11'), build(2, 5, '2026-08-09'), build(3, 4, '2026-08-11'), build(4, 77, '2026-08-11')] })
+    await screen.findByText('Harbour road')
+    await waitFor(async () => expect(await names()).toEqual(['Barn roof', 'Harbour road']))
+  })
 
-      expect(await screen.findByText(expected)).toBeTruthy()
-    },
-  )
-
-  it('shows unsupported guidance without an empty copy action', async () => {
-    const systemResources: SystemResources = {
-      ...resources,
-      accelerator: {
-        kind: 'metal', device: 'mps', description: 'Apple Metal',
-        splat_backend: 'metal_msplat', splat_backend_available: true,
-      },
-      tools: [{
-        key: 'gsplat', label: 'gsplat', available: false, path: null, version: null,
-        install_commands: {},
-        install_hint: 'gsplat is CUDA-only; Apple-Silicon splat training uses msplat.',
-        error: 'gsplat is not installed',
-      }],
+  it('finds a run by its session, number, state or error', async () => {
+    setup({ runs: [run(8, 'complete', { session_id: 4 }), run(7, 'failed', { error_msg: 'CUDA out of memory' }), run(6, 'complete')] })
+    await screen.findByText('North field')
+    const field = screen.getByRole('searchbox', { name: 'Search runs' })
+    for (const [words, found] of [['north', 'Run 8'], ['run 6', 'Run 6'], ['out of memory', 'Run 7'], ['failed', 'Run 7']]) {
+      await userEvent.clear(field)
+      await userEvent.type(field, words!)
+      const [row, ...others] = await rows()
+      expect(nameOf(row!).textContent).toContain(found)
+      expect(others).toEqual([])
     }
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      if (url.startsWith('/jobs/?')) return jsonResponse([])
-      if (url === '/system/resources') return jsonResponse(systemResources)
-      throw new Error(`Unexpected request: ${url}`)
-    }))
+    await userEvent.clear(field)
+    await userEvent.type(field, 'orchard')
+    expect(screen.getByText('No run found for “orchard”.')).toBeTruthy()
+  })
 
-    renderJobsTab()
+  it('can be narrowed to what runs, or to one way a run can end', async () => {
+    setup({ runs: [run(8, 'running_remote', live), run(7, 'complete')] })
+    await rows()
+    const state = screen.getByRole<HTMLSelectElement>('combobox', { name: 'State' })
+    expect([...state.options].map((option) => option.value)).toEqual(['', 'live', 'cancelled', 'complete', 'failed', 'archived'])
+    await userEvent.selectOptions(state, 'live')
+    expect((await rows()).map((row) => cells(row)[0])).toEqual(['25%, remote worker'])
+    await userEvent.selectOptions(state, 'complete')
+    expect((await rows()).map((row) => cells(row)[0])).toEqual(['Complete'])
+    await userEvent.selectOptions(state, 'archived')
+    expect(screen.getByText('No run found.')).toBeTruthy()
+  })
 
-    const hint = await screen.findByText(/gsplat is CUDA-only/)
-    // A hint can hold a web address longer than the card; it has to break.
-    expect(hint.parentElement!.style.overflowWrap).toBe('anywhere')
-    expect(screen.queryByRole('button', { name: 'Copy install' })).toBeNull()
+  it('gets older runs when asked, and says so while a search may miss them', async () => {
+    const { pages } = setup({ runs: Array.from({ length: 201 }, (_, i) => run(201 - i, 'complete', { session_id: i === 200 ? 4 : 3 })) })
+    await waitFor(() => expect(document.querySelectorAll('.fm-run')).toHaveLength(200))
+    await userEvent.type(screen.getByRole('searchbox'), 'north')
+    expect(screen.getByText('No run found for “north”. Older runs are not on this list yet.')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Show older runs' }))
+    expect(await names()).toEqual(['North field'])
+    expect(screen.queryByRole('button', { name: 'Show older runs' })).toBeNull()
+    expect(pages).toEqual(['/jobs/?skip=0&limit=200', '/jobs/?skip=200&limit=200'])
+  })
+
+  it('says where to start without a run, and still shows this computer', async () => {
+    setup({ runs: [] })
+    expect(await screen.findByText('No run yet. Runs start in Reconstruct.')).toBeTruthy()
+    expect(screen.queryByRole('searchbox')).toBeNull()
+    expect(await screen.findByRole('heading', { name: 'This computer' })).toBeTruthy()
+  })
+
+  it('says when it could not be read', async () => {
+    mockApi((url) => (url === '/system/resources' ? jsonResponse(computer) : jsonResponse({ detail: 'no' }, 404)))
+    renderWithQuery(<JobsTab />)
+    expect((await screen.findByRole('alert')).textContent).toContain('Could not load every run.')
+    expect(screen.queryByText(/No run yet/)).toBeNull()
   })
 })
 
+describe('a run', () => {
+  it('opens by keyboard to the whole error, its log and its session', async () => {
+    setup({ runs: [run(8, 'complete'), failed], lines: ['10:00:00 COLMAP: starting'] })
+    const name = nameOf((await rows())[1]!)
+    expect(name.getAttribute('aria-expanded')).toBe('false')
+    name.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(name.getAttribute('aria-expanded')).toBe('true')
+    const details = document.getElementById(name.getAttribute('aria-controls')!)!
+    expect(within(details).getByRole('region', { name: 'What went wrong' }).textContent).toBe(longError)
+    expect(await within(details).findByText('Show log (1 line)')).toBeTruthy()
 
-describe('JobsTab reconstruction statuses', () => {
-  it('says where to start when there are no jobs', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
-      jsonResponse(url.includes('/system/') ? resources : [])))
-    renderJobsTab()
-    expect(await screen.findByText('No jobs yet. Start a reconstruction from Reconstruct.')).toBeTruthy()
+    await userEvent.click(within(details).getByRole('button', { name: 'Open this session' }))
+    expect(useMapStore.getState()).toMatchObject({ selectedSessionId: 3, requestedTab: 'overview' })
+
+    name.focus()
+    await userEvent.keyboard(' ')
+    expect(screen.queryByRole('region', { name: 'What went wrong' })).toBeNull()
   })
 
-  it('renders CPU fallback as COLMAP-only rather than CUDA', () => {
-    expect(formatEffectiveSplatSettings({
-      splat_backend: null,
-      iterations: 1000,
-      max_gaussians: 350000,
-    })).toBe('COLMAP only · no splat training backend')
+  it('is open at first only if it is the last one that ended, and failed', async () => {
+    setup({ runs: [run(9, 'running_colmap', live), run(8, 'failed'), run(7, 'failed')] })
+    expect((await rows()).map((row) => nameOf(row).getAttribute('aria-expanded'))).toEqual(['false', 'true', 'false'])
+    expect(screen.getByText('No reason was recorded.')).toBeTruthy()
+    expect(await screen.findByText('No log was saved for this run.')).toBeTruthy()
   })
 
-  it('renders the effective splat settings recorded for the job', async () => {
-    const settingsJob: Job = {
-      ...cancellingJob,
-      id: 820,
-      effective_splat_settings: {
-        preset: 'quick',
-        accelerator_kind: 'metal',
-        device: 'mps',
-        splat_backend: 'metal_msplat',
-        iterations: 2400,
-        max_gaussians: 350000,
-        sh_degree: 1,
-        downscale_factor: 4,
-        refine_start_iter: 300,
-        refine_stop_iter: 800,
-        refine_every: 100,
-        reset_every: 2401,
-        eval_every: 250,
-        eval_views: 4,
-        ssim_lambda: 0.2,
-        init_opacity: 0.1,
-        sh_warmup_every: 500,
-        benchmark_heldout_split: false,
-        benchmark_test_every: 8,
-        background_color: null,
-      },
-    }
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      if (url.startsWith('/jobs/?')) return jsonResponse([settingsJob])
-      if (url === '/system/resources') return jsonResponse(resources)
-      throw new Error(`Unexpected request: ${url}`)
-    }))
-
-    renderJobsTab()
-
-    expect(await screen.findByText('Metal msplat · 2,400 iterations · 350,000 Gaussian cap')).toBeTruthy()
+  it('starts again once on a double click, and shows the new run', async () => {
+    const { posts } = setup()
+    expect(await screen.findByText('The same preset and 40 photos, with your current Settings.')).toBeTruthy()
+    await userEvent.dblClick(screen.getByRole('button', { name: 'Start again' }))
+    await waitFor(async () => expect(nameOf((await rows())[0]!).textContent).toContain('Run 6, quick'))
+    expect(posts).toEqual([{ confirm: true }])
+    expect(useToast.getState().toasts.map((toast) => toast.message)).toEqual(['Run 6 started'])
   })
 
-  it('renders a cancelling job in the Active list without firing the root ErrorBoundary', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      if (url.startsWith('/jobs/?')) return jsonResponse([cancellingJob])
-      if (url === '/system/resources') return jsonResponse(resources)
-      throw new Error(`Unexpected request: ${url}`)
-    }))
-
-    renderJobsTab()
-
-    expect(await screen.findByText('Cancelling')).toBeTruthy()
-    expect(screen.getByText('Active (1)')).toBeTruthy()
-    expect(screen.queryByText('Render error. Check console for details')).toBeNull()
+  it('gives the reason instead of the button when it cannot start again', async () => {
+    setup({ plan: { allowed: false, reason: '1 of its 40 photos was deleted.', preset: 'quick', photo_count: 39 } })
+    expect(await screen.findByText('1 of its 40 photos was deleted.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Start again' })).toBeNull()
   })
 
-  it('offers every finished status in the History filter, and no live one', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      if (url.startsWith('/jobs/?')) return jsonResponse([cancellingJob])
-      if (url === '/system/resources') return jsonResponse(resources)
-      throw new Error(`Unexpected request: ${url}`)
-    }))
-
-    renderJobsTab()
-
-    const filter = await screen.findByLabelText<HTMLSelectElement>('Filter job history by status')
-    expect([...filter.options].map((option) => option.value).sort()).toEqual(
-      ['all', 'archived', 'cancelled', 'complete', 'failed']
-    )
+  it('shows its settings, and nothing to start again, when it is complete', async () => {
+    const settings = { splat_backend: 'metal_msplat', iterations: 2400, max_gaussians: 350000 }
+    setup({ runs: [run(8, 'complete', { effective_splat_settings: settings as Job['effective_splat_settings'] })] })
+    await userEvent.click(nameOf((await rows())[0]!))
+    expect(screen.getByText('Settings: msplat, 2,400 iterations, at most 350,000 Gaussians.')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'What went wrong' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Start again' })).toBeNull()
   })
 
-  it('renders a running_remote job in the Active list, not History', async () => {
-    const remoteJob: Job = { ...cancellingJob, id: 900, status: 'running_remote', step: 'Remote worker: training' }
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      if (url.startsWith('/jobs/?')) return jsonResponse([remoteJob])
-      if (url === '/system/resources') return jsonResponse(resources)
-      throw new Error(`Unexpected request: ${url}`)
-    }))
-
-    renderJobsTab()
-
-    expect(await screen.findByText('Remote')).toBeTruthy()
-    expect(screen.getByText('Active (1)')).toBeTruthy()
-    expect(screen.queryByText('Render error. Check console for details')).toBeNull()
-  })
-
-  it('renders an unrecognized status as its raw label instead of crashing', async () => {
-    const unknownStatusJob = { ...cancellingJob, id: 655, status: 'waiting_for_operator' } as unknown as Job
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      if (url.startsWith('/jobs/?')) return jsonResponse([unknownStatusJob])
-      if (url === '/system/resources') return jsonResponse(resources)
-      throw new Error(`Unexpected request: ${url}`)
-    }))
-
-    renderJobsTab()
-
-    expect(await screen.findByText('waiting_for_operator')).toBeTruthy()
-    expect(screen.queryByText('Render error. Check console for details')).toBeNull()
-  })
-})
-
-describe('JobsTab history search', () => {
-  function renderWithHistory() {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      if (url.startsWith('/jobs/?')) return jsonResponse(paginatedJobs(url))
-      if (url === '/system/resources') return jsonResponse(resources)
-      throw new Error(`Unexpected request: ${url}`)
-    }))
-    renderJobsTab()
-  }
-
-  async function search(needle: string) {
-    const input = await screen.findByLabelText('Search job history')
-    await userEvent.clear(input)
-    await userEvent.type(input, needle)
-  }
-
-  it('matches a job that is not on the loaded page', async () => {
-    renderWithHistory()
-    // Job 12 is the 14th row, so page 1 never contains it.
-    expect(await screen.findByRole('table')).toBeTruthy()
-    expect(screen.queryByText('CUDA out of memory')).toBeNull()
-
-    await search('CUDA out of memory')
-
-    expect(await screen.findByText('CUDA out of memory')).toBeTruthy()
-  })
-
-  it('keeps a full page of rows while a search is active', async () => {
-    renderWithHistory()
-    expect(await screen.findByRole('table')).toBeTruthy()
-
-    // 13 of the 25 jobs failed, so a search for them fills page 1 and spills onto page 2.
-    await search('failed')
-
-    // header + 10 jobs
-    await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(11))
-    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
-    expect(await screen.findByText('Page 2')).toBeTruthy()
-    // header + the remaining 3
-    await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(4))
-  })
-})
-
-describe('JobsTab shared controls', () => {
-  it('names the progress bar, history table and log', async () => {
-    const running: Job = { ...cancellingJob, id: 7, status: 'running_colmap', progress_pct: 42 }
-    const finished: Job = { ...cancellingJob, id: 6, status: 'complete' }
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      if (url.startsWith('/jobs/?')) return jsonResponse([running, finished])
-      if (url === '/system/resources') return jsonResponse(resources)
-      if (url.startsWith('/reconstruction/7/log')) return jsonResponse({ lines: ['matching', 'mapping'] })
-      throw new Error(`Unexpected request: ${url}`)
-    }))
-
-    renderJobsTab()
-
-    const bar = await screen.findByRole('progressbar', { name: 'Job #7 progress' })
-    expect(bar.getAttribute('aria-valuenow')).toBe('42')
-    expect(screen.getByRole('table', { name: 'Job history' })).toBeTruthy()
-
-    await userEvent.click(screen.getByText('Show log (0 lines)'))
+  it('shows its step and its log while it runs, and the log can be filtered', async () => {
+    setup({ runs: [run(7, 'running_gsplat', { ...live, step: 'iter 775/1250' })], lines: ['matching', 'mapping'] })
+    await userEvent.click(nameOf((await rows())[0]!))
+    expect(screen.getByText('Iteration 775 of 1250')).toBeTruthy()
+    await userEvent.click(screen.getByText('Show log'))
     expect(await screen.findByText('Hide log (2 lines)')).toBeTruthy()
-    expect(screen.getByRole('region', { name: 'Job #7 log' }).textContent).toBe('matching\nmapping')
-
-    await userEvent.type(screen.getByRole('textbox', { name: 'Filter reconstruction log' }), 'mapp')
-    expect(screen.getByRole('region', { name: 'Job #7 log' }).textContent).toBe('mapping')
+    const log = screen.getByRole('region', { name: 'Log of run 7' })
+    expect(log.textContent).toBe('matching\nmapping')
+    await userEvent.type(screen.getByRole('textbox', { name: 'Filter the log' }), 'mapp')
+    expect(log.textContent).toBe('mapping')
     expect(screen.getByRole('button', { name: 'Copy filtered' })).toBeTruthy()
   })
+})
 
-  it('says in words whether a workflow can run', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      if (url.startsWith('/jobs/?')) return jsonResponse([])
-      if (url === '/system/resources') {
-        return jsonResponse({
-          ...resources,
-          workflows: [
-            { key: 'a', label: 'Geotagging', available: true, missing: [] },
-            { key: 'b', label: 'Training', available: false, missing: ['torch', 'gsplat'] },
-          ],
-        })
-      }
-      throw new Error(`Unexpected request: ${url}`)
-    }))
-
-    renderJobsTab()
-
-    expect(await screen.findByText('Geotagging: ready')).toBeTruthy()
-    expect(screen.getByText('Training: 2 missing').getAttribute('title')).toBe('Missing: torch, gsplat')
-  })
+it('says when a run could only place the photos', () => {
+  expect(settingsLine({ splat_backend: null, iterations: 1000, max_gaussians: 350000 }))
+    .toBe('Camera positions only: no splat trainer was found.')
 })

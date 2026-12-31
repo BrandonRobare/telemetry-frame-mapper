@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import logging
+import platform
 import shutil
 import subprocess
 import threading
@@ -155,13 +156,14 @@ def _tool_version(check: BinaryCheck, path: str) -> tuple[str | None, str | None
 def _binary_status(check: BinaryCheck) -> dict[str, object]:
     path = shutil.which(check.executable)
     version, error = _tool_version(check, path) if path else (None, None)
+    system = {"Darwin": "macos", "Windows": "windows"}.get(platform.system(), "ubuntu")
     return {
         "key": check.key,
         "label": check.label,
         "available": path is not None,
         "path": path,
         "version": version,
-        "install_commands": check.install,
+        "install_commands": {system: check.install[system]},
         "install_hint": None,
         "error": error,
     }

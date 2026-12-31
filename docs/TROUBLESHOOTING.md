@@ -50,7 +50,7 @@ Versions up to 3.2.0 kept the database in the app's own `data/` folder whatever 
 
 ## Reconstruction
 
-**`COLMAP executable not found: colmap. Install COLMAP and ensure it is on PATH …`**
+**`COLMAP is not installed. It works out where each photo was taken. …`**
 Install COLMAP (INSTALL.md) and restart the backend so the new PATH is picked up. On Windows the official release zip's `bin` folder must be on PATH (e.g. `C:\colmap\bin`).
 
 **Job fails during a COLMAP stage with stage name + stderr in the log.**

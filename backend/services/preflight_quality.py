@@ -18,8 +18,8 @@ logger = logging.getLogger(__name__)
 _DUPLICATE_TIMESTAMP_EPSILON_S = 0.001
 _COVERAGE_MIN_FOOTPRINTS = 3
 _COVERAGE_MIN_OVERLAP_RATIO = 0.15
-_LOW_OVERLAP = "Low estimated overlap; add more overlapping flight lines or reduce frame spacing"
-_MIXED_SIZES = "Photos have different sizes; a run uses only one of them"
+_LOW_OVERLAP = "The photos overlap too little. Fly more lines, or take photos closer together."
+_MIXED_SIZES = "The photos have different sizes. A run uses only one of them."
 _TIMESTAMP_GAP_MULTIPLIER = 3.0
 _TIMESTAMP_GAP_MIN_SECONDS = 2.0
 _LIGHTING_MIN_SAMPLES = 5
@@ -29,9 +29,9 @@ _LIGHTING_P10_P90_SPREAD_THRESHOLD = 60.0
 # knowing but common in flights that turn out well, so they do not lower the verdict.
 _VERDICTS = ("no", "caution", "yes")
 _ACTIONS = {
-    "no": "Make at least 3 good frames usable before reconstructing",
-    "caution": "Review the reasons, then use Quick reconstruction if the frames look acceptable",
-    "yes": "Start reconstruction",
+    "no": "Make at least 3 good photos usable first.",
+    "caution": "If the photos look good, try a quick run.",
+    "yes": "Start a run.",
 }
 
 def _pct(part: int, total: int) -> float:
@@ -211,13 +211,17 @@ def _coverage_quality(db: DBSession, images: list[Image]) -> dict:
     overlap_ratio = (overlap_area / area_sum) if area_sum > 0 else None
     warnings = []
     if footprint_count < min(_COVERAGE_MIN_FOOTPRINTS, len(images)):
-        warnings.append("Not enough footprints to estimate overlap or coverage")
+        warnings.append(
+            "Too few photos have a known place on the ground to tell how much they overlap."
+        )
     elif overlap_ratio is not None and overlap_ratio < _COVERAGE_MIN_OVERLAP_RATIO:
         warnings.append(_LOW_OVERLAP)
 
     footprint_pct = _pct(footprint_count, len(images))
     if images and footprint_pct < 80:
-        warnings.append("Coverage estimate is incomplete because many frames lack footprints")
+        warnings.append(
+            "Many photos have no known place on the ground, so the coverage shown is too low."
+        )
 
     return {
         "footprint_count": footprint_count,
@@ -232,17 +236,17 @@ def _coverage_quality(db: DBSession, images: list[Image]) -> dict:
 
 
 def _location_findings(usable: int, gps: dict, gps_lock: dict) -> list[tuple[str, str]]:
-    """Findings for too few frames and for weak GPS."""
+    """Findings for too few photos and for weak GPS."""
     findings = []
     if usable < 3:
-        findings.append(("no", "At least 3 usable frames are recommended before reconstruction"))
+        findings.append(("no", "A scene needs at least 3 usable photos."))
     if gps["completeness_pct"] < 90:
         findings.append((
             "caution",
-            "GPS completeness is low; sync a flight log or remove frames without coordinates",
+            "Many photos have no GPS position. Match them with a flight log, or skip them.",
         ))
     elif gps["missing"]:
-        findings.append(("yes", "Some usable frames are missing GPS coordinates"))
+        findings.append(("yes", "Some photos have no GPS position."))
     findings.extend(("caution", warning) for warning in gps_lock["warnings"])
     return findings
 
@@ -250,16 +254,14 @@ def _location_findings(usable: int, gps: dict, gps_lock: dict) -> list[tuple[str
 def _timestamp_findings(timestamps: dict) -> list[tuple[str, str]]:
     findings = []
     if timestamps["completeness_pct"] < 90:
-        findings.append(
-            ("yes", "Timestamp completeness is low; inspect EXIF or flight log alignment")
-        )
+        findings.append(("yes", "Many photos do not say when they were taken."))
     elif timestamps["missing"]:
-        findings.append(("yes", "Some usable frames are missing timestamps"))
+        findings.append(("yes", "Some photos do not say when they were taken."))
     if timestamps["duplicate_frames"]:
-        findings.append(("yes", "Duplicate timestamps found; check for duplicate frames"))
+        findings.append(("yes", "Some photos have the same time. Check that none is there twice."))
     if timestamps["gap_count"]:
         findings.append(
-            ("yes", "Timestamp gaps found; verify continuous coverage across the flight")
+            ("yes", "There are gaps in time between photos. Check that no part is missing.")
         )
     return findings
 
@@ -268,16 +270,13 @@ def _image_findings(quality: dict, coverage: dict) -> list[tuple[str, str]]:
     """Findings for blur, exposure, lighting and coverage."""
     findings = []
     if quality["blur_pct"] >= 20:
-        findings.append(("caution", "Many frames are below the blur threshold"))
+        findings.append(("caution", "Many photos are blurry."))
     if quality["dark_pct"] + quality["bright_pct"] >= 20:
-        findings.append(
-            ("caution", "Exposure issues detected in a significant share of frames")
-        )
+        findings.append(("caution", "Many photos are too dark or too bright."))
     if quality["lighting"]["inconsistent"]:
         findings.append((
             "yes",
-            "Lighting varies substantially across the flight; shadows or changing exposure may "
-            "hurt reconstruction consistency",
+            "The light changes a lot during the flight, which can leave patches in the scene.",
         ))
     findings.extend(
         ("caution" if warning == _LOW_OVERLAP else "yes", warning)
@@ -315,6 +314,7 @@ def build_preflight_quality_report(session_id: int, db: DBSession) -> dict:
         "session_id": session_id,
         "total_frames": total,
         "usable_frames": len(usable_images),
+        "blurry_frames": sum(img.flag == "blurry" for img in images),
         "gps": gps,
         "gps_lock": gps_lock,
         "timestamps": timestamps,

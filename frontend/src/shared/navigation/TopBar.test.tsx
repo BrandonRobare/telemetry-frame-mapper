@@ -6,7 +6,7 @@ import { TopBar } from './TopBar'
 import type { ScreenId } from './screens'
 import { usePipelineStatus } from '../pipeline/usePipelineStatus'
 import { useMapStore } from '../stores/mapStore'
-import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
+import { asksForRuns, jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); useMapStore.setState({ selectedSessionId: null }) })
 
@@ -19,7 +19,7 @@ function api(jobs: unknown[]) {
   mockApi((url) => {
     if (url === '/sessions') return jsonResponse([{ id: 4, name: 'Roof' }, { id: 5, name: 'Yard' }])
     if (url === '/sessions/4') return jsonResponse({ id: 4, name: 'Roof', photo_count: 32, usable_count: 25 })
-    if (url === '/jobs/') return jsonResponse(jobs)
+    if (asksForRuns(url)) return jsonResponse(jobs)
     return jsonResponse(null)
   })
 }
@@ -57,15 +57,35 @@ it('offers the import when no session is selected', async () => {
   api([])
   const onImport = vi.fn()
   renderWithQuery(<Bar onImport={onImport} />)
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Import frames' })).toBeTruthy())
-  await userEvent.click(screen.getByRole('button', { name: 'Import frames' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Import photos' })).toBeTruthy())
+  await userEvent.click(screen.getByRole('button', { name: 'Import photos' }))
   expect(onImport).toHaveBeenCalled()
+})
+
+it('opens the import window for a session without photos, and leads to Overview while they come in', async () => {
+  let progress = { status: 'unknown', processed: 0, total: 0 }
+  mockApi((url) => jsonResponse(
+    url === '/sessions/4' ? { id: 4, name: 'Roof', photo_count: 0, usable_count: 0 }
+      : url === '/sessions/4/progress' ? progress
+        : url === '/sessions' || asksForRuns(url) ? [] : null))
+  useMapStore.setState({ selectedSessionId: 4 })
+  const onImport = vi.fn()
+  const onSelect = vi.fn()
+  const { client } = renderWithQuery(<Bar screen="review" onImport={onImport} onSelect={onSelect} />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Import photos' }))
+  expect(onImport).toHaveBeenCalledTimes(1)
+
+  progress = { status: 'running', processed: 12, total: 75 }
+  await client.invalidateQueries({ queryKey: ['session-progress', 4] })
+  await userEvent.click(await screen.findByRole('button', { name: 'Watch the import' }))
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith('overview')
+  expect(onImport).toHaveBeenCalledTimes(1)
 })
 
 it('offers the import on the map too when no session is selected', async () => {
   api([])
   renderWithQuery(<Bar screen="map" />)
-  expect(await screen.findByRole('button', { name: 'Import frames' })).toBeTruthy()
+  expect(await screen.findByRole('button', { name: 'Import photos' })).toBeTruthy()
 })
 
 it.each([
@@ -82,7 +102,7 @@ it.each([
 it('names a session that the list does not hold', async () => {
   api([])
   useMapStore.setState({ selectedSessionId: 4 })
-  mockApi((url) => jsonResponse(url === '/sessions' ? [{ id: 5, name: 'Yard' }] : url === '/sessions/4' ? { id: 4, name: 'Roof', photo_count: 1, usable_count: 1 } : url === '/jobs/' ? [] : null))
+  mockApi((url) => jsonResponse(url === '/sessions' ? [{ id: 5, name: 'Yard' }] : url === '/sessions/4' ? { id: 4, name: 'Roof', photo_count: 1, usable_count: 1 } : asksForRuns(url) ? [] : null))
   renderWithQuery(<Bar />)
   await screen.findByRole('option', { name: 'Roof' })
   expect((screen.getByRole('combobox', { name: 'Session' }) as HTMLSelectElement).value).toBe('4')

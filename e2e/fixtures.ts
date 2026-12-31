@@ -51,6 +51,9 @@ export const test = base.extend<{ tesla: boolean; app: App }>({
   },
 })
 
+/** The name of the session that `importCapture` makes. */
+export const SURVEY = 'Synthetic survey'
+
 /** Uploads a folder of photos as a new session and returns its id. */
 export async function upload(page: Page, app: App, folder: string, name: string) {
   await page.goto(app.origin)
@@ -67,7 +70,7 @@ export async function upload(page: Page, app: App, folder: string, name: string)
 }
 
 export async function importCapture(page: Page, app: App) {
-  const id = await upload(page, app, app.capture, 'Synthetic survey')
+  const id = await upload(page, app, app.capture, SURVEY)
   await selectTab(page, 'View')
   await expect(page.locator('.leaflet-overlay-pane path.leaflet-interactive')).toHaveCount(4)
   return id
@@ -85,7 +88,7 @@ export async function tabTo(page: Page, control: Locator) {
 
 // [place, the screens it holds, its h1 per screen]
 export const PLACES: [string, string[], string[]][] = [
-  ['Overview', ['', 'Log'], ['Overview', 'Log']],
+  ['Overview', ['', 'Log'], [SURVEY, 'Log']],
   ['Frames', ['', 'GPS Sync'], ['Frames', 'GPS Sync']],
   ['Reconstruct', [''], ['Reconstruct']],
   ['View', ['Scene', 'Map', 'Side by side'], ['Scene', 'Map', 'Scene']],
@@ -99,7 +102,7 @@ export const PLACES: [string, string[], string[]][] = [
 /** The button that opens a place. In a narrow window the app's own places are in the menu. */
 export async function placeButton(page: Page, name: string) {
   const button = page.locator('.fm-bar').getByRole('button', { name, exact: true })
-  if (!await button.isVisible()) await page.getByRole('button', { name: 'Menu' }).click()
+  if (!await button.isVisible()) await page.getByRole('button', { name: 'Menu', exact: true }).click()
   return button
 }
 

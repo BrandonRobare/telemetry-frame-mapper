@@ -91,6 +91,7 @@ class Job(BaseModel):
     completed_at: str | None
     error_msg: str | None
     effective_splat_settings: EffectiveSplatSettings | None
+    picture: str | None  # the address of its scene's picture
 
 
 class QueueEntry(BaseModel):
@@ -568,7 +569,6 @@ class IngestSettingsRead(BaseModel):
     # YAML merges retain operator keys beyond the recognized settings.
     model_config = {"extra": "allow"}
 
-    thumbnail_size_px: int
     thumbnail_jpeg_quality: int
     accepted_extensions: list[str]
     blur_threshold: float
@@ -608,8 +608,6 @@ class RenderSettingsRead(BaseModel):
     flythrough_fps: int
     flythrough_width: int
     flythrough_height: int
-    thumbnail_size_px: int
-    thumbnail_quality: int
     lod_preview_ratio: float
     lod_medium_ratio: float
 

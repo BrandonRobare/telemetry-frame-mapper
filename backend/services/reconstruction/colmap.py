@@ -277,7 +277,7 @@ def _run_colmap(
     registered_count = _count_registered_images(images_txt) if images_txt.exists() else 0
     if registered_count == 0:
         raise RuntimeError(
-            "Not enough feature matches — add more overlapping frames or reduce altitude"
+            "Not enough feature matches. Add more overlapping photos, or fly lower."
         )
 
     progress_cb("colmap complete", 40.0)

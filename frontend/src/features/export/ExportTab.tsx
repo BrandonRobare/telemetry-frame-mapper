@@ -40,8 +40,7 @@ function useImages(sessionId: number | null) {
 function useCompletedReconstructions(sessionId: number | null) {
   return useQuery<Job[]>({
     queryKey: ['jobs', 'export', sessionId],
-    queryFn: () => get<Job[]>('/jobs/'),
-    select: (jobs) => jobs.filter((job) => job.session_id === sessionId && job.status === 'complete'),
+    queryFn: () => get<Job[]>(`/jobs/?session_id=${sessionId}&status=complete&limit=200`),
     enabled: sessionId !== null,
   })
 }

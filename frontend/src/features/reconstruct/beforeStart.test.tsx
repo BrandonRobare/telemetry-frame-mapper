@@ -85,11 +85,11 @@ describe('after a failure', () => {
   it('reaches Start again, the error and the log by keyboard', async () => {
     const posts = show({ jobs: [failed] })
     const again = await screen.findByRole('button', { name: 'Start again' })
-    const log = await screen.findByText('Show log (1 lines)')
+    const log = await screen.findByText('Show log (1 line)')
     const reached: (Element | null)[] = []
     for (let i = 0; i < 12; i += 1) { await userEvent.tab(); reached.push(document.activeElement) }
     expect(reached).toContain(again)
-    expect(reached).toContain(screen.getByRole('region', { name: 'Error of job #5' }))
+    expect(reached).toContain(screen.getByRole('region', { name: 'What went wrong' }))
     expect(reached).toContain(log)
     again.focus()
     await userEvent.keyboard('{Enter}')

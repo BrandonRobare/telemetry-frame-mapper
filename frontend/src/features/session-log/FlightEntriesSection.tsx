@@ -1,48 +1,44 @@
-import ReadError from '../../shared/components/ReadError'
-import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { del, get, post } from '../../shared/api/client'
-import { Icon } from '../../shared/components/Icon'
+import { useRef, useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { del, post } from '../../shared/api/client'
 import { Button } from '../../shared/components/Button'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
+import { Field } from '../../shared/components/Field'
+import { Icon } from '../../shared/components/Icon'
+import ReadError from '../../shared/components/ReadError'
+import { Table } from '../../shared/components/Table'
 import { useToast } from '../../shared/hooks/useToast'
 import type { FlightEntry } from '../../types/api'
-import { formatDurationS, parseFlightEntryForm } from './flightEntries'
+import { chargeText, formatDurationS, parseFlightEntryForm, useFlightEntries } from './flightEntries'
 
-const EMPTY_FORM = { batteryId: '', startPct: '', endPct: '', durationMin: '', notes: '' }
-
-
-/** Names the specific row a delete button acts on. */
+/** Names the battery a delete button acts on. */
 function entryLabel(entry: FlightEntry): string {
   return entry.battery_id
     ? `battery ${entry.battery_id}`
     : `flight recorded ${new Date(entry.created_at).toLocaleString()}`
 }
 
-function useFlightEntries(sessionId: number) {
-  return useQuery<FlightEntry[]>({
-    queryKey: ['flight-entries', sessionId],
-    queryFn: () => get<FlightEntry[]>(`/sessions/${sessionId}/flight-entries`),
-  })
-}
-
+/** The batteries flown in a session, and a form for another one. */
 export default function FlightEntriesSection({ sessionId }: { sessionId: number }) {
   const queryClient = useQueryClient()
   const { addToast } = useToast()
-  const { data: entries = [], isLoadingError } = useFlightEntries(sessionId)
-  const [form, setForm] = useState(EMPTY_FORM)
+  const { data: entries, isLoadingError } = useFlightEntries(sessionId)
+  const [adding, setAdding] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [entryToDelete, setEntryToDelete] = useState<FlightEntry | null>(null)
+  const add = useRef<HTMLButtonElement>(null)
 
-  const invalidate = () =>
-    queryClient.invalidateQueries({ queryKey: ['flight-entries', sessionId] })
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ['flight-entries', sessionId] })
+  const close = () => {
+    setAdding(false)
+    setFormError(null)
+    add.current?.focus()
+  }
 
   const createEntry = useMutation({
-    mutationFn: (payload: unknown) =>
-      post<FlightEntry>(`/sessions/${sessionId}/flight-entries`, payload),
+    mutationFn: (payload: unknown) => post<FlightEntry>(`/sessions/${sessionId}/flight-entries`, payload),
     onSuccess: () => {
-      setForm(EMPTY_FORM)
-      setFormError(null)
+      close()
       void invalidate()
     },
     onError: (err: Error) => setFormError(err.message),
@@ -55,114 +51,58 @@ export default function FlightEntriesSection({ sessionId }: { sessionId: number 
     onSettled: () => setEntryToDelete(null),
   })
 
-  function submit() {
-    const result = parseFlightEntryForm(form)
-    if (!result.ok) {
-      setFormError(result.error)
-      return
-    }
-    createEntry.mutate(result.payload)
-  }
-
-  const field = (key: keyof typeof EMPTY_FORM, placeholder: string, width: number) => (
-    <input
-      value={form[key]}
-      onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
-      onKeyDown={(e) => { if (e.key === 'Enter') submit() }}
-      placeholder={placeholder}
-      aria-label={placeholder}
-      style={{ width }}
-    />
-  )
-
   return (
-    <section style={{ padding: '16px 24px 0' }}>
-      <div className="text-xs" style={{ color: 'var(--text-muted)', marginBottom: 8 }}>
-        Battery / flight records
+    <section aria-label="Batteries">
+      <div className="fm-head">
+        <h2>Batteries</h2>
+        <Button ref={add} variant="ghost" aria-expanded={adding} onClick={() => setAdding(!adding)}><Icon name="plus" /> Add battery</Button>
       </div>
-
-      {/* Add form */}
-      <div className="flex flex-wrap items-center gap-2" style={{ marginBottom: 10 }}>
-        {field('batteryId', 'Battery ID', 110)}
-        {field('startPct', 'Start %', 70)}
-        {field('endPct', 'End %', 70)}
-        {field('durationMin', 'Duration (min)', 100)}
-        {field('notes', 'Note (optional)', 220)}
-        <Button onClick={submit} disabled={createEntry.isPending}>
-          {createEntry.isPending ? 'Adding…' : 'Add flight'}
-        </Button>
-      </div>
-      {formError && (
-        <div className="text-xs" style={{ color: 'var(--danger)', marginBottom: 8 }}>
-          {formError}
-        </div>
+      {adding && (
+        <form
+          className="fm-battery"
+          onSubmit={(event) => {
+            event.preventDefault()
+            const form = new FormData(event.currentTarget)
+            const value = (name: string) => String(form.get(name))
+            const result = parseFlightEntryForm({
+              batteryId: value('battery'), startPct: value('start'), endPct: value('end'), durationMin: value('time'), notes: value('note'),
+            })
+            setFormError(result.ok ? null : result.error)
+            if (result.ok) createEntry.mutate(result.payload)
+          }}
+        >
+          <Field label="Battery">{(control) => <input {...control} name="battery" autoFocus />}</Field>
+          <Field label="Charge at the start, in %">{(control) => <input {...control} name="start" inputMode="decimal" />}</Field>
+          <Field label="Charge at the end, in %">{(control) => <input {...control} name="end" inputMode="decimal" />}</Field>
+          <Field label="Time in minutes" hint="Leave it empty to take it from the flight log.">{(control) => <input {...control} name="time" inputMode="decimal" />}</Field>
+          <Field label="Note">{(control) => <input {...control} name="note" />}</Field>
+          {formError && <p role="alert" className="fm-error">{formError}</p>}
+          <div className="flex gap-2">
+            <Button type="submit" variant="ghost" loading={createEntry.isPending} loadingLabel="Adding…">Add</Button>
+            <Button variant="quiet" onClick={close}>Cancel</Button>
+          </div>
+        </form>
       )}
-      <div className="text-xs" style={{ color: 'var(--text-faint)', marginBottom: 10 }}>
-        Duration is filled from the flight log automatically when left blank.
-      </div>
-
-      {isLoadingError && <ReadError />}
-      {/* Entries list */}
-      {/* Scrolls in its own box: the 24px target floor (#606) keeps the action
-            column from shrinking, and the app shell is overflow-hidden, so at 320px
-            an unwrapped table is clipped rather than reachable. */}
-      {entries.length > 0 && (
-        <div style={{ overflowX: 'auto' }}>
-          <table
-            style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-xs)', color: 'var(--text)' }}
-          >
-            <thead>
-              <tr style={{ borderBottom: '1px solid var(--border)' }}>
-                {['Battery', 'Start', 'End', 'Duration', 'Note', ''].map((h, i) => (
-                  <th
-                    key={i}
-                    className="text-left text-xs font-medium"
-                    style={{ padding: '6px 12px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}
-                  >
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {entries.map((entry) => (
-                <tr key={entry.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                  <td style={{ padding: '8px 12px' }}>
-                    {entry.battery_id ?? '—'}
-                  </td>
-                  <td style={{ padding: '8px 12px', color: 'var(--text-muted)' }}>
-                    {entry.start_pct != null ? `${entry.start_pct.toFixed(0)}%` : '—'}
-                  </td>
-                  <td style={{ padding: '8px 12px', color: 'var(--text-muted)' }}>
-                    {entry.end_pct != null ? `${entry.end_pct.toFixed(0)}%` : '—'}
-                  </td>
-                  <td style={{ padding: '8px 12px', color: 'var(--text-muted)' }}>
-                    {formatDurationS(entry.duration_s)}
-                  </td>
-                  <td style={{ padding: '8px 12px', color: 'var(--text-muted)' }}>
-                    {entry.notes ?? '—'}
-                  </td>
-                  <td style={{ padding: '8px 12px', textAlign: 'right' }}>
-                    <Button
-                      variant="quiet"
-                      onClick={() => setEntryToDelete(entry)}
-                      aria-label={`Delete ${entryLabel(entry)}`}
-                      title={`Delete ${entryLabel(entry)}`}
-                      className="fm-square"
-                    >
-                      <Icon name="close" />
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {isLoadingError ? <ReadError what="the batteries" /> : entries?.length ? (
+        <Table label="Batteries" columns={['Battery', 'Charge', 'Time', '']}>
+          {entries.map((entry) => (
+            <tr key={entry.id}>
+              <td><strong>{entry.battery_id ?? '–'}</strong></td>
+              <td>{chargeText(entry)}{entry.notes && <span className="fm-muted">{entry.notes}</span>}</td>
+              <td>{formatDurationS(entry.duration_s)}</td>
+              <td>
+                <Button variant="quiet" className="fm-square" aria-label={`Delete ${entryLabel(entry)}`} onClick={() => setEntryToDelete(entry)}>
+                  <Icon name="close" />
+                </Button>
+              </td>
+            </tr>
+          ))}
+        </Table>
+      ) : entries && !adding && <p className="fm-muted">No batteries noted yet.</p>}
 
       <ConfirmDialog
         open={entryToDelete !== null}
-        title="Delete flight entry?"
+        title="Delete battery?"
         description={<>Delete the entry for <strong>{entryToDelete && entryLabel(entryToDelete)}</strong>? This cannot be undone.</>}
         confirmLabel="Delete entry"
         danger

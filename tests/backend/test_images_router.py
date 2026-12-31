@@ -3,6 +3,7 @@ from __future__ import annotations
 import zipfile
 
 import pytest
+from PIL import Image as PILImage
 
 
 def _insert_session_and_image(client, flag="good"):
@@ -258,7 +259,7 @@ def test_get_thumb_redirects_relative_thumb_path_unchanged(client):
     resp = client.get(f"/images/{img.id}/thumb", follow_redirects=False)
 
     assert resp.status_code == 307
-    assert resp.headers["location"] == "/processed/1/thumbs/a.jpg"
+    assert resp.headers["location"] == "/processed/1/thumbs/a.jpg?px=480"
 
 
 def test_get_thumb_redirects_absolute_processed_path_under_processed(client, tmp_path, monkeypatch):
@@ -281,7 +282,7 @@ def test_get_thumb_redirects_absolute_processed_path_under_processed(client, tmp
     resp = client.get(f"/images/{img.id}/thumb", follow_redirects=False)
 
     assert resp.status_code == 307
-    assert resp.headers["location"] == "/processed/42/thumbs/frame.jpg"
+    assert resp.headers["location"] == "/processed/42/thumbs/frame.jpg?px=480"
 
 
 def test_get_thumb_foreign_absolute_path_404s_when_basename_absent(
@@ -341,7 +342,87 @@ def test_get_thumb_foreign_absolute_path_serves_existing_basename(
     resp = client.get(f"/images/{img.id}/thumb", follow_redirects=False)
 
     assert resp.status_code == 307
-    assert resp.headers["location"] == "/processed/frame.jpg"
+    assert resp.headers["location"] == "/processed/frame.jpg?px=480"
+
+
+@pytest.fixture
+def small_copy(client, tmp_path, monkeypatch):
+    """A photo imported by an earlier version: ``make(photo's size, copy's size)`` gives
+    (its small copy, the photo, a function that asks for the copy's size as the app shows it)."""
+    from backend.db.models import Image
+    from backend.main import app
+
+    processed = tmp_path / "processed"
+    monkeypatch.setattr(
+        "backend.routers.images.get_config",
+        lambda: type("Cfg", (), {"processed_dir": str(processed)})(),
+    )
+
+    def make(photo_size, copy_size, stored="{processed}/1/thumbs/1_a.jpg"):
+        _, img = _insert_session_and_image(client)
+        original, copy = tmp_path / "a.jpg", processed / "1" / "thumbs" / "1_a.jpg"
+        copy.parent.mkdir(parents=True)
+        PILImage.new("RGB", photo_size, "white").save(original)
+        PILImage.new("RGB", copy_size).save(copy)
+        db = app.state.test_db_session
+        paths = {"filepath": str(original), "thumb_path": stored.format(processed=processed)}
+        db.query(Image).filter(Image.id == img.id).update(paths)
+        db.commit()
+
+        def shown() -> tuple[int, int]:
+            answer = client.get(f"/images/{img.id}/thumb", follow_redirects=False)
+            assert answer.headers["location"] == "/processed/1/thumbs/1_a.jpg?px=480"
+            with PILImage.open(copy) as now:
+                return now.size
+
+        return copy, original, shown
+
+    return make
+
+
+@pytest.mark.parametrize("stored", ["{processed}/1/thumbs/1_a.jpg", "processed/1/thumbs/1_a.jpg"])
+def test_an_old_small_copy_is_made_larger_once(small_copy, stored):
+    copy, original, shown = small_copy((4000, 3000), (200, 150), stored)
+    assert shown() == (480, 360)
+    made = copy.stat().st_mtime_ns
+    original.unlink()
+    assert shown() == (480, 360)
+    assert copy.stat().st_mtime_ns == made
+    assert [p.name for p in copy.parent.iterdir()] == [copy.name]
+
+
+def test_a_copy_never_gets_larger_than_its_photo(small_copy):
+    copy, _original, shown = small_copy((300, 200), (300, 200))
+    made = copy.stat().st_mtime_ns
+    assert (shown(), copy.stat().st_mtime_ns) == ((300, 200), made)
+
+
+@pytest.mark.parametrize("photo", ["gone", "damaged", "a link"])
+def test_the_old_copy_stays_when_the_photo_cannot_be_read(small_copy, tmp_path, photo):
+    _copy, original, shown = small_copy((4000, 3000), (200, 150))
+    content = original.read_bytes()
+    original.unlink()
+    if photo == "damaged":
+        original.write_bytes(content[: len(content) // 2])
+    elif photo == "a link":
+        (tmp_path / "elsewhere.jpg").write_bytes(content)
+        original.symlink_to(tmp_path / "elsewhere.jpg")
+    assert shown() == (200, 150)
+
+
+@pytest.mark.parametrize("stored", ["processed/../../outside.jpg", "processed/link.jpg"])
+def test_nothing_outside_the_processed_folder_is_made_larger(client, tmp_path, small_copy, stored):
+    from backend.db.models import Image
+    from backend.main import app
+
+    small_copy((4000, 3000), (200, 150), stored)
+    outside = tmp_path / "outside.jpg"
+    PILImage.new("RGB", (200, 150)).save(outside)
+    (tmp_path / "processed" / "link.jpg").symlink_to(outside)
+    before = outside.read_bytes()
+    image_id = app.state.test_db_session.query(Image.id).scalar()
+    client.get(f"/images/{image_id}/thumb", follow_redirects=False)
+    assert outside.read_bytes() == before
 
 
 def test_review_edits_keep_the_usable_count_current(client):

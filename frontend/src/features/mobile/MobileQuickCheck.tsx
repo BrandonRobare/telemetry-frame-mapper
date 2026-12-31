@@ -13,7 +13,7 @@ import type { Job } from '../../types/api'
 import { Progress } from '../../shared/components/Progress'
 import LogoMark from '../../shared/components/LogoMark'
 import { Skeleton, SkeletonText } from '../../shared/components/Skeleton'
-import RapidQACard from '../overview/RapidQACard'
+import PhotoCheck from '../overview/PhotoCheck'
 import { selectJobsForSession, selectRunningJobs } from './jobsSummary'
 
 function useAllJobs() {
@@ -87,7 +87,7 @@ function JobRow({ job }: { job: Job }) {
 }
 
 /* Phone-sized quick-check view (issue #364) — a single-column, read-only
-   snapshot of session status, the post-landing quick QA report, and running
+   snapshot of session status, the photo check, and running
    jobs, for an operator glancing at their phone in the field. Lives at
    /mobile (or /m) and bypasses the desktop tab shell entirely, mirroring how
    ShareViewer bypasses it for /view/share/. Reuses the same hooks/queries as
@@ -197,20 +197,17 @@ export default function MobileQuickCheck() {
             </Section>
 
             {status.source !== 'tesla' && (
-              <>
-              {/* The server lists the finding that decided the result first. */}
-              <Section title="Quick QA">
-                {reportFailed ? <ReadError /> : reportLoading ? (
+              <div className="fm-panel" style={{ padding: '10px 14px', marginTop: 16 }}>
+                {reportFailed ? <ReadError what="the photo check" /> : reportLoading ? (
                   <SkeletonText lines={3} />
                 ) : quickReport ? (
-                  <RapidQACard report={quickReport} compact />
+                  <PhotoCheck report={quickReport} />
                 ) : (
                   <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: 0 }}>
-                    No quick report available for this session yet.
+                    The photos of this session are not checked yet.
                   </p>
                 )}
-              </Section>
-              </>
+              </div>
             )}
 
             {/* This session's jobs */}

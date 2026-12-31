@@ -5,8 +5,8 @@ function faults() {
   const found = new Set<string>()
   const report = (what: string, text: string) => found.add(`${what}: ${text.trim().replace(/\s+/g, ' ').slice(0, 50)}`)
   const styles = (el: Element) => getComputedStyle(el)
-  // Behind an open window, nothing can be used.
-  const page = document.querySelector('dialog:modal, [role="dialog"][aria-modal="true"]') ?? document.body
+  // An open window or menu lies over the rest of the page.
+  const page = document.querySelector(':popover-open, dialog:modal, [role="dialog"][aria-modal="true"]') ?? document.body
   const parents = function* (el: Element | null) { for (; el; el = el.parentElement) yield el }
 
   const brush = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!

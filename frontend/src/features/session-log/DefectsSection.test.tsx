@@ -22,11 +22,11 @@ const DELETE_PATH = '/sessions/1/defects/7'
 const DELETE_BUTTON = 'Delete Crack defect: north face'
 
 /** Stubs the list fetch; `onDelete` decides what the DELETE returns. */
-function stubFetch(onDelete: () => Response) {
+function stubFetch(onDelete: () => Response, defects = [defect]) {
   const deleteCalls: string[] = []
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/sessions/1/defects' && !init?.method) {
-      return new Response(JSON.stringify([defect]), {
+      return new Response(JSON.stringify(defects), {
         status: 200,
         headers: { 'content-type': 'application/json' },
       })
@@ -55,6 +55,30 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   useToast.setState({ toasts: [] })
+})
+
+it('shows a defect as its photo, with what it is and how bad', async () => {
+  const photo = { id: 31, filename: 'DJI_0246.JPG', latitude: null, longitude: null, thumb_path: null }
+  stubFetch(() => new Response(null, { status: 204 }), [
+    { ...defect, images: [photo] },
+    { ...defect, id: 8, category: 'other', severity: 'low', note: null, images: [photo, { ...photo, id: 32, filename: 'roof.jpg' }] },
+  ])
+  const { container } = renderSection()
+
+  expect(await screen.findByRole('heading', { name: 'Defects, 2' })).toBeTruthy()
+  expect([...container.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
+    'CrackHighPhoto 0246. north face',
+    'OtherLowPhotos 0246, roof.jpg.',
+  ])
+  expect([...container.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual([
+    '/images/31/thumb', '/images/31/thumb', '/images/32/thumb',
+  ])
+})
+
+it('says so when there are none', async () => {
+  stubFetch(() => new Response(null, { status: 204 }), [])
+  renderSection()
+  expect(await screen.findByText('No defects noted. Flag a defect on a photo in Frames.')).toBeTruthy()
 })
 
 describe('DefectsSection delete', () => {

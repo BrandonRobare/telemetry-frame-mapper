@@ -60,7 +60,9 @@ def test_train_splats_without_torch_raises_colmap_only_guidance(tmp_path: Path):
 
 def test_render_thumbnail_without_torch_returns_none(tmp_path: Path):
     with patch.dict(sys.modules, _NO_GPU_STACK):
-        result = splat_trainer.render_thumbnail(tmp_path / "splat.ply", tmp_path / "thumb.jpg")
+        result = splat_trainer.render_thumbnail(
+            tmp_path / "splat.ply", tmp_path / "thumb.jpg", tmp_path
+        )
     assert result is None
 
 
@@ -214,7 +216,9 @@ def test_render_thumbnail_uses_non_metal_device_and_cache_policy(tmp_path: Path)
         patch.object(splat_trainer.accelerator, "device_str", return_value="cpu") as device_str,
         patch.object(splat_trainer.accelerator, "empty_cache") as empty_cache,
     ):
-        result = splat_trainer.render_thumbnail(tmp_path / "splat.ply", tmp_path / "thumb.jpg")
+        result = splat_trainer.render_thumbnail(
+            tmp_path / "splat.ply", tmp_path / "thumb.jpg", tmp_path
+        )
 
     assert result is None
 

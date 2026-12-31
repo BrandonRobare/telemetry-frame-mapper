@@ -12,6 +12,7 @@ from PIL import Image
 
 from backend.__main__ import main
 from backend.services.ply_io import GaussianCloud, write_3dgs_ply
+from backend.services.splat_backends.metal_msplat import save_picture
 
 
 def capture(directory, located=True):
@@ -41,7 +42,7 @@ class FixtureTrainer:
     def is_available(self):
         return True
 
-    def train(self, colmap_dir, output_path, config, progress_cb, cancel):
+    def train(self, colmap_dir, output_path, config, progress_cb, cancel, *, picture=None):
         # Enough rows to retain a visible cloud after the real 10% preview pruning.
         count = 128
         rng = np.random.default_rng(961)
@@ -57,6 +58,8 @@ class FixtureTrainer:
             quats=np.tile([1.0, 0.0, 0.0, 0.0], (count, 1)),
         )
         write_3dgs_ply(output_path, cloud)
+        if picture:
+            save_picture(np.full((1200, 1600, 3), 0.4), picture)
         return {"gaussian_count": count}
 
 

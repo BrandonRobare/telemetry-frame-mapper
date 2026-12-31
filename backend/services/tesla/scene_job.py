@@ -1,13 +1,14 @@
 """Build a 3D scene from a drive's saved window, as one job.
 
 Everything is made in ``data_dir/tesla_scenes/<session>/<attempt>/work``, which is always removed.
-What stays is ``scene.ply`` and ``scene.json``, and only of an attempt that finished. Both are
-private: the pictures show places, and the poses are the route's shape. They are served only
-through their own session, and no message holds a location.
+What stays is ``scene.ply``, ``scene.json`` and, if it could be drawn, ``scene.jpg``, and only of
+an attempt that finished. They are private: the pictures show places, and the poses are the route's
+shape. They are served only through their own session, and no message holds a location.
 """
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
@@ -41,6 +42,7 @@ from backend.services.splat_backends import (
     ReconstructionCancelled,
     TrainerConfig,
 )
+from backend.services.splat_backends.metal_msplat import save_picture
 from backend.services.tesla import (
     inventory,
     measure,
@@ -172,11 +174,15 @@ def start(
     return ids
 
 
-def state(db: DBSession, scene: TeslaScene) -> tuple[str, str | None]:
-    """(state of an attempt, why it did not finish)."""
+def state_of(scene: TeslaScene, job: JobQueueEntry | None) -> tuple[str, str | None]:
+    """(state of an attempt, why it did not finish). ``job`` is the one that builds it."""
     if scene.gaussian_count is not None:
         return "complete", None
-    return store.job_state(db.get(JobQueueEntry, scene.job_id), "build", "interrupted")
+    return store.job_state(job, "build", "interrupted")
+
+
+def state(db: DBSession, scene: TeslaScene) -> tuple[str, str | None]:
+    return state_of(scene, db.get(JobQueueEntry, scene.job_id))
 
 
 # ---- reading a finished scene ----
@@ -190,6 +196,14 @@ def finished(db: DBSession, session_id: int, scene_id: int) -> Path | None:
     folder = _root() / str(session_id) / scene.folder
     there = all((folder / name).is_file() for name in ("scene.ply", "scene.json"))
     return folder if there else None
+
+
+def picture(scene: TeslaScene) -> str | None:
+    """The address of a finished scene's picture. Scenes of earlier versions have none."""
+    path = _root() / str(scene.session_id) / scene.folder / "scene.jpg"
+    if scene.gaussian_count is None or not path.is_file():
+        return None
+    return f"/sessions/{scene.session_id}/tesla/scenes/{scene.id}/picture"
 
 
 def view(folder: Path) -> dict:
@@ -271,6 +285,13 @@ def _front_poses(folder: Path) -> dict[str, tuple]:
     }
 
 
+def _middle_of_the_drive(folder: Path) -> int:
+    """The trainer's number for the front camera's middle picture. It sorts them by name."""
+    names = sorted(image.name for image in read_images_bin(folder / "sparse" / "0" / "images.bin"))
+    front = [number for number, name in enumerate(names) if name.startswith("front/")]
+    return front[len(front) // 2]
+
+
 def build(
     drive,
     report: sync.SyncReport,
@@ -282,7 +303,7 @@ def build(
     progress: Progress,
     take_out_moving_cars: bool = True,
 ) -> Built:
-    """Solve, prepare and train one window. Leaves ``scene.ply`` and ``scene.json`` in ``work``."""
+    """Solve, prepare and train one window. Leaves the files to keep in ``work``."""
 
     def check_space() -> None:
         if shutil.disk_usage(work).free < MIN_FREE_WHILE_BUILDING:
@@ -327,7 +348,15 @@ def build(
         without_cars = traffic.remove(
             net, ready.folder, flat, stage, dense, work / "first", config, train_first, cancel=stop
         )
-    METAL_MSPLAT_BACKEND.train(ready.folder, trained, config, report_step, cancel)
+
+    def draw(trainer) -> None:
+        try:
+            view = trainer.render(_middle_of_the_drive(ready.folder), False)
+            save_picture(view, work / "scene.jpg")
+        except Exception as exc:  # noqa: BLE001 - the scene is finished, with or without a picture
+            logger.warning("Could not draw a picture of a drive's scene (%s)", type(exc).__name__)
+
+    METAL_MSPLAT_BACKEND.train(ready.folder, trained, config, report_step, cancel, draw)
 
     report_step("saving the scene", 99)
     poses = _front_poses(ready.folder)
@@ -403,9 +432,11 @@ def _clear_unfinished(db: DBSession) -> None:
 
 
 def _save(db: DBSession, job_id: int, scene_id: int, folder: Path, built: Built) -> bool:
-    """Keep the two files and finish the job together, unless the job was cancelled."""
+    """Keep the files and finish the job together, unless the job was cancelled."""
     for name in ("scene.ply", "scene.json"):
         os.replace(folder / "work" / name, folder / name)
+    with contextlib.suppress(OSError):  # it could not always be drawn
+        os.replace(folder / "work" / "scene.jpg", folder / "scene.jpg")
     # Before the job reads as complete: the app may be closed the moment it does.
     shutil.rmtree(folder / "work", ignore_errors=True)
     finished = (

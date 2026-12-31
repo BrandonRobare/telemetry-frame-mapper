@@ -242,6 +242,19 @@ def refuse_if_inspecting(db: DBSession, session_ids: Collection[int]) -> None:
         )
 
 
+def finished_jobs(db: DBSession, session_id: int) -> list[JobQueueEntry]:
+    """The ended inspections, measurements and builds of a drive, to delete with it."""
+    return (
+        db.query(JobQueueEntry)
+        .filter(
+            JobQueueEntry.job_type.in_(_BLOCKS_DELETE),
+            JobQueueEntry.status.not_in(LIVE_JOB_STATUSES),
+            JobQueueEntry.target_id == session_id,
+        )
+        .all()
+    )
+
+
 def job_state(job: JobQueueEntry | None, what: str, none: str) -> tuple[str, str | None]:
     """(state of a session's job, why it did not finish)."""
     if job is None:

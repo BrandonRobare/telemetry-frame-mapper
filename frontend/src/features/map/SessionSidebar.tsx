@@ -8,7 +8,6 @@ import { useRunCoverage } from '../../shared/api/mutations'
 import { Progress } from '../../shared/components/Progress'
 import { Button } from '../../shared/components/Button'
 import { Skeleton } from '../../shared/components/Skeleton'
-import SessionTagsNotes from '../sessions/SessionTagsNotes'
 import FootprintList from './FootprintList'
 
 interface TargetAreaOption { id: number; name: string }
@@ -148,9 +147,6 @@ export default function SessionSidebar({
           <Progress label="Coverage" value={covPct} />
         </div>
       )}
-
-      {/* Tags + operator notes */}
-      <SessionTagsNotes key={session.id} session={session} />
 
       {/* Quality flags */}
       <div className="px-3 py-2 flex-1" style={{ borderBottom: '1px solid var(--border)' }}>

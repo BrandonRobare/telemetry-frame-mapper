@@ -42,7 +42,6 @@ const mission: MissionSettings = {
 }
 
 const ingest: IngestSettings = {
-  thumbnail_size_px: 200,
   thumbnail_jpeg_quality: 75,
   accepted_extensions: ['.jpg', '.jpeg'],
   blur_threshold: 100,
@@ -71,8 +70,6 @@ const render: RenderSettings = {
   flythrough_fps: 30,
   flythrough_width: 1920,
   flythrough_height: 1080,
-  thumbnail_size_px: 512,
-  thumbnail_quality: 85,
   lod_preview_ratio: 0.1,
   lod_medium_ratio: 0.5,
 }

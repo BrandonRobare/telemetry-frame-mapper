@@ -1,9 +1,10 @@
-import { useRef, useSyncExternalStore } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import { useSessions } from '../../features/sessions/useSessions'
 import Button from '../components/Button'
 import { Icon, type IconName } from '../components/Icon'
 import type { PipelineStatus } from '../pipeline/usePipelineStatus'
 import { useMapStore } from '../stores/mapStore'
+import MenuSessions from './MenuSessions'
 import { PLACES, SCREENS, nextStepOn, openingScreen, placeLabel, screensIn, type Place, type ScreenId } from './screens'
 
 interface Props {
@@ -50,7 +51,7 @@ export function TopBar({ screen, status, findingSession = false, onSelect, onImp
   const { source, session, condition } = status
   const short = usePhone()
   const menu = useRef<HTMLButtonElement>(null)
-  // Without a session the step is the import, which is no screen.
+  const [menuOpen, setMenuOpen] = useState(false)
   const next = findingSession ? null : nextStepOn(sessionId === null ? 'overview' : screen, status)
 
   const link = (place: Place, label: string, open: ScreenId) => (
@@ -99,7 +100,15 @@ export function TopBar({ screen, status, findingSession = false, onSelect, onImp
         <Icon name="menu" />
         <span>Menu</span>
       </button>
-      <nav id="fm-menu" popover="auto" aria-label="Main" className="fm-app-places">
+      <nav id="fm-menu" popover="auto" aria-label="Main" className="fm-app-places" onToggle={(e) => setMenuOpen(e.newState === 'open')}>
+        {short && (
+          <div className="fm-menu-head">
+            <h2>Menu</h2>
+            <Button variant="quiet" className="fm-square" aria-label="Close the menu" popoverTarget="fm-menu" popoverTargetAction="hide">
+              <Icon name="close" />
+            </Button>
+          </div>
+        )}
         {APP_PLACES.map((place) => link(place, PLACES[place].label, screensIn(place)[0]!))}
         <button
           type="button"
@@ -115,13 +124,14 @@ export function TopBar({ screen, status, findingSession = false, onSelect, onImp
           <Icon name="plus" />
           Import
         </button>
+        {short && menuOpen && <MenuSessions onSelect={onSelect} />}
       </nav>
 
       {next && (
         <Button
           className="fm-next"
           variant={OUTLINED.includes(screen) ? 'ghost' : 'primary'}
-          onClick={() => (sessionId === null ? onImport() : onSelect(next.tab))}
+          onClick={() => (status.stage === 'import' && !status.importing ? onImport() : onSelect(next.tab))}
         >
           {short ? next.short : <>{next.label}<Icon name="arrow" /></>}
         </Button>

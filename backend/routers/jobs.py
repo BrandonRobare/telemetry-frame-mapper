@@ -11,6 +11,7 @@ from backend.db.models import Reconstruction
 from backend.services.job_queue import cancel_job, get_job
 from backend.services.job_queue import list_jobs as list_queue_jobs
 from backend.services.reconstruction.diagnostics import sessions_left_out
+from backend.services.reconstruction.paths import scene_picture
 
 from ..response_schemas import Job, QueueEntry
 
@@ -22,9 +23,12 @@ def list_jobs(
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),
     status: str | None = Query(None, min_length=1),
+    session_id: int | None = None,
     db: DBSession = Depends(get_db),
 ):
     query = db.query(Reconstruction)
+    if session_id is not None:
+        query = query.filter(Reconstruction.session_id == session_id)
     if status is not None:
         query = query.filter(Reconstruction.status == status)
 
@@ -61,6 +65,7 @@ def list_jobs(
                 if r.effective_splat_settings
                 else None
             ),
+            "picture": scene_picture(r.id, r.thumb_path),
         }
         for r in reconstructions
     ]

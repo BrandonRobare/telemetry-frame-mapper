@@ -17,7 +17,7 @@ vi.mock('../../shared/api/reconstructionStatusEvents', async (importOriginal) =>
 const remoteJob: Job = {
   id: 900,
   type: 'reconstruction',
-    effective_splat_settings: null,
+    effective_splat_settings: null, picture: null,
   session_id: 42,
   source_session_ids: null, sessions_left_out: [],
   status: 'running_remote',

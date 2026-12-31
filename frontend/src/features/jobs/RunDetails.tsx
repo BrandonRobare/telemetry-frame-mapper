@@ -1,57 +1,52 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { post } from '../../shared/api/client'
 import { Button } from '../../shared/components/Button'
-import { useMapStore } from '../../shared/stores/mapStore'
-import { useSessions } from '../sessions/useSessions'
-import type { Job } from '../../types/api'
+import { stepText } from '../../shared/jobs/status'
+import { useTeslaScenes, type TeslaBuild } from '../tesla/useTeslaScenes'
 import { ReconstructionLog } from './ReconstructionLog'
 import { RestartRun } from './RestartRun'
+import { settingsLine } from './settingsLine'
+import type { Entry } from './useRuns'
 
 /** A long error gives its reason last. */
 function showEnd(box: HTMLElement | null) {
   if (box) box.scrollTop = box.scrollHeight
 }
 
-/** Everything about a run that did not finish: its error, session, log and restart. */
-export function RunDetails({ job, onStarted }: { job: Job; onStarted: (id: number) => void }) {
-  const { data: sessions } = useSessions(null)
-  const setSession = useMapStore((s) => s.setSession)
-  const setRequestedTab = useMapStore((s) => s.setRequestedTab)
-  const name = sessions?.find((s) => s.id === job.session_id)?.name ?? `Session ${job.session_id}`
+function LiveBuild({ build }: { build: TeslaBuild }) {
+  const qc = useQueryClient()
+  const { data: scenes } = useTeslaScenes(build.target_id)
+  const cancel = useMutation({
+    mutationFn: () => post(`/jobs/queue/${build.id}/cancel`),
+    onSettled: () => Promise.all([['tesla-builds'], ['tesla-scenes']].map((queryKey) => qc.invalidateQueries({ queryKey }))),
+  })
+  const step = scenes?.find((s) => s.job_id === build.id)?.step
   return (
-    // The table can be wider than the window; stay in view while it scrolls sideways.
-    <div
-      style={{
-        display: 'flex', flexDirection: 'column', gap: 8, padding: '4px 0',
-        position: 'sticky', left: 8, width: '100%', maxWidth: 'calc(100vw - 40px)',
-      }}
-    >
-      <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-        Session:{' '}
-        <Button
-          variant="ghost"
-          onClick={() => {
-            setSession(job.session_id)
-            setRequestedTab('overview')
-          }}
-        >
-          {name}
-        </Button>
-      </div>
-      <RestartRun recId={job.id} onStarted={onStarted} />
-      <div
-        ref={showEnd}
-        data-testid="run-error"
-        role="region"
-        aria-label={`Error of job #${job.id}`}
-        tabIndex={0}
-        style={{
-          whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', userSelect: 'text',
-          maxHeight: 240, overflowY: 'auto',
-          color: job.status === 'failed' ? 'var(--danger)' : 'var(--text-muted)',
-        }}
-      >
-        {job.error_msg ?? 'No error message was recorded.'}
-      </div>
-      <ReconstructionLog recId={job.id} finished />
-    </div>
+    <>
+      {step && <p>{stepText(step)}</p>}
+      <Button variant="ghost" disabled={cancel.isPending} onClick={() => cancel.mutate()}>Cancel</Button>
+      {cancel.error && <p role="alert" className="fm-error">{cancel.error.message}</p>}
+    </>
+  )
+}
+
+/** All there is to know about a run: why it failed, starting it again, its settings and its log. */
+export function RunDetails({ entry, onStarted }: { entry: Entry; onStarted: (id: number) => void }) {
+  const { run, build, live, status, error } = entry
+  const unfinished = status === 'failed' || status === 'cancelled'
+  return (
+    <>
+      {unfinished && (
+        // Focusable, so that the keyboard can scroll it.
+        <div ref={showEnd} className="fm-run-error" role="region" aria-label="What went wrong" tabIndex={0}>
+          {error ?? 'No reason was recorded.'}
+        </div>
+      )}
+      {run && unfinished && <RestartRun recId={run.id} onStarted={onStarted} />}
+      {run && live && run.step && <p>{stepText(run.step)}</p>}
+      {build && live && <LiveBuild build={build} />}
+      {run?.effective_splat_settings && <p className="fm-muted">{settingsLine(run.effective_splat_settings)}</p>}
+      {run && status !== 'pending' && <ReconstructionLog recId={run.id} finished={!live} />}
+    </>
   )
 }

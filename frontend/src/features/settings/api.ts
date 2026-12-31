@@ -9,10 +9,10 @@ export type { AppSettings } from '../../types/api'
 // Settings form models select editable fields from the full generated read response.
 export type GeneralSettings = Pick<components['schemas']['GeneralSettingsRead'], 'default_basemap' | 'target_crs' | 'imports_dir' | 'processed_dir' | 'exports_dir' | 'data_dir'>
 export type MissionSettings = components['schemas']['MissionSettingsRead']
-export type IngestSettings = Pick<components['schemas']['IngestSettingsRead'], 'thumbnail_size_px' | 'thumbnail_jpeg_quality' | 'accepted_extensions' | 'blur_threshold' | 'dark_threshold' | 'bright_threshold' | 'filter_zero_gps'>
+export type IngestSettings = Pick<components['schemas']['IngestSettingsRead'], 'thumbnail_jpeg_quality' | 'accepted_extensions' | 'blur_threshold' | 'dark_threshold' | 'bright_threshold' | 'filter_zero_gps'>
 export type PresetConfig = Pick<components['schemas']['PresetConfigRead'], 'iterations' | 'max_gaussians' | 'sh_degree' | 'downscale_factor'>
 export type ReconstructionSettings = Pick<components['schemas']['ReconstructionSettingsRead'], 'default_preset' | 'colmap_threads' | 'sift_max_features' | 'matcher' | 'camera_model' | 'presets'>
-export type RenderSettings = Pick<components['schemas']['RenderSettingsRead'], 'flythrough_fps' | 'flythrough_width' | 'flythrough_height' | 'thumbnail_size_px' | 'thumbnail_quality' | 'lod_preview_ratio' | 'lod_medium_ratio'>
+export type RenderSettings = Pick<components['schemas']['RenderSettingsRead'], 'flythrough_fps' | 'flythrough_width' | 'flythrough_height' | 'lod_preview_ratio' | 'lod_medium_ratio'>
 
 // PATCH uses the backend's optional field contract; the form still selects editable fields.
 export type SettingsPatchBody = components['schemas']['SettingsPatch']

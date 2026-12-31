@@ -87,7 +87,7 @@ def test_implausible_speed_jump_warns() -> None:
     assert report.jump_count == 1
     assert report.max_speed_ms is not None
     assert report.max_speed_ms > 1000
-    assert any("jump" in warning for warning in report.warnings)
+    assert report.warnings == ("One GPS jump looks wrong, so positions may be off.",)
 
 
 def test_distance_jump_without_timestamps_warns() -> None:

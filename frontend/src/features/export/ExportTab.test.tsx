@@ -40,7 +40,7 @@ const session: Session = {
 const job: Job = {
   id: REC_ID,
   type: 'reconstruction',
-    effective_splat_settings: null,
+    effective_splat_settings: null, picture: null,
   session_id: SESSION_ID,
   source_session_ids: null, sessions_left_out: [],
   status: 'complete',
@@ -101,7 +101,7 @@ function stubApi(handle: (call: ApiCall) => Response | Promise<Response> | undef
     if (call.method === 'GET') {
       if (url === `/sessions/${SESSION_ID}`) return jsonResponse(session)
       if (url === `/coverage/results?session_id=${SESSION_ID}`) return jsonResponse(null)
-      if (url === '/jobs/') return jsonResponse([job])
+      if (asksForRuns(url)) return jsonResponse([job])
       if (url === `/reconstruction/${REC_ID}/mesh/status`) {
         return jsonResponse({
           id: REC_ID, mesh_status: null, mesh_error: null,
@@ -329,6 +329,7 @@ it('reports a rejected share-link creation and allows another attempt', async ()
 
 // The contract fixture is shared with the backend's real export producer checks.
 import exportSchemas from '../../../../tests/contract/fixtures/export_schemas.json'
+import { asksForRuns } from '../../test/api'
 
 it('exports frame GeoJSON with the public property keys and excludes missing GPS', async () => {
   const parts: BlobPart[][] = []

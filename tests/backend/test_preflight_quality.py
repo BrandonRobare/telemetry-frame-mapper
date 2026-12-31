@@ -110,7 +110,7 @@ def test_preflight_report_estimates_overlap_from_footprints(client):
 
     assert report["coverage"]["footprint_count"] == 3
     assert report["coverage"]["estimated_overlap_pct"] == 33.3
-    assert not any("Low estimated overlap" in warning for warning in report["warnings"])
+    assert not any("overlap too little" in warning for warning in report["warnings"])
 
 
 def test_preflight_report_404_for_missing_session(client):
@@ -257,29 +257,31 @@ LOW_OVERLAP = preflight_quality._LOW_OVERLAP
     ("overrides", "safe", "warnings"),
     [
         ({}, "yes", []),
-        ({"usable": 2}, "no", ["At least 3"]),
-        ({"gps": {"completeness_pct": 89}}, "caution", ["GPS completeness"]),
-        ({"gps": {"missing": 1}}, "yes", ["Some usable frames are missing GPS"]),
+        ({"usable": 2}, "no", ["A scene needs at least 3"]),
+        ({"gps": {"completeness_pct": 89}}, "caution", ["Many photos have no GPS"]),
+        ({"gps": {"missing": 1}}, "yes", ["Some photos have no GPS"]),
         ({"gps_lock": {"warnings": ["lock a", "lock b"]}}, "caution", ["lock a", "lock b"]),
-        ({"timestamps": {"completeness_pct": 89}}, "yes", ["Timestamp completeness"]),
-        ({"timestamps": {"missing": 1}}, "yes", ["Some usable frames are missing time"]),
+        ({"timestamps": {"completeness_pct": 89}}, "yes", ["Many photos do not say when"]),
+        ({"timestamps": {"missing": 1}}, "yes", ["Some photos do not say when"]),
         (
             {"timestamps": {"duplicate_frames": 9, "gap_count": 9}},
-            "yes", ["Duplicate timestamps", "Timestamp gaps"],
+            "yes", ["Some photos have the same time", "There are gaps in time"],
         ),
-        ({"quality": {"blur_pct": 20}}, "caution", ["Many frames are below"]),
-        ({"quality": {"dark_pct": 10, "bright_pct": 10}}, "caution", ["Exposure issues"]),
-        ({"quality": {"lighting": {"inconsistent": True}}}, "yes", ["Lighting varies"]),
+        ({"quality": {"blur_pct": 20}}, "caution", ["Many photos are blurry"]),
+        ({"quality": {"dark_pct": 10, "bright_pct": 10}}, "caution", ["Many photos are too dark"]),
+        ({"quality": {"lighting": {"inconsistent": True}}}, "yes", ["The light changes"]),
         ({"coverage": {"warnings": ["few footprints"]}}, "yes", ["few footprints"]),
         ({"coverage": {"warnings": [LOW_OVERLAP]}}, "caution", [LOW_OVERLAP]),
         # The finding that decides the result comes first.
         (
             {"gps": {"missing": 1}, "timestamps": {"gap_count": 1}, "quality": {"blur_pct": 20}},
-            "caution", ["Many frames", "Some usable frames are missing GPS", "Timestamp gaps"],
+            "caution",
+            ["Many photos are blurry", "Some photos have no GPS", "There are gaps in time"],
         ),
         (
             {"usable": 0, "gps": {"completeness_pct": 0}, "timestamps": {"completeness_pct": 0}},
-            "no", ["At least 3", "GPS completeness", "Timestamp completeness"],
+            "no",
+            ["A scene needs at least 3", "Many photos have no GPS", "Many photos do not say when"],
         ),
     ],
 )
@@ -289,7 +291,7 @@ def test_the_worst_finding_decides(client, monkeypatch, overrides, safe, warning
     assert report["safe_to_reconstruct"] == safe
     assert len(report["warnings"]) == len(warnings)
     assert all(got.startswith(want) for got, want in zip(report["warnings"], warnings, strict=True))
-    action = {"yes": "Start reconstruction", "caution": "Review the reasons", "no": "Make at"}[safe]
+    action = {"yes": "Start a run", "caution": "If the photos look good", "no": "Make at"}[safe]
     assert report["recommended_action"].startswith(action)
 
 

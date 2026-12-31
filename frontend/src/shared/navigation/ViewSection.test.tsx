@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import type { Line } from 'three'
 import ViewSection from './ViewSection'
 import { useMapStore } from '../stores/mapStore'
-import { renderWithQuery } from '../../test/api'
+import { asksForRuns, renderWithQuery } from '../../test/api'
 import { sceneApi, viewers } from '../../test/splatLibrary'
 
 vi.mock('@mkkellogg/gaussian-splats-3d', async () => (await import('../../test/splatLibrary')).library)
@@ -85,7 +85,7 @@ it('does not load the scene before it is first shown', async () => {
   await waitFor(() => expect(mapPanel()).not.toBeNull())
   await act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)))
   expect(viewers).toHaveLength(0)
-  expect(fetchMock.mock.calls.some(([url]) => url === '/jobs/')).toBe(false)
+  expect(fetchMock.mock.calls.some(([url]) => asksForRuns(url))).toBe(false)
   view.show('splat')
   await canvas()
   expect(viewers).toHaveLength(1)
@@ -139,7 +139,7 @@ it('keeps the scene when the map fails', async () => {
 })
 
 it('says a session without a scene has none, and links to Reconstruct', async () => {
-  fetchMock = sceneApi((url) => (url === '/jobs/' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : undefined))
+  fetchMock = sceneApi((url) => (asksForRuns(url) ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : undefined))
   await open('splat')
   expect(await screen.findByText('No reconstructions for this session. Start one in Reconstruct.')).toBeTruthy()
   await userEvent.click(screen.getByRole('button', { name: 'Open Reconstruct' }))

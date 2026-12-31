@@ -7,6 +7,9 @@ export function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 }
 
+/** Whether a request is for runs: those of one session, or the newest of all. */
+export const asksForRuns = (url: string) => url === '/jobs/' || url.startsWith('/jobs/?session_id=')
+
 export function mockApi(handle: (url: string, init: RequestInit) => Response | Promise<Response>) {
   const fetchMock = vi.fn(async (url: string, init: RequestInit = {}) => handle(url, init))
   vi.stubGlobal('fetch', fetchMock)

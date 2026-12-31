@@ -163,7 +163,6 @@ def test_run_accepts_png_when_configured(tmp_path, setup_test_db):
     ingest_cfg_with_png = {
         "accepted_extensions": [".jpg", ".jpeg", ".png"],
         "filter_zero_gps": False,
-        "thumbnail_size_px": 64,
         "thumbnail_jpeg_quality": 75,
     }
 
@@ -171,7 +170,6 @@ def test_run_accepts_png_when_configured(tmp_path, setup_test_db):
                return_value=ingest_cfg_with_png), \
          patch("backend.core.config.load_config") as mock_load_cfg:
         mock_load_cfg.return_value.processed_dir = str(tmp_path)
-        mock_load_cfg.return_value.thumbnail_size_px = 64
         mock_load_cfg.return_value.fov_horizontal_deg = 83
         mock_load_cfg.return_value.fov_vertical_deg = 53
         mock_load_cfg.return_value.target_crs = "EPSG:32617"
@@ -209,7 +207,6 @@ def test_run_imports_nested_browser_style_paths(tmp_path, setup_test_db):
     ingest_cfg = {
         "accepted_extensions": [".jpg", ".jpeg"],
         "filter_zero_gps": False,
-        "thumbnail_size_px": 64,
         "thumbnail_jpeg_quality": 75,
     }
 
@@ -217,7 +214,6 @@ def test_run_imports_nested_browser_style_paths(tmp_path, setup_test_db):
         "backend.core.config.load_config"
     ) as mock_load_cfg:
         mock_load_cfg.return_value.processed_dir = str(tmp_path / "processed")
-        mock_load_cfg.return_value.thumbnail_size_px = 64
         mock_load_cfg.return_value.fov_horizontal_deg = 83
         mock_load_cfg.return_value.fov_vertical_deg = 53
         mock_load_cfg.return_value.target_crs = "EPSG:32617"
@@ -263,7 +259,6 @@ def test_run_disambiguates_duplicate_nested_basenames_and_thumbnails(tmp_path, s
     ingest_cfg = {
         "accepted_extensions": [".jpg", ".jpeg"],
         "filter_zero_gps": False,
-        "thumbnail_size_px": 64,
         "thumbnail_jpeg_quality": 75,
     }
 
@@ -271,7 +266,6 @@ def test_run_disambiguates_duplicate_nested_basenames_and_thumbnails(tmp_path, s
         "backend.core.config.load_config"
     ) as mock_load_cfg:
         mock_load_cfg.return_value.processed_dir = str(tmp_path / "processed")
-        mock_load_cfg.return_value.thumbnail_size_px = 64
         mock_load_cfg.return_value.fov_horizontal_deg = 83
         mock_load_cfg.return_value.fov_vertical_deg = 53
         mock_load_cfg.return_value.target_crs = "EPSG:32617"
@@ -349,7 +343,6 @@ def test_run_filter_zero_gps_skips_zero_coord_image(tmp_path, setup_test_db):
     ingest_cfg = {
         "accepted_extensions": [".jpg", ".jpeg"],
         "filter_zero_gps": True,
-        "thumbnail_size_px": 64,
         "thumbnail_jpeg_quality": 75,
     }
 
@@ -357,7 +350,6 @@ def test_run_filter_zero_gps_skips_zero_coord_image(tmp_path, setup_test_db):
                return_value=ingest_cfg), \
          patch("backend.core.config.load_config") as mock_load_cfg:
         mock_load_cfg.return_value.processed_dir = str(tmp_path)
-        mock_load_cfg.return_value.thumbnail_size_px = 64
         mock_load_cfg.return_value.fov_horizontal_deg = 83
         mock_load_cfg.return_value.fov_vertical_deg = 53
         mock_load_cfg.return_value.target_crs = "EPSG:32617"
@@ -391,7 +383,6 @@ def test_run_filter_zero_gps_false_keeps_zero_coord_image(tmp_path, setup_test_d
     ingest_cfg = {
         "accepted_extensions": [".jpg", ".jpeg"],
         "filter_zero_gps": False,
-        "thumbnail_size_px": 64,
         "thumbnail_jpeg_quality": 75,
     }
 
@@ -399,7 +390,6 @@ def test_run_filter_zero_gps_false_keeps_zero_coord_image(tmp_path, setup_test_d
                return_value=ingest_cfg), \
          patch("backend.core.config.load_config") as mock_load_cfg:
         mock_load_cfg.return_value.processed_dir = str(tmp_path)
-        mock_load_cfg.return_value.thumbnail_size_px = 64
         mock_load_cfg.return_value.fov_horizontal_deg = 83
         mock_load_cfg.return_value.fov_vertical_deg = 53
         mock_load_cfg.return_value.target_crs = "EPSG:32617"
@@ -432,7 +422,6 @@ def test_run_filter_zero_gps_keeps_no_gps_images(tmp_path, setup_test_db):
     ingest_cfg = {
         "accepted_extensions": [".jpg", ".jpeg"],
         "filter_zero_gps": True,
-        "thumbnail_size_px": 64,
         "thumbnail_jpeg_quality": 75,
     }
 
@@ -440,7 +429,6 @@ def test_run_filter_zero_gps_keeps_no_gps_images(tmp_path, setup_test_db):
                return_value=ingest_cfg), \
          patch("backend.core.config.load_config") as mock_load_cfg:
         mock_load_cfg.return_value.processed_dir = str(tmp_path)
-        mock_load_cfg.return_value.thumbnail_size_px = 64
         mock_load_cfg.return_value.fov_horizontal_deg = 83
         mock_load_cfg.return_value.fov_vertical_deg = 53
         mock_load_cfg.return_value.target_crs = "EPSG:32617"
@@ -473,14 +461,12 @@ def test_run_creates_footprint_when_longitude_is_zero(tmp_path, setup_test_db):
     ingest_cfg = {
         "accepted_extensions": [".jpg", ".jpeg"],
         "filter_zero_gps": False,
-        "thumbnail_size_px": 64,
         "thumbnail_jpeg_quality": 75,
     }
 
     with patch("backend.core.config.get_ingest_config", return_value=ingest_cfg), \
          patch("backend.core.config.load_config") as mock_load_cfg:
         mock_load_cfg.return_value.processed_dir = str(tmp_path)
-        mock_load_cfg.return_value.thumbnail_size_px = 64
         mock_load_cfg.return_value.fov_horizontal_deg = 83
         mock_load_cfg.return_value.fov_vertical_deg = 53
         mock_load_cfg.return_value.target_crs = "EPSG:32631"
@@ -514,14 +500,12 @@ def test_run_creates_footprint_when_altitude_is_zero(tmp_path, setup_test_db):
     ingest_cfg = {
         "accepted_extensions": [".jpg", ".jpeg"],
         "filter_zero_gps": False,
-        "thumbnail_size_px": 64,
         "thumbnail_jpeg_quality": 75,
     }
 
     with patch("backend.core.config.get_ingest_config", return_value=ingest_cfg), \
          patch("backend.core.config.load_config") as mock_load_cfg:
         mock_load_cfg.return_value.processed_dir = str(tmp_path)
-        mock_load_cfg.return_value.thumbnail_size_px = 64
         mock_load_cfg.return_value.fov_horizontal_deg = 83
         mock_load_cfg.return_value.fov_vertical_deg = 53
         mock_load_cfg.return_value.target_crs = "EPSG:32617"
@@ -562,14 +546,12 @@ def test_run_zero_denominator_gps_image_lands_without_gps(tmp_path, setup_test_d
     ingest_cfg = {
         "accepted_extensions": [".jpg", ".jpeg"],
         "filter_zero_gps": True,
-        "thumbnail_size_px": 64,
         "thumbnail_jpeg_quality": 75,
     }
 
     with patch("backend.core.config.get_ingest_config", return_value=ingest_cfg), \
          patch("backend.core.config.load_config") as mock_load_cfg:
         mock_load_cfg.return_value.processed_dir = str(tmp_path)
-        mock_load_cfg.return_value.thumbnail_size_px = 64
         mock_load_cfg.return_value.fov_horizontal_deg = 83
         mock_load_cfg.return_value.fov_vertical_deg = 53
         mock_load_cfg.return_value.target_crs = "EPSG:32617"
@@ -619,7 +601,6 @@ def test_run_extract_failure_skips_image_not_batch(tmp_path, setup_test_db):
     ingest_cfg = {
         "accepted_extensions": [".jpg", ".jpeg"],
         "filter_zero_gps": False,
-        "thumbnail_size_px": 64,
         "thumbnail_jpeg_quality": 75,
     }
 
@@ -627,7 +608,6 @@ def test_run_extract_failure_skips_image_not_batch(tmp_path, setup_test_db):
          patch.object(ingest_orchestrator, "extract_exif", side_effect=flaky_extract), \
          patch("backend.core.config.load_config") as mock_load_cfg:
         mock_load_cfg.return_value.processed_dir = str(tmp_path)
-        mock_load_cfg.return_value.thumbnail_size_px = 64
         mock_load_cfg.return_value.fov_horizontal_deg = 83
         mock_load_cfg.return_value.fov_vertical_deg = 53
         mock_load_cfg.return_value.target_crs = "EPSG:32617"
@@ -668,7 +648,6 @@ def test_run_logs_footprint_failure(tmp_path, setup_test_db):
     ingest_cfg = {
         "accepted_extensions": [".jpg", ".jpeg"],
         "filter_zero_gps": False,
-        "thumbnail_size_px": 64,
         "thumbnail_jpeg_quality": 75,
     }
 
@@ -680,7 +659,6 @@ def test_run_logs_footprint_failure(tmp_path, setup_test_db):
          patch("backend.services.ingest_orchestrator.logger") as mock_logger, \
          patch("backend.core.config.load_config") as mock_load_cfg:
         mock_load_cfg.return_value.processed_dir = str(tmp_path)
-        mock_load_cfg.return_value.thumbnail_size_px = 64
         mock_load_cfg.return_value.fov_horizontal_deg = 83
         mock_load_cfg.return_value.fov_vertical_deg = 53
         mock_load_cfg.return_value.target_crs = "EPSG:32617"
@@ -698,7 +676,6 @@ def test_run_logs_footprint_failure(tmp_path, setup_test_db):
 _DEFAULT_INGEST_CFG = {
     "accepted_extensions": [".jpg", ".jpeg"],
     "filter_zero_gps": False,
-    "thumbnail_size_px": 64,
     "thumbnail_jpeg_quality": 75,
 }
 
@@ -722,7 +699,6 @@ def _import_folder(session_id: int, folder: Path) -> None:
     with patch("backend.core.config.get_ingest_config", return_value=_DEFAULT_INGEST_CFG), \
          patch("backend.core.config.load_config") as mock_load_cfg:
         mock_load_cfg.return_value.processed_dir = str(folder / "processed")
-        mock_load_cfg.return_value.thumbnail_size_px = 64
         mock_load_cfg.return_value.fov_horizontal_deg = 83
         mock_load_cfg.return_value.fov_vertical_deg = 53
         mock_load_cfg.return_value.target_crs = "EPSG:32617"

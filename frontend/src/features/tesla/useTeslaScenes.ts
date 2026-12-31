@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { get } from '../../shared/api/client'
 import { isLiveJobStatus } from '../../shared/jobs/status'
+import type { Session } from '../../types/api'
 import type { components } from '../../types/api.generated'
 
 export type TeslaScene = components['schemas']['TeslaSceneOut']
@@ -25,11 +26,18 @@ export function buildStep(scene: Pick<TeslaScene, 'state' | 'step' | 'progress_p
 
 export type TeslaBuild = components['schemas']['QueueEntry']
 
+/** Whether a drive's scene is what was built. Earlier versions kept the builds of deleted drives,
+    and a later session can have got the number of such a drive. */
+export const isBuildOf = (build: TeslaBuild, session: Pick<Session, 'id' | 'source' | 'imported_at'>) =>
+  build.target_id === session.id && session.source === 'tesla'
+  && !(Date.parse(build.created_at ?? '') < Date.parse(session.imported_at ?? ''))
+
 /** The newest scene builds of every session, for Activity. */
-export function useTeslaBuilds() {
+export function useTeslaBuilds(enabled = true) {
   return useQuery({
     queryKey: ['tesla-builds'],
-    queryFn: () => get<TeslaBuild[]>('/jobs/queue?job_type=tesla_scene&limit=20'),
+    queryFn: () => get<TeslaBuild[]>('/jobs/queue?job_type=tesla_scene&limit=200'),
+    enabled,
     refetchInterval: (query) => (query.state.data?.some((b) => isLiveJobStatus(b.status)) ? 3000 : 30_000),
   })
 }

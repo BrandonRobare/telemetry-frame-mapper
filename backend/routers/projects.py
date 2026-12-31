@@ -17,7 +17,7 @@ from ..db.models import Session as SessionModel
 from ..services.delete_guard import DeleteBlocked, commit_delete, refuse_if_compared
 from ..services.ingest_orchestrator import start_import
 from ..services.tesla.store import refuse_if_inspecting
-from .sessions import SessionOut, _stage_session_delete
+from .sessions import SessionListOut, SessionOut, _stage_session_delete, with_details
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -183,7 +183,7 @@ def delete_project(project_id: int, db: DBSession = Depends(get_db)):
     return {"ok": True}
 
 
-@router.get("/{project_id}/sessions", response_model=list[SessionOut])
+@router.get("/{project_id}/sessions", response_model=list[SessionListOut])
 def list_project_sessions(project_id: int, db: DBSession = Depends(get_db)):
     p = db.query(ProjectModel).filter(ProjectModel.id == project_id).first()
     if not p:
@@ -194,7 +194,7 @@ def list_project_sessions(project_id: int, db: DBSession = Depends(get_db)):
         .order_by(SessionModel.imported_at.desc())
         .all()
     )
-    return sessions
+    return with_details(db, sessions)
 
 
 @router.get("/{project_id}/trends", response_model=SiteTrendOut)

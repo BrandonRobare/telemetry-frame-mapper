@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import struct
 import threading
 from pathlib import Path
 from types import SimpleNamespace
@@ -8,9 +9,13 @@ from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
+from PIL import Image
 
+from backend.services.colmap_io import ColmapModel, camera_center, read_cameras_bin, read_model
 from backend.services.ply_io import GaussianCloud, write_3dgs_ply
 from backend.services.splat_backends.base import TrainerConfig, TrainerUnavailableError
+from backend.services.splat_backends.scene_view import HEIGHT, WIDTH, scene_view
+from backend.services.tesla.scene_input import _quaternion
 
 
 def _valid_ply(path: Path, rows: int) -> None:
@@ -280,7 +285,7 @@ def test_metal_backend_uses_shared_gpu_lock_and_full_contract(monkeypatch, tmp_p
     assert metal_msplat._GPU_LOCK is cuda_gsplat._GPU_LOCK
     assert result == expected
     train.assert_called_once_with(
-        runtime, tmp_path / "colmap", tmp_path / "splat.ply", config, progress, cancel, None
+        runtime, tmp_path / "colmap", tmp_path / "splat.ply", config, progress, cancel, None, None
     )
 
 
@@ -302,6 +307,115 @@ def test_metal_hands_over_the_trainer_once_its_export_is_known_to_be_good(tmp_pa
     with pytest.raises(RuntimeError, match="invalid splat PLY"):
         _train(*args, finished)
     assert len(given) == 1
+
+
+def _circle_model(folder: Path) -> ColmapModel:
+    """Six photos around a spot, on disk and as read back."""
+    cos, sin = np.cos(np.pi / 3), np.sin(np.pi / 3)
+    turn, step = np.eye(3), np.array([[cos, 0, sin], [0, 1, 0], [-sin, 0, cos]])
+    images = struct.pack("<Q", 6)
+    for number in range(1, 7):
+        # Camera at 5 units from the middle, looking at it.
+        images += struct.pack("<I7dI", number, *_quaternion(turn), 0.0, 0.0, 5.0, 1)
+        images += f"{number}.jpg".encode() + b"\0" + struct.pack("<Q", 0)
+        turn = turn @ step
+    points = np.random.default_rng(4).uniform(-1, 1, (40, 3))
+    sparse = folder / "sparse" / "0"
+    sparse.mkdir(parents=True)
+    (sparse / "images.bin").write_bytes(images)
+    (sparse / "cameras.bin").write_bytes(
+        struct.pack("<QiiQQ4d", 1, 1, 1, 3200, 1600, 2000.0, 2000.0, 1600.0, 800.0)
+    )
+    (sparse / "points3D.bin").write_bytes(
+        struct.pack("<Q", len(points))
+        + b"".join(struct.pack("<Q3d3BdQ", i, *p, 9, 9, 9, 0.1, 0) for i, p in enumerate(points))
+    )
+    return read_model(sparse)
+
+
+def _drawing_runtime(tmp_path: Path, model: ColmapModel):
+    """msplat as it draws: photos moved and scaled on loading, and a second trainer."""
+    runtime, trainer = _runtime(tmp_path, [2, 3, 4, 5])
+    poses = np.tile(np.eye(4), (6, 1, 1))
+    poses[:, :3, 3] = 0.25 * np.array([camera_center(i) for i in model.images]) + (1, 2, 3)
+    photos = SimpleNamespace(num_train=6, camera_pose=lambda index: poses[index])
+    second = MagicMock()
+    second.render_from_pose.return_value = np.full((HEIGHT, WIDTH, 3), 0.5, np.float32)
+    loaded = []
+
+    def load(folder, **_options):
+        loaded.append(folder)
+        if len(loaded) == 1:
+            return photos
+        (camera,) = read_cameras_bin(Path(folder) / "cameras.bin").values()
+        return camera
+
+    runtime.load_dataset.side_effect = load
+    runtime.GaussianTrainer.side_effect = [trainer, second]
+    return runtime, trainer, second
+
+
+def test_metal_draws_the_finished_scene(tmp_path: Path) -> None:
+    from backend.services.splat_backends.metal_msplat import _train
+
+    model = _circle_model(tmp_path)
+    runtime, trainer, second = _drawing_runtime(tmp_path, model)
+    output, picture = tmp_path / "splat.ply", tmp_path / "thumbs" / "splat_1.jpg"
+
+    result = _train(
+        runtime, tmp_path, output, _config(), MagicMock(), threading.Event(), picture=picture
+    )
+
+    assert result["gaussian_count"] == 5
+    with Image.open(picture) as drawn:
+        assert (drawn.size, drawn.format) == ((WIDTH, HEIGHT), "JPEG")
+        assert drawn.getpixel((800, 600)) == pytest.approx((128, 128, 128), abs=2)
+    # The second trainer sees through the lens of the rule, at the picture's size and undivided.
+    view, focal = scene_view(model)
+    camera, _settings = runtime.GaussianTrainer.call_args.args
+    assert (camera.width, camera.height, camera.params[0]) == (WIDTH, HEIGHT, focal)
+    assert runtime.TrainingConfig.call_args.kwargs["downscale_factor"] == 1
+    assert runtime.TrainingConfig.call_args.kwargs["sh_degree"] == 2
+    # It stands where the rule says, moved and scaled as msplat did with the photos.
+    pose, camera_index = second.render_from_pose.call_args.args
+    eye = -view[:3, :3].T @ view[:3, 3]
+    np.testing.assert_allclose(pose[:3, 3], 0.25 * eye + (1, 2, 3), atol=1e-5)
+    np.testing.assert_allclose(pose[:3, 0], view[0, :3], atol=1e-6)
+    np.testing.assert_allclose(pose[:3, 1], -view[1, :3], atol=1e-6)
+    np.testing.assert_allclose(pose[:3, 2], -view[2, :3], atol=1e-6)
+    assert (pose.dtype, camera_index) == (np.float32, 0)
+    # The scene went over in a file that is gone again.
+    saved = trainer.save_checkpoint.call_args.args[0]
+    second.load_checkpoint.assert_called_once_with(saved)
+    assert not Path(saved).exists()
+
+
+@pytest.mark.parametrize("fault", ["save", "load", "draw", "photos"])
+def test_metal_training_succeeds_when_its_picture_fails(tmp_path: Path, caplog, fault) -> None:
+    from backend.services.splat_backends.metal_msplat import _train
+
+    runtime, trainer, second = _drawing_runtime(tmp_path, _circle_model(tmp_path))
+    broken = RuntimeError("no memory for a picture")
+    if fault == "save":
+        trainer.save_checkpoint.side_effect = broken
+    elif fault == "load":
+        second.load_checkpoint.side_effect = broken
+    elif fault == "draw":
+        second.render_from_pose.side_effect = broken
+    else:
+        runtime.load_dataset.side_effect = lambda *_a, **_k: SimpleNamespace(
+            num_train=5, camera_pose=lambda _index: np.eye(4)
+        )
+    output, picture = tmp_path / "splat.ply", tmp_path / "splat_1.jpg"
+
+    result = _train(
+        runtime, tmp_path, output, _config(), MagicMock(), threading.Event(), picture=picture
+    )
+
+    assert result["gaussian_count"] == 5 and output.is_file()
+    assert not picture.exists()
+    assert not list(tmp_path.glob("*.msplat"))
+    assert "Could not draw a picture of the scene" in caplog.text
 
 
 def test_metal_backend_missing_dependency_degrades_to_colmap_only(

@@ -24,7 +24,7 @@ export function collectTags(sessions: Session[]): string[] {
 }
 
 /** Client-side tag filter; null tag means "show all". */
-export function filterSessionsByTag(sessions: Session[], tag: string | null): Session[] {
+export function filterSessionsByTag<T extends Pick<Session, 'tags'>>(sessions: T[], tag: string | null): T[] {
   if (tag === null) return sessions
   return sessions.filter((s) => (s.tags ?? []).includes(tag))
 }

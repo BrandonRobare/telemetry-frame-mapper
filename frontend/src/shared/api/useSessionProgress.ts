@@ -29,7 +29,13 @@ export function sessionProgressRefetchInterval(
 function progressOptions(sessionId: number | null) {
   return queryOptions({
     queryKey: ['session-progress', sessionId],
-    queryFn: () => get<SessionProgress>(`/sessions/${sessionId}/progress`),
+    queryFn: async ({ client, queryKey }) => {
+      const progress = await get<SessionProgress>(`/sessions/${sessionId}/progress`)
+      const before = client.getQueryData<SessionProgress>(queryKey)
+      // Here and not in a component, so that it happens once however many screens are watching.
+      if (isLiveImportStatus(before?.status) && !isLiveImportStatus(progress?.status)) refreshPhotos(client, sessionId!)
+      return progress
+    },
     enabled: sessionId !== null,
     refetchInterval: (query) => sessionProgressRefetchInterval(query.state.data?.status),
   })

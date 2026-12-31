@@ -87,7 +87,6 @@ export function validateIngestSettings(form: IngestSettings) {
   type Field = keyof IngestSettings
   const errors: ValidationErrors<Field> = {}
 
-  put(errors, 'thumbnail_size_px', numberError(form.thumbnail_size_px, 'Thumbnail size', 0, undefined, true))
   put(errors, 'thumbnail_jpeg_quality', numberError(form.thumbnail_jpeg_quality, 'Thumbnail JPEG quality', 1, 100))
   if (form.accepted_extensions.length === 0) {
     errors.accepted_extensions = 'Accepted extensions must include at least one extension'
@@ -136,8 +135,6 @@ export function validateRenderSettings(form: RenderSettings) {
   put(errors, 'flythrough_fps', numberError(form.flythrough_fps, 'Flythrough FPS', 1, 60))
   put(errors, 'flythrough_width', numberError(form.flythrough_width, 'Flythrough width', 0, undefined, true))
   put(errors, 'flythrough_height', numberError(form.flythrough_height, 'Flythrough height', 0, undefined, true))
-  put(errors, 'thumbnail_size_px', numberError(form.thumbnail_size_px, 'Thumbnail size', 0, undefined, true))
-  put(errors, 'thumbnail_quality', numberError(form.thumbnail_quality, 'Thumbnail quality', 1, 100))
   put(errors, 'lod_preview_ratio', numberError(form.lod_preview_ratio, 'LOD preview ratio', 0, 1))
   put(errors, 'lod_medium_ratio', numberError(form.lod_medium_ratio, 'LOD medium ratio', 0, 1))
 

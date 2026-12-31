@@ -60,6 +60,7 @@ from backend.services.splat_backends.base import (
     TrainerUnavailableError,
     TrainingResult,
 )
+from backend.services.splat_backends.scene_view import HEIGHT, WIDTH, scene_view
 
 logger = logging.getLogger(__name__)
 
@@ -69,8 +70,7 @@ _PROGRESS_START = 40.0
 _PROGRESS_END = 99.0
 _PROGRESS_MIN_INTERVAL_S = 2.0
 
-# Rendered thumbnails/flythroughs use a 60 degree vertical field of view; the
-# thumbnail framing distance formula below assumes the same half-angle.
+# Rendered flythroughs use a 60 degree vertical field of view.
 _RENDER_HALF_FOV_RAD = math.radians(30.0)
 
 _MAX_RENDER_WIDTH = 1920
@@ -219,7 +219,7 @@ def _rasterize_cloud(
     intrinsics: np.ndarray | None = None,
     background_color: tuple[float, float, float] | None = None,
 ):
-    """Rasterize a cloud, preserving synthetic thumbnail intrinsics by default."""
+    """Rasterize a cloud, with a synthetic lens by default."""
     means = torch.from_numpy(np.ascontiguousarray(cloud.means)).float().to(device)
     quats = torch.from_numpy(np.ascontiguousarray(cloud.quats)).float().to(device)
     scales = torch.from_numpy(np.ascontiguousarray(cloud.scales)).float().to(device)
@@ -496,8 +496,13 @@ class CudaGsplatBackend:
         config: TrainerConfig,
         progress_cb: ProgressCallback,
         cancel: threading.Event,
+        *,
+        picture: Path | None = None,
     ) -> TrainingResult:
-        return train_splats(colmap_dir, output_path, config, progress_cb, cancel)
+        result = train_splats(colmap_dir, output_path, config, progress_cb, cancel)
+        if picture is not None:
+            render_thumbnail(output_path, picture, colmap_dir)
+        return result
 
 
 CUDA_GSPLAT_BACKEND = CudaGsplatBackend()
@@ -525,10 +530,9 @@ class CudaGsplatRendererBackend:
     ):
         _, gsplat = _import_training_deps()
         if render_mode is None:
-            if intrinsics is not None:
-                raise ValueError("intrinsics require an explicit render mode")
             return _rasterize_cloud(
-                torch, gsplat, cloud, viewmat, width, height, device, sh_degree=sh_degree
+                torch, gsplat, cloud, viewmat, width, height, device,
+                sh_degree=sh_degree, intrinsics=intrinsics,
             )
         if render_mode != "ED" or intrinsics is None:
             raise ValueError(f"Unsupported splat render mode: {render_mode!r}")
@@ -762,10 +766,8 @@ def _evaluate(torch, gsplat, params, views, config: TrainerConfig, device) -> tu
     return float(np.mean(psnrs)), float(np.mean(ssims))
 
 
-def render_thumbnail(
-    splat_path: Path, out_path: Path, width: int = 512, height: int = 512, quality: int = 85
-) -> Path | None:
-    """Best-effort nadir-ish thumbnail of a splat PLY. Never raises.
+def render_thumbnail(splat_path: Path, out_path: Path, colmap_dir: Path) -> Path | None:
+    """Best-effort picture of a finished scene, from the place ``scene_view`` names. Never raises.
 
     Returns None when torch/gsplat are unavailable, the GPU is busy
     (non-blocking lock acquire), or rendering fails for any reason.
@@ -785,34 +787,17 @@ def render_thumbnail(
         from PIL import Image
 
         device = accelerator.device_str(torch, allow_metal=False)
+        model = colmap_io.read_model(colmap_io._pick_best_submodel(colmap_dir / "sparse"))
+        viewmat, focal = scene_view(model)
+        lens = np.array([[focal, 0.0, WIDTH / 2], [0.0, focal, HEIGHT / 2], [0.0, 0.0, 1.0]])
         cloud = ply_io.read_3dgs_ply(splat_path)
-
-        # Frame the central mass of the scene, not stray fliers.
-        low = np.percentile(cloud.means, 5, axis=0)
-        high = np.percentile(cloud.means, 95, axis=0)
-        center = (low + high) / 2.0
-        core = cloud.means[np.all((cloud.means >= low) & (cloud.means <= high), axis=1)]
-        if core.shape[0] < 3:
-            core = cloud.means
-
-        # Ground normal from PCA: smallest-eigenvalue eigenvector, signed toward
-        # world -Y to match the viewer's cameraUp [0,-1,0].
-        eigenvalues, eigenvectors = np.linalg.eigh(np.cov(core.T.astype(np.float64)))
-        normal = eigenvectors[:, 0]
-        if normal[1] > 0:
-            normal = -normal
-        planar_axes = eigenvectors[:, 1:]
-        projected = (core - center) @ planar_axes
-        planar_extent = float(projected.max(axis=0).max() - projected.min(axis=0).min())
-        distance = 1.4 * max(planar_extent, 1e-3) / (2.0 * math.tan(_RENDER_HALF_FOV_RAD))
-        eye = center + normal * distance
-
-        viewmat = _look_at_viewmat(eye, center)
         with torch.no_grad():
-            render = renderer.rasterize(torch, cloud, viewmat, width, height, device, sh_degree=0)
+            render = renderer.rasterize(
+                torch, cloud, viewmat, WIDTH, HEIGHT, device, intrinsics=lens
+            )
         pixels = (render.cpu().numpy() * 255.0).astype(np.uint8)
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        Image.fromarray(pixels).save(out_path, format="JPEG", quality=quality)
+        Image.fromarray(pixels).save(out_path, format="JPEG", quality=88)
         return out_path
     except Exception:
         logger.warning("Thumbnail render failed for %s", splat_path, exc_info=True)

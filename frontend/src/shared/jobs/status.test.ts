@@ -33,9 +33,9 @@ describe('reconstruction status vocabulary', () => {
 })
 
 describe('formatDuration', () => {
-  it('shows seconds, then minutes, then hours', () => {
-    expect(formatDuration('2026-01-01T00:00:00Z', '2026-01-01T00:00:59Z')).toBe('59s')
-    expect(formatDuration('2026-01-01T00:00:00Z', '2026-01-01T00:59:59Z')).toBe('59m 59s')
-    expect(formatDuration('2026-01-01T00:00:00Z', '2026-01-01T05:07:30Z')).toBe('5h 7m')
+  it.each([
+    ['00:00:59', '59 s'], ['00:01:20', '1 min'], ['00:09:31', '10 min'], ['00:59:40', '1 h'], ['05:07:10', '5 h 7 min'],
+  ])('says %s as %s', (time, words) => {
+    expect(formatDuration('2026-01-01T00:00:00Z', `2026-01-01T${time}Z`)).toBe(words)
   })
 })

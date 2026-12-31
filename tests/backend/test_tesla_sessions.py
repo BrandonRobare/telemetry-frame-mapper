@@ -585,7 +585,6 @@ NOT_ABOUT_A_SESSION = {
     "GET /docs",
     "GET /docs/oauth2-redirect",
     "GET /health",
-    "GET /jobs/",
     "GET /jobs/queue",
     "GET /jobs/queue/{job_id}",
     "GET /metrics",
@@ -764,6 +763,7 @@ def test_organising_still_works_and_archiving_does_not(local, drive):
     (listed,) = local.get(f"/projects/{project_id}/sessions").json()
     assert listed["source"] == "tesla"
     assert local.get("/session-log", params={"session_id": session_id}).status_code == 200
+    assert local.get("/jobs/", params={"session_id": session_id}).json() == []
     archive = {"session_ids": [session_id], "operation": "archive"}
     (outcome,) = local.post("/sessions/bulk", json=archive).json()["outcomes"]
     assert (outcome["ok"], outcome["error"]) == (False, guard.REFUSAL)

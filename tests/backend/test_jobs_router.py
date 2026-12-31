@@ -139,6 +139,23 @@ def test_list_jobs_supports_skip_limit_and_status_filter(client):
     assert jobs[0]["id"] == recs[0].id
 
 
+def test_a_sessions_runs_are_found_behind_newer_ones_of_others(client):
+    db = _get_db(client)
+    mine, other = _make_session(db), _make_session(db)
+    base = datetime.now(UTC)
+    for i, session in enumerate([mine, other, other]):
+        db.add(Reconstruction(
+            session_id=session.id, preset="quick", status="complete", progress_pct=100.0,
+            frames_used=i, started_at=base + timedelta(seconds=i),
+        ))
+    db.commit()
+
+    jobs = client.get(f"/jobs/?session_id={mine.id}&limit=1").json()
+
+    assert [job["frames_used"] for job in jobs] == [0]
+    assert client.get("/jobs/?session_id=99").json() == []
+
+
 def test_list_jobs_validates_pagination_params(client):
     resp = client.get("/jobs/?skip=-1&limit=0")
     assert resp.status_code == 422

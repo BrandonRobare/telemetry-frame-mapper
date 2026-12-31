@@ -70,6 +70,8 @@ test('import a Tesla folder, build a scene and follow the route', async ({ page,
   expect([blocked.status(), (await blocked.json()).detail]).toEqual([409, NOT_A_MAC])
   flag('rm', 'no-msplat')
   await page.reload()
+  // Each drive's button comes with its own answer, and the second can be there before the first.
+  await expect(page.getByRole('button', { name: 'Build scene' })).toHaveCount(2)
 
   // Build, see the step, cancel, build again and open the result.
   flag('touch', 'hold-build')
@@ -104,7 +106,7 @@ test('import a Tesla folder, build a scene and follow the route', async ({ page,
   await expect(canvas.locator('canvas')).toBeVisible()
 
   await selectTab(page, 'Activity')
-  const builds = page.getByRole('table', { name: 'Tesla scene builds' }).locator('tbody tr')
+  const builds = page.getByRole('table', { name: 'Runs' }).getByRole('row', { name: /Dashcam scene/ })
   await expect(builds).toHaveCount(2)
   await expect(builds.filter({ hasText: /cancelled/i })).toHaveCount(1)
   await expect(builds.filter({ hasText: /complete/i })).toHaveCount(1)

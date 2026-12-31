@@ -4,7 +4,7 @@ import { get, post, patch } from './client'
 import { importProgressRefetchInterval } from './importProgress'
 import { useToast } from '../hooks/useToast'
 import { refreshPhotos } from './useSessionProgress'
-import type { FlightSyncResult, Session, Image } from '../../types/api'
+import type { FlightSyncResult, Image, ListedSession, Session } from '../../types/api'
 
 export function useRunCoverage() {
   const qc = useQueryClient()
@@ -63,9 +63,10 @@ export function useGeneratePlan() {
 
 /** List a new import before the next refetch, so the picker keeps it selected. */
 export function addImportedSession(queryClient: QueryClient, session: Session) {
+  const listed: ListedSession = { ...session, state: 'no_photos', picture: null, taken_at: null }
   for (const projectId of new Set([session.project_id ?? null, null])) {
-    queryClient.setQueryData<Session[]>(['sessions', projectId], (old) =>
-      old && [session, ...old.filter((s) => s.id !== session.id)])
+    queryClient.setQueryData<ListedSession[]>(['sessions', projectId], (old) =>
+      old && [listed, ...old.filter((s) => s.id !== session.id)])
   }
   void queryClient.invalidateQueries({ queryKey: ['sessions'] })
 }

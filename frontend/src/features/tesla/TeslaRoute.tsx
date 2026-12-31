@@ -4,6 +4,7 @@ import { get } from '../../shared/api/client'
 import { Caution } from '../../shared/components/Badge'
 import Button from '../../shared/components/Button'
 import { useMapStore } from '../../shared/stores/mapStore'
+import { capital } from '../../shared/utils/capital'
 import type { components } from '../../types/api.generated'
 import TeslaPicture from './TeslaPicture'
 import { formatTime } from './time'
@@ -121,7 +122,6 @@ function Drawing({ segments, at, time, follow }: { segments: Segment[]; at: Samp
   )
 }
 
-const word = (text: string) => text[0]!.toUpperCase() + text.slice(1)
 
 function Values({ time, at }: { time: number; at: Sample | null }) {
   const missing = 'not recorded'
@@ -130,7 +130,7 @@ function Values({ time, at }: { time: number; at: Sample | null }) {
     rows.push(
       ['Speed', at.speed_mps === null ? missing : `${Math.round(Math.abs(at.speed_mps) * 3.6)} km/h`],
       ['Heading', at.heading_deg === null ? missing : `${Math.round(at.heading_deg) % 360}°`],
-      ['Gear', at.gear === null ? missing : word(at.gear)],
+      ['Gear', at.gear === null ? missing : capital(at.gear)],
     )
   }
   return (
