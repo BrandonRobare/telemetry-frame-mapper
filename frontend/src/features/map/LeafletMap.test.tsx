@@ -1,174 +1,92 @@
-// @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, render, screen } from '@testing-library/react'
-import type { LatLngBounds } from 'leaflet'
+// level: component; area: coverage-planning
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { act, cleanup, render } from '@testing-library/react'
+import type { Map as LeafletMap } from 'leaflet'
 import LeafletMapView from './LeafletMap'
-import { ErrorBoundary } from '../../ErrorBoundary'
+import type { MapPhoto } from './mapBehaviour'
 import { useMapStore } from '../../shared/stores/mapStore'
-import type { CoverageResult, Footprint } from '../../types/api'
+import type { Footprint } from '../../types/api'
 
-const { fitBounds, panInside } = vi.hoisted(() => ({ fitBounds: vi.fn(), panInside: vi.fn() }))
-
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }: { children: React.ReactNode }) => <div data-testid="map">{children}</div>,
-  TileLayer: () => null,
-  ZoomControl: () => null,
-  GeoJSON: () => <div data-testid="geojson" />,
-  CircleMarker: ({ center }: { center: [number, number] }) => <div data-testid="point">{center.join()}</div>,
-  useMap: () => ({ fitBounds, panInside }),
-}))
-
-const coverage: CoverageResult = {
-  id: 1,
-  target_area_id: 7,
-  session_ids: '1',
-  covered_area_m2: 75,
-  coverage_pct: 75,
-  gap_geojson: '{not valid JSON',
-  overlap_geojson: null,
-}
-
+let width = 1000
+beforeEach(() => {
+  width = 1000
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(() => width)
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(700)
+  document.documentElement.dataset.reducedMotion = 'true'
+})
 afterEach(() => {
   cleanup()
-  fitBounds.mockClear()
-  panInside.mockClear()
-  useMapStore.setState({
-    selectedSessionId: null,
-    activeLayers: { footprints: true, coverage: true, slope: false },
-  })
+  vi.restoreAllMocks()
+  useMapStore.setState({ syncedViewport: null })
 })
 
-describe('LeafletMap malformed coverage geometry', () => {
-  it.each([
-    '{not valid JSON',
-    '{"type":"Point","coordinates":["not-a-number",null]}',
-  ])('skips an unrenderable coverage-gap overlay without firing the root ErrorBoundary', (gapGeoJSON) => {
-    render(
-      <ErrorBoundary>
-        <LeafletMapView
-          footprints={[]}
-          coverage={{ ...coverage, gap_geojson: gapGeoJSON }}
-          slopeOverlay={null}
-          isLoading={false}
-          error={null}
-        />
-      </ErrorBoundary>,
-    )
-
-    expect(screen.getByTestId('map')).toBeTruthy()
-    expect(screen.queryByText('Render error. Check console for details')).toBeNull()
-    expect(screen.queryByTestId('geojson')).toBeNull()
-  })
+const photo = (id: number, longitude: number) => ({ id, latitude: 36, longitude, used: true }) as MapPhoto
+const footprint = (id: number, geometry: object | string): Footprint => ({
+  id, image_id: id, geom_wkt: '', ground_width_m: 10, ground_height_m: 10, heading_estimated: false,
+  geom_geojson: typeof geometry === 'string' ? geometry : JSON.stringify(geometry),
 })
+const ring = (lon: number, lat: number, ...height: number[]) =>
+  [[lon, lat], [lon + 1, lat], [lon + 1, lat + 1], [lon, lat]].map((p) => [...p, ...height])
 
-function footprint(id: number, lon: number): Footprint {
-  return {
-    id,
-    image_id: id,
-    geom_wkt: '',
-    geom_geojson: JSON.stringify({
-      type: 'Polygon',
-      coordinates: [[[lon, 0], [lon + 1, 0], [lon + 1, 1], [lon, 1], [lon, 0]]],
-    }),
-    ground_width_m: 10,
-    ground_height_m: 10,
-    heading_estimated: false,
-  }
+let map: LeafletMap | null = null
+const onMap = (made: LeafletMap | null) => { map = made ?? map }
+const NONE: never[] = []
+const view = (over: Partial<Parameters<typeof LeafletMapView>[0]>) => (
+  <LeafletMapView
+    photos={NONE} footprints={NONE} chosen={undefined} onChoose={() => {}} importing={false}
+    area={null} gaps={null} slope={undefined} follow={false} onMap={onMap} {...over}
+  />
+)
+const where = () => {
+  const { lat, lng } = map!.getCenter()
+  return [lat.toFixed(2), lng.toFixed(2), map!.getZoom()].join()
 }
 
-function mapView(footprints: Footprint[]) {
-  return (
-    <LeafletMapView
-      footprints={footprints}
-      coverage={null}
-      slopeOverlay={null}
-      isLoading={false}
-      error={null}
-    />
-  )
-}
-
-describe('LeafletMap auto-fit', () => {
-  it('does not re-fit when a live poll appends another page of footprints', () => {
-    useMapStore.setState({ selectedSessionId: 1 })
-    const { rerender } = render(mapView([footprint(1, 0)]))
-    expect(fitBounds).toHaveBeenCalledTimes(1)
-
-    // Every poll that finds new footprints gives a brand-new array, so the map sees a fresh identity roughly every 1.5s during an
-    // import. Re-fitting on those would yank the view away from an operator
-    // who has panned or zoomed (#662).
-    rerender(mapView([footprint(1, 0), footprint(2, 2)]))
-    rerender(mapView([footprint(1, 0), footprint(2, 2), footprint(3, 4)]))
-
-    expect(fitBounds).toHaveBeenCalledTimes(1)
-  })
-
-  it('fits again when a different session is selected', () => {
-    useMapStore.setState({ selectedSessionId: 1 })
-    const { rerender } = render(mapView([footprint(1, 0)]))
-    expect(fitBounds).toHaveBeenCalledTimes(1)
-
-    // Switching sessions changes the react-query key, so the new session's
-    // footprints start out empty before its first page lands.
-    act(() => {
-      useMapStore.setState({ selectedSessionId: 2 })
-    })
-    rerender(mapView([]))
-    rerender(mapView([footprint(9, 40)]))
-
-    expect(fitBounds).toHaveBeenCalledTimes(2)
-  })
+it.each<[string, object, [number, number][]]>([
+  ['a polygon with heights', { type: 'Polygon', coordinates: [ring(10, 20, 150)] }, [[20, 10], [21, 11]]],
+  ['a multipolygon', { type: 'MultiPolygon', coordinates: [[ring(10, 20)], [ring(30, 40)]] }, [[20, 10], [41, 31]]],
+])('shows all of %s', (_name, geometry, corners) => {
+  render(view({ footprints: [footprint(1, geometry)] }))
+  expect(map!.getBounds().contains(corners)).toBe(true)
 })
 
-describe('LeafletMap short footprint coordinates', () => {
-  it('never fits bounds to a pair with a missing value', () => {
-    // Three values per position leave an odd number of them after flattening.
-    const odd = {
-      ...footprint(1, 0),
-      geom_geojson: JSON.stringify({
-        type: 'Polygon',
-        coordinates: [[[0, 0, 5], [1, 0, 5], [1, 1, 5], [0, 1, 5], [0, 0, 5]]],
-      }),
-    }
-    useMapStore.setState({ selectedSessionId: 1 })
-    render(mapView([odd]))
-
-    expect(fitBounds).toHaveBeenCalled()
-    expect(JSON.stringify(fitBounds.mock.calls[0]![0])).not.toContain('null')
-  })
+it('is moved to the photos once: more of them keep coming in during an import (#662)', () => {
+  const { rerender } = render(view({ photos: [photo(1, 10)] }))
+  expect(where()).toContain('36.00,10.00')
+  act(() => { map!.setView([50, 50], 9) })
+  rerender(view({ photos: [photo(1, 10), photo(2, 12)], footprints: [footprint(1, { type: 'Polygon', coordinates: [ring(10, 20)] })] }))
+  expect(where()).toBe('50.00,50.00,9')
 })
 
-describe('zooming to footprints', () => {
-  const ring = (lon: number, lat: number, ...height: number[]) =>
-    [[lon, lat], [lon + 1, lat], [lon + 1, lat + 1], [lon, lat]].map((p) => [...p, ...height])
-  const shaped = (geometry: object): Footprint => ({ ...footprint(1, 0), geom_geojson: JSON.stringify(geometry) })
-
-  it.each<[string, object]>([
-    ['a polygon with heights', { type: 'Polygon', coordinates: [ring(10, 20, 150)] }],
-    ['a multipolygon', { type: 'MultiPolygon', coordinates: [[ring(10, 20)], [ring(30, 40)]] }],
-  ])('frames %s, and pans to it when it is chosen', (_name, geometry) => {
-    useMapStore.setState({ selectedSessionId: 1 })
-    render(<LeafletMapView footprints={[shaped(geometry)]} coverage={null} slopeOverlay={null}
-      isLoading={false} error={null} selected={1} />)
-    const far = geometry && 'type' in geometry && geometry.type === 'MultiPolygon'
-    const expected = far ? [[20, 10], [41, 31]] : [[20, 10], [21, 11]]
-
-    expect(fitBounds).toHaveBeenCalledOnce()
-    const bounds = fitBounds.mock.calls[0]![0] as LatLngBounds
-    expect([bounds.getSouthWest(), bounds.getNorthEast()].map((p) => [p.lat, p.lng])).toEqual(expected)
-    const centre = panInside.mock.calls[0]?.[0] as { lat: number; lng: number }
-    expect([centre.lat, centre.lng]).toEqual([(expected[0]![0]! + expected[1]![0]!) / 2, (expected[0]![1]! + expected[1]![1]!) / 2])
-  })
+it('waits for a size before it moves to the photos', () => {
+  width = 0
+  render(view({ photos: [photo(1, 10)] }))
+  expect(where()).toBe('39.50,-98.35,4')
+  width = 1000
+  act(() => { map!.invalidateSize({ animate: false }) })
+  expect(where()).toContain('36.00,10.00')
 })
 
-it('draws and fits photos that have no footprint', () => {
-  useMapStore.setState({ selectedSessionId: 5 })
-  render(
-    <LeafletMapView
-      footprints={[]} points={[{ id: 1, latitude: 35, longitude: -80 }, { id: 2, latitude: 36, longitude: -79 }]}
-      coverage={null} slopeOverlay={null} isLoading={false} error={null}
-    />,
-  )
-  expect(screen.getAllByTestId('point').map((point) => point.textContent)).toEqual(['35,-80', '36,-79'])
-  expect(fitBounds.mock.calls[0]![0].toBBoxString()).toBe('-80,35,-79,36')
+it('keeps a chosen photo clear of the panels', () => {
+  const photos = [photo(1, 10), photo(2, 10.01)]
+  const { rerender } = render(view({ photos }))
+  act(() => { map!.setView([36, 10], 15) })
+  rerender(view({ photos, chosen: photos[1] }))
+  // The card covers 300 pixels at the right.
+  expect(map!.latLngToContainerPoint([36, 10.01]).x).toBeLessThanOrEqual(1000 - 312)
+})
+
+it.each(['{not valid JSON', '{"type":"Point","coordinates":["not-a-number",null]}'])('leaves out a shape that cannot be drawn: %s', (shape) => {
+  render(view({ gaps: shape, area: shape, importing: true, footprints: [footprint(1, shape)] }))
+  expect(document.querySelectorAll('.leaflet-overlay-pane path')).toHaveLength(0)
+})
+
+it('follows the camera of the scene only beside it', () => {
+  const look = (lat: number) => act(() => useMapStore.setState({ syncedViewport: { lat, lon: 7, zoom: 12, source: '3d' } }))
+  const { rerender } = render(view({}))
+  look(40)
+  expect(where()).toBe('39.50,-98.35,4')
+  rerender(view({ follow: true }))
+  look(41)
+  expect(where()).toBe('41.00,7.00,12')
 })

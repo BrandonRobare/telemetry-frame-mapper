@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from './Button'
 import { Icon } from './Icon'
-import { OverContext, useOver } from './useOver'
+import { isNarrow, OverContext, useOver } from './useOver'
 
 /** The panels on a picture, map or scene, which fills the element around them. Every screen in View
     lays them out the same way: .fm-over in index.css. */
@@ -16,7 +16,7 @@ export function Over({ children }: { children: ReactNode }) {
     const measure = () => {
       const { width, height } = box.current!.getBoundingClientRect()
       // A hidden one has no size, and keeps its form.
-      if (width > 0) setNarrow(width <= 800 || height < 540)
+      if (width > 0) setNarrow(isNarrow(width, height))
     }
     measure()
     if (typeof ResizeObserver === 'undefined') return // jsdom

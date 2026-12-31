@@ -1934,6 +1934,102 @@ select {
   }
 }
 
+/* The map lies in a layer of its own, below the panels: Leaflet's go up to 1000. */
+.fm-map {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+/* Whose map it is, the basemap and the zoom. */
+.fm-map-bar > small {
+  padding: 0 8px;
+  color: var(--text-muted);
+  font-size: inherit;
+}
+
+/* What belongs to a layer of the map. */
+.fm-map-layer {
+  display: grid;
+  gap: 6px;
+  max-width: 360px;
+  padding: 8px 12px;
+  font-size: var(--text-xs);
+
+  strong {
+    font-weight: 600;
+  }
+
+  p {
+    margin: 0;
+    color: var(--text-muted);
+  }
+
+  p[role='alert'] {
+    color: var(--danger);
+  }
+
+  .fm-line {
+    justify-content: space-between;
+  }
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+.fm-line-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  color: var(--text-muted);
+}
+
+/* The photo chosen on the map. */
+.fm-photo-card {
+  display: grid;
+  width: 300px;
+  max-width: 100%;
+  font-size: var(--text-xs);
+
+  > header {
+    display: flex;
+    align-items: center;
+    padding: 3px 3px 3px 12px;
+  }
+
+  h2 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  > p:not(.sr-only) {
+    margin: 0;
+    padding: 0 12px 12px;
+    color: var(--text-muted);
+  }
+
+  > .fm-picture {
+    aspect-ratio: 4 / 3;
+  }
+
+  > .fm-numbers {
+    margin: 0;
+    padding: 10px 12px 0;
+  }
+
+  > .fm-button {
+    margin: 4px 3px 3px;
+  }
+}
+
 /* Too little room for all of them: each is behind a button, and what one opens stands above the
    buttons at the bottom. The picture keeps a quarter of the height. */
 .fm-over[data-narrow] {
@@ -1977,7 +2073,7 @@ select {
   }
 
   /* What stands on its own in the wide form is a part of the sheet here. */
-  .fm-sheet .fm-panel {
+  .fm-sheet :is(.fm-panel, .fm-map-layer) {
     padding-inline: 0;
     border: 0;
   }
@@ -1988,6 +2084,30 @@ select {
     > :is(hr, p) {
       grid-column: 1 / -1;
     }
+  }
+
+  /* The photo stands at the bottom, its picture beside the numbers, and the map's buttons above it. */
+  .fm-photo-card {
+    grid-area: left / left / right / right;
+    grid-template-columns: auto minmax(0, 1fr);
+    width: 100%;
+    max-width: 420px;
+
+    > :is(header, p) {
+      grid-column: 1 / -1;
+    }
+
+    > .fm-picture {
+      grid-row: 2 / span 2;
+      width: 112px;
+      height: 100%;
+      aspect-ratio: auto;
+    }
+  }
+
+  .fm-map-bar {
+    grid-area: 3 / 1 / 4 / -1;
+    place-self: end;
   }
 }
 
@@ -3220,33 +3340,14 @@ main:focus-visible {
     padding: 16px 12px 24px !important;
   }
 
-  .fm-map-layout,
   .fm-plan-layout {
     flex-direction: column;
     overflow-y: auto;
   }
 
-  .fm-map-canvas,
   .fm-plan-map {
     min-height: 320px;
     flex: 1 1 320px;
-  }
-
-  .fm-layer-controls {
-    left: 8px !important;
-    right: 8px;
-    top: 8px !important;
-    min-width: 0 !important;
-    padding: 8px 10px !important;
-    max-height: 42dvh;
-    overflow-y: auto;
-  }
-
-  .fm-session-sidebar {
-    width: 100% !important;
-    max-height: 45dvh;
-    border-left: 0 !important;
-    border-top: 1px solid var(--border);
   }
 
   .fm-plan-panel {
@@ -3283,11 +3384,10 @@ main:focus-visible {
   }
 
   .fm-ground,
-  :is(.fm-view, .fm-plan-layout) .leaflet-container {
+  .fm-plan-layout .leaflet-container {
     min-height: var(--surface-height);
   }
 
-  .fm-session-sidebar,
   .fm-plan-panel {
     max-height: var(--surface-height) !important;
   }

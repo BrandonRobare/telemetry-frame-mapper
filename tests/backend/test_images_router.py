@@ -246,6 +246,21 @@ def test_image_list_colmap_error_null_when_no_reconstruction(client):
     assert target["colmap_error_px"] is None
 
 
+@pytest.mark.parametrize(
+    "stored, synced, above_sea_level",
+    [(True, None, True), (False, None, False), (None, None, False), (True, 80.0, False)],
+)
+def test_image_list_says_what_the_height_is_measured_from(client, stored, synced, above_sea_level):
+    from backend.main import app
+
+    session, img = _insert_session_and_image(client)
+    img.altitude_m, img.photo_altitude_is_msl, img.synced_altitude_m = 80.0, stored, synced
+    app.state.test_db_session.commit()
+
+    photos = client.get(f"/images?session_id={session.id}").json()
+    assert [photo["altitude_is_msl"] for photo in photos] == [above_sea_level]
+
+
 def test_get_thumb_redirects_relative_thumb_path_unchanged(client):
     _, img = _insert_session_and_image(client)
 

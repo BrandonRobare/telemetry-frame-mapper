@@ -1,7 +1,10 @@
 import { createContext, useContext } from 'react'
 
+/** Too little room for all panels at once. */
+export const isNarrow = (width: number, height: number) => width <= 800 || height < 540
+
 interface OverState {
-  /** Too little room for all panels at once: they are behind buttons, and one is open at a time. */
+  /** The panels are behind buttons, and one is open at a time. */
   narrow: boolean
   /** The panel that was opened with its button. */
   open: string | null

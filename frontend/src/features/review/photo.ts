@@ -37,6 +37,15 @@ export function captions(filenames: string[]): string[] {
   return stems.map((name) => name.slice(start, Math.max(start, name.length - end)) || name)
 }
 
+/** The caption of each photo of a session, by its id. */
+export function captionsById(photos: Image[]): Map<number, string> {
+  const names = captions(photos.map((photo) => photo.filename))
+  return new Map(photos.map(({ id }, i) => [id, names[i]!]))
+}
+
+/** The order in which they were taken. */
+export const byTime = (a: Image, b: Image) => (a.timestamp ?? '9').localeCompare(b.timestamp ?? '9') || a.id - b.id
+
 /** Why a run leaves the photo out, below its picture. */
 export function skipReason({ flag, usable }: Pick<Image, 'flag' | 'usable'>): string | null {
   if (usable) return null
