@@ -7,8 +7,8 @@ import { Group, InstancedMesh, Mesh, BufferGeometry, MeshBasicMaterial, Object3D
 import type { Vector2 } from 'three'
 import { beforeEach, expect, it, vi } from 'vitest'
 import {
-  addOverlay, drawOverlaysOnTop, lookAtPoint, moveCamera, releaseWindowKeys, rememberFirstView,
-  respectReducedMotion, setClickToFocus, setRendering,
+  addOverlay, drawOverlaysOnTop, loadFullScene, lookAtPoint, moveCamera, releaseWindowKeys,
+  rememberFirstView, respectReducedMotion, setClickToFocus, setRendering,
 } from './plyViewer'
 import type { SplatViewerHandle } from './plyViewer'
 
@@ -111,6 +111,35 @@ it('draws overlays after the splat, which would otherwise cover them', () => {
   expect(rendered.findIndex((r) => r.object === viewer.splatMesh)).toBeLessThan(rendered.length - 1)
   expect(viewer.threeScene.visible).toBe(true)
   expect(viewer.renderer.autoClear).toBe(true)
+})
+
+it('leaves the last picture alone while the splats of a load are not sorted', () => {
+  drawOverlaysOnTop(viewer)
+  addOverlay(viewer, new Group())
+  viewer.splatRenderReady = false
+  viewer.render()
+  expect(rendered).toEqual([])
+})
+
+it('downloads a full scene with the library and puts it in place of the splats', async () => {
+  const fields = ['x', 'y', 'z', 'nx', 'ny', 'nz', 'f_dc_0', 'f_dc_1', 'f_dc_2', 'opacity', 'scale_0', 'scale_1',
+    'scale_2', 'rot_0', 'rot_1', 'rot_2', 'rot_3']
+  const head = `ply\nformat binary_little_endian 1.0\nelement vertex 2\n${
+    fields.map((name) => `property float ${name}\n`).join('')}end_header\n`
+  const file = new Uint8Array([
+    ...new TextEncoder().encode(head), ...new Uint8Array(new Float32Array(fields.length * 2).fill(1).buffer),
+  ])
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(file, { headers: { 'content-length': String(file.length) } })))
+  const swap = vi.spyOn(viewer, 'addSplatBuffers').mockResolvedValue()
+  const percents: (number | undefined)[] = []
+  const { done, cancel } = loadFullScene(viewer, '/full', (percent) => percents.push(percent))
+  await done
+  const [[buffer]] = swap.mock.calls[0]! as [[{ getSplatCount(): number }], ...unknown[]]
+  expect(buffer.getSplatCount()).toBe(2)
+  expect(swap.mock.calls[0]!.at(-1)).toBe(true)
+  expect(percents.at(-1)).toBe(100)
+  expect(cancel()).toBe(false)
+  vi.unstubAllGlobals()
 })
 
 const press = (code: string) => window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code }))

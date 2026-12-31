@@ -10,13 +10,18 @@ export interface PlyCamera {
   cameraUp: Vector3Tuple
 }
 
+/** The splats of a file, as the library keeps them. */
+type SplatBuffer = object
+
 /** The operations the app calls on the splat library's Viewer. plyViewer.test.ts checks them. */
 export interface SplatViewerHandle {
   camera: Camera
   /** Drawn by the library with the splat; there is no `scene`. */
   threeScene: Scene
   renderer: WebGLRenderer
-  splatMesh: Mesh<InstancedBufferGeometry, ShaderMaterial>
+  splatMesh: Mesh<InstancedBufferGeometry, ShaderMaterial> & { scenes: { splatBuffer: SplatBuffer }[] }
+  /** False from the start of a load until its splats are sorted. Until then the library draws nothing. */
+  splatRenderReady: boolean
   controls: {
     target: Vector3
     update(): void
@@ -30,6 +35,16 @@ export interface SplatViewerHandle {
   /** Otherwise the library only repaints when the camera moves. */
   forceRenderNextFrame(): void
   addSplatScene(url: string, options: { streamView: boolean; format: number }): Promise<void>
+  downloadSplatSceneToSplatBuffer(
+    url: string, leastAlpha: number, onProgress: (percent: number | undefined) => void,
+    inSections: boolean, onSection: undefined, format: number,
+  ): Promise<SplatBuffer> & { abort(reason: string): void }
+  addSplatBuffers(
+    buffers: SplatBuffer[], options: object[], finalBuild: boolean, showSpinner: boolean,
+    showTreeSpinner: boolean, replace: boolean,
+  ): Promise<void>
+  /** The part of addSplatBuffers that can fail. */
+  addSplatBuffersToMesh(...build: unknown[]): unknown
   start(): void
   stop(): void
   dispose(): Promise<void>
@@ -182,7 +197,8 @@ export function drawOverlaysOnTop(viewer: SplatViewerHandle) {
   const renderSplat = viewer.render
   viewer.render = () => {
     const { threeScene, renderer, camera } = viewer
-    if (!threeScene || !renderer) return
+    // Between two loads the last picture stays, instead of the overlays on nothing.
+    if (!threeScene || !renderer || viewer.splatRenderReady === false) return
     threeScene.visible = false
     renderSplat.call(viewer)
     threeScene.visible = true
@@ -190,6 +206,64 @@ export function drawOverlaysOnTop(viewer: SplatViewerHandle) {
     renderer.autoClear = false
     renderer.render(threeScene, camera)
     renderer.autoClear = autoClear
+  }
+}
+
+/** Shows *buffers* in place of the splats there are. */
+function replaceSplats(viewer: SplatViewerHandle, buffers: SplatBuffer[]) {
+  const build = viewer.addSplatBuffersToMesh
+  return new Promise<void>((resolve, reject) => {
+    // The library builds in a timer, where a failure would reach nobody.
+    viewer.addSplatBuffersToMesh = (...args) => {
+      try {
+        return build.apply(viewer, args)
+      } catch (error) {
+        reject(error as Error)
+        throw error
+      }
+    }
+    viewer.addSplatBuffers(buffers, [], true, false, false, true).then(resolve, reject)
+  }).finally(() => { viewer.addSplatBuffersToMesh = build })
+}
+
+/**
+ * Loads all splats of the scene into the open view. Camera and overlays stay as they are, and
+ * after a failure or `cancel` so do the splats. `cancel` is false when it comes too late.
+ */
+export function loadFullScene(
+  viewer: SplatViewerHandle, url: string, onProgress: (percent: number | undefined) => void,
+) {
+  let stage: 'download' | 'build' | 'cancelled' = 'download'
+  let abort = () => {}
+
+  async function load() {
+    const { SceneFormat } = await import('@mkkellogg/gaussian-splats-3d')
+    if (stage === 'cancelled') return
+    const download = viewer.downloadSplatSceneToSplatBuffer(url, 1, (percent) => {
+      if (stage === 'download') onProgress(percent)
+    }, false, undefined, SceneFormat.Ply)
+    abort = () => download.abort('cancelled')
+    // AbortablePromise.then ignores the rejection callback supplied by await.
+    const all = await new Promise<SplatBuffer>((resolve, reject) => { download.then(resolve).catch(reject) })
+    if (stage !== 'download') return
+    stage = 'build'
+    const before = viewer.splatMesh.scenes.map((scene) => scene.splatBuffer)
+    try {
+      await replaceSplats(viewer, [all])
+    } catch (error) {
+      await replaceSplats(viewer, before)
+      throw error
+    }
+  }
+
+  return {
+    done: load(),
+    cancel() {
+      if (stage !== 'download') return false
+      stage = 'cancelled'
+      abort()
+      return true
+    },
   }
 }
 

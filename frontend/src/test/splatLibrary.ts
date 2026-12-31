@@ -17,6 +17,24 @@ export class FakeViewer {
   keyDownListener = null
   url = ''
   addSplatScene = vi.fn(async (url: string) => { this.url = url })
+  splatRenderReady = true
+  splatMesh = { scenes: [{ splatBuffer: { of: 'preview' } }] }
+  /** The download that goes on, for a test to move along and end. */
+  download: { url: string; progress(percent?: number): void; finish(): void; fail(): void; abort(): void } | null = null
+  downloadSplatSceneToSplatBuffer = (url: string, _least: number, progress: (percent?: number) => void) => {
+    const settle = {} as { finish(): void; fail(): void }
+    const promise = new Promise<object>((resolve, reject) => {
+      settle.finish = () => resolve({ of: 'full' })
+      settle.fail = () => reject(new Error('Fetch failed'))
+    })
+    const abort = vi.fn(() => settle.fail())
+    this.download = { url, progress, ...settle, abort }
+    return Object.assign(promise, { abort })
+  }
+  addSplatBuffersToMesh = (buffers: object[]) => {
+    this.splatMesh.scenes = buffers.map((splatBuffer) => ({ splatBuffer: splatBuffer as { of: string } }))
+  }
+  addSplatBuffers = vi.fn(async (buffers: object[]) => { this.addSplatBuffersToMesh(buffers) })
   start = vi.fn()
   stop = vi.fn()
   updateCameraTransition() {}
@@ -34,6 +52,13 @@ export class FakeViewer {
 }
 
 export const library = { Viewer: FakeViewer, SceneFormat: { Ply: 0 }, SceneRevealMode: { Default: 0, Instant: 1 } }
+
+/** The start of a scene file with that many splats, all that is read before a download. */
+export const sceneFile = (splats: number) => new Response(
+  `ply\nformat binary_little_endian 1.0\nelement vertex ${splats}\n${
+    Array.from({ length: 17 }, (_, i) => `property float p${i}\n`).join('')}end_header\n\u0001\u0002`,
+  { status: 206 },
+)
 
 /** X is east, Y is down, Z is north; one scene unit is two metres. */
 export const GEO = {
@@ -65,6 +90,8 @@ export function sceneApi(answer: Answer = () => undefined) {
       return jsonResponse([])
     }
     if (url === '/target-areas/') return jsonResponse([])
+    if (url.endsWith('/splat?lod=preview')) return sceneFile(100_000)
+    if (url.endsWith('/splat?lod=full')) return sceneFile(1_000_000)
     if (url.endsWith('/surface-point')) return jsonResponse({ point: [0, -6, 0] })
     if (url.endsWith('/surface-heights')) {
       const { points } = JSON.parse(String(init.body)) as { points: unknown[] }
