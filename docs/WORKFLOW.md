@@ -58,8 +58,8 @@ The backend creates `data/drone_mapping.db` (SQLite) on first run. Start it from
 ## 4. Import a session
 
 1. Move or copy your geotagged folder **under the repo's `imports/` directory**, e.g. `imports/2026-06-11-tower-site/`.
-2. In the UI, click **Import**, choose **Server path** and enter the path **relative to `imports/`** — just `2026-06-11-tower-site`. Absolute paths and `..` are rejected by design (path-traversal hardening).
-3. The progress bar polls until done; the session is then listed under **Projects**.
+2. In the app, click **Import**, then **Folder on the server**, and write the path **as seen from `imports/`** — just `2026-06-11-tower-site`. Absolute paths and `..` are rejected by design (path-traversal hardening). If the photos are on the computer you sit at, **Choose a folder** uploads them instead and you can skip step 1.
+3. The window shows the progress and, at the end, how many photos are good. **Open this session** goes to them; the session is also listed under **Projects**.
 
 During import the backend reads GPS EXIF and DJI XMP (relative altitude, yaw, gimbal pitch), scores each image for sharpness/brightness, computes ground footprints, and generates thumbnails. Files that cannot be opened or decoded as images (for example a copy cut short) are skipped and recorded in the session's log (**Overview**, **Open the log**). A frame whose quality scoring fails is kept with the `unscored` flag and is not usable (`quality_failed` in the log); a missing thumbnail is logged as `thumbnail_failed`.
 
@@ -68,7 +68,7 @@ When the import finishes, the window shows the photo check with one of three res
 ## 5. Review on the map, plan, and flag
 
 - **View > Map** — every photo as a dot on ESRI satellite imagery, with switches for footprints, coverage and slope. Press a dot, or use the arrows on the card, to see a photo; **Check coverage** works out how much of an area the photos cover, and gaps are yellow. Tags and notes are on **Overview**. **Projects** can filter the sessions by tag, and **Select** there ticks several to move to a project, tag, save to zip files or delete together.
-- **Frames > Review** — thumbnail grid; cycle per-image flags (good / blurry / no_gps / dark / bright; import sets `unscored` when scoring failed), and toggle which frames feed reconstruction. The edit bar changes every photo the filter shows; each button says how many, and **Undo** restores the earlier marks. After a reconstruction has run, per-frame COLMAP reprojection-error badges appear here — sort by them to find weak frames.
+- **Frames** — the photos, as many as fit, and beside them everything about the selected one. Select one or several to mark them used or skipped, to flag them (good / blurry / no_gps / dark / bright; import sets `unscored` when scoring failed) or to tick them for reconstruction; **Undo** restores the earlier marks. After a reconstruction has run, each photo shows COLMAP's reprojection error — sort by it to find weak frames.
 
 ### Dense rerun for weak registration
 
@@ -84,27 +84,27 @@ Review that plan, then explicitly queue its child reconstruction with
 session's saved frame selection or overwrites the original reconstruction. It returns 422 when
 COLMAP did not produce per-frame error data, no span meets the threshold, or no denser viable
 selection exists; it returns 409 while an earlier dense child is still running.
-- **Plan > Mission** — draw a target-area polygon, set altitude/overlap, generate a lawnmower flight plan, export KML/GPX (written under `exports/`). The Shutter Interval panel converts the current altitude/overlap plus a flight speed and camera preset into the photo spacing (m) and timed-shot interval (s) to dial into the DJI controller, and warns when the interval drops below the ~2 s DJI minimum. The Weather Advisor panel fetches the current + next few hours' forecast for the drawn area from Open-Meteo (no API key needed) and shows a GO / CAUTION / NO-GO signal based on sustained wind, gusts, precipitation chance, and temperature — it lists the specific factor(s) driving the verdict, and reports "weather unavailable" instead of failing if the request can't complete (e.g. offline).
+- **Plan** — draw a target-area polygon, set altitude/overlap, generate a lawnmower flight plan, export KML/GPX (written under `exports/`). **Shutter interval** converts the current altitude/overlap plus a flight speed and camera preset into the photo spacing (m) and timed-shot interval (s) to dial into the DJI controller, and warns when the interval drops below the ~2 s DJI minimum. **Weather** fetches the current + next few hours' forecast for the drawn area from Open-Meteo (no API key needed) and says "Good to fly", "Take care" or "Do not fly" based on sustained wind, gusts, precipitation chance, and temperature — it lists what decided it, and says that the forecast could not be loaded instead of failing if the request can't complete (e.g. offline).
 - **Frames > GPS Sync** — optionally match a DJI FlightRecord CSV against the session to give photos a position. Matched "No GPS" photos are checked again, and the good ones become usable.
 
 ## 6. Reconstruct: COLMAP → gaussian splat
 
-**Reconstruct** → pick a preset → **Start Reconstruction**.
+**Reconstruct** → pick a quality → **Start run**.
 
 | Preset | Iterations | Intended use |
 |---|---|---|
 | `quick` | 1 000 | sanity check, small frame subsets, CPU-feasible COLMAP |
 | `full` | 30 000 | final quality; expect hours, GPU required for training |
 
-Optional: crop to a drawn target area, or use the frame selection under **Frames > Review** to limit input frames.
+Optional: choose a drawn target area under **Area**, or use the frame selection under **Frames** to limit input frames.
 
-The job pipeline (watch it in **Activity**, which also shows CPU/RAM/GPU/VRAM):
+The job pipeline (watch it on **Reconstruct**, or in **Activity**, which also shows CPU/RAM/GPU/VRAM):
 
 1. `running_colmap` (0–95 %): feature extraction → matching → sparse mapping. CPU-heavy; ~4 min for 40 4K frames on a typical desktop, much longer for hundreds of frames.
 2. `running_gsplat` (95–100 %): gaussian-splat training on the COLMAP poses *(requires the T1–T6 trainer plus the GPU setup in [SETUP.md](SETUP.md))*. Produces `exports/{id}/splat.ply` plus 10 % / 50 % LOD variants and a picture of the scene for **Projects**, **Overview** and **Activity**.
 3. `complete` — or `complete / colmap_only` if training dependencies are absent (you still get the sparse cloud, LAS export, and coverage gaps; the splat-specific features stay empty).
 
-If a job fails, open it in **Activity**: its error and saved log have the stage-specific error; match it against [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
+If a job fails, **Reconstruct** and **Activity** show its error and saved log, which have the stage-specific error; match it against [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
 When a job finishes (complete, failed, or cancelled) the app shows a message with the session's name on any screen, so you don't have to stay on **Activity**. If you grant the browser's notification permission (the app asks once, while a job is running), a desktop notification also fires when the tab is in the background.
 
@@ -118,15 +118,15 @@ When a job finishes (complete, failed, or cancelled) the app shows a message wit
 
 ## 8. Export
 
-**Export:**
-- **WebODM georeferencing CSV** — zip containing only `odm_georeferencing.csv` for ODM processing;
+**Export** lists every file there is for the run chosen at the top; a format that cannot be made says why:
+- **WebODM** — zip containing only `odm_georeferencing.csv` for ODM processing;
   the button builds it (`POST /export/webodm-georeferencing-csv?session_id=…`), then the browser
   downloads it from `GET /export/webodm-georeferencing-csv/download?session_id=…`,
-- **Survey report** — **View / Print Report** opens `GET /export/survey-report?session_id=…&format=html`
-  and **Download JSON** saves `format=json` (POST is still accepted for API clients),
-- **Public share links** — per completed reconstruction: generate a link (optionally
-  password-protected), and see and **Revoke** the links that still work,
-- **GeoJSON** — frame positions/footprints,
+- **Survey report** — **Open or print** opens `GET /export/survey-report?session_id=…&format=html`
+  and **JSON** saves `format=json` (POST is still accepted for API clients),
+- **Share link** — a page with the scene and the files of the run, for people without this app: create a link
+  (optionally with a title and a password), and see and **Revoke** the links that still work,
+- **Photo positions, footprints and coverage** — GeoJSON; footprints and coverage also as KML and KMZ,
 - **Point cloud (LAS 1.4)** — from the COLMAP sparse model, colorized from the splat when present, UTM CRS embedded,
 - **DSM GeoTIFF** — `POST /export/reconstructions/{id}/elevation?product=dsm&resolution_m=0.25`
   rasterizes the cached LAS point cloud at the requested metre grid resolution. Empty cells are `-9999` nodata.

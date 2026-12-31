@@ -8,7 +8,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - The app has a new look: grey around your pictures, one yellow for what is selected, larger text and
   one kind of button. Every state also has a word, so none is told by colour alone. New installs start
-  dark; **Settings**, **Preferences**, **General**, **Theme** also offers light and as the computer is set.
+  dark; **Settings**, **General**, **Theme** also offers light and as the computer is set.
 - Sessions and runs are shown by their pictures. **Projects** is a page of large ones, each with its
   session's state. **Overview** shows the 3D scene, or a photo until there is one, and says what every
   step came to. **Activity** lists each run with its picture and its session's name, and the log
@@ -33,6 +33,23 @@ All notable changes to this project are documented here. The format follows [Kee
   **Export** only. In the API, `GET /images` says with `altitude_is_msl` when a height is above sea level.
 - **Projects** has one search for names, notes, tags, logs and defects, and one window to tag, move,
   save or delete a session, or several at once.
+- **Reconstruct** starts with what is going on: the new run, or the one at work or the one that failed, with
+  its steps, its time and its log. Beside it is what the finished runs made. A drive has the same screen
+  ([#1257](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1257)).
+- **Import** shows the photos it found before anything is sent, can be closed while it works, and ends with
+  how many are good and **Open this session** ([#1255](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1255)). The first
+  start says what will happen and whether the programs it needs are there.
+- **Export** is one list with the 3D scene first, and a format that cannot be made says why. The survey
+  report is black on white, starts with a picture of the scene and still loads nothing from elsewhere.
+- A shared page fills the window with the scene, and **Download** has its files. A link can have a title,
+  which is shown with the day of the flight; without one the page tells neither. A link that does not work
+  says why. In the API, `POST /export/reconstructions/{id}/share-link` takes a `title`, and
+  `GET /share/{id}/picture` has the picture ([#1259](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1259)).
+- **Settings** has plain names and one **Save** for all its sections, and **Undo changes** takes back what is not
+  saved. Settings that nothing reads yet stand under **Not used yet**. **Storage** says before a clean-up which
+  files are deleted and which are moved.
+- **Plan**, **Compare**, the checklist and `/mobile` follow the new look. Runs are called "Run 4, quick"
+  everywhere.
 - The check before a run says "Problem found", "Check this" or "No problem found", with the reason first.
   The score out of 100, the photo-match check and the advice to drop frames from well-flown surveys are
   gone. In the API, `score` and the `match_density` fields are no longer returned by the quick report,
@@ -51,6 +68,11 @@ All notable changes to this project are documented here. The format follows [Kee
 - A session's scene is found however many newer runs other sessions have. The bar, **Overview**, **View**
   and **Export** looked only through the 50 newest runs of all sessions. In the API, `GET /jobs/` takes
   a `session_id`.
+- **Compare** and `/mobile` find a session's runs however many newer ones there are, and a comparison of two
+  large scenes opens; more than about 120,000 changed places ended in "This screen failed to render".
+- **Map picture**, the first screen and the match tolerance for flight logs, all in **Settings**, now have an effect.
+- One browser can have several shared pages with passwords open. Unlocking the second used to lock the first.
+- Potree files can be made without downloading the point cloud first.
 - An import shows its progress on **Overview**, in the bar and on **Projects**, where they said
   "No photos", and the photos appear by themselves when it ends.
 - The message at the end of a run names the session, not only the number of the run.

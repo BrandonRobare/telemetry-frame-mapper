@@ -35,13 +35,6 @@ export function browserUploadDisplayPath(file: File): string {
   return withRelativePath.webkitRelativePath || file.name
 }
 
-export function summarizeBrowserUpload(files: BrowserUploadFilePlan[]) {
-  return {
-    count: files.length,
-    totalBytes: files.reduce((sum, item) => sum + item.file.size, 0),
-  }
-}
-
 export async function uploadBrowserImport({ name, projectId = null, files, signal, onProgress }: BrowserUploadOptions): Promise<BrowserUploadResult> {
   if (files.length === 0) throw new Error('Choose at least one image to upload')
   const totalBytes = files.reduce((sum, item) => sum + item.file.size, 0)

@@ -19,7 +19,7 @@ function isNestedPositionArray(value: unknown): boolean {
   return Array.isArray(value) && value.length > 0 && value.every(isPositionArray)
 }
 
-export function isRenderableGeoJSON(value: unknown): value is RenderableGeoJSON {
+function isRenderableGeoJSON(value: unknown): value is RenderableGeoJSON {
   if (!value || typeof value !== 'object') return false
   const geojson = value as RenderableGeoJSON
 

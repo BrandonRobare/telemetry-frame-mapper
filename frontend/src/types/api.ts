@@ -6,7 +6,6 @@ export type SiteTrend = components['schemas']['SiteTrendOut']
 export type Session = components['schemas']['SessionOut']
 /** A session as the lists have it: with what it has come to, and its picture. */
 export type ListedSession = components['schemas']['SessionListOut']
-export type SessionSearchSource = SessionSearchMatch['source']
 export type SessionSearchMatch = components['schemas']['SessionSearchMatchOut']
 export type SessionSearchResult = components['schemas']['SessionSearchOut']
 export type BulkSessionOperation = BulkSessionResponse['operation']

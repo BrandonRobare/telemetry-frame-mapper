@@ -4586,14 +4586,6 @@ main:focus-visible {
   animation: tg-button-spin 0.75s linear infinite;
 }
 
-/* Horizontally-scrollable strip without a visible scrollbar (nav tabs). */
-.tg-noscrollbar {
-  scrollbar-width: none;
-}
-.tg-noscrollbar::-webkit-scrollbar {
-  display: none;
-}
-
 /* Indeterminate progress bar (work in progress with no known percentage). */
 @keyframes tg-indeterminate {
   0% { transform: translateX(-110%); }
