@@ -938,30 +938,56 @@ select {
   }
 }
 
-/* Two answers, of which one holds. */
+/* A few answers, of which one holds: buttons, or the labels of shared/components/Choice. */
 .fm-choice {
   display: grid;
   flex: none;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   gap: 3px;
+  min-width: 0;
+  margin: 0;
   padding: 3px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
 
   > .fm-option {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
     padding-block: 0;
     font-weight: 500;
+    text-align: center;
 
-    &[aria-pressed='true'] {
+    &:is([aria-pressed='true'], :has(:checked)) {
       font-weight: 600;
     }
 
-    &[aria-pressed='false'] {
+    &:has(:checked) {
+      background: var(--down);
+    }
+
+    &:is([aria-pressed='false'], :has(:not(:checked))) {
       color: var(--text-muted);
+    }
+
+    &:has(:disabled) {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* It lies over the whole answer and shows only its focus. */
+    > input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      appearance: none;
+      border-radius: inherit;
+      cursor: inherit;
     }
   }
 }
@@ -2567,32 +2593,20 @@ select {
   }
 }
 
-/* The window for changing one or several sessions. */
-.fm-actions {
-  width: min(480px, calc(100vw - 16px));
+/* The window for changing one or several sessions, and the one for importing. */
+.fm-actions,
+.fm-import-window {
+  width: min(var(--width, 480px), calc(100vw - 16px));
   max-height: calc(100dvh - 16px);
   margin: auto;
   padding: 20px;
   overflow-y: auto;
   color: var(--text);
 
-  &,
-  form,
-  fieldset {
-    gap: 16px;
-  }
-
-  &[open],
-  form,
-  fieldset {
+  &[open] {
     display: flex;
     flex-direction: column;
-  }
-
-  fieldset {
-    margin: 0;
-    padding: 0;
-    border: none;
+    gap: 16px;
   }
 
   h2 {
@@ -2604,6 +2618,15 @@ select {
 
   p {
     margin: 0;
+  }
+}
+
+.fm-actions {
+  form,
+  fieldset {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
   }
 
   /* Nothing to say yet: no gap either. */
@@ -2619,6 +2642,129 @@ select {
     overflow-wrap: anywhere;
     list-style: disc;
     color: var(--text-muted);
+  }
+}
+
+.fm-import-window {
+  --width: 880px;
+  padding: clamp(16px, 6vw, 28px);
+  container-type: inline-size;
+
+  > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: var(--control);
+
+    > h2 {
+      font-size: var(--text-xl);
+      line-height: 1.2;
+    }
+
+    /* The cross itself ends where everything else does. */
+    > .fm-button {
+      margin-right: calc((20px - var(--control)) / 2);
+    }
+  }
+
+  > .fm-choice {
+    align-self: start;
+
+    > .fm-option {
+      padding-inline: 18px;
+    }
+  }
+
+  /* A quiet button below a field: its words begin where the field does. */
+  .fm-flush {
+    margin: 4px 0 0 -12px;
+  }
+
+  /* Two rows of seven, however narrow. */
+  .fm-few {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    margin: 0;
+
+    > .fm-picture {
+      display: grid;
+    }
+  }
+
+  section {
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* What was chosen, with other ways to choose. Before that it is where a folder can be dropped. */
+.fm-chosen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  overflow-wrap: anywhere;
+
+  > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  &[data-none] {
+    flex-direction: column;
+    justify-content: center;
+    min-height: 176px;
+    padding: 24px;
+    text-align: center;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-md);
+
+    > div {
+      justify-content: center;
+    }
+  }
+}
+
+/* Two fields side by side, where there is room. */
+.fm-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px 20px;
+
+  @container (min-width: 561px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The last row of a window: what is missing, and its buttons. */
+.fm-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+
+  > p {
+    flex: 1 1 200px;
+    color: var(--text-muted);
+
+    &:empty {
+      flex-basis: 0;
+    }
+  }
+
+  > .fm-button {
+    min-height: 44px;
+    padding-inline: 20px;
+  }
+
+  @container (max-width: 560px) {
+    > p:not(:empty) {
+      flex-basis: 100%;
+    }
   }
 }
 
@@ -3268,6 +3414,7 @@ select {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
+  min-width: 0;
 
   > * {
     margin: 0;
@@ -3893,21 +4040,6 @@ main:focus-visible {
     @media (max-width: 359px) {
       padding-inline: 5px;
     }
-  }
-
-  .fm-import-dialog {
-    width: 100% !important;
-    padding: 18px 16px !important;
-  }
-
-  .fm-import-mode-toggle,
-  .fm-import-actions {
-    flex-wrap: wrap;
-  }
-
-  .fm-import-mode-toggle > *,
-  .fm-import-actions > * {
-    flex: 1 1 120px;
   }
 
   .fm-settings-layout {

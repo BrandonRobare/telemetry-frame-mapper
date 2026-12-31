@@ -47,6 +47,12 @@ for (const theme of ['dark', 'light']) {
 
       await (await placeButton(page, 'Import')).click()
       await look('Import')
+      await page.locator('input[webkitdirectory]').setInputFiles(app.capture)
+      await look('Import, photos chosen')
+      await page.getByRole('button', { name: 'Folder on the server' }).click()
+      await look('Import, a folder on the server')
+      await page.getByRole('radio', { name: 'Tesla Dashcam' }).check()
+      await look('Import, clips')
       await page.keyboard.press('Escape')
 
       await selectTab(page, 'Projects')
@@ -67,6 +73,15 @@ for (const theme of ['dark', 'light']) {
         await look('the menu')
         await page.keyboard.press('Escape')
       }
+    }
+
+    await (await placeButton(page, 'Import')).click()
+    await page.locator('input[webkitdirectory]').setInputFiles(app.capture)
+    await page.getByRole('button', { name: 'Upload and import' }).click()
+    await expect(page.getByRole('heading', { name: '4 photos imported' })).toBeVisible()
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      await expectLook(page, `Import, finished at ${width}, ${theme}`)
     }
 
     await page.goto(app.origin + '/mobile')

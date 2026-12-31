@@ -58,14 +58,15 @@ export const SURVEY = 'Synthetic survey'
 export async function upload(page: Page, app: App, folder: string, name: string) {
   await page.goto(app.origin)
   await (await placeButton(page, 'Import')).click()
-  await page.getByLabel('Session name').fill(name)
   await page.locator('input[type="file"][webkitdirectory]').setInputFiles(folder)
+  await page.getByLabel(/^Session name/).fill(name)
   const [response] = await Promise.all([
     page.waitForResponse(/\/uploads\/imports\/[^/]+\/complete$/),
-    page.getByRole('button', { name: 'Upload & Import' }).click(),
+    page.getByRole('button', { name: 'Upload and import' }).click(),
   ])
   expect(response.ok()).toBe(true)
-  await expect(page.getByRole('dialog', { name: 'Import Session' })).toBeHidden()
+  await page.getByRole('button', { name: 'Open this session' }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
   return (await response.json()).session.id as number
 }
 

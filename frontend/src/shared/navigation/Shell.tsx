@@ -30,9 +30,10 @@ const CompareTab = lazy(() => import('../../features/compare/CompareTab'))
 const SettingsTab = lazy(() => import('../../features/settings/SettingsTab'))
 const ProjectsPage = lazy(() => import('../../features/sessions/ProjectsPage'))
 
-function renderScreen(screen: ScreenId, source: CaptureSource | undefined, onImport: () => void) {
+function renderScreen(screen: ScreenId, source: CaptureSource | undefined, openImport: (kind: CaptureSource) => void) {
+  const onImport = () => openImport('drone')
   switch (screen) {
-    case 'overview': return <OverviewTab onImport={onImport} />
+    case 'overview': return <OverviewTab onImport={openImport} />
     case 'splat':
     case 'map':
     case 'side-by-side':
@@ -65,7 +66,7 @@ export default function Shell() {
   // Before anything reads the store, so no "pick the newest" rule runs first.
   useState(restoreSelection)
   const [screen, setScreen] = useState(initialScreen)
-  const [showImport, setShowImport] = useState(false)
+  const [importing, setImporting] = useState<CaptureSource | null>(null)
   // Per-field selectors: a bare `useMapStore()` re-rendered the app on every store write (#664).
   const requestedTab = useMapStore((s) => s.requestedTab)
   const setRequestedTab = useMapStore((s) => s.setRequestedTab)
@@ -114,7 +115,6 @@ export default function Shell() {
     if (shown !== screen) writeScreenToUrl(shown)
   }, [shown, screen])
 
-  const openImport = () => setShowImport(true)
   // View's panels share one frame, and Settings and Storage another, so switching between
   // them does not remount it.
   const { place } = SCREENS[shown]
@@ -123,7 +123,7 @@ export default function Shell() {
 
   return (
     <div className="fm-app">
-      <TopBar screen={shown} status={status} findingSession={sessionId === null && selection.loading} onSelect={select} onImport={openImport} />
+      <TopBar screen={shown} status={status} findingSession={sessionId === null && selection.loading} onSelect={select} onImport={() => setImporting('drone')} />
 
       <main id="main" tabIndex={-1}>
         {/*
@@ -138,12 +138,12 @@ export default function Shell() {
             {/* A session screen waits for the source, so it asks only for what that has. */}
             {readFailed ? <ReadError /> : findingSession || (source === undefined && isSessionScreen(shown))
               ? loading
-              : renderScreen(shown, source, openImport)}
+              : renderScreen(shown, source, setImporting)}
           </Suspense>
         </ErrorBoundary>
       </main>
       <ToastStack />
-      <ImportModal open={showImport} onClose={() => setShowImport(false)} />
+      {importing && <ImportModal kind={importing} onClose={() => setImporting(null)} />}
     </div>
   )
 }

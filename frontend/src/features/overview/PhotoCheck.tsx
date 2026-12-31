@@ -6,12 +6,15 @@ interface Props {
   report: QuickReport
   /** Share of the area that the photos cover, once it is known. */
   coverage?: number | null
+  /** The day of the flight. */
+  taken?: string
   /** Also say what to do about it. */
   advice?: boolean
+  columns?: 3 | 6
 }
 
 /** What the check found on a session's photos. The finding that decided the result comes first. */
-export default function PhotoCheck({ report, coverage, advice = false }: Props) {
+export default function PhotoCheck({ report, coverage, taken, advice = false, columns }: Props) {
   return (
     <Check
       title="Photo check"
@@ -25,7 +28,9 @@ export default function PhotoCheck({ report, coverage, advice = false }: Props) 
         Time: percent(report.timestamp_completeness_pct),
         Lighting: report.lighting_p10_p90_spread == null ? null : report.lighting_inconsistent ? 'Changes' : 'Stable',
         Blurry: `${report.blurry_frames} of ${report.total_frames}`,
+        Taken: taken ?? null,
       }}
+      columns={columns}
     />
   )
 }

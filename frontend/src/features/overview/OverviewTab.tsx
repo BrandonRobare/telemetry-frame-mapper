@@ -5,7 +5,7 @@ import LogoMark from '../../shared/components/LogoMark'
 import Picture from '../../shared/components/Picture'
 import ReadError from '../../shared/components/ReadError'
 import { SOURCES } from '../../shared/navigation/screens'
-import type { PipelineStage, StageState } from '../../shared/pipeline/stages'
+import type { CaptureSource, PipelineStage, StageState } from '../../shared/pipeline/stages'
 import { usePipelineStatus, type PipelineStatus } from '../../shared/pipeline/usePipelineStatus'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { capital } from '../../shared/utils/capital'
@@ -24,7 +24,7 @@ import PhotoCheck from './PhotoCheck'
 import { countedRun, pictureLine, placedText, stepTexts } from './steps'
 
 interface Props {
-  onImport?: () => void
+  onImport?: (kind: CaptureSource) => void
 }
 
 const STEP_ICONS: Record<Exclude<StageState, 'pending'>, IconName> = {
@@ -69,7 +69,7 @@ function About({ session, status, onImport }: Props & { session: Session; status
   const reason = run?.failed ? run.error?.trim().split('\n').at(-1) : null
 
   const open = (stage: PipelineStage) => {
-    if (stage.key === 'import') onImport?.()
+    if (stage.key === 'import') onImport?.(source)
     else setRequestedTab(stage.tab)
   }
 
@@ -83,7 +83,7 @@ function About({ session, status, onImport }: Props & { session: Session; status
             description={importing.total ? `${importing.processed} of ${importing.total} so far. You can leave this page.` : 'Looking for the photos.'}
           />
         ) : nothing ? (
-          <EmptyState heading="h2" title="No photos yet" description="Choose a folder with the photos of one flight." actionLabel="Import" onAction={onImport} />
+          <EmptyState heading="h2" title="No photos yet" description="Choose a folder with the photos of one flight." actionLabel="Import" onAction={() => onImport?.('drone')} />
         ) : (
           <div className="fm-hero">
             <button
@@ -165,14 +165,14 @@ export default function OverviewTab({ onImport }: Props) {
 
   if (sessionId === null) {
     if (inProject) {
-      return <EmptyState title="No session here yet" description="Import one into this project, or choose another project." actionLabel="Import" onAction={onImport} />
+      return <EmptyState title="No session here yet" description="Import one into this project, or choose another project." actionLabel="Import" onAction={() => onImport?.('drone')} />
     }
     return (
       <div className="fm-start">
         <LogoMark size={56} />
         <h1>Telemetry Frame Mapper</h1>
         <p>Choose a folder with the photos of one flight to start.</p>
-        <Button variant="ghost" onClick={onImport}>Import</Button>
+        <Button variant="ghost" onClick={() => onImport?.('drone')}>Import</Button>
       </div>
     )
   }

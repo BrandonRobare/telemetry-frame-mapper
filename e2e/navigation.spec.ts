@@ -107,7 +107,7 @@ test('the menu gives focus back after Import and closes in a wide window', async
   const open = page.locator('#fm-menu:popover-open')
   await press(page, menu)
   await press(page, await placeButton(page, 'Import'))
-  await expect(page.getByLabel('Session name')).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Choose a folder' })).toBeFocused()
   await expect(open).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(menu).toBeFocused()
