@@ -5,10 +5,11 @@ import { defaultScheduler, focusManager, notifyManager } from '@tanstack/react-q
 import userEvent from '@testing-library/user-event'
 import { Scene } from 'three'
 import { Color, Matrix4 } from 'three'
-import type { InstancedMesh, Line, MeshBasicMaterial, Points } from 'three'
+import type { InstancedMesh, MeshBasicMaterial, Points } from 'three'
 import type { SplatViewerHandle } from './plyViewer'
 import SplatViewerTab from './SplatViewerTab'
 import { asksForRuns, jsonResponse, mockApi, renderWithQuery } from '../../test/api'
+import { fakePen } from '../../test/splatLibrary'
 import { worldToGps } from './useViewerCoords'
 import type { LocatePoint } from './useViewerCoords'
 import type { GeoTransform } from '../../types/api'
@@ -22,6 +23,10 @@ const viewer = {
   forceRenderNextFrame: vi.fn(),
 } as unknown as SplatViewerHandle
 const drawn = () => viewer.threeScene.children.flatMap((group) => group.children)
+/** How many corners the drawing has. */
+const dots = () => (drawn().find((o) => o.type === 'Points') as Points | undefined)?.geometry.attributes.position!.count ?? 0
+const clear = () => screen.getAllByRole('button', { name: 'Clear' })[0] as HTMLButtonElement
+const shownRun = (name: string) => screen.findByRole('button', { name })
 let canvas: HTMLElement
 type Point = { x: number; y: number; z: number }
 const nextClicks: Point[] = []
@@ -79,24 +84,24 @@ it('renders current-session training progress and waits for a completed reconstr
   useMapStore.setState({ selectedSessionId: 4 })
   mockApi((url) => {
     if (url === '/jobs/?session_id=4&limit=200') return jsonResponse([
-      { id: 8, session_id: 4, status: 'running_gsplat', preset: 'quick', progress_pct: 45, step: 'Training' },
+      { id: 8, session_id: 4, status: 'running_gsplat', preset: 'quick', progress_pct: 45, step: 'Training', frames_used: 3 },
     ])
     if (url === '/system/resources') return jsonResponse({ workflows: [] })
     throw new Error(`Unexpected request: ${url}`)
   })
   renderWithQuery(<SplatViewerTab />)
-  expect(await screen.findByText('#8 · quick')).toBeTruthy()
+  await userEvent.click(await shownRun('1 run in progress'))
+  expect(screen.getByText('Run 8, quick')).toBeTruthy()
   expect(screen.getByText('45%')).toBeTruthy()
   expect(screen.getByText('Reconstruction in progress…')).toBeTruthy()
 })
 
 it('keeps both points when two measure clicks resolve before a re-render', async () => {
   useMapStore.setState({ selectedSessionId: 4 })
-  // jsdom has no 2d canvas; the distance label only needs the calls to succeed.
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ roundRect() {}, fill() {}, fillText() {} } as never)
+  fakePen()
   mockApi((url) => {
     if (asksForRuns(url)) return jsonResponse([
-      { id: 8, session_id: 4, status: 'complete', preset: 'quick', progress_pct: 100 },
+      { id: 8, session_id: 4, status: 'complete', preset: 'quick', progress_pct: 100, frames_used: 3 },
     ])
     if (url === '/system/resources') return jsonResponse({ workflows: [] })
     if (url.endsWith('/geo-transform')) {
@@ -105,7 +110,7 @@ it('keeps both points when two measure clicks resolve before a re-render', async
     return new Response('nope', { status: 404 })
   })
   renderWithQuery(<SplatViewerTab />)
-  await userEvent.click(await screen.findByText('#8 · quick'))
+  await shownRun('Run 8, quick')
   await waitFor(() => expect((screen.getByRole('button', { name: /distance/i }) as HTMLButtonElement).disabled).toBe(false))
   await userEvent.click(screen.getByRole('button', { name: /distance/i }))
   await waitFor(() => expect(canvas.style.cursor).toBe('crosshair'))
@@ -113,9 +118,7 @@ it('keeps both points when two measure clicks resolve before a re-render', async
   fireEvent.click(canvas)
   fireEvent.click(canvas)
 
-  await waitFor(() => expect(drawn().find((o) => o.type === 'Line')).toBeTruthy())
-  const line = drawn().find((o) => o.type === 'Line') as Line
-  expect(line.geometry.attributes.position!.count).toBe(2)
+  await waitFor(() => expect(dots()).toBe(2))
 })
 
 describe('profile and volume', () => {
@@ -133,10 +136,10 @@ describe('profile and volume', () => {
 
   async function open(heights: Heights, geo: object | null = GEO, extra: Record<string, unknown> = {}, workflows: object[] = []) {
     useMapStore.setState({ selectedSessionId: 4 })
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ roundRect() {}, fill() {}, fillText() {} } as never)
+    const { fillText } = fakePen()
     mockApi((url, init) => {
       if (asksForRuns(url)) return jsonResponse([8, 9].map((id) => (
-        { id, session_id: 4, status: 'complete', preset: 'quick', progress_pct: 100 }
+        { id, session_id: 4, status: 'complete', preset: 'quick', progress_pct: 100, frames_used: 3 }
       )))
       if (url === '/system/resources') return jsonResponse({ workflows })
       if (url.endsWith('/geo-transform') && geo) return jsonResponse(geo)
@@ -150,8 +153,12 @@ describe('profile and volume', () => {
       return new Response('nope', { status: 404 })
     })
     const view = renderWithQuery(<SplatViewerTab />)
-    await userEvent.click(await screen.findByText('#8 · quick'))
-    return view
+    await shownRun('Run 8, quick')
+    return { ...view, fillText }
+  }
+  async function openRun9() {
+    await userEvent.click(screen.getByRole('button', { name: 'Run 8, quick' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Run 9, quick/ }))
   }
 
   async function start(tool: RegExp) {
@@ -165,7 +172,7 @@ describe('profile and volume', () => {
     nextClicks.push(...corners.map(([x, z]) => ({ x, y: -5, z })))
     for (let i = corners.length; i > 0; i--) fireEvent.click(canvas)
     await waitFor(() => expect(nextClicks).toHaveLength(0))
-    await screen.findByRole('button', { name: /Clear/ })
+    await waitFor(() => expect(dots()).toBe(corners.length))
     fireEvent.doubleClick(canvas)
   }
   const SQUARE: [number, number][] = [[-2, -2], [2, -2], [2, 2], [-2, 2]]
@@ -173,7 +180,7 @@ describe('profile and volume', () => {
   it('computes a volume from the heights the server sampled', async () => {
     await open(block)
     await draw(/Volume/, SQUARE)
-    expect(await screen.findByText('Net Cut')).toBeTruthy()
+    expect(await screen.findByText('Net cut')).toBeTruthy()
     // 4 m × 4 m × 2 m above a 10 m base.
     expect(screen.getAllByText('32.00').length).toBeGreaterThan(0)
     expect(screen.getByText(/level plane at 10\.00 m/)).toBeTruthy()
@@ -182,8 +189,8 @@ describe('profile and volume', () => {
   it('draws a profile from the heights the server sampled', async () => {
     await open(block)
     await draw(/Profile/, [[-2, 0], [2, 0]])
-    expect(await screen.findByText('Elevation Profile')).toBeTruthy()
-    expect(screen.getByText('12.0')).toBeTruthy()
+    expect(await screen.findByText('12.0')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Elevation profile' })).toBeTruthy()
     expect(screen.getByText(/8\.0 m$/)).toBeTruthy()
   })
 
@@ -191,7 +198,7 @@ describe('profile and volume', () => {
     await open((points) => points.length ? jsonResponse({ detail: 'Failed to read the splat' }, 422) : block(points))
     await draw(/Volume/, SQUARE)
     expect((await screen.findByRole('alert')).textContent).toBe('Failed to read the splat')
-    expect(screen.queryByText('Cut / Fill Volume')).toBeNull()
+    expect(screen.queryByText('Net cut')).toBeNull()
   })
 
   it('puts clicks on the surface for every tool', async () => {
@@ -229,8 +236,8 @@ describe('profile and volume', () => {
 
   const settled = () => new Promise((resolve) => setTimeout(resolve, 20))
   const corners = () => {
-    const dots = drawn().find((o) => o.type === 'Points') as Points | undefined
-    return dots ? Array.from(dots.geometry.attributes.position!.array) : []
+    const placed = drawn().find((o) => o.type === 'Points') as Points | undefined
+    return placed ? Array.from(placed.geometry.attributes.position!.array) : []
   }
   const at = (x: number) => ({ x, y: -5, z: 0 })
 
@@ -282,29 +289,27 @@ describe('profile and volume', () => {
   })
 
   it.each([
-    ['the drawing is cleared', /Clear/],
-    ['another tool is started', /Distance/],
-    ['another reconstruction is opened', /#9/],
-  ])('drops a point that is placed after %s', async (_case, button) => {
+    ['the drawing is cleared', () => userEvent.click(clear())],
+    ['another tool is started', () => userEvent.click(screen.getByRole('button', { name: 'Distance' }))],
+    ['another reconstruction is opened', openRun9],
+  ])('drops a point that is placed after %s', async (_case, act) => {
     await open(block)
     await start(/Area/)
     fireEvent.click(canvas)
-    await screen.findByRole('button', { name: /Clear/ })
+    await waitFor(() => expect(clear().disabled).toBe(false))
     heldCasts = []
     fireEvent.click(canvas)
-    await userEvent.click(screen.getByRole('button', { name: button }))
+    await act()
     await waitFor(() => expect(corners()).toEqual([]))
     heldCasts[0]!(at(7))
     await settled()
     expect(corners()).toEqual([])
-    expect(screen.queryByRole('button', { name: /Clear/ })).toBeNull()
+    await waitFor(() => expect(clear().disabled).toBe(true))
     expect(screen.queryByText(/Placing/)).toBeNull()
   })
 
   it('labels distance as horizontal and slope, and area as horizontal', async () => {
-    await open(block)
-    const fillText = vi.fn()
-    vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue({ roundRect() {}, fill() {}, fillText } as never)
+    const { fillText } = await open(block)
     await start(/Distance/)
     // 30 m apart on the ground and 40 m in height.
     nextClicks.push({ x: 0, y: 0, z: 0 }, { x: 15, y: -20, z: 0 })
@@ -369,27 +374,27 @@ describe('profile and volume', () => {
   })
 
   it.each([
-    ['the drawing is cleared', /Clear/],
-    ['another tool is started', /Area/],
-    ['another reconstruction is opened', /#9/],
-  ])('drops heights that arrive after %s', async (_case, button) => {
+    ['the drawing is cleared', () => userEvent.click(clear())],
+    ['another tool is started', () => userEvent.click(screen.getByRole('button', { name: 'Area' }))],
+    ['another reconstruction is opened', openRun9],
+  ])('drops heights that arrive after %s', async (_case, act) => {
     let answer = () => {}
     await open((points) => points.length
       ? new Promise((resolve) => { answer = () => resolve(block(points) as Response) })
       : block(points))
     await draw(/Volume/, SQUARE)
     expect(await screen.findByText('Reading surface heights…')).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', { name: button }))
+    await act()
     answer()
     await waitFor(() => expect(screen.queryByText('Reading surface heights…')).toBeNull())
     await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(screen.queryByText('Cut / Fill Volume')).toBeNull()
+    expect(screen.queryByText('Net cut')).toBeNull()
   })
 
   it('gives the terms of the semantic model before it can be downloaded', async () => {
     await open(block, GEO, {}, [{ key: 'semantic_labeling', label: 'Semantic labeling', available: true, missing: [] }])
-    const button = await screen.findByRole('button', { name: 'Compute semantic labels' }) as HTMLButtonElement
-    await waitFor(() => expect(button.disabled).toBe(false))
+    await userEvent.click(await screen.findByRole('button', { name: 'Semantic labels' }))
+    expect(await screen.findByRole('button', { name: 'Compute labels' })).toBeTruthy()
     expect(screen.getByText(/for research or evaluation only/)).toBeTruthy()
   })
 
@@ -409,7 +414,7 @@ describe('profile and volume', () => {
     for (let i = 0; i < 4; i++) fireEvent.click(canvas, { detail: 1 })
     fireEvent.click(canvas, { detail: 2 })
     fireEvent.doubleClick(canvas)
-    expect(await screen.findByText('Net Cut')).toBeTruthy()
+    expect(await screen.findByText('Net cut')).toBeTruthy()
     expect(screen.getAllByText('32.00').length).toBeGreaterThan(0)
   })
 
@@ -419,9 +424,9 @@ describe('profile and volume', () => {
     nextClicks.push({ x: 1, y: 0, z: 0 }, { x: 5, y: 0, z: 0 })
     for (const detail of [1, 1, 2]) fireEvent.click(canvas, { detail })
     fireEvent.doubleClick(canvas)
-    await waitFor(() => expect(drawn().find((o) => o.type === 'Line')).toBeTruthy())
-    const dots = drawn().find((o) => o.type === 'Points') as Points
-    expect(dots.geometry.attributes.position!.count).toBe(2)
+    await waitFor(() => expect(dots()).toBe(2))
+    await settled()
+    expect(dots()).toBe(2)
   })
 
   it('shows the first corner as a dot, and removes it on clear', async () => {
@@ -429,7 +434,7 @@ describe('profile and volume', () => {
     await start(/Profile/)
     fireEvent.click(canvas)
     await waitFor(() => expect(drawn().map((o) => o.type)).toEqual(['Points']))
-    await userEvent.click(screen.getByRole('button', { name: /Clear/ }))
+    await userEvent.click(clear())
     await waitFor(() => expect(drawn()).toEqual([]))
   })
 
@@ -488,7 +493,7 @@ describe('profile and volume', () => {
     })
     for (const axis of ['x', 'y', 'z'] as const) expect(sprite.position[axis]).toBeCloseTo(at[axis], 4)
 
-    await userEvent.click(await screen.findByRole('button', { name: /Coverage Gaps/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Coverage gaps/ }))
     const boxes = await waitFor(() => {
       const found = gapMeshes()
       expect(found).toHaveLength(3)
@@ -502,7 +507,7 @@ describe('profile and volume', () => {
     const dispose = vi.spyOn(boxes[0]!.geometry, 'dispose')
     const released = vi.fn()
     for (const box of boxes) box.addEventListener('dispose', released)
-    await userEvent.click(screen.getByRole('button', { name: /Coverage Gaps/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Coverage gaps/ }))
     await waitFor(() => expect(dispose).toHaveBeenCalled())
     expect(released).toHaveBeenCalledTimes(3)
     expect(drawn().map((o) => o.type)).toEqual(['Sprite'])
@@ -525,14 +530,24 @@ describe('profile and volume', () => {
     await open(block, GEO, {
       '/coverage-gaps': Array.from({ length: 900 }, (_, i) => cell(i, levels[i % 3])),
     })
-    await userEvent.click(await screen.findByRole('button', { name: /Coverage Gaps/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Coverage gaps/ }))
     await waitFor(() => expect(gapMeshes().map((mesh) => mesh.count)).toEqual([300, 300, 300]))
   })
+
+  /** The gaps have been shown once and are hidden again. */
+  async function knownGaps() {
+    const toggle = await screen.findByRole('button', { name: /Coverage gaps/ })
+    fireEvent.click(toggle)
+    await waitFor(() => expect(gapMeshes()).toHaveLength(1))
+    fireEvent.click(toggle)
+    await waitFor(() => expect(gapMeshes()).toHaveLength(0))
+    return toggle
+  }
 
   // three is imported on demand; each case acts before that import has resolved.
   it('draws nothing when gaps are hidden while three is loading', async () => {
     await open(block, GEO, { '/coverage-gaps': [cell(1)] })
-    const toggle = await screen.findByRole('button', { name: /Coverage Gaps/ })
+    const toggle = await knownGaps()
     const add = vi.spyOn(viewer.threeScene, 'add')
     fireEvent.click(toggle)
     fireEvent.click(toggle)
@@ -542,7 +557,7 @@ describe('profile and volume', () => {
 
   it('draws only the new cells when gaps are refreshed while three is loading', async () => {
     const { client } = await open(block, GEO, { '/coverage-gaps': [cell(1)] })
-    const toggle = await screen.findByRole('button', { name: /Coverage Gaps/ })
+    const toggle = await knownGaps()
     const add = vi.spyOn(viewer.threeScene, 'add')
     fireEvent.click(toggle)
     // Query results are normally announced a timer later, after the import.
@@ -557,7 +572,7 @@ describe('profile and volume', () => {
 
   it('draws nothing when the viewer is closed while three is loading', async () => {
     const { unmount } = await open(block, GEO, { '/coverage-gaps': [cell(1)] })
-    const toggle = await screen.findByRole('button', { name: /Coverage Gaps/ })
+    const toggle = await knownGaps()
     const add = vi.spyOn(viewer.threeScene, 'add')
     fireEvent.click(toggle)
     unmount()
@@ -582,16 +597,17 @@ it('opens an older scene and omits the newer camera-only run from the picker', a
   useMapStore.setState({ selectedSessionId: 4, targetReconstructionId: 9 })
   const fetchMock = mockApi((url) => {
     if (asksForRuns(url)) return jsonResponse([
-      { id: 9, session_id: 4, status: 'complete', step: 'colmap_only', preset: 'full' },
-      { id: 8, session_id: 4, status: 'complete', step: 'done', preset: 'quick' },
+      { id: 9, session_id: 4, status: 'complete', step: 'colmap_only', preset: 'full', frames_used: 3 },
+      { id: 8, session_id: 4, status: 'complete', step: 'done', preset: 'quick', frames_used: 3 },
     ])
     if (url === '/system/resources') return jsonResponse({ workflows: [] })
     if (url.endsWith('/annotations') || url.endsWith('/measurements')) return jsonResponse([])
     return jsonResponse(null)
   })
   renderWithQuery(<SplatViewerTab />)
-  await screen.findByText('#8 · quick')
-  expect(screen.queryByText('#9 · full')).toBeNull()
+  await userEvent.click(await shownRun('Run 8, quick'))
+  expect(screen.getByRole('button', { name: /^Run 8, quick.*3 photos$/ })).toBeTruthy()
+  expect(screen.queryByText(/^Run 9/)).toBeNull()
   expect(fetchMock.mock.calls.some(([url]) => url === '/reconstruction/8/status')).toBe(true)
   expect(fetchMock.mock.calls.some(([url]) => url.startsWith('/reconstruction/9/'))).toBe(false)
 })

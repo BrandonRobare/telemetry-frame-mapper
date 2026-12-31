@@ -8,21 +8,22 @@ import { Button } from '../../shared/components/Button'
 import EmptyState from '../../shared/components/EmptyState'
 import { useToast } from '../../shared/hooks/useToast'
 import type { SemanticStatus } from '../../types/api'
-import { gpsToWorld, metresPerSceneUnit } from './useViewerCoords'
+import { metresPerSceneUnit } from './useViewerCoords'
 import { ALIGNMENT_ONLY_MESSAGE, hasScene } from '../../shared/pipeline/stages'
 import { resolveActiveJobId } from './activeJob'
+import type { SavedMeasurement } from './measureDrawing'
 import {
-  useAllJobsForSession, useAnnotations, useCoverageGaps, useGeoTransform, useReconstructionDetails,
-  useSemanticOverlay, useSemanticStatus, useSemanticSummary, useSystemResources,
+  useAllJobsForSession, useAnnotations, useCoverageGaps, useGeoTransform, useMeasurements,
+  useReconstructionDetails, useSemanticOverlay, useSemanticStatus, useSemanticSummary, useSystemResources,
 } from './queries'
 import { useDrawing } from './useDrawing'
 import SplatCanvas from './SplatCanvas'
-import SplatSidebar from './SplatSidebar'
-import SavedMeasurements from './SavedMeasurements'
 import SceneNotice from './SceneNotice'
+import ScenePanels from './ScenePanels'
 import TrainingStill from './TrainingStill'
 import { useTrainingHold } from './useTrainingHold'
 
+const NONE: SavedMeasurement[] = []
 
 // ---------------------------------------------------------------------------
 // Main tab
@@ -41,6 +42,8 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
   const setRequestedTab = useMapStore((s) => s.setRequestedTab)
   const { data: allJobs, isLoading, isLoadingError } = useAllJobsForSession(selectedSessionId)
   const [selectedJobId, setSelectedJobId] = useState<number | null>(null)
+  /** The run that was chosen in the panel: it goes with the old scene, so the new one takes the focus. */
+  const [pickedId, setPickedId] = useState<number | null>(null)
   const [showCoverageGaps, setShowCoverageGaps] = useState(false)
   const [showSemanticOverlay, setShowSemanticOverlay] = useState(false)
   const [visibleSemanticClasses, setVisibleSemanticClasses] = useState<Set<number>>(
@@ -56,12 +59,9 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
   const {
     data: geoTransform, isPending: geoPending, error: geoError, refetch: refetchGeo,
   } = useGeoTransform(activeId)
-  const selectedJobComplete = activeId !== null
-  const { data: coverageGaps, isFetching: gapsFetching } = useCoverageGaps(
-    activeId,
-    selectedJobComplete,
-  )
+  const { data: coverageGaps, isError: gapsFailed } = useCoverageGaps(activeId, showCoverageGaps)
   const { data: annotations = [] } = useAnnotations(activeId)
+  const { data: measurements = NONE } = useMeasurements(activeId)
   const { data: systemResources } = useSystemResources()
   const { data: semanticStatus } = useSemanticStatus(activeId)
   const { data: semanticSummary } = useSemanticSummary(activeId, showSemanticOverlay)
@@ -74,7 +74,7 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['semantic-status', activeId] })
     },
-    onError: (err: Error) => addToast(err.message || 'Semantic labeling failed to start', 'error'),
+    onError: (err: Error) => addToast(err.message || 'The labels could not be computed', 'error'),
   })
 
   const geoAvailable = metresPerSceneUnit(geoTransform) !== null
@@ -82,11 +82,7 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
   const geoFailed = !!geoError && !(geoError instanceof ApiError && geoError.status === 404)
   const notice = activeId === null || geoPending || geoAvailable ? null : geoFailed ? 'failed' : 'missing'
   const hold = useTrainingHold(activeId)
-  const {
-    activeTool, setActiveTool, measurePoints, measureMode, profileSamples, volumeResult, drawing,
-    unsaved, onPlane, setSavedDrawing, announcement, focus, setFocus, surfaceGate, surfaceStatus, locateClick,
-    handleMeasurePoint, handleMeasureClose, handleClearMeasure, leaveTool, showMeasurement,
-  } = useDrawing({
+  const drawing = useDrawing({
     activeId, geoTransform, geoPending, detailsPending, hasSplat: !!reconstructionDetails?.splat_path,
   })
   useEffect(() => {
@@ -126,7 +122,7 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
     // Presentation mode is a clean, chrome-free view of the flythrough — drop
     // out of any editing tool first so annotate/measure clicks don't fire
     // underneath it.
-    leaveTool()
+    drawing.leaveTool()
     setPresenting(true)
   }
 
@@ -149,7 +145,7 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
     return (
       <div className="flex-1 flex items-center justify-center" style={{ color: 'var(--text-muted)' }}>
         <h1 className="sr-only">Scene</h1>
-        Loading…
+        <span role="status">Loading…</span>
       </div>
     )
   }
@@ -170,117 +166,103 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
     )
   }
 
-  return (
-    <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
-      <h1 className="sr-only">Scene</h1>
-      {/* Sidebar — hidden in presentation mode for a clean, chrome-free view */}
-      {!presenting && (
-        <SplatSidebar
-          running={running}
-          completed={completed}
-          activeId={activeId}
-          setSelectedJobId={setSelectedJobId}
-          reconstructionDetails={reconstructionDetails}
-          selectedJobComplete={selectedJobComplete}
-          activeTool={activeTool}
-          sceneHeld={hold.held}
-          onShowAnnotation={geoTransform && geoAvailable && !hold.held
-            ? (a) => setFocus(gpsToWorld({ lat: a.lat, lon: a.lon, alt: a.alt_m }, geoTransform))
-            : undefined}
-          measurements={activeId !== null && (
-            <SavedMeasurements
-              key={activeId}
-              reconstructionId={activeId}
-              drawn={unsaved}
-              onPlane={onPlane}
-              points={measurePoints}
-              drawing={drawing}
-              onSaved={setSavedDrawing}
-              onShow={showMeasurement}
-              offered={geoAvailable}
-            />
-          )}
-          onToolChange={(tool) => {
-            // Every tool starts a new drawing; points must not carry over between them.
-            handleClearMeasure()
-            setActiveTool(tool)
-          }}
-          geoAvailable={geoAvailable}
-          placementWarning={geoTransform?.warning}
-          hasMeasurePoints={measurePoints.length > 0}
-          onClearMeasure={handleClearMeasure}
-          surfaceToolsUnavailableReason={surfaceGate.available ? null : surfaceGate.reason}
-          surfaceStatus={surfaceStatus}
-          showCoverageGaps={showCoverageGaps}
-          setShowCoverageGaps={setShowCoverageGaps}
-          gapsFetching={gapsFetching}
-          coverageGaps={coverageGaps}
-          semanticStatus={semanticStatus}
-          semanticSummary={semanticSummary}
-          semanticWorkflow={semanticWorkflow}
-          semanticPending={semanticMutation.isPending}
-          onComputeSemantics={() => semanticMutation.mutate()}
-          showSemanticOverlay={showSemanticOverlay}
-          setShowSemanticOverlay={setShowSemanticOverlay}
-          visibleSemanticClasses={visibleSemanticClasses}
-          setVisibleSemanticClasses={setVisibleSemanticClasses}
-          annotations={annotations}
-          profileSamples={profileSamples}
-          volumeResult={volumeResult}
+  const semantics = {
+    shown: showSemanticOverlay,
+    toggle: () => setShowSemanticOverlay((on) => !on),
+    status: semanticStatus,
+    summary: semanticSummary,
+    workflow: semanticWorkflow,
+    starting: semanticMutation.isPending,
+    compute: () => semanticMutation.mutate(),
+    classes: visibleSemanticClasses,
+    toggleClass: (index: number) => setVisibleSemanticClasses((before) => {
+      const next = new Set(before)
+      if (!next.delete(index)) next.add(index)
+      return next
+    }),
+  }
+  const panels = (
+    <ScenePanels
+      running={running}
+      completed={completed}
+      activeId={activeId}
+      details={reconstructionDetails}
+      onChooseRun={(id) => {
+        setPickedId(id)
+        setSelectedJobId(id)
+      }}
+      drawing={drawing}
+      measuring={geoAvailable}
+      geoTransform={geoAvailable ? geoTransform : undefined}
+      notes={annotations}
+      measurements={measurements}
+      gaps={{
+        shown: showCoverageGaps, toggle: () => setShowCoverageGaps((on) => !on),
+        cells: coverageGaps, failed: gapsFailed,
+      }}
+      labels={semantics}
+      notice={(notice ?? geoTransform?.warning) && (
+        <SceneNotice
+          failed={notice === 'failed'}
+          warning={notice ? undefined : geoTransform?.warning}
+          followMap={followMap}
+          onRetry={() => void refetchGeo()}
         />
       )}
+    />
+  )
 
-      {/* Viewer */}
-      <div data-theme="dark" style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, background: 'var(--bg)', overflow: 'hidden' }}>
-        {(notice ?? geoTransform?.warning) && !presenting && (
-          <SceneNotice
-            failed={notice === 'failed'}
-            warning={notice ? undefined : geoTransform?.warning}
-            followMap={followMap}
-            onRetry={() => void refetchGeo()}
-          />
-        )}
-        {activeId !== null && hold.held ? (
-          hold.checking
-            ? <div className="flex-1 flex items-center justify-center" style={{ color: 'var(--text-muted)' }}>Loading…</div>
-            : <TrainingStill key={activeId} runId={activeId} onOpen={hold.open} />
-        ) : activeId !== null ? (
-          <SplatCanvas
-            key={activeId}
-            reconstructionId={activeId}
-            coverageGaps={coverageGaps ?? null}
-            showCoverageGaps={showCoverageGaps}
-            semanticOverlay={semanticOverlay ?? null}
-            visibleSemanticClasses={visibleSemanticClasses}
-            showSemanticOverlay={showSemanticOverlay}
-            activeTool={activeTool}
-            geoTransform={geoTransform}
-            annotations={annotations}
-            onAnnotationCreated={() => setActiveTool('none')}
-            measurePoints={measurePoints}
-            measureMode={measureMode}
-            onMeasurePoint={handleMeasurePoint}
-            onMeasureClose={handleMeasureClose}
-            drawing={drawing}
-            locateClick={locateClick}
-            presenting={presenting}
-            onEnterPresentation={enterPresentationMode}
-            onExitPresentation={exitPresentationMode}
-            visible={visible}
-            followMap={followMap}
-            focus={focus}
-            announcement={announcement}
-            onLeaveTool={leaveTool}
-          />
-        ) : (
-          <div className="flex-1 flex flex-col items-center justify-center gap-3" style={{ color: 'var(--text-muted)' }}>
-            {running.length > 0 ? 'Reconstruction in progress…' : 'Select a reconstruction'}
-            {running.length > 0 && (
-              <Button variant="ghost" onClick={() => setRequestedTab('reconstruct')}>Open Reconstruct</Button>
-            )}
+  return (
+    <div className="fm-ground" data-theme="dark" data-presenting={presenting || undefined}>
+      <h1 className="sr-only">Scene</h1>
+      {activeId === null ? (
+        <>
+          <div className="fm-scene-cover">
+            Reconstruction in progress…
+            <Button variant="ghost" onClick={() => setRequestedTab('reconstruct')}>Open Reconstruct</Button>
           </div>
-        )}
-      </div>
+          {panels}
+        </>
+      ) : hold.checking ? (
+        <div className="fm-scene-cover">Loading…</div>
+      ) : hold.held ? (
+        <>
+          <TrainingStill key={activeId} runId={activeId} onOpen={hold.open} />
+          {panels}
+        </>
+      ) : (
+        <SplatCanvas
+          key={activeId}
+          reconstructionId={activeId}
+          coverageGaps={coverageGaps ?? null}
+          showCoverageGaps={showCoverageGaps}
+          semanticOverlay={semanticOverlay ?? null}
+          visibleSemanticClasses={visibleSemanticClasses}
+          showSemanticOverlay={showSemanticOverlay}
+          activeTool={drawing.activeTool}
+          geoTransform={geoTransform}
+          annotations={annotations}
+          onAnnotationCreated={drawing.leaveTool}
+          saved={measurements}
+          measurePoints={drawing.measurePoints}
+          measureMode={drawing.measureMode}
+          onMeasurePoint={drawing.handleMeasurePoint}
+          onMeasureClose={drawing.handleMeasureClose}
+          onUndoPoint={drawing.undoPoint}
+          drawing={drawing.drawing}
+          locateClick={drawing.locateClick}
+          presenting={presenting}
+          onEnterPresentation={enterPresentationMode}
+          onExitPresentation={exitPresentationMode}
+          visible={visible}
+          followMap={followMap}
+          focus={drawing.focus}
+          onLeaveTool={drawing.leaveTool}
+          takeFocus={pickedId === activeId}
+        >
+          {panels}
+        </SplatCanvas>
+      )}
     </div>
   )
 }

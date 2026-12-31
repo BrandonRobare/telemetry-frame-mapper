@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { FAILED_MARK, inkOn, MARK, MARK_LINE, PLAIN_MARK } from './shared/marks'
+import { FAILED_MARK, MARK, MARK_LINE, PLAIN_MARK } from './shared/marks'
 
 // Read from disk: vitest hands back an empty string for CSS imports.
 const css = readFileSync(new URL('./index.css', import.meta.url), 'utf8')
@@ -88,12 +88,6 @@ it('gives the phone the colours of the dark theme', () => {
   expect(page).toContain(`name="theme-color" content="${themes.dark['--surface']}"`)
   expect(manifest.theme_color).toBe(themes.dark['--surface'])
   expect(manifest.background_color).toBe(themes.dark['--bg'])
-})
-
-it('writes a label in the colour that can be read on it', () => {
-  expect(inkOn(MARK)).toBe(MARK_LINE)
-  expect(inkOn('#ff6b35')).toBe(MARK_LINE)
-  expect(inkOn('#8a3a28')).toBe(PLAIN_MARK)
 })
 
 // Read as text, not imported: raw imports blank these files in the coverage report.

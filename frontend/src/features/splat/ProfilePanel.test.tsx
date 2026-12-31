@@ -54,7 +54,7 @@ describe('ProfilePanel SVG export', () => {
     // The build writes these quotation marks, whatever index.css has.
     document.documentElement.style.setProperty('--font-sans', '"Barlow", sans-serif')
 
-    render(<ProfilePanel samples={samples} onClear={() => {}} />)
+    render(<ProfilePanel samples={samples} />)
 
     const anchor = await clickSvgDownloadAndCaptureAnchor()
     const svgString = decodeURIComponent(
@@ -70,16 +70,16 @@ describe('ProfilePanel SVG export', () => {
   })
 
   it('says in the file that the scene may be tilted', async () => {
-    render(<ProfilePanel samples={samples} warning="Too narrow." onClear={() => {}} />)
+    render(<ProfilePanel samples={samples} warning="Too narrow." />)
     const svg = decodeURIComponent((await clickSvgDownloadAndCaptureAnchor()).href)
     expect(svg).toContain('<desc>Too narrow.</desc>')
     expect(svg).toContain('Heights may be wrong')
     // The picture grows by the two lines, and nothing in it is scaled.
-    expect(svg).toMatch(/<svg[^>]*viewBox="0 0 153 176"[^>]*height="176"/)
+    expect(svg).toMatch(/<svg[^>]*viewBox="0 0 270 176"[^>]*height="176"/)
   })
 
   it('leaves the on-screen chart theme-reactive (still using CSS variables)', () => {
-    render(<ProfilePanel samples={samples} onClear={() => {}} />)
+    render(<ProfilePanel samples={samples} />)
 
     const liveSvg = document.getElementById('elevation-profile-svg')
     expect(liveSvg?.innerHTML).toContain('var(--accent)')
@@ -91,13 +91,13 @@ describe('ProfilePanel missing surface data', () => {
     ({ distance_m, x: distance_m, z: 0, elevation, lat: 40, lon: -105 })
 
   it('breaks the line where the surface has no data and says how much is missing', () => {
-    render(<ProfilePanel samples={[at(0, 5), at(1, 6), at(2, null), at(3, 7)]} onClear={() => {}} />)
+    render(<ProfilePanel samples={[at(0, 5), at(1, 6), at(2, null), at(3, 7)]} />)
     expect(document.querySelectorAll('#elevation-profile-svg polyline')).toHaveLength(2)
     expect(screen.getByText(/1 of 4 samples have no surface data/)).toBeTruthy()
   })
 
   it('draws no chart at all when nothing was found', () => {
-    render(<ProfilePanel samples={[at(0, null), at(1, null)]} onClear={() => {}} />)
+    render(<ProfilePanel samples={[at(0, null), at(1, null)]} />)
     expect(document.getElementById('elevation-profile-svg')).toBeNull()
     expect(screen.getByText(/No surface data along this line/)).toBeTruthy()
   })
@@ -110,8 +110,8 @@ it('puts the placement warning of a scene into the profile and volume CSV files'
     sampleCount: 1, cellCount: 1, gridSpacingM: 1, referenceElevationM: 0,
   }
   render(<>
-    <ProfilePanel samples={samples} warning={warning} onClear={() => {}} />
-    <VolumePanel volume={volume} warning={warning} referenceElevation={0} onClear={() => {}} />
+    <ProfilePanel samples={samples} warning={warning} />
+    <VolumePanel volume={volume} warning={warning} />
   </>)
   for (const button of screen.getAllByTitle('Download CSV')) await userEvent.click(button)
 

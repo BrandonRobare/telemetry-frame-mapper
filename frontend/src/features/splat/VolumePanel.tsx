@@ -4,16 +4,10 @@ import { Button } from '../../shared/components/Button'
 import { downloadBlob } from '../../shared/utils/downloadBlob'
 import type { VolumeResult } from './measurementMath'
 
-// ---------------------------------------------------------------------------
-// Cut/fill volume results display with CSV export.
-// ---------------------------------------------------------------------------
-
 interface VolumePanelProps {
   volume: VolumeResult
   /** Why the volume may be wrong; goes into the CSV. */
   warning?: string
-  referenceElevation: number
-  onClear: () => void
 }
 
 function fmtVol(v: number): string {
@@ -22,7 +16,9 @@ function fmtVol(v: number): string {
   return v.toFixed(2)
 }
 
-export default function VolumePanel({ volume, warning, referenceElevation, onClear }: VolumePanelProps) {
+/** How much stands above a level plane and how much is missing below it. */
+export default function VolumePanel({ volume, warning }: VolumePanelProps) {
+  const referenceElevation = volume.referenceElevationM
   const csvContent = useMemo(
     () => buildVolumeCsv(volume, referenceElevation, warning),
     [volume, referenceElevation, warning],
@@ -38,20 +34,10 @@ export default function VolumePanel({ volume, warning, referenceElevation, onCle
     : 0
 
   const netSign = volume.net_m3 > 0 ? '+' : volume.net_m3 < 0 ? '−' : ''
-  const netLabel = volume.net_m3 > 0 ? 'Net Cut' : volume.net_m3 < 0 ? 'Net Fill' : 'Balanced'
+  const netLabel = volume.net_m3 > 0 ? 'Net cut' : volume.net_m3 < 0 ? 'Net fill' : 'Balanced'
 
   return (
-    <div
-      className="fm-box"
-      style={{ marginTop: 8, padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: 6 }}
-    >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <span style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text)' }}>
-          Cut / Fill Volume
-        </span>
-        <Button variant="quiet" onClick={onClear}>Clear</Button>
-      </div>
-
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginBottom: 2 }}>
         Base: level plane at {referenceElevation.toFixed(2)} m, the mean surface height along the
         outline (photos&apos; altitude scale; DJI: above take-off)

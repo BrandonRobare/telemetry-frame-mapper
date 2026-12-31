@@ -53,10 +53,11 @@ export function usePresentation({
     return points
   }, [annotations, geoTransform])
 
+  /** False when there is nothing to present yet. */
   function enterPresentation() {
     if (flythroughKeyframes.length < 2) {
-      setFlythroughMessage('Add at least two keyframes to present.')
-      return
+      setFlythroughMessage('Add at least two views first. Present flies between them.')
+      return false
     }
     presentationStateRef.current = {
       segment: 0,
@@ -66,6 +67,7 @@ export function usePresentation({
     }
     activeCalloutIdRef.current = null
     onEnterPresentation()
+    return true
   }
 
   function jumpToKeyframe(direction: 1 | -1) {

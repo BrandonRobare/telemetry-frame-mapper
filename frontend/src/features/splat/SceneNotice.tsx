@@ -11,19 +11,12 @@ export default function SceneNotice({ failed, warning, followMap, onRetry }: {
   onRetry: () => void
 }) {
   return (
-    <div
-      role="status"
-      style={{
-        display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '6px 10px', fontSize: 'var(--text-xs)',
-        background: 'var(--surface)', borderBottom: '1px solid var(--border)',
-        color: failed ? 'var(--danger)' : 'var(--text)',
-      }}
-    >
+    <div role="status" className="fm-panel fm-over-notice" style={{ color: failed ? 'var(--danger)' : undefined }}>
       {warning ? <Caution>{warning}</Caution> : (
         <span>
           {failed
             ? 'Could not check the scale and location of this scene, so measuring is off.'
-            : 'This scene has no proven scale or location, so measuring is off.'}
+            : 'This scene has no proven scale or location, so measuring is off. It needs photos with GPS, or ground control points.'}
         </span>
       )}
       {followMap && !warning && <span>The map does not follow the camera.</span>}

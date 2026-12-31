@@ -5,16 +5,16 @@ import userEvent from '@testing-library/user-event'
 import SplatViewerTab from './SplatViewerTab'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { jsonResponse, renderWithQuery } from '../../test/api'
-import { GEO, sceneApi, viewers } from '../../test/splatLibrary'
+import { GEO, fakePen, sceneApi, viewers } from '../../test/splatLibrary'
 
 vi.mock('@mkkellogg/gaussian-splats-3d', async () => (await import('../../test/splatLibrary')).library)
 
-const NO_LOCATION = 'This scene has no proven scale or location, so measuring is off.'
+const NO_LOCATION = 'This scene has no proven scale or location, so measuring is off. It needs photos with GPS, or ground control points.'
 const TOOLS = [/Distance/, /Area/, /Profile/, /Volume/]
 const tool = (name: RegExp) => screen.queryByRole('button', { name }) as HTMLButtonElement | null
 
-beforeEach(() => { viewers.length = 0; useMapStore.setState({ selectedSessionId: 4 }) })
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); useMapStore.setState({ selectedSessionId: null }) })
+beforeEach(() => { viewers.length = 0; fakePen(); useMapStore.setState({ selectedSessionId: 4 }) })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); useMapStore.setState({ selectedSessionId: null }) })
 
 function open(geo: () => Response | Promise<Response>, measurements: unknown[] = []) {
   sceneApi((url) => {
@@ -35,7 +35,7 @@ it.each([
   for (const name of TOOLS) await waitFor(() => expect(tool(name)!.disabled).toBe(true))
   // Old ones stay listed, exportable and deletable.
   expect(await screen.findByRole('button', { name: 'Delete measurement Pad' })).toBeTruthy()
-  expect(screen.getByRole('link', { name: /Export measurements CSV/ })).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Measurements (CSV)' })).toBeTruthy()
 })
 
 it('says nothing while the location is still loading', async () => {

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Button } from './Button'
 
 interface ConfirmDialogProps {
@@ -60,6 +61,8 @@ export function ConfirmDialog({
 
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key === 'Escape') {
+      // Only the question closes, not what it was asked from.
+      event.stopPropagation()
       if (!loading) onCancel()
       return
     }
@@ -83,7 +86,8 @@ export function ConfirmDialog({
     }
   }
 
-  return (
+  // In the page's body: inside a panel, that panel's neighbours would lie above it.
+  return createPortal(
     <div
       role="presentation"
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
@@ -118,7 +122,8 @@ export function ConfirmDialog({
           </Button>
         </div>
       </section>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

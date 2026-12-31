@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useRef } from 'react'
 import type { RefObject } from 'react'
 import { useToast } from '../../shared/hooks/useToast'
-import { inkOn, MARK, MARK_LINE, PLAIN_MARK } from '../../shared/marks'
+import { PLAIN_MARK } from '../../shared/marks'
 import { SEMANTIC_CLASS_COLORS } from '../../types/api'
 import type { Annotation, CoverageGapCell, GeoTransform } from '../../types/api'
 import { addOverlay } from './plyViewer'
-import { measureDrawing } from './measureDrawing'
-import type { MeasureMode } from './measureDrawing'
+import { formatMeasure, measureDrawing } from './measureDrawing'
+import type { MeasureMode, SavedMeasurement } from './measureDrawing'
 import type { SplatViewerHandle } from './plyViewer'
 import { SEMANTIC_CLASS_NAMES } from './types'
 import type { MeasurePoint, SemanticOverlay } from './types'
 import { gpsToWorld } from './useViewerCoords'
 
-/** One report per viewer: all four layers fail together when three.js cannot be loaded. */
+/** One report per viewer: all layers fail together when three.js cannot be loaded. */
 export function useLayerLoadFailure() {
   const { addToast } = useToast()
   const reported = useRef(false)
@@ -23,22 +23,10 @@ export function useLayerLoadFailure() {
   }, [addToast])
 }
 
-function makeLabelTexture(text: string): HTMLCanvasElement {
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.max(256, text.length * 13)
-  canvas.height = 48
-  const ctx = canvas.getContext('2d')!
-  ctx.fillStyle = MARK_LINE
-  ctx.roundRect(2, 2, canvas.width - 4, canvas.height - 4, 6)
-  ctx.fill()
-  ctx.fillStyle = PLAIN_MARK
-  ctx.font = '600 22px Barlow'
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.fillText(text, canvas.width / 2, canvas.height / 2)
-  return canvas
-}
+/** Everything three.js draws is loaded with it, on demand. */
+const loadMarks = () => import('./sceneMarks')
 
+/** What is being measured now. */
 export function useMeasurementLayer({ viewerRef, viewerReady, onLoadError, points, mode }: {
   viewerRef: React.RefObject<SplatViewerHandle | null>
   viewerReady: boolean
@@ -52,72 +40,16 @@ export function useMeasurementLayer({ viewerRef, viewerReady, onLoadError, point
 
     let remove: (() => void) | null = null
     let cancelled = false
-    void import('three').then(async (THREE) => {
-      if (cancelled) return
-
-      const group = new THREE.Group()
-
-      const positions = points.map((p) => new THREE.Vector3(p.worldPos.x, p.worldPos.y, p.worldPos.z))
-      const corners = new THREE.BufferGeometry().setFromPoints(positions)
-      const isPolygon = (mode === 'measure-area' || mode === 'measure-volume') && positions.length >= 3
-
-      // Line through all points
-      if (positions.length >= 2) {
-        if (isPolygon) positions.push(positions[0]!) // close the polygon
-        const geom = new THREE.BufferGeometry().setFromPoints(positions)
-        const mat = new THREE.LineDashedMaterial({ color: MARK, dashSize: 0.1, gapSize: 0.05, linewidth: 1 })
-        const line = new THREE.Line(geom, mat)
-        line.computeLineDistances()
-        group.add(line)
-      }
-
-      // A dot on each point, so the first click shows before there is a line.
-      group.add(new THREE.Points(
-        corners, new THREE.PointsMaterial({ color: MARK, size: 7, sizeAttenuation: false }),
-      ))
-
-      // Polygon fill
-      if (isPolygon) {
-        // Triangulate on the ground (lon/lat, or scene XZ without a geo-transform),
-        // then place the corners where they were clicked.
-        const origin = points[0]?.gps
-        const outline = points.map((p) => p.gps && origin
-          ? new THREE.Vector2(p.gps.lon - origin.lon, p.gps.lat - origin.lat)
-          : new THREE.Vector2(p.worldPos.x, p.worldPos.z))
-        const fillGeo = corners.clone()
-        fillGeo.setIndex(THREE.ShapeUtils.triangulateShape(outline, []).flat())
-        const fillMat = new THREE.MeshBasicMaterial({
-          color: MARK, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false,
-        })
-        group.add(new THREE.Mesh(fillGeo, fillMat))
-      }
-
-      // Label sprite
-      let labelText = ''
+    void loadMarks().then(async ({ measurementMark }) => {
       const measured = await measureDrawing(points, mode)
+      if (cancelled) return
+      let label = ''
+      if (measured) label = `${formatMeasure(measured.value, measured.unit)} horizontal`
       if (measured?.kind === 'distance') {
         const slope = Math.hypot(measured.value, points.at(-1)!.gps!.alt - points[0]!.gps!.alt)
-        const format = (m: number) => m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${m.toFixed(1)} m`
-        labelText = `${format(measured.value)} horizontal, ${format(slope)} slope`
-      } else if (measured) {
-        const { value } = measured
-        labelText = `${value >= 10000 ? `${(value / 10000).toFixed(2)} ha` : `${value.toFixed(0)} m²`} horizontal`
+        label += `, ${formatMeasure(slope, 'm')} slope`
       }
-
-      const mid = positions[Math.floor((positions.length - 1) / 2)]
-      if (labelText && mid) {
-        const label = makeLabelTexture(labelText)
-        const tex = new THREE.CanvasTexture(label)
-        const spriteMat = new THREE.SpriteMaterial({ map: tex, depthTest: false })
-        const sprite = new THREE.Sprite(spriteMat)
-        sprite.position.copy(mid)
-        sprite.scale.set(0.6 * (label.width / 256), 0.12, 1)
-        group.add(sprite)
-      }
-
-      const removeGroup = addOverlay(viewer, group)
-      if (cancelled) removeGroup()
-      else remove = removeGroup
+      remove = addOverlay(viewer, measurementMark(points, mode === 'measure-area' || mode === 'measure-volume', label))
     }, () => { if (!cancelled) onLoadError() })
 
     return () => {
@@ -125,6 +57,39 @@ export function useMeasurementLayer({ viewerRef, viewerReady, onLoadError, point
       remove?.()
     }
   }, [viewerRef, points, mode, viewerReady, onLoadError])
+}
+
+/** The saved measurements, each with its name and value. */
+export function useSavedLayer({ viewerRef, viewerReady, onLoadError, saved }: {
+  viewerRef: React.RefObject<SplatViewerHandle | null>
+  viewerReady: boolean
+  onLoadError: () => void
+  saved: SavedMeasurement[]
+}) {
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (!viewer?.threeScene || saved.length === 0) return
+
+    let remove: (() => void) | null = null
+    let cancelled = false
+    void Promise.all([import('three'), loadMarks()]).then(([THREE, { measurementMark }]) => {
+      if (cancelled) return
+      const group = new THREE.Group()
+      for (const { kind, label, value, unit, points } of saved) {
+        const corners = points.map(({ x, y, z, lat, lon, alt }): MeasurePoint => ({
+          worldPos: { x, y, z }, gps: lat != null && lon != null ? { lat, lon, alt: alt ?? 0 } : null,
+        }))
+        const words = [label, value !== null && unit ? formatMeasure(value, unit) : null]
+        group.add(measurementMark(corners, kind === 'area', words.filter(Boolean).join(' ')))
+      }
+      remove = addOverlay(viewer, group)
+    }, () => { if (!cancelled) onLoadError() })
+
+    return () => {
+      cancelled = true
+      remove?.()
+    }
+  }, [viewerRef, saved, viewerReady, onLoadError])
 }
 
 /** How thin the coverage is: data, so these are not colours of the interface. */
@@ -249,36 +214,16 @@ export function useAnnotationLayer({ viewerRef, viewerReady, onLoadError, annota
 
     let remove: (() => void) | null = null
     let cancelled = false
-    void import('three').then(async (THREE) => {
+    void Promise.all([import('three'), loadMarks()]).then(([THREE, { labelMark }]) => {
       if (cancelled) return
       const group = new THREE.Group()
-
-      for (const ann of annotations) {
-        const wp = gpsToWorld({ lat: ann.lat, lon: ann.lon, alt: ann.alt_m }, geoTransform)
-        if (!wp) continue
-
-        // Draw label on a canvas texture
-        const canvas = document.createElement('canvas')
-        canvas.width = 256
-        canvas.height = 64
-        const ctx = canvas.getContext('2d')!
-        ctx.fillStyle = ann.color
-        ctx.roundRect(4, 4, canvas.width - 8, canvas.height - 8, 8)
-        ctx.fill()
-        ctx.fillStyle = inkOn(ann.color)
-        ctx.font = '600 24px Barlow'
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'middle'
-        ctx.fillText(ann.label, canvas.width / 2, canvas.height / 2)
-
-        const texture = new THREE.CanvasTexture(canvas)
-        const mat = new THREE.SpriteMaterial({ map: texture, depthTest: false })
-        const sprite = new THREE.Sprite(mat)
-        sprite.position.set(wp.x, wp.y, wp.z)
-        sprite.scale.set(0.5, 0.125, 1)
-        group.add(sprite)
+      for (const { label, color, lat, lon, alt_m } of annotations) {
+        const place = gpsToWorld({ lat, lon, alt: alt_m }, geoTransform)
+        if (!place) continue
+        const mark = labelMark(label, color)
+        mark.position.set(place.x, place.y, place.z)
+        group.add(mark)
       }
-
       remove = addOverlay(viewer, group)
     }, () => { if (!cancelled) onLoadError() })
 

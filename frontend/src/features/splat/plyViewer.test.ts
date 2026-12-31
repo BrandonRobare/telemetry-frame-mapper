@@ -134,8 +134,8 @@ it('downloads a full scene with the library and puts it in place of the splats',
   const percents: (number | undefined)[] = []
   const { done, cancel } = loadFullScene(viewer, '/full', (percent) => percents.push(percent))
   await done
-  const [[buffer]] = swap.mock.calls[0]! as [[{ getSplatCount(): number }], ...unknown[]]
-  expect(buffer.getSplatCount()).toBe(2)
+  const [buffer] = swap.mock.calls[0]![0] as { getSplatCount(): number }[]
+  expect(buffer!.getSplatCount()).toBe(2)
   expect(swap.mock.calls[0]!.at(-1)).toBe(true)
   expect(percents.at(-1)).toBe(100)
   expect(cancel()).toBe(false)

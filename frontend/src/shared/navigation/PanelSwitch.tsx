@@ -6,7 +6,7 @@ import { SCREENS, screensIn, type ScreenId } from './screens'
 export function PanelSwitch({ screen, source }: { screen: ScreenId; source: CaptureSource }) {
   const setRequestedTab = useMapStore((s) => s.setRequestedTab)
   return (
-    <div role="group" aria-label="View views" className="fm-panel-switch flex flex-wrap shrink-0">
+    <div role="group" aria-label="View views" data-theme="dark" className="fm-panel fm-panel-switch">
       {screensIn('view', source).map((id) => (
         <button
           key={id}

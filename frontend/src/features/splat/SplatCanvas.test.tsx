@@ -4,8 +4,10 @@ import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react
 import { QueryClientProvider } from '@tanstack/react-query'
 import type { ComponentProps } from 'react'
 import { BufferGeometry, Material, PerspectiveCamera, Scene, Vector3 } from 'three'
+import { useScene } from './scene'
 import SplatCanvas from './SplatCanvas'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
+import { fakePen } from '../../test/splatLibrary'
 import type { Annotation } from '../../types/api'
 import { downloadBlob } from '../../shared/utils/downloadBlob'
 import { useToast } from '../../shared/hooks/useToast'
@@ -48,6 +50,13 @@ const GEO = {
   translation: [0, 0, 0] as [number, number, number], utm_zone: '17N', utm_origin: [500000, 4000000] as [number, number],
 }
 
+/** Stands for the panels on the scene. */
+function Panels() {
+  const scene = useScene()
+  if (!scene?.ready) return null
+  return <>{scene.flythrough}<button type="button" onClick={() => scene.present()}>Present</button></>
+}
+
 function props(changes: Partial<ComponentProps<typeof SplatCanvas>> = {}): ComponentProps<typeof SplatCanvas> {
   return {
     reconstructionId: 8,
@@ -69,6 +78,7 @@ function props(changes: Partial<ComponentProps<typeof SplatCanvas>> = {}): Compo
     presenting: false,
     onEnterPresentation: () => {},
     onExitPresentation: () => {},
+    children: <Panels />,
     ...changes,
   }
 }
@@ -77,7 +87,7 @@ let frames: FrameRequestCallback[] = []
 beforeEach(() => {
   library.viewers.length = 0
   frames = []
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ roundRect() {}, fill() {}, fillText() {} } as never)
+  fakePen()
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback))
   vi.stubGlobal('cancelAnimationFrame', vi.fn())
   mockApi(() => jsonResponse({}))
@@ -98,7 +108,7 @@ async function mount(changes: Partial<ComponentProps<typeof SplatCanvas>> = {}) 
 async function mountReady(changes: Partial<ComponentProps<typeof SplatCanvas>> = {}) {
   const view = await mount(changes)
   act(() => view.viewer.finishLoading())
-  await screen.findByRole('button', { name: 'Add Keyframe' })
+  await screen.findByRole('button', { name: 'Add this view' })
   return view
 }
 
@@ -188,15 +198,15 @@ it('ignores a splat that finishes loading after a switch and an unmount', async 
   expect(errors).not.toHaveBeenCalled()
 })
 
-it('records keyframes, previews them, and steers the presentation from the keyboard', async () => {
+it('adds views, previews them, and steers the presentation from the keyboard', async () => {
   const enter = vi.fn()
   const exit = vi.fn()
   const { viewer, rerender, unmount } = await mountReady({ onEnterPresentation: enter, onExitPresentation: exit })
   viewer.camera.position.set(0, 0, 0)
-  fireEvent.click(screen.getByRole('button', { name: 'Add Keyframe' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add this view' }))
   viewer.camera.position.set(10, 0, 0)
-  fireEvent.click(screen.getByRole('button', { name: 'Add Keyframe' }))
-  expect(screen.getByText('2 keyframes')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Add this view' }))
+  expect(screen.getByText('2 views')).toBeTruthy()
 
   const run = (now: number) => act(() => { for (const frame of frames.splice(0)) frame(now) })
   frames = []
@@ -265,16 +275,16 @@ async function mountFlight(changes: Partial<ComponentProps<typeof SplatCanvas>> 
   Object.assign(canvas, { captureStream: () => ({ getTracks: () => [] }) })
   screen.getByRole('application').append(canvas)
   view.viewer.camera.position.set(0, 0, 0)
-  fireEvent.click(screen.getByRole('button', { name: 'Add Keyframe' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add this view' }))
   view.viewer.camera.position.set(10, 0, 0)
-  fireEvent.click(screen.getByRole('button', { name: 'Add Keyframe' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add this view' }))
   return view
 }
 
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 const toasts = () => useToast.getState().toasts.map((toast) => toast.message)
 
-it.each(['Preview', 'Record', 'Present'])('lets %s take over from a running preview', async (next) => {
+it.each(['Preview', 'Record in the browser', 'Present'])('lets %s take over from a running preview', async (next) => {
   const clock = flightClock()
   const view = await mountFlight()
   press('Preview')
@@ -290,7 +300,7 @@ it.each(['Preview', 'Record', 'Present'])('lets %s take over from a running prev
 it('downloads a finished recording, once', async () => {
   const clock = flightClock()
   await mountFlight()
-  press('Record')
+  press('Record in the browser')
   await clock.run(0)
   await clock.run(3000)
   expect(downloadBlob).toHaveBeenCalledExactlyOnceWith(expect.any(Blob), 'flythrough_8.mp4')
@@ -300,7 +310,7 @@ it('downloads a finished recording, once', async () => {
 it.each(['another scene', 'leaving the page', 'a hidden panel'])('drops a recording cut off by %s and says so', async (cut) => {
   const clock = flightClock()
   const view = await mountFlight()
-  press('Record')
+  press('Record in the browser')
   await clock.run(0)
   await clock.run(1500)
   if (cut === 'another scene') view.rerender(props({ reconstructionId: 9 }))
@@ -316,16 +326,16 @@ it('closes the label popover when another tool or scene is chosen', async () => 
   const view = await mountReady(located)
   const click = async () => {
     fireEvent.click(screen.getByRole('application'), { detail: 1 })
-    await screen.findByText('New annotation')
+    await screen.findByText('New note')
   }
   await click()
   view.rerender(props({ ...located, activeTool: 'measure-dist', drawing: 1 }))
   await settle()
-  expect(screen.queryByText('New annotation')).toBeNull()
+  expect(screen.queryByText('New note')).toBeNull()
 
   view.rerender(props({ ...located, drawing: 2 }))
   await click()
   view.rerender(props({ ...located, reconstructionId: 9, drawing: 2 }))
   await settle()
-  expect(screen.queryByText('New annotation')).toBeNull()
+  expect(screen.queryByText('New note')).toBeNull()
 })

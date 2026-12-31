@@ -29,7 +29,7 @@ export default function LabelPopover({ screenX, screenY, onSave, onCancel }: Lab
         width: 180,
       }}
     >
-      <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text)' }}>New annotation</div>
+      <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text)' }}>New note</div>
       <input
         autoFocus
         value={label}
@@ -38,11 +38,13 @@ export default function LabelPopover({ screenX, screenY, onSave, onCancel }: Lab
           if (e.key === 'Enter' && label.trim()) onSave(label.trim(), color)
           if (e.key === 'Escape') onCancel()
         }}
+        aria-label="Label"
         placeholder="Label…"
       />
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <label style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', flex: 1 }}>Color</label>
+        <label htmlFor="note-colour" style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', flex: 1 }}>Color</label>
         <input
+          id="note-colour"
           type="color"
           value={color}
           onChange={(e) => setColor(e.target.value)}
@@ -51,13 +53,14 @@ export default function LabelPopover({ screenX, screenY, onSave, onCancel }: Lab
       </div>
       <div style={{ display: 'flex', gap: 6 }}>
         <Button
+          variant="ghost"
           onClick={() => label.trim() && onSave(label.trim(), color)}
           disabled={!label.trim()}
           style={{ flex: 1 }}
         >
           Save
         </Button>
-        <Button variant="ghost" onClick={onCancel} style={{ flex: 1 }}>
+        <Button variant="quiet" onClick={onCancel} style={{ flex: 1 }}>
           Cancel
         </Button>
       </div>

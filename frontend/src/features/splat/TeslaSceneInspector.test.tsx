@@ -92,7 +92,7 @@ it('uses the normal PLY loader, tears down the static overlay and reopens DJI in
     if (asksForRuns(url)) return jsonResponse([
       { id: 8, session_id: 4, status: 'complete', preset: 'quick', progress_pct: 100 },
     ])
-    if (url.endsWith('/annotations') || url.endsWith('/coverage-gaps')) return jsonResponse([])
+    if (url.endsWith('/annotations') || url.endsWith('/measurements')) return jsonResponse([])
     if (url === '/system/resources') return jsonResponse({ workflows: [] })
     return jsonResponse(null)
   })
@@ -143,7 +143,7 @@ function missingFile() {
 }
 
 it.each([
-  ['drone', <SplatViewerTab />, 'Viewer error: File missing'],
+  ['drone', <SplatViewerTab />, 'The scene could not be opened: File missing'],
   ['Tesla', <TeslaScene visible />, 'The scene could not be opened.'],
 ] as const)('ends loading when a %s scene file is missing', async (_, tab, error) => {
   useMapStore.setState({ selectedSessionId: 4 })

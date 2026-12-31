@@ -468,6 +468,12 @@ select {
 .fm-messages {
   bottom: calc(var(--tabs, 0px) + 16px);
   max-height: calc(100dvh - var(--tabs, 0px) - 32px);
+
+  /* Above the row of buttons at the bottom of View. */
+  .fm-app:has(.fm-over) > & {
+    bottom: calc(var(--tabs, 0px) + 72px);
+    max-height: calc(100dvh - var(--tabs, 0px) - 88px);
+  }
 }
 
 /* The app's places fold into a menu. */
@@ -1541,10 +1547,49 @@ select {
   }
 }
 
-/* The switch between the scene, the map and both. */
+/* ---------------------------------------------------------------------------
+   View: the scene, the map or the drive fills the window, and everything else lies on it.
+   The scene and the map stay mounted and are shown one at a time or side by side.
+--------------------------------------------------------------------------- */
+.fm-view,
+.fm-view-panel {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Layers inside stay inside: those of a map go up to 1000. */
+.fm-view-panel {
+  --switch: calc(var(--control) + 16px);
+  isolation: isolate;
+}
+
+.fm-view-panel[hidden] {
+  display: none;
+}
+
+/* The switch lies on the first one only. */
+.fm-view-panel:not([hidden]) ~ .fm-view-panel {
+  --switch: 0px;
+  box-shadow: inset 1px 0 0 var(--border);
+}
+
+/* Scene, Map, Side by side. */
 .fm-panel-switch {
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 1;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+
+  .fm-view:has([data-presenting]) > & {
+    display: none;
+  }
 }
 
 .fm-panel-item {
@@ -1555,6 +1600,7 @@ select {
   white-space: nowrap;
   background: transparent;
   border: none;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 
   &:hover {
@@ -1572,18 +1618,391 @@ select {
   }
 }
 
-/* View: the scene and the map stay mounted and are shown one at a time or side by side. */
-.fm-view,
-.fm-view-panel {
-  display: flex;
+/* The picture, scene or map under the panels. */
+.fm-ground {
+  position: relative;
   flex: 1;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  background: var(--bg);
 }
 
-.fm-view-panel[hidden] {
-  display: none;
+/* In place of the scene: why it is not there. */
+.fm-scene-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 64px 16px;
+  color: var(--text-muted);
+  text-align: center;
+  background: var(--bg);
+
+  > p {
+    max-width: 420px;
+    margin: 0;
+  }
+}
+
+/* shared/components/Over: two columns, each with panels at the top and more at its foot. */
+.fm-over {
+  position: absolute;
+  inset: 12px;
+  z-index: 20;
+  display: grid;
+  grid-template: minmax(0, 1fr) / auto minmax(0, 1fr);
+  gap: 8px;
+  pointer-events: none;
+}
+
+.fm-over-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 0;
+
+  &:first-child {
+    padding-top: var(--switch);
+  }
+
+  & + & {
+    align-items: flex-end;
+  }
+}
+
+/* The bar stands on the edge, and what its buttons open stands on the bar. */
+.fm-over-foot {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: inherit;
+  gap: 8px;
+  min-height: 0;
+  margin-top: auto;
+}
+
+:is(.fm-over-side, .fm-over-foot) > :not(.fm-over-foot) {
+  pointer-events: auto;
+}
+
+.fm-over-notice {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  max-width: 320px;
+  padding: 8px 12px;
+  font-size: var(--text-xs);
+}
+
+.fm-sheet {
+  width: 300px;
+  max-width: 100%;
+  min-height: 0;
+  padding: 0 12px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: var(--text-xs);
+
+  h2,
+  h3 {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  p {
+    margin: 6px 0;
+    color: var(--text-muted);
+  }
+
+  p[role='alert'] {
+    color: var(--danger);
+  }
+
+  summary {
+    min-height: var(--control);
+  }
+}
+
+/* The upper ones give way first, down to a few rows. */
+.fm-over-side > .fm-sheet:not(.fm-tool) {
+  flex-shrink: 1000;
+  min-height: 96px;
+}
+
+.fm-sheet-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-right: -9px;
+  padding: 3px 0;
+  background: var(--surface);
+}
+
+.fm-sheet-foot {
+  margin-top: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+
+  a {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+/* One row of buttons and words. */
+.fm-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  font-size: var(--text-xs);
+
+  &.fm-panel {
+    padding: 3px;
+  }
+
+  > .fm-button {
+    padding-inline: 10px;
+  }
+
+  > [role='status'] {
+    padding: 0 6px;
+  }
+
+  > [role='progressbar'] {
+    width: 120px;
+  }
+
+  > p {
+    width: 100%;
+    margin: 4px 6px;
+  }
+}
+
+/* Buttons with a picture and a name, one below the other. */
+.fm-rows {
+  display: grid;
+
+  > .fm-button {
+    justify-content: flex-start;
+    padding: 0 10px;
+  }
+
+  > hr {
+    margin: 4px 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  > p {
+    max-width: 210px;
+    margin: 4px 10px;
+  }
+}
+
+.fm-sheet-tools {
+  width: auto;
+  padding: 3px;
+}
+
+/* What the colours in the scene stand for. */
+.fm-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  max-width: 420px;
+  padding: 8px 12px;
+  font-size: var(--text-xs);
+
+  &[role='group'] {
+    gap: 2px;
+    padding: 3px;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  i {
+    width: 10px;
+    height: 10px;
+  }
+}
+
+/* Measuring: the value so far, in large type. */
+.fm-tool {
+  padding: 10px 12px 12px;
+
+  .fm-tool-says {
+    color: var(--text);
+    font-size: var(--text-sm);
+  }
+
+  strong {
+    font-size: var(--text-lg);
+  }
+
+  form,
+  label {
+    display: grid;
+    gap: 6px;
+  }
+}
+
+.fm-tool-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* Notes and measurements: picture, name, value, delete. */
+.fm-notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 4px;
+  }
+
+  li > span:first-child {
+    display: inline-flex;
+  }
+
+  li > :nth-child(2) {
+    justify-content: flex-start;
+    padding: 0 6px;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+}
+
+/* A run: its name, and at the right how many photos or how far. */
+.fm-run-choice {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  width: 100%;
+  margin-bottom: 4px;
+
+  &.fm-box {
+    padding: 8px 10px;
+  }
+
+  > :is([role='progressbar'], p) {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+}
+
+.fm-quality {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.fm-flight {
+  display: grid;
+  gap: 8px;
+
+  p {
+    margin: 0;
+  }
+
+  p:empty {
+    display: none;
+  }
+}
+
+/* Too little room for all of them: each is behind a button, and what one opens stands above the
+   buttons at the bottom. The picture keeps a quarter of the height. */
+.fm-over[data-narrow] {
+  grid-template:
+    'switch top' minmax(calc(var(--switch) - 8px), auto)
+    'notice notice' auto
+    '. .' minmax(25%, 1fr)
+    'sheet sheet' minmax(0, auto)
+    'left right' auto / minmax(0, 1fr) auto;
+
+  .fm-over-side,
+  .fm-over-foot {
+    display: contents;
+  }
+
+  .fm-over-open {
+    justify-self: end;
+    align-self: end;
+    grid-area: right;
+  }
+
+  .fm-over-open[data-at='top'] {
+    align-self: start;
+    grid-area: top;
+  }
+
+  .fm-over-open[data-at='left'] {
+    justify-self: start;
+    grid-area: left;
+  }
+
+  .fm-over-notice {
+    grid-area: notice;
+  }
+
+  .fm-sheet {
+    grid-area: sheet;
+    width: 100%;
+    min-height: 0;
+    max-width: 420px;
+  }
+
+  /* What stands on its own in the wide form is a part of the sheet here. */
+  .fm-sheet .fm-panel {
+    padding-inline: 0;
+    border: 0;
+  }
+
+  .fm-rows {
+    grid-template-columns: 1fr 1fr;
+
+    > :is(hr, p) {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+/* A run's button there: its name, and below it how much of the scene is loaded. */
+.fm-run-button {
+  display: grid;
+  justify-items: start;
+  padding: 4px 0;
+  line-height: 1.25;
+
+  small {
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+    font-weight: 400;
+  }
 }
 
 /* Stacked, each panel keeps a usable height and the section scrolls. */
@@ -1609,14 +2028,22 @@ select {
   }
 }
 
-/* A short sidebar scrolls; its rows keep their height. */
-.fm-scene-sidebar > * {
-  flex-shrink: 0;
+.fm-scene-canvas {
+  position: absolute;
+  inset: 0;
+  outline: none;
 }
 
-.fm-scene-canvas {
-  position: relative;
-  outline: none;
+.fm-scene-cross {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 5;
+  transform: translate(-50%, -50%);
+  color: var(--mark);
+  font-size: var(--text-xl);
+  line-height: 1;
+  pointer-events: none;
 }
 
 /* Drawn over the scene or map, which would cover an outline. */
@@ -2746,6 +3173,10 @@ main:focus-visible {
    Leaflet-heavy views instead of clipping them off-canvas.
 --------------------------------------------------------------------------- */
 @media (max-width: 430px) {
+  .fm-panel-item {
+    padding-inline: 8px;
+  }
+
   .fm-import-dialog {
     width: 100% !important;
     padding: 18px 16px !important;
@@ -2851,11 +3282,11 @@ main:focus-visible {
     min-height: var(--surface-height);
   }
 
-  :is(.fm-view, .fm-plan-layout) :is(.fm-scene-canvas, .leaflet-container) {
+  .fm-ground,
+  :is(.fm-view, .fm-plan-layout) .leaflet-container {
     min-height: var(--surface-height);
   }
 
-  .fm-scene-sidebar,
   .fm-session-sidebar,
   .fm-plan-panel {
     max-height: var(--surface-height) !important;

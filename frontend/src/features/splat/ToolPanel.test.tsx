@@ -2,13 +2,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { Line } from 'three'
 import SplatViewerTab from './SplatViewerTab'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { jsonResponse, renderWithQuery } from '../../test/api'
-import { sceneApi, viewers } from '../../test/splatLibrary'
+import { GEO, fakePen, sceneApi, viewers } from '../../test/splatLibrary'
 import { worldToGps } from './useViewerCoords'
-import { GEO } from '../../test/splatLibrary'
 import type { GeoTransform } from '../../types/api'
 
 vi.mock('@mkkellogg/gaussian-splats-3d', async () => (await import('../../test/splatLibrary')).library)
@@ -19,10 +17,11 @@ vi.mock('./useViewerCoords', async (importOriginal) => {
   return { ...(await importOriginal<typeof import('./useViewerCoords')>()), useRayCast: () => ({ castRay }) }
 })
 
+let pen: ReturnType<typeof fakePen>
 beforeEach(() => {
   viewers.length = 0
   nextClicks.length = 0
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ roundRect() {}, fill() {}, fillText() {} } as never)
+  pen = fakePen()
   useMapStore.setState({ selectedSessionId: 4 })
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); useMapStore.setState({ selectedSessionId: null }) })
@@ -55,7 +54,7 @@ function api({ fail = false, held = [] as (() => void)[], hold = false } = {}) {
 }
 
 async function canvas() {
-  await screen.findByRole('button', { name: 'Add Keyframe' })
+  await screen.findByRole('button', { name: 'Reset view' })
   return screen.getByRole('application', { name: /3D scene/ })
 }
 const tool = async (name: RegExp) => {
@@ -83,10 +82,14 @@ async function draw(name: RegExp, corners: typeof LINE, close = false) {
 it('saves a distance in metres with scene and GPS positions, and lists it after a reload', async () => {
   const { posts, stored } = api()
   const first = renderWithQuery(<SplatViewerTab />)
-  await draw(/Distance/, LINE)
+  const scene = await draw(/Distance/, LINE)
   await userEvent.type(await screen.findByRole('textbox', { name: 'Name (optional)' }), 'North wall')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(stored).toHaveLength(1))
+  // The form is gone, so the scene has the keyboard. The saved one stays drawn in place of the drawing.
+  await waitFor(() => expect(document.activeElement).toBe(scene))
+  expect(screen.queryByRole('textbox')).toBeNull()
+  await waitFor(() => expect(viewers[0]!.threeScene.children).toHaveLength(1))
 
   const sent = posts[0]!
   expect(sent).toMatchObject({ kind: 'distance', unit: 'm', label: 'North wall' })
@@ -99,10 +102,9 @@ it('saves a distance in metres with scene and GPS positions, and lists it after 
   const list = await screen.findByRole('list', { name: 'Measurements' })
   expect(within(list).getByText('North wall')).toBeTruthy()
   expect(list.textContent).toContain(`${sent.value.toFixed(1)} m`)
-  expect(list.textContent).toContain(new Date('2026-03-04T12:00:00Z').toLocaleDateString())
-  expect(screen.getByRole('link', { name: /Export measurements CSV/ }).getAttribute('href'))
+  expect(screen.getByRole('link', { name: 'Measurements (CSV)' }).getAttribute('href'))
     .toBe('/export/reconstructions/8/measurements.csv')
-  expect(screen.getByRole('link', { name: /Export measurements GeoJSON/ }).getAttribute('href'))
+  expect(screen.getByRole('link', { name: 'Measurements (GeoJSON)' }).getAttribute('href'))
     .toBe('/export/reconstructions/8/measurements.geojson')
 })
 
@@ -142,10 +144,10 @@ it('shows a saved measurement in the scene, and deletes it after asking', async 
   })
   renderWithQuery(<SplatViewerTab />)
   await canvas()
-  await userEvent.click(await screen.findByRole('button', { name: 'Show Distance in the scene' }))
+  // Drawn without being asked for, with its value.
   await waitFor(() => expect(viewers[0]!.threeScene.children).toHaveLength(1))
-  const line = viewers[0]!.threeScene.children[0]!.children[0] as Line
-  expect(Array.from(line.geometry.attributes.position!.array)).toEqual([1, -5, 1, 5, -5, 1])
+  expect(pen.fillText.mock.calls.at(-1)![0]).toBe('12.3 m')
+  await userEvent.click(await screen.findByRole('button', { name: 'Show Distance in the scene' }))
   expect(viewers[0]!.controls.target.toArray()).toEqual([3, -5, 1])
   // It is already saved.
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
@@ -155,6 +157,7 @@ it('shows a saved measurement in the scene, and deletes it after asking', async 
   expect(stored).toHaveLength(1)
   await userEvent.click(screen.getByRole('button', { name: 'Delete measurement' }))
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Delete measurement Distance' })).toBeNull())
+  await waitFor(() => expect(viewers[0]!.threeScene.children).toHaveLength(0))
   expect(posts).toEqual([])
 })
 
@@ -165,4 +168,52 @@ it.each([['Profile', /Profile/, LINE], ['Volume', /Volume/, SQUARE]])('offers no
   await waitFor(() => expect(screen.queryByText('Reading surface heights…')).toBeNull())
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   expect(screen.getByText('Profile and volume results cannot be saved.')).toBeTruthy()
+})
+
+const says = () => screen.getByRole('status', { name: 'Scene messages' })
+const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement
+
+it('shows the area so far, takes a corner back, and shows the value above Save', async () => {
+  api()
+  renderWithQuery(<SplatViewerTab />)
+  const scene = await tool(/Area/)
+  expect(says().textContent).toContain('Press the scene at each corner.')
+  expect(button('Undo point').disabled).toBe(true)
+  nextClicks.push(...SQUARE)
+  for (let i = 0; i < 4; i++) fireEvent.click(scene)
+  await waitFor(() => expect(says().textContent).toMatch(/^(39\d|40\d) m² horizontal, 4 corners/))
+
+  await userEvent.click(button('Undo point'))
+  await waitFor(() => expect(says().textContent).toMatch(/^(19\d|20\d) m² horizontal, 3 corners/))
+  await userEvent.click(button('Undo point'))
+  await waitFor(() => expect(says().textContent).toContain('2 of at least 3 corners'))
+  expect(button('Finish').disabled).toBe(true)
+
+  nextClicks.push(SQUARE[2]!)
+  fireEvent.click(scene)
+  await waitFor(() => expect(button('Finish').disabled).toBe(false))
+  await userEvent.click(button('Finish'))
+  await waitFor(() => expect(says().textContent).toMatch(/^Area: (19\d|20\d) m² horizontal$/))
+  expect(button('Save')).toBeTruthy()
+  // Once in the panel, so it is read out once.
+  expect(screen.getAllByText(/m²/)).toHaveLength(1)
+})
+
+it('leaves a tool with Cancel, and turns it off when it is pressed again', async () => {
+  api()
+  renderWithQuery(<SplatViewerTab />)
+  let scene = await tool(/Volume/)
+  nextClicks.push(SQUARE[0]!)
+  fireEvent.click(scene)
+  await waitFor(() => expect(viewers[0]!.threeScene.children).toHaveLength(1))
+  await userEvent.click(button('Cancel'))
+  expect(document.activeElement).toBe(scene)
+  expect(button('Look around').getAttribute('aria-pressed')).toBe('true')
+  await waitFor(() => expect(viewers[0]!.threeScene.children).toHaveLength(0))
+  expect(says().textContent).toBe('')
+
+  scene = await tool(/Distance/)
+  await userEvent.click(button('Distance'))
+  expect(button('Distance').getAttribute('aria-pressed')).toBe('false')
+  expect(scene.style.cursor).toBe('')
 })

@@ -58,9 +58,9 @@ export default function PresentationOverlay({
           <Button
             variant="ghost"
             onClick={onPrev}
-            title="Previous keyframe (←)"
+            title="Previous view (←)"
             className="fm-square"
-            aria-label="Previous keyframe"
+            aria-label="Previous view"
           >
             <Icon name="previous" />
           </Button>
@@ -71,9 +71,9 @@ export default function PresentationOverlay({
           <Button
             variant="ghost"
             onClick={onNext}
-            title="Next keyframe (→)"
+            title="Next view (→)"
             className="fm-square"
-            aria-label="Next keyframe"
+            aria-label="Next view"
           >
             <Icon name="next" />
           </Button>

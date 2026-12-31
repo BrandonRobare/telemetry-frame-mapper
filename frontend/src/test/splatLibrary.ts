@@ -53,6 +53,16 @@ export class FakeViewer {
 
 export const library = { Viewer: FakeViewer, SceneFormat: { Ply: 0 }, SceneRevealMode: { Default: 0, Instant: 1 } }
 
+/** jsdom has no canvas to draw on. Each letter is 7 px wide here; restoring all mocks takes it away. */
+export function fakePen() {
+  const pen = {
+    fillText: vi.fn(), measureText: (text: string) => ({ width: text.length * 7 }),
+    scale() {}, beginPath() {}, roundRect() {}, arc() {}, fill() {}, stroke() {},
+  }
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as never)
+  return pen
+}
+
 /** The start of a scene file with that many splats, all that is read before a download. */
 export const sceneFile = (splats: number) => new Response(
   `ply\nformat binary_little_endian 1.0\nelement vertex ${splats}\n${

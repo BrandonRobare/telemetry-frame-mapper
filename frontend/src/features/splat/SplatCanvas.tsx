@@ -1,21 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { apiUrl, post } from '../../shared/api/client'
+import { post } from '../../shared/api/client'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { useToast } from '../../shared/hooks/useToast'
 import type { GeoTransform, CoverageGapCell, Annotation } from '../../types/api'
 import { worldToGps } from './useViewerCoords'
 import type { LocatePoint } from './useViewerCoords'
-import { lookAtPoint, mountPlyViewer, setClickToFocus, setRendering } from './plyViewer'
+import { lookAtPoint, mountPlyViewer, moveCamera, setClickToFocus, setRendering } from './plyViewer'
 import type { SplatViewerHandle } from './plyViewer'
 import type { ActiveTool, MeasurePoint, SemanticOverlay } from './types'
 import LabelPopover from './LabelPopover'
 import FlythroughControls from './FlythroughControls'
 import PresentationOverlay from './PresentationOverlay'
-import type { MeasureMode } from './measureDrawing'
+import type { MeasureMode, SavedMeasurement } from './measureDrawing'
+import { SceneContext } from './scene'
+import type { SceneControls } from './scene'
+import { sceneFileUrl, useSceneFile } from './sceneFile'
 import SceneSurface from './SceneSurface'
 import {
-  useAnnotationLayer, useCoverageGapLayer, useLayerLoadFailure, useMeasurementLayer,
+  useAnnotationLayer, useCoverageGapLayer, useLayerLoadFailure, useMeasurementLayer, useSavedLayer,
   useSemanticLayer,
 } from './sceneLayers'
 import { useCanvasTools } from './useCanvasTools'
@@ -33,10 +37,13 @@ interface SplatCanvasProps {
   geoTransform: GeoTransform | undefined
   annotations: Annotation[]
   onAnnotationCreated: () => void
+  /** The saved measurements. */
+  saved?: SavedMeasurement[]
   measurePoints: MeasurePoint[]
   measureMode: MeasureMode | null
   onMeasurePoint: (pt: MeasurePoint) => void
   onMeasureClose: () => void
+  onUndoPoint?: () => void
   /** Changes whenever the drawing is cleared; clicks still being placed belong to the old one. */
   drawing: number
   /** Where a click lands; null while that is not known yet, and then clicks do nothing. */
@@ -50,10 +57,15 @@ interface SplatCanvasProps {
   followMap?: boolean
   /** A point to turn the view to; a new object each time it is asked for. */
   focus?: { x: number; y: number; z: number } | null
-  /** A finished measurement or result, for the status text. */
-  announcement?: string | null
   onLeaveTool?: () => void
+  /** The button that chose this scene is gone, so the scene takes the keyboard. */
+  takeFocus?: boolean
+  /** The panels on the scene. */
+  children?: ReactNode
 }
+
+const NONE: SavedMeasurement[] = []
+const nothing = () => {}
 
 export default function SplatCanvas({
   reconstructionId,
@@ -66,10 +78,12 @@ export default function SplatCanvas({
   geoTransform,
   annotations,
   onAnnotationCreated,
+  saved = NONE,
   measurePoints,
   measureMode,
   onMeasurePoint,
   onMeasureClose,
+  onUndoPoint = nothing,
   drawing,
   locateClick,
   presenting,
@@ -78,8 +92,9 @@ export default function SplatCanvas({
   visible = true,
   followMap = false,
   focus = null,
-  announcement = null,
-  onLeaveTool = () => {},
+  onLeaveTool = nothing,
+  takeFocus = false,
+  children,
 }: SplatCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<SplatViewerHandle | null>(null)
@@ -95,10 +110,12 @@ export default function SplatCanvas({
     stopFlythrough,
   } = useFlythrough(reconstructionId, viewerRef, containerRef)
 
+  const file = useSceneFile(reconstructionId, viewerRef, viewerReady)
   const onLoadError = useLayerLoadFailure()
 
   // The layer and tool hooks are called in the order their effects must run.
   useMeasurementLayer({ viewerRef, viewerReady, onLoadError, points: measurePoints, mode: measureMode })
+  useSavedLayer({ viewerRef, viewerReady, onLoadError, saved })
 
   const createAnnotation = useMutation({
     mutationFn: (body: { label: string; lat: number; lon: number; alt_m: number; color: string }) =>
@@ -107,7 +124,7 @@ export default function SplatCanvas({
       void queryClient.invalidateQueries({ queryKey: ['annotations', reconstructionId] })
       onAnnotationCreated()
     },
-    onError: (err: Error) => addToast(err.message || 'Could not add the annotation', 'error'),
+    onError: (err: Error) => addToast(err.message || 'Could not add the note', 'error'),
   })
 
   const {
@@ -120,8 +137,7 @@ export default function SplatCanvas({
   // Viewer init
   useEffect(() => {
     if (!containerRef.current) return
-    const splatUrl = apiUrl(`/reconstruction/${reconstructionId}/splat?lod=preview`)
-    const dispose = mountPlyViewer(containerRef.current, splatUrl, {
+    const dispose = mountPlyViewer(containerRef.current, sceneFileUrl(reconstructionId, 'preview'), {
       onReady(viewer) {
         viewerRef.current = viewer
         setLoading(false)
@@ -155,6 +171,11 @@ export default function SplatCanvas({
     const viewer = viewerRef.current
     if (viewer && viewerReady && focus) lookAtPoint(viewer, focus)
   }, [focus, viewerReady])
+
+  const focusScene = () => containerRef.current?.focus({ preventScroll: true })
+  useEffect(() => {
+    if (takeFocus) containerRef.current?.focus({ preventScroll: true })
+  }, [takeFocus])
 
   // Sync 3D camera → Leaflet via syncedViewport.
   // Only while the map is beside the scene: nothing consumes the synced viewport
@@ -205,72 +226,71 @@ export default function SplatCanvas({
     return () => setClickToFocus(viewer, true)
   }, [activeTool, viewerReady])
 
-  const { clickNote, pendingAnnotation, setPendingAnnotation, placing, placeAtCentre, finish } = useCanvasTools({
+  const { clickNote, pendingAnnotation, setPendingAnnotation, placing, placeAtCentre, finish, undo } = useCanvasTools({
     viewerRef, containerRef, viewerReady, activeTool, geoTransform, onMeasurePoint, onMeasureClose,
-    drawing, locateClick,
+    onUndoPoint, drawing, locateClick,
   })
   useCoverageGapLayer({ viewerRef, viewerReady, onLoadError, coverageGaps, showCoverageGaps })
   useSemanticLayer({ viewerRef, viewerReady, onLoadError, semanticOverlay, showSemanticOverlay, visibleSemanticClasses })
   useAnnotationLayer({ viewerRef, viewerReady, onLoadError, annotations, geoTransform })
 
-  if (error) {
-    return (
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-        <p style={{ color: 'var(--danger)', fontSize: 'var(--text-xs)' }}>Viewer error: {error}</p>
-        <a
-          href={apiUrl(`/reconstruction/${reconstructionId}/splat?lod=full`)}
-          download={`splat_${reconstructionId}.ply`}
-          className="fm-button"
-        >
-          Download .ply instead
-        </a>
-      </div>
-    )
+  const controls: SceneControls = {
+    ready: viewerReady,
+    file,
+    corners: measurePoints.length + placing,
+    clickNote, finish, undo,
+    reset: () => { if (viewerRef.current) moveCamera(viewerRef.current, '0', false) },
+    focus: focusScene,
+    recording,
+    present() {
+      stopPreview()
+      return enterPresentation()
+    },
+    flythrough: (
+      <FlythroughControls
+        reconstructionId={reconstructionId}
+        viewCount={flythroughKeyframes.length}
+        recording={recording}
+        message={flythroughMessage}
+        status={flythroughStatus}
+        onAddView={captureCurrentKeyframe}
+        onPreview={() => {
+          void previewFlythrough().then((finished) => {
+            if (finished) setFlythroughMessage('Preview complete.')
+          })
+        }}
+        onRecord={() => { void recordFlythrough() }}
+        onServerRender={() => renderVideo.mutate(flythroughKeyframes)}
+      />
+    ),
+  }
+
+  function closeNote() {
+    setPendingAnnotation(null)
+    focusScene()
   }
 
   return (
-    <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
-      {loading && (
-        <div
-          className="flex items-center justify-center"
-          style={{ position: 'absolute', inset: 0, zIndex: 10, background: 'var(--bg)', color: 'var(--text-muted)' }}
-        >
-          Loading splat…
+    <>
+      {error ? (
+        <div className="fm-scene-cover">
+          <p style={{ color: 'var(--danger)' }}>The scene could not be opened: {error}</p>
+          <a href={sceneFileUrl(reconstructionId, 'full')} download={`splat_${reconstructionId}.ply`} className="fm-button">
+            Download the scene (PLY)
+          </a>
         </div>
-      )}
-      <SceneSurface
-        runId={reconstructionId}
-        containerRef={containerRef}
-        viewerRef={viewerRef}
-        activeTool={activeTool}
-        corners={measurePoints.length + placing}
-        clickNote={clickNote}
-        announcement={announcement}
-        onEnter={placeAtCentre}
-        onFinish={finish}
-        onLeaveTool={onLeaveTool}
-      />
-      {viewerReady && !presenting && (
-        <FlythroughControls
-          reconstructionId={reconstructionId}
-          keyframeCount={flythroughKeyframes.length}
-          recording={recording}
-          message={flythroughMessage}
-          status={flythroughStatus}
-          onAddKeyframe={captureCurrentKeyframe}
-          onPreview={() => {
-            void previewFlythrough().then((finished) => {
-              if (finished) setFlythroughMessage('Preview complete.')
-            })
-          }}
-          onRecord={() => { void recordFlythrough() }}
-          onServerRender={() => renderVideo.mutate(flythroughKeyframes)}
-          onPresent={() => {
-            stopPreview()
-            enterPresentation()
-          }}
+      ) : (
+        <SceneSurface
+          runId={reconstructionId}
+          containerRef={containerRef}
+          viewerRef={viewerRef}
+          placing={activeTool !== 'none'}
+          onEnter={placeAtCentre}
+          onLeaveTool={onLeaveTool}
         />
       )}
+      {loading && <div className="fm-scene-cover">Loading the scene…</div>}
+      {!presenting && <SceneContext value={controls}>{children}</SceneContext>}
       {viewerReady && presenting && (
         <PresentationOverlay
           keyframeIndex={presentationDisplay.keyframeIndex}
@@ -294,15 +314,11 @@ export default function SplatCanvas({
             if (gps) {
               createAnnotation.mutate({ label, lat: gps.lat, lon: gps.lon, alt_m: gps.alt, color })
             }
-            setPendingAnnotation(null)
-            containerRef.current?.focus({ preventScroll: true })
+            closeNote()
           }}
-          onCancel={() => {
-            setPendingAnnotation(null)
-            containerRef.current?.focus({ preventScroll: true })
-          }}
+          onCancel={closeNote}
         />
       )}
-    </div>
+    </>
   )
 }

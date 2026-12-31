@@ -1,4 +1,7 @@
+import type { components } from '../../types/api.generated'
 import type { MeasurePoint } from './types'
+
+export type SavedMeasurement = components['schemas']['MeasurementOut']
 
 export type MeasureMode = 'measure-dist' | 'measure-area' | 'measure-profile' | 'measure-volume'
 
@@ -9,7 +12,14 @@ export interface DrawnMeasurement {
   unit: 'm' | 'm²'
 }
 
-/** What a finished drawing measures. Null for a tool with no saved kind, or without positions. */
+/** "2.2 m", "1.25 km", "333 m²", "1.80 ha". */
+export function formatMeasure(value: number, unit: string): string {
+  if (unit === 'm' && value >= 1000) return `${(value / 1000).toFixed(2)} km`
+  if (unit === 'm²' && value >= 10_000) return `${(value / 10_000).toFixed(2)} ha`
+  return `${value.toFixed(unit === 'm²' && value >= 100 ? 0 : 1)} ${unit}`
+}
+
+/** What a drawing measures. Null for a tool with no saved kind, or without positions. */
 export async function measureDrawing(
   points: MeasurePoint[], mode: MeasureMode | null,
 ): Promise<DrawnMeasurement | null> {
