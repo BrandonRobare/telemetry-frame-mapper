@@ -31,6 +31,8 @@ export interface ScenePanelsProps {
   geoTransform: GeoTransform | undefined
   notes: Annotation[]
   measurements: SavedMeasurement[]
+  /** Whether those are all of them. */
+  notesRead: 'loading' | 'failed' | 'done'
   gaps: GapsLayer
   labels: LabelsLayer
   /** SceneNotice, where there is something to say about the scene. */
@@ -44,7 +46,7 @@ export default function ScenePanels(props: ScenePanelsProps) {
 
 function Panels({
   running, completed, activeId, details, onChooseRun, drawing, measuring, geoTransform, notes, measurements,
-  gaps, labels, notice,
+  notesRead, gaps, labels, notice,
 }: ScenePanelsProps) {
   const scene = useScene()
   const { narrow, open, setOpen, close, toButton } = useOver()
@@ -84,6 +86,7 @@ function Panels({
       runId={activeId}
       notes={notes}
       measurements={measurements}
+      read={notesRead}
       geoTransform={geoTransform}
       onShowNote={ready && geoTransform && measuring
         ? (note) => drawing.setFocus(gpsToWorld({ lat: note.lat, lon: note.lon, alt: note.alt_m }, geoTransform))

@@ -218,6 +218,31 @@ it('puts the drive behind a button where there is little room, in place of the p
   expect(middle((700 / 80 / 1.3) * 2, 700)).toBeCloseTo(10)
 })
 
+it('keeps the camera, and has the card again when the window grows, after the drive was opened', async () => {
+  const size = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 366, 700))
+  let resized = () => {}
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(changed: () => void) { const before = resized; resized = () => { before(); changed() } }
+    observe() {}
+    disconnect() {}
+  })
+  api({ routes: { '4/a': answer({ cameras: ['front', 'back'] }) } })
+  renderWithQuery(<TeslaRoute visible />)
+  const camera = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Camera' })
+  await slider()
+  await userEvent.selectOptions(camera(), 'back')
+  const open = screen.getByRole('button', { name: 'Drive' })
+  await userEvent.click(open)
+  await userEvent.click(follow())
+  expect(camera().value).toBe('back')
+
+  await userEvent.click(open)
+  expect(screen.queryByRole('combobox', { name: 'Camera' })).toBeNull()
+  size.mockReturnValue(new DOMRect(0, 0, 1300, 800))
+  act(resized)
+  expect(camera().value).toBe('back')
+})
+
 it('never shows the route of the session that was left', async () => {
   let late: (response: Response) => void = () => {}
   const slow = new Promise<Response>((resolve) => { late = resolve })

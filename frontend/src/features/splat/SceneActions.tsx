@@ -1,6 +1,7 @@
 import { apiUrl } from '../../shared/api/client'
 import { Button } from '../../shared/components/Button'
 import { Icon } from '../../shared/components/Icon'
+import ReadError from '../../shared/components/ReadError'
 import { isLiveJobStatus } from '../../shared/jobs/status'
 import { capital } from '../../shared/utils/capital'
 import { SEMANTIC_CLASS_COLORS } from '../../types/api'
@@ -19,6 +20,8 @@ export interface GapsLayer {
 export interface LabelsLayer {
   shown: boolean
   toggle(): void
+  /** Something about them could not be read. */
+  failed: boolean
   status: SemanticStatus | undefined
   summary: SemanticSummary | undefined
   workflow: SystemResources['workflows'][number] | undefined
@@ -83,24 +86,28 @@ export default function SceneActions({ runId, scene, gaps, labels, flying, onFly
   )
 }
 
-function Labels({ labels: { status, summary, workflow, starting, compute, classes, toggleClass } }: { labels: LabelsLayer }) {
-  if (status?.semantic_status === 'complete') {
+function Labels({ labels: { failed, status, summary, workflow, starting, compute, classes, toggleClass } }: { labels: LabelsLayer }) {
+  if (failed) return <div className="fm-panel fm-legend"><ReadError what="the labels" /></div>
+  if (summary) {
     return (
       <div className="fm-panel fm-legend" role="group" aria-label="Classes shown">
-        {summary ? SEMANTIC_CLASS_NAMES.map((name, i) => (
+        {SEMANTIC_CLASS_NAMES.map((name, i) => (
           <Button key={name} variant="quiet" aria-pressed={classes.has(i)} onClick={() => toggleClass(i)}>
             <i style={{ background: SEMANTIC_CLASS_COLORS[name] }} />
             {capital(name)} {(summary.class_counts[name] ?? 0).toLocaleString()}
           </Button>
-        )) : <p role="status">Reading the labels…</p>}
+        ))}
       </div>
     )
   }
-  const running = starting || isLiveJobStatus(status?.semantic_status)
+  if (!status || !workflow || status.semantic_status === 'complete') {
+    return <div className="fm-panel fm-legend"><p role="status">Reading the labels…</p></div>
+  }
+  const running = starting || isLiveJobStatus(status.semantic_status)
   return (
     <div className="fm-panel fm-legend">
-      {status?.semantic_error && <p role="alert">{status.semantic_error}</p>}
-      {running ? <p role="status">Computing the labels…</p> : workflow?.available ? (
+      {status.semantic_error && <p role="alert">{status.semantic_error}</p>}
+      {running ? <p role="status">Computing the labels…</p> : workflow.available ? (
         <>
           <p>
             Sorts the scene into ground, vegetation, structures, vehicles and water. Downloads NVIDIA&apos;s SegFormer
@@ -108,7 +115,7 @@ function Labels({ labels: { status, summary, workflow, starting, compute, classe
           </p>
           <Button variant="ghost" onClick={compute}><Icon name="layers" />Compute labels</Button>
         </>
-      ) : <p>Labels cannot be computed here. Missing: {(workflow?.missing ?? []).map((key) => TOOLS[key] ?? key).join(', ') || 'the labelling tools'}.</p>}
+      ) : <p>Labels cannot be computed here. Missing: {workflow.missing.map((key) => TOOLS[key] ?? key).join(', ')}.</p>}
     </div>
   )
 }

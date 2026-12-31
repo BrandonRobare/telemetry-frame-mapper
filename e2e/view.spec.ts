@@ -36,6 +36,12 @@ for (const width of [375, 768, 1440]) {
   test(`one scene across the View panels, measured by keyboard, at ${width}`, async ({ page, app }, info) => {
     await importCapture(page, app)
     await reconstruct(page)
+    await page.request.post(`${app.origin}/target-areas/`, {
+      data: {
+        name: 'The field between the old barn and the river, as it was before the second flight of the year',
+        geom_geojson: JSON.stringify({ type: 'Polygon', coordinates: [[[-81, 40], [-80.999, 40], [-81, 40.001], [-81, 40]]] }),
+      },
+    })
 
     let downloads = 0
     page.on('request', request => {
@@ -76,7 +82,12 @@ for (const width of [375, 768, 1440]) {
     await expect(card.getByRole('status')).toContainText('of 4')
     await open('Layers')
     await press(page, button('Footprints'))
-    await expect(page.locator('.leaflet-overlay-pane path')).not.toHaveCount(0)
+    // More than the outline of the area.
+    await expect.poll(() => page.locator('.leaflet-overlay-pane path').count()).toBeGreaterThan(1)
+    // The list of areas is as wide as its panel, not as its longest name.
+    const areas = page.getByRole('combobox', { name: 'Area' })
+    const sticksOut = await areas.evaluate(el => el.getBoundingClientRect().right - el.closest('.fm-panel')!.getBoundingClientRect().right)
+    expect(sticksOut).toBeLessThanOrEqual(0)
     await look('The layers of the map')
 
     await panel('Side by side')

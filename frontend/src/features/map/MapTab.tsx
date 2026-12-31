@@ -59,7 +59,7 @@ function SessionMap({ sessionId, follow }: { sessionId: number; follow: boolean 
   const importing = isLiveImportStatus(progress?.status)
   const images = useImages(sessionId)
   const outlines = useFootprints(sessionId, { live: importing })
-  const { ticked } = useTicks(sessionId)
+  const { ticked, failed: ticksFailed } = useTicks(sessionId)
   const { data: coverage, isLoadingError: coverageFailed } = useCoverageResult(sessionId)
   const { data: allAreas, isLoadingError: areasFailed } = useTargetAreas()
   const slope = useSlopeOverlay(sessionId, activeLayers.slope)
@@ -81,13 +81,13 @@ function SessionMap({ sessionId, follow }: { sessionId: number; follow: boolean 
   const empty = photos.length === 0 && footprints.length === 0
   // Nothing is decided from half an answer.
   const asking = images.isLoading || outlines.isLoading || progressLoading || (empty && images.isFetching)
-  const cover = images.isLoadingError
+  const cover = images.isLoadingError || ticksFailed
     ? <ReadError what="the photos" />
-    : asking && !importing && <p role="status">Loading the photos…</p>
+    : !importing && (asking
+      ? <p role="status">Loading the photos…</p>
+      : empty && outlines.isLoadingError && <ReadError what="the footprints" />)
   if (cover) return <div className="fm-ground" data-theme="dark"><div className="fm-scene-cover">{cover}</div></div>
-  if (empty && !importing && !outlines.isLoadingError) {
-    return <NoLocation sessionId={sessionId} photos={list(all).length} />
-  }
+  if (empty && !importing) return <NoLocation sessionId={sessionId} photos={list(all).length} />
 
   const outlined = new Set(footprints.map((footprint) => footprint.image_id))
   const without = photos.filter((photo) => !outlined.has(photo.id)).length
@@ -130,7 +130,9 @@ function SessionMap({ sessionId, follow }: { sessionId: number; follow: boolean 
             outlined={footprints.length > 0 || outlines.isLoadingError}
           />
         )}
-        slope={<SlopePanel loading={!slope.data && !slope.error} error={slope.error} />}
+        slope={slope.runsFailed
+          ? <ReadError what="the slope" />
+          : <SlopePanel loading={!slope.data && !slope.error} error={slope.error} />}
         card={photos.length > 0 && (
           <PhotoCard
             photos={photos} captions={captions} chosen={chosen}

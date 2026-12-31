@@ -2026,6 +2026,7 @@ select {
 /* What belongs to a layer of the map. */
 .fm-map-layer {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   max-width: 360px;
   padding: 8px 12px;
@@ -2048,10 +2049,12 @@ select {
     justify-content: space-between;
   }
 
+  /* A list is as wide as its longest name, unless its label may be narrower. */
   label {
     display: flex;
     align-items: center;
     gap: 8px;
+    min-width: 0;
   }
 }
 

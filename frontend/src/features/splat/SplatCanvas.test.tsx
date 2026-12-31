@@ -68,7 +68,6 @@ function props(changes: Partial<ComponentProps<typeof SplatCanvas>> = {}): Compo
     activeTool: 'none',
     geoTransform: GEO,
     annotations: [{ id: 1, label: 'Tank', color: '#ff0000', lat: 36.1, lon: -81, alt_m: 0 } as Annotation],
-    onAnnotationCreated: () => {},
     measurePoints: [{ worldPos: { x: 0, y: 0, z: 0 }, gps: null }],
     measureMode: 'measure-dist',
     onMeasurePoint: () => {},

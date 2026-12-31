@@ -48,10 +48,16 @@ export default function ToolPanel({ runId, drawing, scene, warning, covered }: {
   } else if (volumeResult) {
     says = 'The volume is ready.'
   }
-  const shown = title !== null && !covered
+  const box = useRef<HTMLElement>(null)
+  /** The drawing goes, and the scene gets the keyboard, unless something elsewhere has it by now. */
+  function clear() {
+    const focused = document.querySelector(':focus')
+    if (!focused || box.current!.contains(focused)) scene.focus()
+    drawing.clear()
+  }
 
   return (
-    <section aria-label={title ?? undefined} className={shown ? 'fm-panel fm-sheet fm-tool' : 'sr-only'}>
+    <section ref={box} aria-label={title ?? undefined} className={title && !covered ? 'fm-panel fm-sheet fm-tool' : 'sr-only'}>
       {title && <h2>{title}</h2>}
       {/* Always in the page, or its first words would not be read out. Each line is read once, when it changes. */}
       <div role="status" aria-label="Scene messages" aria-atomic="false">
@@ -59,8 +65,9 @@ export default function ToolPanel({ runId, drawing, scene, warning, covered }: {
         {note && note.kind !== 'error' && <p key={note.text}>{note.text}</p>}
         {surfaceStatus && surfaceStatus.kind !== 'error' && <p key={surfaceStatus.text}>{surfaceStatus.text}</p>}
       </div>
-      {shown && (
-        <>
+      {/* Covered, it only hides: a name typed for a measurement stays, and so does its saving. */}
+      {title && (
+        <div hidden={covered}>
           {note?.kind === 'error' && <p role="alert">{note.text}</p>}
           {surfaceStatus?.kind === 'error' && <p role="alert">{surfaceStatus.text}</p>}
           {tool && (
@@ -82,7 +89,7 @@ export default function ToolPanel({ runId, drawing, scene, warning, covered }: {
           {finished && measured && !drawing.onPlane && (
             <SaveForm
               key={drawing.drawing} runId={runId} measured={measured} ready={measured.points === measurePoints}
-              onDone={() => { scene.focus(); drawing.clear() }}
+              onDone={clear}
             />
           )}
           {finished && !(measured && !drawing.onPlane) && (
@@ -92,11 +99,11 @@ export default function ToolPanel({ runId, drawing, scene, warning, covered }: {
               {volumeResult && <VolumePanel volume={volumeResult} warning={warning} />}
               {(profileSamples.length > 0 || volumeResult) && <p>Profile and volume results cannot be saved.</p>}
               <div className="fm-tool-row">
-                <Button variant="quiet" onClick={() => { scene.focus(); drawing.clear() }}>Clear</Button>
+                <Button variant="quiet" onClick={clear}>Clear</Button>
               </div>
             </>
           )}
-        </>
+        </div>
       )}
     </section>
   )

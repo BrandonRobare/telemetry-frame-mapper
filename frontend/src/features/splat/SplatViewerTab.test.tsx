@@ -148,6 +148,8 @@ describe('profile and volume', () => {
       }
       const more = Object.entries(extra).find(([path]) => url.endsWith(path))
       if (more) return jsonResponse(more[1])
+      if (/\/(annotations|measurements)$/.test(url)) return jsonResponse([])
+      if (url.endsWith('/semantic-labels/status')) return jsonResponse({ id: 8, semantic_status: null })
       if (url.endsWith('/surface-point')) return jsonResponse({ point: [0, -6, 0] })
       if (url.endsWith('/surface-heights')) return heights(JSON.parse(String(init?.body)).points)
       return new Response('nope', { status: 404 })

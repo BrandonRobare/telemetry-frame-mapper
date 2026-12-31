@@ -146,6 +146,8 @@ export function useDrawing({ activeId, geoTransform, geoPending, detailsPending,
     const next = measurePointsRef.current.slice(0, -1)
     measurePointsRef.current = next
     setMeasurePoints(next)
+    // The point can have ended the tool while the undo waited for it.
+    setActiveTool(activeTool)
   }
 
   function handleMeasureClose() {

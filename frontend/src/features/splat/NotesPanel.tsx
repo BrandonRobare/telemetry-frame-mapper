@@ -5,6 +5,7 @@ import { Button } from '../../shared/components/Button'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import { Icon } from '../../shared/components/Icon'
 import type { IconName } from '../../shared/components/Icon'
+import ReadError from '../../shared/components/ReadError'
 import { useToast } from '../../shared/hooks/useToast'
 import type { Annotation, GeoTransform } from '../../types/api'
 import { formatMeasure } from './measureDrawing'
@@ -19,10 +20,12 @@ const KINDS: Record<string, { name: string; icon: IconName }> = {
 interface Entry { path: string; noun: 'note' | 'measurement'; name: string }
 
 /** Everything placed in a scene, as text: show it, delete it, download it. */
-export default function NotesPanel({ runId, notes, measurements, geoTransform, onShowNote, onShowMeasurement }: {
+export default function NotesPanel({ runId, notes, measurements, read, geoTransform, onShowNote, onShowMeasurement }: {
   runId: number
   notes: Annotation[]
   measurements: SavedMeasurement[]
+  /** Whether those are all of them. */
+  read: 'loading' | 'failed' | 'done'
   geoTransform: GeoTransform | undefined
   /** Turn the view to one. Left out while there is no view to turn. */
   onShowNote?: (note: Annotation) => void
@@ -64,7 +67,8 @@ export default function NotesPanel({ runId, notes, measurements, geoTransform, o
 
   return (
     <>
-      {notes.length + measurements.length === 0 && <p>None yet. Choose a tool to place one.</p>}
+      {read === 'failed' && <ReadError what="all notes and measurements" />}
+      {read === 'done' && notes.length + measurements.length === 0 && <p>None yet. Choose a tool to place one.</p>}
       {notes.length > 0 && (
         <ul aria-label="Notes" className="fm-notes">
           {notes.map((note) => row(

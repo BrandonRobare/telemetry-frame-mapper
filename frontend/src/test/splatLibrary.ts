@@ -100,6 +100,9 @@ export function sceneApi(answer: Answer = () => undefined) {
       return jsonResponse([])
     }
     if (url === '/target-areas/') return jsonResponse([])
+    if (url.startsWith('/reconstruction/frame-selection/')) return jsonResponse({ image_ids: [] })
+    if (url.endsWith('/semantic-labels/status')) return jsonResponse({ id: 8, semantic_status: null })
+    if (url.includes('/semantic-labels/overlay')) return new Response(new Uint8Array(4)) // no points
     if (url.endsWith('/splat?lod=preview')) return sceneFile(100_000)
     if (url.endsWith('/splat?lod=full')) return sceneFile(1_000_000)
     if (url.endsWith('/surface-point')) return jsonResponse({ point: [0, -6, 0] })

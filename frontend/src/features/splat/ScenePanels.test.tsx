@@ -150,6 +150,62 @@ it('names what the colours of the gaps and labels stand for', async () => {
   expect(ground.getAttribute('aria-pressed')).toBe('false')
 })
 
+it('reads the labels when they have been computed, and not before', async () => {
+  const workflows = [{ key: 'semantic_labeling', label: 'x', available: true, missing: [] }]
+  let status: string | null = null
+  const asked = await openWide((url, init) => {
+    if (url === '/system/resources') return jsonResponse({ workflows })
+    if (url.endsWith('/semantic-labels') && init.method === 'POST') {
+      status = 'running'
+      return jsonResponse({ semantic_status: status }, 202)
+    }
+    if (url.endsWith('/semantic-labels/status')) return jsonResponse({ semantic_status: status })
+    if (!url.includes('/semantic-labels')) return undefined
+    // As the server answers: 202 with a text, or 404.
+    if (status !== 'complete') return jsonResponse({ detail: 'x' }, status ? 202 : 404)
+    return url.endsWith('/semantic-labels?lod=preview') ? jsonResponse({ class_counts: COUNTS }) : undefined
+  })
+  const calls = () => asked.mock.calls.filter(([url]) => /labels(\/overlay)?\?lod/.test(url))
+  await press('Semantic labels')
+  await userEvent.click(await screen.findByRole('button', { name: 'Compute labels' }))
+  expect(await screen.findByText('Computing the labels…')).toBeTruthy()
+  expect(calls()).toEqual([])
+  status = 'complete'
+  expect(await screen.findByRole('button', { name: 'Ground 1,200' }, { timeout: 4000 })).toBeTruthy()
+  expect(calls()).toHaveLength(2)
+})
+
+it.each([
+  ['their state', '/semantic-labels/status', 'complete'],
+  ['their counts', '/semantic-labels?lod=preview', 'complete'],
+  ['their points', '/semantic-labels/overlay?lod=preview', 'complete'],
+  ['what this computer has', '/system/resources', null],
+])('says that the labels could not be read, because of %s', async (_what, broken, status) => {
+  await openWide((url) => {
+    if (url.endsWith(broken)) return jsonResponse({ detail: 'no' }, 404)
+    if (url.endsWith('/semantic-labels/status')) return jsonResponse({ semantic_status: status })
+    if (url.endsWith('/semantic-labels?lod=preview')) return jsonResponse({ class_counts: COUNTS })
+    return undefined
+  })
+  await press('Semantic labels')
+  expect((await screen.findByRole('alert')).textContent).toContain('Could not load the labels.')
+  expect(screen.queryByText(/cannot be computed here|Reading the labels/)).toBeNull()
+})
+
+it('says that notes could not be read, and does not call it none', async () => {
+  let broken = true
+  await openWide((url) => {
+    if (url.endsWith('/measurements') && broken) return jsonResponse({ detail: 'no' }, 404)
+    return url.endsWith('/annotations') ? jsonResponse([NOTE]) : undefined
+  })
+  const notes = within(region('Notes and measurements')!)
+  expect((await notes.findByRole('alert')).textContent).toContain('Could not load all notes and measurements.')
+  expect(notes.getByText('Tank')).toBeTruthy()
+  broken = false
+  await press('Try again')
+  await waitFor(() => expect(notes.queryByRole('alert')).toBeNull())
+})
+
 it.each([
   ['there are none', () => jsonResponse([]), 'No gaps found.'],
   ['they cannot be computed', () => jsonResponse({ detail: 'x' }, 422), 'The coverage gaps could not be computed.'],

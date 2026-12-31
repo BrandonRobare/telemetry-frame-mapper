@@ -39,7 +39,7 @@ function renderList() {
   })
   return render(
     <QueryClientProvider client={queryClient}>
-      <NotesPanel runId={9} notes={[annotation]} measurements={[]} geoTransform={undefined} />
+      <NotesPanel runId={9} notes={[annotation]} measurements={[]} read="done" geoTransform={undefined} />
     </QueryClientProvider>,
   )
 }

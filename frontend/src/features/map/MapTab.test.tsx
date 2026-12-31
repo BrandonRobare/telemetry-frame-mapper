@@ -7,7 +7,7 @@ import { ToastStack } from '../../shared/components/ToastStack'
 import { useToast } from '../../shared/hooks/useToast'
 import { MARK, MARK_LINE, PLAIN_MARK } from '../../shared/marks'
 import { useMapStore } from '../../shared/stores/mapStore'
-import { asksForRuns, jsonResponse, mockApi, renderWithQuery } from '../../test/api'
+import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 
 const LAYERS = useMapStore.getState().activeLayers
 const reset = () => useMapStore.setState({
@@ -53,25 +53,25 @@ const RESULT = { id: 3, target_area_id: 7, session_ids: '4', covered_area_m2: 1,
 
 interface Api {
   photos?: unknown; photosStatus?: number; footprints?: unknown[]; footprintsStatus?: number
-  progress?: object; ticks?: number[]; jobs?: unknown[]
+  progress?: object; ticks?: number[]; ticksStatus?: number; jobs?: unknown[]; jobsStatus?: number
   coverage?: unknown; coverageStatus?: number; areas?: unknown; check?: () => Response
 }
 
 function show({
   photos = PHOTOS, photosStatus, footprints = [1, 2, 3, 4].map(outline), footprintsStatus,
   progress = { status: 'unknown', processed: 0, total: 0 },
-  ticks = [], jobs = [], coverage = null, coverageStatus, areas = AREAS, check = () => jsonResponse(RESULT),
+  ticks = [], ticksStatus, jobs = [], jobsStatus, coverage = null, coverageStatus, areas = AREAS, check = () => jsonResponse(RESULT),
 }: Api = {}) {
   const asked = mockApi((url) => {
     if (url === '/sessions/4') return jsonResponse({ id: 4, name: 'Field', source: 'drone', photo_count: 4, usable_count: 4 })
     if (url === '/sessions/4/progress') return jsonResponse(progress)
     if (url.startsWith('/footprints?')) return jsonResponse(footprints, footprintsStatus)
     if (url.startsWith('/images?')) return photos === 'pending' ? new Promise<Response>(() => {}) : jsonResponse(photos, photosStatus)
-    if (url.startsWith('/reconstruction/frame-selection/')) return jsonResponse({ image_ids: ticks })
+    if (url.startsWith('/reconstruction/frame-selection/')) return jsonResponse({ image_ids: ticks }, ticksStatus)
     if (url.startsWith('/coverage/results?')) return jsonResponse(coverage, coverageStatus)
     if (url.startsWith('/coverage/run?')) return check()
     if (url === '/target-areas/') return jsonResponse(areas)
-    if (asksForRuns(url)) return jsonResponse(jobs)
+    if (url.startsWith('/jobs/')) return jsonResponse(jobs, jobsStatus)
     return jsonResponse(null)
   })
   useMapStore.setState({ selectedSessionId: 4 })
@@ -148,6 +148,12 @@ describe('photos on the map', () => {
     expect(card().getByRole('heading', { name: '0003' })).toBeTruthy()
   })
 
+  it('are not said to be used when nobody knows', async () => {
+    show({ ticksStatus: 404 })
+    expect(await screen.findByText(/Could not load the photos/)).toBeTruthy()
+    expect(marks()).toHaveLength(0)
+  })
+
   it('open in Frames', async () => {
     show()
     await userEvent.click(await screen.findByRole('button', { name: 'Previous photo' }))
@@ -189,6 +195,13 @@ describe('the layers', () => {
     expect(await screen.findByText(/Could not load the coverage/)).toBeTruthy()
     await press('Footprints')
     expect(screen.getByText(/Could not load the footprints/)).toBeTruthy()
+  })
+
+  it('say that the runs with the slope could not be read', async () => {
+    show({ jobsStatus: 404 })
+    await userEvent.click(await screen.findByRole('button', { name: 'Slope' }))
+    expect(await screen.findByText(/Could not load the slope/)).toBeTruthy()
+    expect(screen.queryByText('Loading the slope…')).toBeNull()
   })
 
   it('say why there is no slope', async () => {
@@ -313,9 +326,13 @@ describe('photos without a location', () => {
     expect(screen.queryByText(NONE)).toBeNull()
   })
 
-  it('are not told when the photos cannot be read', async () => {
-    show({ photos: { detail: 'gone' }, photosStatus: 404, footprints: [] })
-    expect(await screen.findByText(/Could not load the photos/)).toBeTruthy()
+  it.each([
+    ['photos', { photos: { detail: 'gone' }, photosStatus: 404, footprints: [] }],
+    ['footprints', { photos: NO_GPS, footprintsStatus: 404 }],
+  ])('are not told when the %s cannot be read', async (what, api) => {
+    show(api)
+    expect(await screen.findByText(new RegExp(`Could not load the ${what}`))).toBeTruthy()
     expect(screen.queryByText(NONE)).toBeNull()
+    expect(document.querySelector('.leaflet-container')).toBeNull()
   })
 })

@@ -34,7 +34,6 @@ it('reports a failed three.js load once for all four overlays', async () => {
         utm_zone: '17N', utm_origin: [500000, 4000000],
       }}
       annotations={[{ id: 1, label: 'Tank', color: '#ff0000', lat: 36, lon: -81, alt_m: 0 } as Annotation]}
-      onAnnotationCreated={() => {}}
       measurePoints={[{ worldPos: { x: 0, y: 0, z: 0 }, gps: null }]}
       measureMode="measure-dist"
       onMeasurePoint={() => {}}

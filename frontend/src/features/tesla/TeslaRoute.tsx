@@ -165,14 +165,14 @@ function Panels({ choice, gaps, follow, card }: { choice: ReactNode; gaps?: Reac
         {!narrow && <div className="fm-over-foot"><div className="fm-panel fm-line">{choice}{follow}</div></div>}
       </div>
       <div className="fm-over-side">
-        {open !== 'drive' && card}
+        {!(narrow && open === 'drive') && card}
         {!narrow && gaps && <div className="fm-panel fm-over-notice">{gaps}</div>}
       </div>
     </>
   )
 }
 
-const START = { head: 0, playing: false, follow: false }
+const START = { head: 0, playing: false, follow: false, camera: null as string | null }
 
 /** One drive's route, read from the recordings each time it is opened and kept nowhere, and the one playhead
     that everything here follows. The panels stay when another drive is chosen, and with them the focus. */
@@ -237,6 +237,7 @@ function DriveRoute({ sessionId, digest, visible, choice }: {
               {route.cameras.length > 0 && (
                 <TeslaPicture
                   key={digest} path={path} cameras={route.cameras} time={time} end={end} running={running} visible={visible}
+                  picked={now.camera} onPick={(camera) => setNow({ ...now, camera })}
                 />
               )}
               <Values at={at} />

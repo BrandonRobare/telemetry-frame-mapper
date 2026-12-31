@@ -1,6 +1,6 @@
 // level: component; area: reconstruction-splat
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import SplatViewerTab from './SplatViewerTab'
 import { useMapStore } from '../../shared/stores/mapStore'
@@ -28,10 +28,11 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); useMap
 
 interface Stored { id: number; reconstruction_id: number; kind: string; points: unknown[]; value: number; unit: string; label: string | null; created_at: string }
 
-function api({ fail = false, held = [] as (() => void)[], hold = false } = {}) {
+function api({ fail = false, held = [] as (() => void)[], hold = false, note = Promise.resolve() } = {}) {
   const stored: Stored[] = []
   const posts: Omit<Stored, 'id'>[] = []
   const fetchMock = sceneApi((url, init) => {
+    if (url === '/reconstruction/8/annotations' && init.method === 'POST') return note.then(() => jsonResponse({}, 201))
     if (url === '/reconstruction/8/measurements' && init.method === 'POST') {
       const body = JSON.parse(String(init.body))
       posts.push(body)
@@ -54,7 +55,8 @@ function api({ fail = false, held = [] as (() => void)[], hold = false } = {}) {
 }
 
 async function canvas() {
-  await screen.findByRole('button', { name: 'Reset view' })
+  // Behind "Tools" where there is little room.
+  await screen.findByRole('button', { name: /^(Reset view|Tools)$/ })
   return screen.getByRole('application', { name: /3D scene/ })
 }
 const tool = async (name: RegExp) => {
@@ -216,4 +218,64 @@ it('leaves a tool with Cancel, and turns it off when it is pressed again', async
   await userEvent.click(button('Distance'))
   expect(button('Distance').getAttribute('aria-pressed')).toBe('false')
   expect(scene.style.cursor).toBe('')
+})
+
+it('takes back the second point of a distance while it is still being placed', async () => {
+  api()
+  renderWithQuery(<SplatViewerTab />)
+  const scene = await tool(/Distance/)
+  nextClicks.push(...LINE, LINE[1]!)
+  fireEvent.click(scene)
+  fireEvent.click(scene)
+  fireEvent.click(button('Undo point'))
+  await waitFor(() => expect(says().textContent).toContain('1 of 2 points'))
+  fireEvent.click(scene)
+  expect(await screen.findByRole('button', { name: 'Save' })).toBeTruthy()
+})
+
+it('keeps a drawing that was begun while the note before it was being saved', async () => {
+  let saved = () => {}
+  const { fetchMock } = api({ note: new Promise<void>((resolve) => { saved = resolve }) })
+  renderWithQuery(<SplatViewerTab />)
+  const scene = await tool(/Annotate/)
+  nextClicks.push(...SQUARE)
+  fireEvent.click(scene)
+  await userEvent.type(await screen.findByRole('textbox', { name: 'Label' }), 'Tank{Enter}')
+  expect(button('Look around').getAttribute('aria-pressed')).toBe('true')
+  await tool(/Area/)
+  fireEvent.click(scene)
+  fireEvent.click(scene)
+  await waitFor(() => expect(says().textContent).toContain('2 of at least 3 corners'))
+
+  const lists = () => fetchMock.mock.calls.filter(([url, init]) => url.endsWith('/annotations') && !init?.method)
+  expect(lists()).toHaveLength(1)
+  act(saved)
+  await waitFor(() => expect(lists()).toHaveLength(2))
+  expect(says().textContent).toContain('2 of at least 3 corners')
+  expect(button('Area').getAttribute('aria-pressed')).toBe('true')
+})
+
+it('keeps the name, and saves only once, while another panel lies over it', async () => {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 390, 700))
+  const held: (() => void)[] = []
+  const { posts } = api({ hold: true, held })
+  renderWithQuery(<SplatViewerTab />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Tools' }))
+  await draw(/Area/, SQUARE, true)
+  await userEvent.type(await screen.findByRole('textbox', { name: 'Name (optional)' }), 'Roof')
+  await userEvent.click(button('Notes'))
+  expect(screen.queryByRole('textbox')).toBeNull()
+  await userEvent.click(button('Close Notes and measurements'))
+  expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('Roof')
+
+  await userEvent.click(button('Save'))
+  const notes = button('Notes')
+  await userEvent.click(notes)
+  act(() => held[0]!())
+  expect(await screen.findByText('Roof')).toBeTruthy()
+  // Whoever reads the notes by now keeps the keyboard.
+  expect(document.activeElement).toBe(notes)
+  await userEvent.click(button('Close Notes and measurements'))
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  expect(posts).toHaveLength(1)
 })

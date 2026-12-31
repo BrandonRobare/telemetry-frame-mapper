@@ -36,7 +36,6 @@ interface SplatCanvasProps {
   activeTool: ActiveTool
   geoTransform: GeoTransform | undefined
   annotations: Annotation[]
-  onAnnotationCreated: () => void
   /** The saved measurements. */
   saved?: SavedMeasurement[]
   measurePoints: MeasurePoint[]
@@ -77,7 +76,6 @@ export default function SplatCanvas({
   activeTool,
   geoTransform,
   annotations,
-  onAnnotationCreated,
   saved = NONE,
   measurePoints,
   measureMode,
@@ -120,10 +118,7 @@ export default function SplatCanvas({
   const createAnnotation = useMutation({
     mutationFn: (body: { label: string; lat: number; lon: number; alt_m: number; color: string }) =>
       post<Annotation>(`/reconstruction/${reconstructionId}/annotations`, body),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['annotations', reconstructionId] })
-      onAnnotationCreated()
-    },
+    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['annotations', reconstructionId] }) },
     onError: (err: Error) => addToast(err.message || 'Could not add the note', 'error'),
   })
 
@@ -314,6 +309,8 @@ export default function SplatCanvas({
             if (gps) {
               createAnnotation.mutate({ label, lat: gps.lat, lon: gps.lon, alt_m: gps.alt, color })
             }
+            // Not when it is stored: by then something else may be being drawn.
+            onLeaveTool()
             closeNote()
           }}
           onCancel={closeNote}

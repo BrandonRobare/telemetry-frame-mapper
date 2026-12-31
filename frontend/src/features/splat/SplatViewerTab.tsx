@@ -61,12 +61,16 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
     data: geoTransform, isPending: geoPending, error: geoError, refetch: refetchGeo,
   } = useGeoTransform(activeId)
   const { data: coverageGaps, isError: gapsFailed } = useCoverageGaps(activeId, showCoverageGaps)
-  const { data: annotations = [] } = useAnnotations(activeId)
-  const { data: measurements = NONE } = useMeasurements(activeId)
-  const { data: systemResources } = useSystemResources()
-  const { data: semanticStatus } = useSemanticStatus(activeId)
-  const { data: semanticSummary } = useSemanticSummary(activeId, showSemanticOverlay)
-  const { data: semanticOverlay } = useSemanticOverlay(activeId, showSemanticOverlay)
+  const notes = useAnnotations(activeId)
+  const { data: annotations = [] } = notes
+  const saved = useMeasurements(activeId)
+  const { data: measurements = NONE } = saved
+  const { data: systemResources, isLoadingError: resourcesFailed } = useSystemResources()
+  const { data: semanticStatus, isLoadingError: statusFailed } = useSemanticStatus(activeId)
+  // Before they are computed there is nothing to read, and nothing would read it again afterwards.
+  const labelled = semanticStatus?.semantic_status === 'complete'
+  const { data: semanticSummary, isLoadingError: summaryFailed } = useSemanticSummary(activeId, showSemanticOverlay && labelled)
+  const { data: semanticOverlay, isLoadingError: overlayFailed } = useSemanticOverlay(activeId, showSemanticOverlay && labelled)
   const queryClient = useQueryClient()
   const { addToast } = useToast()
   const semanticWorkflow = systemResources?.workflows.find((workflow) => workflow.key === 'semantic_labeling')
@@ -172,6 +176,7 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
   const semantics = {
     shown: showSemanticOverlay,
     toggle: () => setShowSemanticOverlay((on) => !on),
+    failed: statusFailed || (labelled ? summaryFailed || overlayFailed : resourcesFailed),
     status: semanticStatus,
     summary: semanticSummary,
     workflow: semanticWorkflow,
@@ -199,6 +204,7 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
       geoTransform={geoAvailable ? geoTransform : undefined}
       notes={annotations}
       measurements={measurements}
+      notesRead={notes.isLoadingError || saved.isLoadingError ? 'failed' : notes.isLoading || saved.isLoading ? 'loading' : 'done'}
       gaps={{
         shown: showCoverageGaps, toggle: () => setShowCoverageGaps((on) => !on),
         cells: coverageGaps, failed: gapsFailed,
@@ -245,7 +251,6 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
           activeTool={drawing.activeTool}
           geoTransform={geoTransform}
           annotations={annotations}
-          onAnnotationCreated={drawing.leaveTool}
           saved={measurements}
           measurePoints={drawing.measurePoints}
           measureMode={drawing.measureMode}
