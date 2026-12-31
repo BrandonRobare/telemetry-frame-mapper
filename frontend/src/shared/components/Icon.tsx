@@ -9,6 +9,7 @@ const PATHS = {
   copy: 'M9 9h11v11H9zM15 9V4H4v11h5',
   down: 'm6 9 6 6 6-6',
   download: 'M12 4v11M7 11l5 5 5-5M5 20h14',
+  film: 'M4 5h16v14H4zM8.5 5v14M15.5 5v14M4 9.7h4.5M4 14.3h4.5M15.5 9.7H20M15.5 14.3H20',
   flag: 'M6 21V4h11l-2.5 4L17 12H6',
   folder: 'M3.5 6.5h6l2 2.5h9v10h-17z',
   full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',

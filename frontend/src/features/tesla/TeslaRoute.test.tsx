@@ -1,7 +1,7 @@
 // level: component; area: frontend-shared
 // Made-up drives in the open ocean.
 import { afterEach, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
 import TeslaRoute from './TeslaRoute'
@@ -11,6 +11,7 @@ import { useMapStore } from '../../shared/stores/mapStore'
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   useMapStore.setState({ selectedSessionId: null, selectedProjectId: null, requestedTab: null })
 })
@@ -62,7 +63,7 @@ const marker = () => screen.queryByTestId('playhead')
 it('says that no window is saved and offers Clips', async () => {
   const asked = api({ drives: [{ ...drive('a'), window_saved: false }] })
   renderWithQuery(<TeslaRoute visible />)
-  expect(await screen.findByText(/No window is saved yet/)).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'No route yet' })).toBeTruthy()
   await userEvent.click(screen.getByRole('button', { name: 'Open Clips' }))
   expect(useMapStore.getState().requestedTab).toBe('review')
   expect(asked.some((url) => url.endsWith('/route'))).toBe(false)
@@ -85,7 +86,7 @@ it('says the values at the playhead, and what was not recorded', async () => {
   await seek(6)
   expect([value('Speed'), value('Gear'), value('Heading')]).toEqual(['7 km/h', 'Reverse', '0°'])
   await seek(8)
-  expect([value('Speed'), value('Gear'), value('Heading')]).toEqual(['not recorded', 'not recorded', 'not recorded'])
+  expect([value('Speed'), value('Gear'), value('Heading')]).toEqual(['Not recorded', 'Not recorded', 'Not recorded'])
   expect((await slider()).getAttribute('aria-valuetext')).toBe('00:08.0')
 })
 
@@ -94,7 +95,8 @@ it('moves between two samples and turns the short way, but never across a gap', 
   renderWithQuery(<TeslaRoute visible />)
   await seek(1)
   expect(value('Heading')).toBe('0°')
-  expect(marker()?.getAttribute('transform')).toBe('translate(0 -10) rotate(0)')
+  // 5 px a metre: the 80 m of the drive and a margin in 520 px.
+  expect(marker()?.getAttribute('transform')).toBe('translate(260 410) rotate(0)')
   await seek(4)
   expect(screen.getByText('Nothing was recorded at this time.')).toBeTruthy()
   expect(marker()).toBeNull()
@@ -158,10 +160,44 @@ it('lets you choose among several drives with a window, without carrying on play
   await playing()
   await pass(1)
   vi.useRealTimers()
-  await userEvent.click(screen.getByRole('radio', { name: /05:00:00/ }))
+  const choice = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Drive' })
+  await userEvent.selectOptions(choice, 'b')
   expect(await screen.findByText(/No position was recorded/)).toBeTruthy()
   expect((await slider() as HTMLInputElement).value).toBe('0')
   expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy()
+  // Going through the drives with the arrow keys needs the same field, with the focus still in it.
+  expect(document.activeElement).toBe(choice)
+  expect(choice.value).toBe('b')
+})
+
+it('draws in the pixels of the place it has, so that words keep their size', async () => {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ width: 1300, height: 650 } as DOMRect)
+  api()
+  renderWithQuery(<TeslaRoute visible />)
+  await seek(1)
+  expect(marker()?.getAttribute('transform')).toBe('translate(650 512.5) rotate(0)') // 6.25 px a metre
+  expect(screen.getByText('N ↑').getAttribute('x')).toBe('1274')
+})
+
+it('puts the drive behind a button where there is little room, in place of the picture', async () => {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ width: 366, height: 700 } as DOMRect)
+  api({ drives: [drive('a'), drive('b', '05')] })
+  renderWithQuery(<TeslaRoute visible />)
+  await seek(1)
+  const card = () => screen.queryByRole('region', { name: 'At this time' })
+  expect(card()).toBeTruthy()
+  expect(screen.queryByText(/Nothing was recorded from/)).toBeNull()
+  const open = screen.getByRole('button', { name: 'Drive' })
+  await userEvent.click(open)
+  const sheet = within(screen.getByRole('region', { name: 'Drive' }))
+  expect(sheet.getByRole('combobox', { name: 'Drive' })).toBeTruthy()
+  expect(sheet.getByText(/Nothing was recorded from 00:02\.0 to 00:06\.0/)).toBeTruthy()
+  expect(card()).toBeNull()
+  await userEvent.click(follow())
+  // The drawing can be seen again, twice as close.
+  expect(card()).toBeTruthy()
+  expect(document.activeElement).toBe(open)
+  expect(middle((700 / 80 / 1.3) * 2, 700)).toBeCloseTo(10)
 })
 
 it('never shows the route of the session that was left', async () => {
@@ -341,7 +377,7 @@ it('stops asking when the panel is left or another drive is chosen', async () =>
   show(true)
   await wait(150)
   const second = asked.at(-1)!
-  fireEvent.click(screen.getByRole('radio', { name: /05:00:00/ }))
+  fireEvent.change(screen.getByRole('combobox', { name: 'Drive' }), { target: { value: 'b' } })
   await wait(0)
   expect(second.signal.aborted).toBe(true)
   expect(picture()).toBeNull()
@@ -354,26 +390,31 @@ it('shows pictures for a drive without a position, and none without a camera', a
   expect(picture()).toBeTruthy()
 })
 
-const view = () => screen.getByRole('img', { name: /Route from above/ }).getAttribute('viewBox')
 const follow = () => screen.getByRole('button', { name: 'Follow car' })
+/** How far north the middle of the drawing is. The drive ends 80 m north of its start. */
+const middle = (scale: number, height = 520) =>
+  80 - (height / 2 - (Number(screen.getByText('End').getAttribute('y')) + 10)) / scale
 
 it('follows the car closer only when asked, by keyboard too, and shows the whole route again', async () => {
   api()
   renderWithQuery(<TeslaRoute visible />)
   await seek(1)
-  const whole = view()
+  expect(middle(5)).toBe(40)
+  expect(screen.getByRole('img', { name: /scale bar is 20 metres/ })).toBeTruthy()
   expect(follow().getAttribute('aria-pressed')).toBe('false')
   follow().focus()
   await userEvent.keyboard('{Enter}')
   expect(follow().getAttribute('aria-pressed')).toBe('true')
-  expect(view()).toBe('-26 -36 52 52') // half the whole route, the car at (0, -10) in the middle
+  // Twice as close as the whole route, with the car in the middle.
   expect(screen.getByRole('img', { name: /scale bar is 10 metres/ })).toBeTruthy()
+  expect(middle(10)).toBe(10)
+  expect(marker()?.getAttribute('transform')).toBe('translate(260 260) rotate(0)')
   await seek(7)
-  expect(view()).toBe('-26 -96 52 52')
+  expect(middle(10)).toBe(70)
   await userEvent.keyboard(' ')
   expect(follow().getAttribute('aria-pressed')).toBe('false')
   await seek(1)
-  expect(view()).toBe(whole)
+  expect(middle(5)).toBe(40)
 })
 
 it('stays at the last known position while the car has none', async () => {
@@ -391,15 +432,12 @@ it('stays at the last known position while the car has none', async () => {
   renderWithQuery(<TeslaRoute visible />)
   await slider()
   await userEvent.click(follow())
-  const centre = () => {
-    const [x, y, size] = view()!.split(' ').map(Number) as [number, number, number]
-    return [x + size / 2, y + size / 2]
-  }
-  expect(centre()).toEqual([0, -10]) // nothing yet: the first position there is
+  const scale = (520 / 70 / 1.3) * 2 // 70 m of the drive have a position
+  expect(middle(scale)).toBeCloseTo(10) // nothing yet: the first position there is
   for (const t of [4, 7]) {
     await seek(t)
     expect(marker()).toBeNull()
-    expect(centre()).toEqual([0, -20])
+    expect(middle(scale)).toBeCloseTo(20)
   }
 })
 

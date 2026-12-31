@@ -159,9 +159,11 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
           heading="h2"
           title="No 3D scene yet"
           description={aligned ? ALIGNMENT_ONLY_MESSAGE : 'No reconstructions for this session. Start one in Reconstruct.'}
-          actionLabel={aligned ? 'Open Activity' : 'Open Reconstruct'}
-          onAction={() => setRequestedTab(aligned ? 'jobs' : 'reconstruct')}
-        />
+        >
+          <Button variant="ghost" onClick={() => setRequestedTab(aligned ? 'jobs' : 'reconstruct')}>
+            {aligned ? 'Open Activity' : 'Open Reconstruct'}
+          </Button>
+        </EmptyState>
       </>
     )
   }

@@ -1,13 +1,18 @@
-import ReadError from '../../shared/components/ReadError'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiUrl, del, get } from '../../shared/api/client'
 import Button from '../../shared/components/Button'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import EmptyState from '../../shared/components/EmptyState'
+import { Icon } from '../../shared/components/Icon'
+import { OpenButton, Over, OverPanel } from '../../shared/components/Over'
+import ReadError from '../../shared/components/ReadError'
+import { useOver } from '../../shared/components/useOver'
 import { isLiveJobStatus } from '../../shared/jobs/status'
 import { useMapStore } from '../../shared/stores/mapStore'
 import type { components } from '../../types/api.generated'
+import HowToMove from '../splat/HowToMove'
 import { mountPlyViewer, moveCamera, setRendering, type SplatViewerHandle } from '../splat/plyViewer'
 import { createTeslaScene, prepareSnapshotMesh, type TeslaView } from '../splat/teslaScene'
 import { formatTime } from './time'
@@ -28,21 +33,78 @@ function viewOf(cameras: SceneView['cameras']): TeslaView {
   }
 }
 
-function Viewer({ sessionId, scene, about, visible }: {
-  sessionId: number; scene: Scene; about: SceneView; visible: boolean
+type From = 'car' | 'above'
+
+function Tools({ from, onLook }: { from: From; onLook: (from: From) => void }) {
+  const { close } = useOver()
+  const look = (next: From) => () => {
+    onLook(next)
+    close()
+  }
+  return (
+    <div className="fm-rows">
+      <Button variant="quiet" aria-pressed={from === 'car'} onClick={look('car')}><Icon name="film" />From the car</Button>
+      <Button variant="quiet" aria-pressed={from === 'above'} onClick={look('above')}><Icon name="layers" />From above</Button>
+      <hr />
+      <Button variant="quiet" onClick={look(from)}><Icon name="undo" />Reset view</Button>
+      <HowToMove />
+    </div>
+  )
+}
+
+function Panels({ tools, about }: { tools?: ReactNode; about: ReactNode }) {
+  const { narrow, open, close } = useOver()
+  return (
+    <div className="fm-over-side">
+      {narrow && <OpenButton name="tools" at="top"><Icon name="sliders" />Tools</OpenButton>}
+      {narrow && open === 'tools' && (
+        <OverPanel title="Tools" onClose={close}>
+          {tools}
+          <div className="fm-line">{about}</div>
+        </OverPanel>
+      )}
+      {!narrow && tools && <section aria-label="Tools" className="fm-panel fm-sheet fm-sheet-tools">{tools}</section>}
+      {!narrow && <div className="fm-over-foot"><div className="fm-panel fm-line">{about}</div></div>}
+    </div>
+  )
+}
+
+function movingCars(pictures: number | null) {
+  if (pictures === null) return 'Moving cars not looked for'
+  if (pictures === 0) return 'No moving cars taken out'
+  return `Moving cars taken out of ${pictures.toLocaleString()} ${pictures === 1 ? 'picture' : 'pictures'}`
+}
+
+const viewKey = (sessionId: number, sceneId: number) => ['tesla-scene-view', sessionId, sceneId]
+const nameOf = (s: Scene) => `Scene ${s.id}, ${formatTime(s.start_us)} to ${formatTime(s.end_us)}`
+
+const START = { time: null as number | null, from: 'car' as From, state: 'loading' as 'loading' | 'ready' | 'failed' }
+
+/** One scene and what moves it. The panels stay when another one is chosen, and with them the focus. */
+function OpenScene({ sessionId, scene, visible, choice, actions }: {
+  sessionId: number; scene: Scene; visible: boolean; choice: ReactNode; actions: ReactNode
 }) {
+  const id = useId()
   const root = useRef<HTMLDivElement>(null)
   const viewer = useRef<SplatViewerHandle | null>(null)
   const drawn = useRef<ReturnType<typeof createTeslaScene> | null>(null)
-  const first = about.cameras[0]!.t_us
-  const last = about.cameras.at(-1)!.t_us
-  const [time, setTime] = useState(first)
-  const [ready, setReady] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { data, error } = useQuery({
+    queryKey: viewKey(sessionId, scene.id),
+    queryFn: () => get<SceneView>(`/sessions/${sessionId}/tesla/scenes/${scene.id}/view`),
+    staleTime: Infinity, // a finished scene never changes
+    retry: false,
+  })
+  const view = error ? undefined : data
+  const [at, setAt] = useState({ ...START, scene: scene.id })
+  if (at.scene !== scene.id) setAt({ ...START, scene: scene.id })
+  const first = view?.cameras[0]!.t_us
+  const time = at.time ?? first ?? 0
+  const ready = at.state === 'ready'
 
   useEffect(() => {
+    if (!view) return
     const container = root.current!
-    const made = createTeslaScene(viewOf(about.cameras), container.clientWidth / container.clientHeight || 1)
+    const made = createTeslaScene(viewOf(view.cameras), container.clientWidth / container.clientHeight || 1)
     made.overlay.visible = false
     drawn.current = made
     const dispose = mountPlyViewer(container, apiUrl(`/sessions/${sessionId}/tesla/scenes/${scene.id}/splat`), {
@@ -53,9 +115,9 @@ function Viewer({ sessionId, scene, about, visible }: {
         prepareSnapshotMesh(instance.splatMesh)
         viewer.current = instance
         made.setView(instance, made.front)
-        setReady(true)
+        setAt((now) => ({ ...now, state: 'ready' }))
       },
-      onError: () => setError('The scene could not be opened.'),
+      onError: () => setAt((now) => ({ ...now, state: 'failed' })),
     })
     return () => {
       made.dispose()
@@ -63,91 +125,82 @@ function Viewer({ sessionId, scene, about, visible }: {
       viewer.current = null
       drawn.current = null
     }
-  }, [sessionId, scene.id, about])
+  }, [sessionId, scene.id, view])
 
   useEffect(() => {
     if (ready && viewer.current) setRendering(viewer.current, visible)
   }, [ready, visible])
 
-  function show(from: 'car' | 'above', at = time) {
-    const [now, made] = [viewer.current, drawn.current]
-    if (!now || !made) return
-    made.overlay.visible = from === 'above'
-    const front = made.moveTo(at / 1e6)
-    made.setView(now, from === 'above' ? made.overview : front)
-    now.forceRenderNextFrame()
+  function look(from: From) {
+    setAt({ ...at, from })
+    if (!viewer.current || !drawn.current) return
+    const { overlay, overview, moveTo, setView } = drawn.current
+    overlay.visible = from === 'above'
+    setView(viewer.current, from === 'above' ? overview : moveTo(time / 1e6))
+    viewer.current.forceRenderNextFrame()
+  }
+  function drive(next: number) {
+    setAt({ ...at, time: next })
+    if (!viewer.current || !drawn.current) return
+    const front = drawn.current.moveTo(next / 1e6)
+    // From above only the arrow moves, and the view stays as it was turned.
+    if (at.from === 'car') drawn.current.setView(viewer.current, front)
+    viewer.current.forceRenderNextFrame()
   }
 
-  const sky = about.background?.map((v) => Math.round(v * 255)).join(' ')
+  const sky = view?.background?.map((v) => Math.round(v * 255)).join(' ')
   return (
     <>
-      <div
-        ref={root}
-        className="fm-scene-canvas"
-        tabIndex={0}
-        role="application"
-        aria-label="3D scene"
-        aria-describedby="tesla-scene-keys"
-        data-theme="dark"
-        onKeyDown={(event) => {
-          if (event.ctrlKey || event.metaKey || event.altKey || !viewer.current) return
-          if (moveCamera(viewer.current, event.key, event.shiftKey)) event.preventDefault()
-        }}
-        onPointerDown={(event) => event.currentTarget.focus({ preventScroll: true })}
-        style={{ flex: 1, minHeight: 0, position: 'relative', background: sky ? `rgb(${sky})` : 'var(--bg)' }}
-      />
-      <p id="tesla-scene-keys" className="sr-only">
+      {view && (
+        <div
+          key={scene.id}
+          ref={root}
+          className="fm-scene-canvas"
+          tabIndex={0}
+          role="application"
+          aria-label="3D scene"
+          aria-describedby={`${id}-keys`}
+          onKeyDown={(event) => {
+            if (event.ctrlKey || event.metaKey || event.altKey || !viewer.current) return
+            if (moveCamera(viewer.current, event.key, event.shiftKey)) event.preventDefault()
+          }}
+          onPointerDown={(event) => event.currentTarget.focus({ preventScroll: true })}
+          style={{ background: sky && `rgb(${sky})` }}
+        />
+      )}
+      <p id={`${id}-keys`} className="sr-only">
         Arrow keys orbit, Shift with the arrow keys pans, + and − zoom, and 0 returns to the first view.
       </p>
-      <div className="flex items-center gap-3 flex-wrap text-sm" style={{ padding: '8px 12px', borderTop: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)' }}>
-        {error ? (
-          <p role="alert" style={{ color: 'var(--danger)', margin: 0 }}>{error}</p>
-        ) : (
-          <>
-            <Button variant="ghost" disabled={!ready} onClick={() => show('car')}>From the car</Button>
-            <Button variant="ghost" disabled={!ready} onClick={() => show('above')}>From above</Button>
+      {!ready && (
+        <div className="fm-scene-cover">
+          {error || at.state === 'failed'
+            ? <p role="alert">{error?.message ?? 'The scene could not be opened.'}</p>
+            : <p role="status">Loading the scene…</p>}
+        </div>
+      )}
+      <Over>
+        <Panels
+          tools={ready && <Tools from={at.from} onLook={look} />}
+          about={(
+            <>
+              {choice}
+              {view && <span className="fm-line-name">{movingCars(view.pictures_without_moving_cars)}</span>}
+              {actions}
+            </>
+          )}
+        />
+        {ready && (
+          <div className="fm-panel fm-line fm-over-wide">
+            <label htmlFor={`${id}-time`}>Along the drive</label>
             <input
-              type="range" aria-label="Along the drive" aria-valuetext={formatTime(time)} disabled={!ready}
-              min={first} max={last} step={100_000} value={time} style={{ flex: 1, minWidth: 120 }}
-              onChange={(event) => {
-                const at = Number(event.target.value)
-                setTime(at)
-                show('car', at)
-              }}
+              id={`${id}-time`} type="range" aria-valuetext={formatTime(time)}
+              min={first} max={view?.cameras.at(-1)!.t_us} step={100_000} value={time}
+              onChange={(event) => drive(Number(event.target.value))}
             />
-            <span>{formatTime(time)}</span>
-            <span role="status" style={{ color: 'var(--text-muted)' }}>{ready ? '' : 'Loading the scene…'}</span>
-          </>
+            <span className="fm-number">{formatTime(time)}</span>
+          </div>
         )}
-      </div>
-    </>
-  )
-}
-
-function movingCars(pictures: number | null) {
-  if (pictures === null) return 'Moving cars were not looked for.'
-  if (pictures === 0) return 'No moving cars were taken out.'
-  return `Moving cars were taken out of ${pictures.toLocaleString()} ${pictures === 1 ? 'picture' : 'pictures'}.`
-}
-
-const viewKey = (sessionId: number, sceneId: number) => ['tesla-scene-view', sessionId, sceneId]
-const windowOf = (s: Scene) => `${formatTime(s.start_us)} to ${formatTime(s.end_us)}, built ${new Date(s.created_at).toLocaleString()}`
-
-function OpenScene({ sessionId, scene, visible }: { sessionId: number; scene: Scene; visible: boolean }) {
-  const { data, error } = useQuery({
-    queryKey: viewKey(sessionId, scene.id),
-    queryFn: () => get<SceneView>(`/sessions/${sessionId}/tesla/scenes/${scene.id}/view`),
-    staleTime: Infinity, // a finished scene never changes
-    retry: false,
-  })
-  if (error) return <p role="alert" className="p-4" style={{ color: 'var(--danger)' }}>{error.message}</p>
-  if (!data) return <p className="p-4" style={{ color: 'var(--text-muted)' }}>Loading…</p>
-  return (
-    <>
-      <p className="text-xs" style={{ margin: 0, padding: '0 12px 8px', color: 'var(--text-muted)' }}>
-        {movingCars(data.pictures_without_moving_cars)}
-      </p>
-      <Viewer sessionId={sessionId} scene={scene} about={data} visible={visible} />
+      </Over>
     </>
   )
 }
@@ -179,42 +232,55 @@ export default function TeslaScene({ visible }: { visible: boolean }) {
   const finished = scenes?.filter((s) => s.state === 'complete') ?? []
   const live = scenes?.find((s) => isLiveJobStatus(s.state))
   const scene = finished.find((s) => s.id === wanted) ?? finished[0]
-  return (
-    <div className="flex flex-col flex-1" style={{ minHeight: 0, minWidth: 0 }}>
-      <h1 className="sr-only">Scene</h1>
-      {isLoadingError ? (
-        <ReadError />
-      ) : !scenes ? (
-        <p className="p-4" style={{ color: 'var(--text-muted)' }}>Loading…</p>
-      ) : !scene ? (
+  if (scenes && !scene) {
+    return (
+      <>
+        <h1 className="sr-only">Scene</h1>
         <EmptyState
           heading="h2"
           title={live ? 'The scene is being built' : 'No 3D scene yet'}
           description={live ? buildStep(live) : 'Save a window of a drive under Clips, then build a scene from it in Reconstruct.'}
-          actionLabel="Open Reconstruct"
-          onAction={() => setRequestedTab('reconstruct')}
+        >
+          <Button variant="ghost" onClick={() => setRequestedTab('reconstruct')}>Open Reconstruct</Button>
+        </EmptyState>
+      </>
+    )
+  }
+  return (
+    <div className="fm-ground" data-theme="dark">
+      <h1 className="sr-only">Scene</h1>
+      {scene ? (
+        <OpenScene
+          sessionId={sessionId}
+          scene={scene}
+          visible={visible}
+          choice={finished.length > 1 ? (
+            <select
+              aria-label="Scene" value={scene.id}
+              onChange={(event) => { remove.reset(); setTeslaSceneId(Number(event.target.value)) }}
+            >
+              {finished.map((s) => <option key={s.id} value={s.id}>{nameOf(s)}</option>)}
+            </select>
+          ) : <span className="fm-line-name">{nameOf(scene)}</span>}
+          actions={(
+            <>
+              <Button
+                variant="quiet" className="fm-square" aria-label="Delete scene"
+                onClick={() => { remove.reset(); setDoomed(scene) }}
+              >
+                <Icon name="bin" />
+              </Button>
+              {remove.error && <p role="alert">{remove.error.message}</p>}
+            </>
+          )}
         />
       ) : (
-        <>
-          <div className="flex items-center gap-2 flex-wrap text-sm" style={{ padding: '8px 12px', color: 'var(--text)' }}>
-            {finished.length > 1 && (
-              <label className="flex items-center gap-2">
-                Scene
-                <select value={scene.id} onChange={(event) => { remove.reset(); setTeslaSceneId(Number(event.target.value)) }}>
-                  {finished.map((s) => <option key={s.id} value={s.id}>{windowOf(s)}</option>)}
-                </select>
-              </label>
-            )}
-            <Button variant="ghost" onClick={() => { remove.reset(); setDoomed(scene) }}>Delete scene</Button>
-            {remove.error && <p role="alert" style={{ color: 'var(--danger)', margin: 0 }}>{remove.error.message}</p>}
-          </div>
-          <OpenScene key={scene.id} sessionId={sessionId} scene={scene} visible={visible} />
-        </>
+        <div className="fm-scene-cover">{isLoadingError ? <ReadError what="the scenes" /> : <p role="status">Loading…</p>}</div>
       )}
       <ConfirmDialog
         open={doomed !== null}
         title="Delete scene?"
-        description={doomed && `Delete the scene of ${windowOf(doomed)}? This cannot be undone. The clips are not touched.`}
+        description={doomed && `${nameOf(doomed)}: this cannot be undone. The clips are not touched.`}
         confirmLabel="Delete scene"
         danger
         loading={remove.isPending}

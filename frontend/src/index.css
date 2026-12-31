@@ -1564,6 +1564,7 @@ select {
 /* Layers inside stay inside: those of a map go up to 1000. */
 .fm-view-panel {
   --switch: calc(var(--control) + 16px);
+  --card: clamp(300px, min(30vw, 50vh), 480px);
   isolation: isolate;
 }
 
@@ -1654,6 +1655,7 @@ select {
   position: absolute;
   inset: 12px;
   z-index: 20;
+  container-type: size;
   display: grid;
   grid-template: minmax(0, 1fr) / auto minmax(0, 1fr);
   gap: 8px;
@@ -1667,7 +1669,7 @@ select {
   gap: 8px;
   min-height: 0;
 
-  &:first-child {
+  &:first-of-type {
     padding-top: var(--switch);
   }
 
@@ -1686,8 +1688,73 @@ select {
   margin-top: auto;
 }
 
-:is(.fm-over-side, .fm-over-foot) > :not(.fm-over-foot) {
+:is(.fm-over-side, .fm-over-foot) > :not(.fm-over-foot),
+.fm-over-wide {
   pointer-events: auto;
+}
+
+/* The slider of a drive, below both columns. */
+.fm-over-wide {
+  grid-column: 1 / -1;
+
+  &.fm-line {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  > label {
+    padding-left: 10px;
+  }
+
+  > .fm-button {
+    min-width: 88px;
+  }
+
+  > input {
+    flex: 1;
+    min-width: 0;
+    min-height: var(--control);
+  }
+
+  > .fm-number {
+    padding-right: 10px;
+  }
+}
+
+/* The place between the panels. What is drawn beyond it goes on under them. */
+.fm-over-free {
+  position: absolute;
+  inset: var(--switch) calc(var(--card) + 20px) 104px 0;
+  z-index: -1;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+/* The route of a drive. */
+.fm-route {
+  width: calc(100% - var(--card) - 20px);
+  height: calc(100% - var(--switch) - 104px);
+  overflow: visible;
+
+  polyline {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 4;
+    stroke-linejoin: round;
+  }
+
+  /* The line of the route can run below a word. */
+  text {
+    fill: var(--text);
+    stroke: var(--bg);
+    stroke-width: 6;
+    stroke-linejoin: round;
+    paint-order: stroke;
+    font-size: var(--text-xs);
+  }
 }
 
 .fm-over-notice {
@@ -2030,6 +2097,30 @@ select {
   }
 }
 
+/* One camera of a drive, and what was recorded with its picture. */
+.fm-drive-card {
+  width: var(--card);
+
+  > header > label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  > img.fm-picture {
+    height: auto;
+    aspect-ratio: auto;
+  }
+
+  > p:not(.sr-only) {
+    padding-top: 8px;
+  }
+
+  > .fm-numbers {
+    padding: 0 12px 12px;
+  }
+}
+
 /* Too little room for all of them: each is behind a button, and what one opens stands above the
    buttons at the bottom. The picture keeps a quarter of the height. */
 .fm-over[data-narrow] {
@@ -2078,6 +2169,10 @@ select {
     border: 0;
   }
 
+  .fm-sheet .fm-line-name {
+    padding-left: 0;
+  }
+
   .fm-rows {
     grid-template-columns: 1fr 1fr;
 
@@ -2108,6 +2203,73 @@ select {
   .fm-map-bar {
     grid-area: 3 / 1 / 4 / -1;
     place-self: end;
+  }
+
+  .fm-over-free {
+    position: static;
+    grid-area: 3 / 1 / 4 / -1;
+    width: 100%;
+    height: 100%;
+  }
+
+  .fm-over-wide {
+    grid-row: 6;
+  }
+
+  /* With the slider below the card, the drawing gives way before they do. */
+  &:has(.fm-drive-card) {
+    grid-template-rows: minmax(calc(var(--switch) - 8px), auto) auto minmax(0, 1fr) auto auto;
+  }
+
+  /* Its picture is what one looks at, so it gets more than half of the width. */
+  .fm-drive-card:has(> .fm-picture) {
+    grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+
+    > :is(header, p, dl) {
+      grid-column: 2;
+    }
+
+    > header > label,
+    > header select {
+      flex: 1;
+      min-width: 0;
+    }
+
+    > .fm-picture {
+      grid-row: 1 / span 3;
+      align-self: start;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 4 / 3;
+    }
+
+    > img.fm-picture {
+      aspect-ratio: auto;
+    }
+
+    > .fm-numbers {
+      grid-template-columns: 1fr;
+      gap: 0;
+
+      > div {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+      }
+    }
+  }
+}
+
+/* Low, but not narrow: the drive's card stands beside the drawing. */
+@container (min-width: 480px) and (max-height: 540px) {
+  .fm-over[data-narrow] .fm-drive-card {
+    grid-area: 3 / 1 / 6 / -1;
+    place-self: end;
+    width: 60%;
+  }
+
+  .fm-over[data-narrow]:has(.fm-drive-card) .fm-over-free {
+    width: calc(100% - min(60%, 420px) - 8px);
   }
 }
 
@@ -3394,6 +3556,13 @@ main:focus-visible {
 
   .fm-settings-sidebar {
     max-height: none;
+  }
+
+  /* The picture of a drive and its slider do not fit beside each other there. */
+  @media (max-width: 535px) {
+    .fm-ground:has(.fm-drive-card) {
+      min-height: 420px;
+    }
   }
 }
 

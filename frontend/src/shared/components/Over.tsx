@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from './Button'
 import { Icon } from './Icon'
+import { useSize } from '../hooks/useSize'
 import { isNarrow, OverContext, useOver } from './useOver'
 
 /** The panels on a picture, map or scene, which fills the element around them. Every screen in View
@@ -12,18 +13,7 @@ export function Over({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState<string | null>(null)
 
   // By its own size and not the window's: half of a window is as narrow as a phone.
-  useLayoutEffect(() => {
-    const measure = () => {
-      const { width, height } = box.current!.getBoundingClientRect()
-      // A hidden one has no size, and keeps its form.
-      if (width > 0) setNarrow(isNarrow(width, height))
-    }
-    measure()
-    if (typeof ResizeObserver === 'undefined') return // jsdom
-    const watch = new ResizeObserver(measure)
-    watch.observe(box.current!)
-    return () => watch.disconnect()
-  }, [])
+  useSize(box, (width, height) => setNarrow(isNarrow(width, height)))
 
   const toButton = (name: string) => box.current!.querySelector<HTMLElement>(`[data-opens="${name}"]`)?.focus()
   function close() {

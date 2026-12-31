@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import Button from './Button'
 
 interface EmptyStateProps {
@@ -9,11 +10,13 @@ interface EmptyStateProps {
   onAction?: () => void
   /** `h2` when the page already has its own title above. */
   heading?: 'h1' | 'h2'
+  /** Its own buttons, where the bar has the strong one. */
+  children?: ReactNode
 }
 
 /* Standard empty / needs-session state: a helpful prompt instead of a bare
    "Select a session first" — says what the tab does and offers the next action. */
-export function EmptyState({ title, description, actionLabel, onAction, heading: Heading = 'h1' }: EmptyStateProps) {
+export function EmptyState({ title, description, actionLabel, onAction, heading: Heading = 'h1', children }: EmptyStateProps) {
   return (
     <div className="flex-1 flex flex-col items-center justify-center" style={{ padding: 32 }}>
       <Heading style={{ fontWeight: 600, fontSize: 'var(--text-sm)', color: 'var(--text)', margin: 0 }}>
@@ -30,6 +33,7 @@ export function EmptyState({ title, description, actionLabel, onAction, heading:
           <Button onClick={onAction}>{actionLabel}</Button>
         </div>
       )}
+      {children && <div className="flex flex-wrap justify-center gap-2 mt-5">{children}</div>}
     </div>
   )
 }
