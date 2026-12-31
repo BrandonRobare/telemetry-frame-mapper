@@ -1,97 +1,71 @@
-import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { get } from '../../shared/api/client'
 import { Caution } from '../../shared/components/Badge'
-import { Button } from '../../shared/components/Button'
+import Picture from '../../shared/components/Picture'
 import ReadError from '../../shared/components/ReadError'
-import { describeMissing } from './describeMissing'
+import { countOf } from '../../shared/utils/count'
+import { evenly } from '../../shared/utils/evenly'
 import type { components } from '../../types/api.generated'
+import { describeMissing } from './describeMissing'
+import { useDiagnostics } from './queries'
 
-type PhotoSizes = components['schemas']['PhotoSizesOut']
-type Diagnostics = components['schemas']['ReconstructionDiagnosticsOut']
+/** Some of the photos in small, evenly apart. */
+export function Few({ ids, count = 10 }: { ids: number[]; count?: number }) {
+  return (
+    <div className="fm-few">
+      {evenly(ids, count).map((id) => <Picture key={id} src={`/images/${id}/thumb`} alt="" />)}
+    </div>
+  )
+}
 
 /** Said before Start: photos COLMAP drops for their size without an error, and too many for the memory. */
-export function PhotoSizeNote({ sessionIds, targetAreaId, preset }: {
-  sessionIds: number[]
-  targetAreaId: number | null
-  preset: 'quick' | 'full'
-}) {
-  const params = new URLSearchParams(sessionIds.map((id) => ['session_ids', String(id)]))
-  params.set('preset', preset)
-  if (targetAreaId !== null) params.set('target_area_id', String(targetAreaId))
-  const { data, isLoadingError } = useQuery<PhotoSizes>({
-    queryKey: ['photo-sizes', params.toString()],
-    queryFn: () => get<PhotoSizes>(`/reconstruction/photo-sizes?${params}`),
-    enabled: sessionIds.length > 0,
-  })
-  if (isLoadingError) return <ReadError />
-  if (!data) return null
+export function PhotoSizeNotes({ photos, full }: { photos: components['schemas']['PhotoSizesOut']; full: boolean }) {
   return (
     <>
-      {data.left_out > 0 && (
-        <Caution role="status" className="text-sm">
-          {data.left_out} of {data.total} photos have another size and will be left out. A run only uses photos
-          the size of the first one by name, {data.kept_filename} ({data.kept_width} × {data.kept_height}).
+      {photos.left_out > 0 && (
+        <Caution role="status">
+          {photos.left_out} of {photos.total} photos have another size and will be left out. A run only uses photos
+          the size of the first one by name, {photos.kept_filename} ({photos.kept_width} × {photos.kept_height}).
         </Caution>
       )}
-      {data.memory_short && (
-        <Caution role="status" className="text-sm">
-          Too little memory for these pictures. Training needs about {Math.round(data.memory_short.needed_gb)} GB for
-          them alone, and this computer has {Math.round(data.memory_short.total_gb)} GB for everything. It may become very
-          slow or stop.
-          Select fewer photos under Frames{preset === 'full' ? ', or use the Quick preset' : ''}.
+      {photos.memory_short && (
+        <Caution role="status">
+          Too little memory for these pictures. Training needs about {Math.round(photos.memory_short.needed_gb)} GB for
+          them alone, and this computer has {Math.round(photos.memory_short.total_gb)} GB for everything. It may become very
+          slow or stop. Choose fewer photos in Frames{full && ', or Quick'}.
         </Caution>
       )}
     </>
   )
 }
 
-export function PlacedPhotos({ jobId, open }: { jobId: number; open: boolean }) {
-  // Only the newest run opens by itself: each answer is read from a large COLMAP file.
-  const [toggled, setToggled] = useState<boolean | null>(null)
-  const expanded = toggled ?? open
-  const { data, isLoading, isLoadingError } = useQuery<Diagnostics>({
-    queryKey: ['placed-photos', jobId],
-    queryFn: () => get<Diagnostics>(`/reconstruction/${jobId}/diagnostics`),
-    enabled: expanded,
-  })
-  const missing = data?.unregistered_images ?? []
-
+/** Which photos a finished run left out. Nothing if it placed them all. */
+export function PlacedPhotos({ runId }: { runId: number }) {
+  const { data, isLoadingError } = useDiagnostics(runId)
+  if (isLoadingError) return <ReadError what="which photos were placed" />
+  if (!data) return null
+  if (!data.model_found) {
+    return (
+      <p>
+        This run&apos;s COLMAP folder is not on this computer, so the app cannot say which photos were placed.
+        {data.summary?.registered_count != null && ` The run recorded ${data.summary.registered_count} of ${data.summary.frames_used}.`}
+      </p>
+    )
+  }
+  const missing = data.unregistered_images
+  if (missing.length === 0) return null
+  const several = data.sessions.length > 1
   return (
-    <div className="text-xs" style={{ marginTop: 4 }}>
-      <Button variant="ghost" onClick={() => setToggled(!expanded)} aria-expanded={expanded}>
-        {expanded ? 'Hide placed photos' : 'Placed photos'}
-      </Button>
-      {expanded && isLoading && <p>Loading…</p>}
-      {expanded && isLoadingError && <ReadError />}
-      {expanded && data && !data.model_found && (
-        <p>
-          This run&apos;s COLMAP folder is not on this computer, so the app cannot say which photos were placed.
-          {data.summary.registered_count !== null &&
-            ` The run recorded ${data.summary.registered_count} of ${data.summary.frames_used}.`}
-        </p>
-      )}
-      {expanded && data?.model_found && (
-        <>
-          <ul style={{ margin: '8px 0', paddingLeft: 18 }}>
-            {data.sessions.map((session) => (
-              <li key={session.session_id} style={session.placed === 0 ? { color: 'var(--danger)', fontWeight: 600 } : undefined}>
-                {session.name ?? `Session ${session.session_id}`}: {describeMissing(session)}
-              </li>
-            ))}
-          </ul>
-          {missing.length > 0 && (
-            <details>
-              <summary>
-                {missing.length === 1 ? 'Show the photo that was not placed' : `Show the ${missing.length} photos that were not placed`}
-              </summary>
-              <ul style={{ maxHeight: 200, overflowY: 'auto', margin: '6px 0', paddingLeft: 18 }}>
-                {missing.map((image) => <li key={image.id}>{image.filename}</li>)}
-              </ul>
-            </details>
-          )}
-        </>
-      )}
+    <div>
+      {data.sessions.map((session) => {
+        const text = describeMissing(session)
+        const line = several ? `${session.name ?? `Session ${session.session_id}`}: ${text}` : text
+        return session.placed === 0
+          ? <Caution key={session.session_id}>{line}</Caution>
+          : <p key={session.session_id}>{line}</p>
+      })}
+      <details>
+        <summary>{missing.length === 1 ? 'Show the photo that was not placed' : `Show the ${countOf(missing.length, 'photo')} that were not placed`}</summary>
+        <ul className="fm-missing">{missing.map((image) => <li key={image.id}>{image.filename}</li>)}</ul>
+      </details>
     </div>
   )
 }

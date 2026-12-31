@@ -7,7 +7,7 @@ import { useSession } from '../map/hooks/useSession'
 import { useQuickReport } from '../map/hooks/useQuickReport'
 import { usePipelineStatus } from '../../shared/pipeline/usePipelineStatus'
 import { get } from '../../shared/api/client'
-import { RECONSTRUCTION_ACTIVITY_LABELS } from '../../shared/jobs/status'
+import { RECONSTRUCTION_STATUS_BADGES } from '../../shared/jobs/status'
 import { SessionStateLine } from '../../shared/pipeline/SessionStateLine'
 import type { Job } from '../../types/api'
 import { Progress } from '../../shared/components/Progress'
@@ -57,7 +57,7 @@ function StatChip({ label, value, tone }: { label: string; value: string | numbe
 }
 
 function JobRow({ job }: { job: Job }) {
-  const label = RECONSTRUCTION_ACTIVITY_LABELS[job.status] ?? job.status
+  const label = RECONSTRUCTION_STATUS_BADGES[job.status]?.label ?? job.status
   const failed = job.status === 'failed'
   return (
     <div

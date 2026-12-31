@@ -3,7 +3,7 @@ import { ALIGNMENT_ONLY_MESSAGE, hasScene } from '../pipeline/stages'
 import { useMapStore } from '../stores/mapStore'
 import type { ToastAction, ToastType } from '../hooks/useToast'
 import { isLiveReconstructionStatus } from '../api/reconstructionStatusEvents'
-import { RECONSTRUCTION_ACTIVITY_LABELS, runSession } from '../jobs/status'
+import { RECONSTRUCTION_STATUS_BADGES, runSession } from '../jobs/status'
 import { capital } from '../utils/capital'
 import { countOf } from '../utils/count'
 
@@ -58,7 +58,7 @@ export function liveRunTitle(jobs: readonly Job[]): string | null {
   const live = jobs.filter((job) => isLiveReconstructionStatus(job.status))
   const job = live.find((j) => j.status !== 'pending') ?? live[0]
   if (!job) return null
-  const label = RECONSTRUCTION_ACTIVITY_LABELS[job.status]
+  const { label } = RECONSTRUCTION_STATUS_BADGES[job.status]
   return job.status === 'pending' ? label : `${Math.floor(job.progress_pct)}% ${label}`
 }
 

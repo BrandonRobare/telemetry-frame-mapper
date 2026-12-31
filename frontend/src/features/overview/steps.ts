@@ -1,7 +1,7 @@
 // What each step of a session has come to, and what to do now, in a few words.
 import type { PipelineStatus } from '../../shared/pipeline/usePipelineStatus'
 import type { StageKey, StageState } from '../../shared/pipeline/stages'
-import { capital } from '../../shared/utils/capital'
+import { capital, lower } from '../../shared/utils/capital'
 import { countOf } from '../../shared/utils/count'
 import type { Image, Reconstruction } from '../../types/api'
 
@@ -9,8 +9,6 @@ type Status = Pick<
   PipelineStatus,
   'source' | 'session' | 'importing' | 'run' | 'scene' | 'exported' | 'minutes' | 'states' | 'stageList' | 'nextAction' | 'condition' | 'readFailed'
 >
-
-const lower = (text: string) => text[0]!.toLowerCase() + text.slice(1)
 
 /** The run whose placed photos can be counted: the scene's, else a finished one that left none. */
 export const countedRun = ({ run, scene }: Pick<Status, 'run' | 'scene'>) =>
@@ -25,18 +23,22 @@ export function placedText(status: Status, details?: Pick<Reconstruction, 'frame
 
 /* What the check found on the photos that are left out, if it is the same on all of them. */
 const LEFT_OUT: Partial<Record<string, [one: string, more: string]>> = {
-  blurry: ['blurry one ', 'blurry ones '],
-  dark: ['dark one ', 'dark ones '],
-  bright: ['bright one ', 'bright ones '],
-  no_gps: ['without GPS ', 'without GPS '],
+  blurry: ['blurry one', 'blurry ones'],
+  dark: ['dark one', 'dark ones'],
+  bright: ['bright one', 'bright ones'],
+  no_gps: ['without GPS', 'without GPS'],
+}
+
+/** "4 blurry ones", or only "4" if they are left out for different reasons. */
+export function leftOut(count: number, photos: Pick<Image, 'usable' | 'flag'>[]): string {
+  const flags = [...new Set(photos.filter((p) => !p.usable).map((p) => p.flag))]
+  const kind = flags.length === 1 && flags[0] ? LEFT_OUT[flags[0]]?.[count === 1 ? 0 : 1] : undefined
+  return kind ? `${count} ${kind}` : String(count)
 }
 
 function usedText({ photo_count, usable_count }: NonNullable<Status['session']>, photos: Pick<Image, 'usable' | 'flag'>[]): string {
   const left = photo_count - usable_count
-  if (left === 0) return 'All used'
-  const flags = [...new Set(photos.filter((p) => !p.usable).map((p) => p.flag))]
-  const kind = flags.length === 1 && flags[0] ? LEFT_OUT[flags[0]] : undefined
-  return `${usable_count} used, ${left} ${kind?.[left === 1 ? 0 : 1] ?? ''}skipped`
+  return left === 0 ? 'All used' : `${usable_count} used, ${leftOut(left, photos)} skipped`
 }
 
 const WATCHED: Partial<Record<string, string>> = {

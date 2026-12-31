@@ -2716,6 +2716,21 @@ select {
     margin: 0;
     font-weight: 600;
   }
+
+  &[data-columns='2'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* More only where there is room for them. */
+  @container (min-width: 561px) {
+    &[data-columns='4'] {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    &[data-columns='6'] {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+  }
 }
 
 /* The main part beside an .fm-about. What a list in it shows depends on its width. */
@@ -3176,12 +3191,12 @@ select {
   padding: 0;
   list-style: none;
 
-  button {
+  :is(button, li)[data-state] {
     display: grid;
     grid-template-columns: 18px 72px minmax(0, 1fr);
     gap: 10px;
     width: 100%;
-    padding-block: 6px;
+    padding: 6px 10px;
     color: var(--text-muted);
 
     > svg,
@@ -3219,6 +3234,286 @@ select {
   display: block;
   font-weight: 400;
   color: var(--text);
+}
+
+/* Parts of a screen one below the other, with a line between them. */
+.fm-parts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+
+  > section + section {
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+/* Things of one part one below the other. A button keeps its width. */
+.fm-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+
+  > * {
+    margin: 0;
+  }
+
+  > .fm-button {
+    justify-self: start;
+  }
+
+  > .fm-picture {
+    aspect-ratio: 16 / 9;
+  }
+
+  textarea {
+    display: block;
+    width: 100%;
+    margin-top: 4px;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+}
+
+/* shared/components/Fold: folded away under its title. */
+.fm-fold {
+  > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: fit-content;
+    min-height: var(--control);
+    font-weight: 500;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    > h2 {
+      margin: 0;
+      font-size: var(--text-lg);
+      font-weight: 600;
+    }
+  }
+
+  &[open] > summary {
+    margin-bottom: 8px;
+
+    > svg {
+      transform: scaleY(-1);
+    }
+  }
+}
+
+/* shared/components/Progress */
+.fm-progress {
+  height: 4px;
+  overflow: hidden;
+  background: var(--border);
+
+  > div {
+    height: 100%;
+    background: var(--accent);
+  }
+}
+
+/* Reconstruct: how far the run is. */
+.fm-far {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 14px;
+  font-size: var(--text-lg);
+  font-weight: 600;
+
+  > .fm-number {
+    font-size: var(--text-xl);
+    line-height: 1.3;
+  }
+
+  + .fm-progress {
+    height: 10px;
+    margin: 6px 0 14px;
+    background: var(--accent-soft);
+    border-radius: 999px;
+  }
+}
+
+/* Some photos in small: ten in a row, or five where there is less room. */
+.fm-few {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+
+  > .fm-picture {
+    aspect-ratio: 4 / 3;
+  }
+
+  @container (max-width: 560px) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+
+    > :nth-child(n + 11) {
+      display: none;
+    }
+  }
+}
+
+.fm-missing {
+  max-height: 200px;
+  margin: 6px 0 0;
+  padding-left: 18px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  list-style: disc;
+}
+
+/* The qualities of a run: a card each, with a radio button. */
+.fm-presets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 0;
+  border: none;
+
+  > legend {
+    margin-bottom: 8px;
+    font-size: var(--text-lg);
+    font-weight: 600;
+  }
+
+  > label {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 2px 12px;
+    align-content: start;
+    padding: 13px 15px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--surface-2);
+    }
+
+    /* The thicker edge does not move what is inside. */
+    &:has(:checked) {
+      padding: 12px 14px;
+      background: var(--surface-2);
+      border: 2px solid var(--accent);
+    }
+
+    > input {
+      margin: 0;
+    }
+
+    > strong {
+      align-self: center;
+      font-size: var(--text-lg);
+    }
+
+    > :is(span, small) {
+      grid-column: 2;
+    }
+
+    > small {
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+    }
+  }
+
+  @container (max-width: 560px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.fm-run-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  margin-bottom: 16px;
+
+  > label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  select {
+    max-width: 280px;
+  }
+
+  > .fm-fold[open] {
+    flex: 1 1 100%;
+  }
+}
+
+.fm-merge {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 0 24px;
+  max-height: 240px;
+  margin-top: 6px;
+  padding: 2px 4px; /* room for the line of the focus */
+  overflow-y: auto;
+
+  > label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: var(--control);
+    overflow-wrap: anywhere;
+
+    > .fm-muted {
+      flex: none;
+      margin-left: auto;
+    }
+  }
+}
+
+.fm-start-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 20px;
+
+  > .fm-button {
+    min-height: 44px;
+    padding-inline: 22px;
+  }
+
+  > .fm-button + * {
+    flex: 1 1 240px;
+  }
+}
+
+.fm-outcome {
+  color: var(--text-muted);
+
+  > strong {
+    color: var(--text);
+  }
+
+  &[data-blocked] > strong {
+    color: var(--danger);
+  }
+
+  > code {
+    display: block;
+    color: var(--text);
+    white-space: pre-wrap;
+    user-select: text;
+  }
 }
 
 /* Nothing imported yet. */

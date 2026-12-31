@@ -1669,6 +1669,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reconstruction/{reconstruction_id}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Photos
+         * @description The IDs of the photos a run was started with, in the order they were taken.
+         */
+        get: operations["get_photos_reconstruction__reconstruction_id__photos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reconstruction/{reconstruction_id}/pointcloud": {
         parameters: {
             query?: never;
@@ -2069,7 +2089,7 @@ export interface paths {
         };
         /**
          * Get Photo Sizes
-         * @description What the sizes of its photos mean for a run started now: which are left out, and memory.
+         * @description The photos of a run started now, and what their sizes mean: some left out, and memory.
          */
         get: operations["get_photo_sizes_reconstruction_photo_sizes_get"];
         put?: never;
@@ -4556,6 +4576,8 @@ export interface components {
         };
         /** PhotoSizesOut */
         PhotoSizesOut: {
+            /** Image Ids */
+            image_ids: number[];
             /** Kept Filename */
             kept_filename: string | null;
             /** Kept Height */
@@ -9848,6 +9870,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrthoStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_photos_reconstruction__reconstruction_id__photos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reconstruction_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number[];
                 };
             };
             /** @description Validation Error */

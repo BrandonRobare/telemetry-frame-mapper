@@ -268,6 +268,7 @@ class MemoryShortOut(BaseModel):
 
 class PhotoSizesOut(BaseModel):
     total: int
+    image_ids: list[int]
     left_out: int
     kept_filename: str | None
     kept_width: int | None
@@ -282,13 +283,14 @@ def get_photo_sizes(
     preset: Literal["quick", "full"] = "quick",
     db: DBSession = Depends(get_db),
 ):
-    """What the sizes of its photos mean for a run started now: which are left out, and memory."""
+    """The photos of a run started now, and what their sizes mean: some left out, and memory."""
     images = images_for_run(db, session_ids, _target_area_geojson(target_area_id, db))
     left_out, kept = photos_of_another_size(images)
     needed, total = pictures_memory_bytes(images, preset), psutil.virtual_memory().total
     short = needed is not None and needed > total * _MEMORY_FOR_PICTURES
     return PhotoSizesOut(
         total=len(images),
+        image_ids=[img.id for img in images],
         left_out=left_out,
         kept_filename=kept and kept.filename,
         kept_width=kept and kept.width,

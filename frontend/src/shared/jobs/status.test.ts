@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
-  RECONSTRUCTION_ACTIVITY_LABELS,
   RECONSTRUCTION_STATUS_BADGES,
   formatDuration,
   isLiveJobStatus,
   reconstructionStatusBadge,
+  runDoing,
+  stepText,
 } from './status'
 
 describe('isLiveJobStatus', () => {
@@ -16,19 +17,25 @@ describe('isLiveJobStatus', () => {
 
 describe('reconstructionStatusBadge', () => {
   it('labels known statuses and shows an unknown one as it is', () => {
-    expect(reconstructionStatusBadge('running_remote')).toEqual({ label: 'Remote', kind: 'plain' })
+    expect(reconstructionStatusBadge('running_remote')).toEqual({ label: 'Remote worker', kind: 'plain' })
     expect(reconstructionStatusBadge('archived').label).toBe('Archived')
     expect(reconstructionStatusBadge('running')).toEqual({ label: 'running', kind: 'plain' })
   })
 })
 
-describe('reconstruction status vocabulary', () => {
-  it('has a label and a sign for every status, including the remote worker', () => {
-    expect(Object.keys(RECONSTRUCTION_ACTIVITY_LABELS)).toEqual(Object.keys(RECONSTRUCTION_STATUS_BADGES))
-    for (const { label, kind } of Object.values(RECONSTRUCTION_STATUS_BADGES)) {
-      expect(label && kind).toBeTruthy()
-    }
-    expect(RECONSTRUCTION_ACTIVITY_LABELS.running_remote).toBe('Remote worker')
+describe('what a run is doing', () => {
+  it('has words for every live status', () => {
+    const live = Object.keys(RECONSTRUCTION_STATUS_BADGES).filter((status) => /^(pending|running|cancelling)/.test(status))
+    expect(live).toHaveLength(5)
+    for (const status of live) expect(runDoing({ status })).toBeTruthy()
+    expect(runDoing({ status: 'running_colmap', step: 'writing workspace' })).toBe('Preparing the photos')
+  })
+
+  it.each([
+    ['iter 775/1250', 'Iteration 775 of 1250'], ['bundle adjustment', 'Working out where each photo was taken'],
+    ['tidying up', 'Tidying up'],
+  ])('says %s as %s', (step, words) => {
+    expect(stepText(step)).toBe(words)
   })
 })
 

@@ -6,6 +6,7 @@ import json as _json
 import re
 import threading
 import zipfile
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -2425,3 +2426,22 @@ def test_a_non_numeric_id_is_reported_once(client):
         assert [error["loc"] for error in response.json()["detail"]] == [
             ["path", "reconstruction_id"]
         ]
+
+
+def test_a_run_lists_its_own_photos_in_the_order_they_were_taken(client):
+    db = _get_db(client)
+    session = _make_session_with_images(db, count=4)
+    first, second, third, _left_out = db.query(Image).order_by(Image.id)
+    first.timestamp, second.timestamp = datetime(2026, 10, 14, 12, 5), datetime(2026, 10, 14, 12, 0)
+    rec = Reconstruction(session_id=session.id, status="running_gsplat", preset="quick")
+    db.add(rec)
+    db.flush()
+    for photo in (first, second, third):
+        db.add(ReconstructionFrame(reconstruction_id=rec.id, image_id=photo.id))
+    # What becomes of the session's photos later does not change what the run was made with.
+    second.usable = False
+    db.commit()
+
+    answer = client.get(f"/reconstruction/{rec.id}/photos")
+    assert answer.json() == [second.id, first.id, third.id]
+    assert client.get("/reconstruction/9999/photos").status_code == 404

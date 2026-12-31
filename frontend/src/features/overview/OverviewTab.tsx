@@ -11,6 +11,7 @@ import { useMapStore } from '../../shared/stores/mapStore'
 import { capital } from '../../shared/utils/capital'
 import { countOf } from '../../shared/utils/count'
 import { formatDay } from '../../shared/utils/day'
+import { evenly } from '../../shared/utils/evenly'
 import type { Image, Session } from '../../types/api'
 import { useQuickReport } from '../map/hooks/useQuickReport'
 import { useImages } from '../review/useImages'
@@ -30,14 +31,10 @@ const STEP_ICONS: Record<Exclude<StageState, 'pending'>, IconName> = {
   done: 'check', active: 'right', unknown: 'right', blocked: 'warn', needs_review: 'warn', stale: 'warn', failed: 'warn',
 }
 
-const STRIP = 7
-
-/** A few photos from the whole flight, evenly apart. */
+/** A few photos from the whole flight. */
 function strip(photos: Image[]): Image[] {
   const good = photos.filter((p) => p.usable)
-  const from = good.length ? good : photos
-  if (from.length <= STRIP) return from
-  return Array.from({ length: STRIP }, (_, i) => from[Math.round((i * (from.length - 1)) / (STRIP - 1))]!)
+  return evenly(good.length ? good : photos, 7)
 }
 
 /** The photo that was taken first, a usable one if there is any: the one Projects shows too. */
