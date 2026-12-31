@@ -6,14 +6,14 @@ import type { Points } from 'three'
 import SplatViewerTab from './SplatViewerTab'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { jsonResponse, renderWithQuery } from '../../test/api'
-import { sceneApi, viewers } from '../../test/splatLibrary'
+import { fakePen, sceneApi, viewers } from '../../test/splatLibrary'
 
 vi.mock('@mkkellogg/gaussian-splats-3d', async () => (await import('../../test/splatLibrary')).library)
 
 beforeEach(() => {
   viewers.length = 0
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ roundRect() {}, fill() {}, fillText() {} } as never)
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 100, top: 50, width: 400, height: 200 } as DOMRect)
+  fakePen()
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 100, top: 50, width: 1000, height: 600 } as DOMRect)
   useMapStore.setState({ selectedSessionId: 4 })
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); useMapStore.setState({ selectedSessionId: null }) })
@@ -32,8 +32,8 @@ function open(annotations: unknown[] = []) {
   return renderWithQuery(<SplatViewerTab />)
 }
 async function canvas() {
-  await screen.findByRole('button', { name: 'Add Keyframe' })
-  return screen.getByRole('application', { name: '3D scene of run #8' })
+  await screen.findByRole('button', { name: 'Reset view' })
+  return screen.getByRole('application', { name: '3D scene of run 8' })
 }
 const start = async (name: RegExp) => {
   const button = await screen.findByRole('button', { name })
@@ -81,7 +81,7 @@ it('moves the camera only while the canvas has focus', async () => {
 it('places a point with Enter where a click in the middle would, and says so', async () => {
   open()
   const scene = await start(/Area/)
-  fireEvent.click(scene, { clientX: 300, clientY: 150, detail: 1 })
+  fireEvent.click(scene, { clientX: 600, clientY: 350, detail: 1 })
   await waitFor(() => expect(corners()).toBe(1))
   scene.focus()
   await userEvent.keyboard('{Enter}')
@@ -129,7 +129,7 @@ it('leaves the tool with Escape', async () => {
   await waitFor(() => expect(corners()).toBe(0))
 })
 
-it('lists annotations as text, and turns the view to one', async () => {
+it('lists notes as text, and turns the view to one', async () => {
   open([{ id: 1, label: 'Tank', color: '#ff0000', lat: 36.1442, lon: -81, alt_m: 10 }])
   await canvas()
   const before = viewers[0]!.controls.target.toArray()

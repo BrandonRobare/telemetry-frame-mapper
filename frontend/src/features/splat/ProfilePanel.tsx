@@ -4,19 +4,14 @@ import { Button } from '../../shared/components/Button'
 import { downloadBlob } from '../../shared/utils/downloadBlob'
 import type { ProfileSample } from './measurementMath'
 
-// ---------------------------------------------------------------------------
-// SVG elevation profile chart + CSV export.
-// Renders inline SVG inside the sidebar. No external chart library needed.
-// ---------------------------------------------------------------------------
-
 interface ProfilePanelProps {
   samples: ProfileSample[]
   /** Why the heights may be wrong; goes into the CSV. */
   warning?: string
-  onClear: () => void
 }
 
-export default function ProfilePanel({ samples, warning, onClear }: ProfilePanelProps) {
+/** The heights along a line, as a chart that is not scaled, and its downloads. */
+export default function ProfilePanel({ samples, warning }: ProfilePanelProps) {
   const csvContent = useMemo(() => buildCsv(samples, warning), [samples, warning])
 
   if (samples.length === 0) return null
@@ -29,8 +24,8 @@ export default function ProfilePanel({ samples, warning, onClear }: ProfilePanel
   const maxY = elevations.length > 0 ? Math.max(...elevations) : 1
   const rangeY = maxY - minY || 1
 
-  // As wide as the column it stands in, so that nothing is scaled and the text stays readable.
-  const svgWidth = 153
+  // As wide as the panel it stands in, so that nothing is scaled and the text stays readable.
+  const svgWidth = 270
   const svgHeight = 140
   const pad = { top: 12, right: 6, bottom: 22, left: 42 }
   const plotW = svgWidth - pad.left - pad.right
@@ -66,7 +61,7 @@ export default function ProfilePanel({ samples, warning, onClear }: ProfilePanel
     })
   }
 
-  const xTickCount = 1
+  const xTickCount = 2
   const xTicks: { x: number; label: string }[] = []
   for (let i = 0; i <= xTickCount; i++) {
     const dist = (maxDist * i) / xTickCount
@@ -120,17 +115,7 @@ export default function ProfilePanel({ samples, warning, onClear }: ProfilePanel
   }
 
   return (
-    <div
-      className="fm-box"
-      style={{ marginTop: 8, padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: 6 }}
-    >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <span style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text)' }}>
-          Elevation Profile
-        </span>
-        <Button variant="quiet" onClick={onClear}>Clear</Button>
-      </div>
-
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
         {elevations.length === 0
           ? 'No surface data along this line.'
@@ -168,11 +153,11 @@ export default function ProfilePanel({ samples, warning, onClear }: ProfilePanel
           </text>
         ))}
         {/* X axis labels */}
-        {xTicks.map((t) => (
+        {xTicks.map((t, i) => (
           <text
             key={`xlabel-${t.x}`}
             x={t.x} y={svgHeight - 5}
-            textAnchor={t.x > pad.left ? 'end' : 'start'}
+            textAnchor={i === 0 ? 'start' : i === xTickCount ? 'end' : 'middle'}
             fill="var(--text-muted)"
           >
             {t.label}

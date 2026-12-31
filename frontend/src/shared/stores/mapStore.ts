@@ -11,6 +11,7 @@ export function projectIdForApi(scope: ProjectScope): number | null {
 }
 
 interface ActiveLayers {
+  photos: boolean
   footprints: boolean
   coverage: boolean
   slope: boolean
@@ -28,7 +29,6 @@ interface MapStore {
   selectedSessionId: number | null
   activeLayers: ActiveLayers
   theme: Theme
-  sidebarOpen: boolean
   basemapId: BasemapId
   slopeOpacity: number
   setBasemapId: (id: BasemapId) => void
@@ -37,7 +37,6 @@ interface MapStore {
   setSession: (id: number | null) => void
   toggleLayer: (key: keyof ActiveLayers) => void
   setTheme: (theme: Theme) => void
-  toggleSidebar: () => void
   requestedTab: string | null
   setRequestedTab: (tab: string | null) => void
   /** Someone wants to search the sessions: Projects puts the focus into its search field. */
@@ -46,6 +45,9 @@ interface MapStore {
   setTargetSessionId: (id: number | null) => void
   targetReconstructionId: number | null
   setTargetReconstructionId: (id: number | null) => void
+  /** The photo chosen on the map, to be shown in Frames. */
+  targetPhotoId: number | null
+  setTargetPhotoId: (id: number | null) => void
   /** The Tesla scene chosen to look at; its own numbering, not a reconstruction's. */
   teslaSceneId: number | null
   setTeslaSceneId: (id: number | null) => void
@@ -105,9 +107,8 @@ function saveBasemap(id: BasemapId) {
 export const useMapStore = create<MapStore>((set) => ({
   selectedProjectId: null,
   selectedSessionId: null,
-  activeLayers: { footprints: true, coverage: true, slope: false },
+  activeLayers: { photos: true, footprints: false, coverage: true, slope: false },
   theme: savedTheme,
-  sidebarOpen: true,
   basemapId: getSavedBasemap(),
   setBasemapId: (id) => set(() => {
     saveBasemap(id)
@@ -128,8 +129,6 @@ export const useMapStore = create<MapStore>((set) => ({
     set({ theme })
   },
 
-  toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
-
   requestedTab: null,
   setRequestedTab: (tab) => set({ requestedTab: tab }),
   searching: false,
@@ -137,6 +136,8 @@ export const useMapStore = create<MapStore>((set) => ({
   setTargetSessionId: (id) => set({ targetSessionId: id }),
   targetReconstructionId: null,
   setTargetReconstructionId: (id) => set({ targetReconstructionId: id }),
+  targetPhotoId: null,
+  setTargetPhotoId: (id) => set({ targetPhotoId: id }),
   teslaSceneId: null,
   setTeslaSceneId: (id) => set({ teslaSceneId: id }),
   syncedViewport: null,

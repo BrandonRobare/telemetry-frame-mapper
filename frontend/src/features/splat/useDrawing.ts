@@ -5,10 +5,10 @@ import { surfaceMeasurementGate } from './measurementMath'
 import type { ProfileSample, VolumeResult } from './measurementMath'
 import { measureDrawing } from './measureDrawing'
 import type { DrawnMeasurement, MeasureMode } from './measureDrawing'
-import type { SavedMeasurement } from './SavedMeasurements'
 import {
   fetchSurfaceHeights, measureProfile, measureVolume, pickSurfacePoint, prefetchedSampler,
 } from './surfaceHeights'
+import { TOOLS } from './tools'
 import type { ActiveTool, MeasurePoint } from './types'
 import { groundPlane, pointOnPlane } from './useViewerCoords'
 import type { LocatePoint } from './useViewerCoords'
@@ -31,26 +31,19 @@ export function useDrawing({ activeId, geoTransform, geoPending, detailsPending,
   // back under an older number is dropped.
   const surfaceRunId = useRef(0)
   const [drawing, setDrawing] = useState(0)
-  const [measured, setMeasured] = useState<{ points: MeasurePoint[]; result: DrawnMeasurement | null } | null>(null)
-  // The drawing that is already in the list, so it is not offered for saving again.
-  const [savedDrawing, setSavedDrawing] = useState<number | null>(null)
+  const [measured, setMeasured] = useState<{
+    drawing: number; points: MeasurePoint[]; value: DrawnMeasurement | null
+  } | null>(null)
   const [focus, setFocus] = useState<{ x: number; y: number; z: number } | null>(null)
 
-  // Finished: the tool has closed itself. A saved one that is shown again is not new.
-  const finished = activeTool === 'none' && measureMode !== null
   useEffect(() => {
-    if (!finished) return
+    if (measurePoints.length === 0) return
     let cancelled = false
-    void measureDrawing(measurePoints, measureMode).then((result) => {
-      if (!cancelled) setMeasured({ points: measurePoints, result })
+    void measureDrawing(measurePoints, measureMode).then((value) => {
+      if (!cancelled) setMeasured({ drawing, points: measurePoints, value })
     })
     return () => { cancelled = true }
-  }, [finished, measurePoints, measureMode])
-  const drawn = finished && measured?.points === measurePoints ? measured.result : null
-  const onPlane = measurePoints.some((point) => point.worldPos.onPlane)
-  const announcement = drawn
-    ? `${drawn.kind === 'distance' ? 'Distance' : 'Area'}: ${drawn.value.toFixed(1)} ${drawn.unit} horizontal.`
-    : profileSamples.length ? 'Elevation profile ready.' : volumeResult ? 'Volume ready.' : null
+  }, [drawing, measurePoints, measureMode])
   // Heights are fetched per drawing, so until then the sampler holds no points.
   const surfaceGate = surfaceMeasurementGate(
     hasSplat ? prefetchedSampler([], []) : null,
@@ -108,7 +101,6 @@ export function useDrawing({ activeId, geoTransform, geoPending, detailsPending,
       setProfileSamples([])
       setVolumeResult(null)
       setFocus(null)
-      setSavedDrawing(null)
     })
   }, [activeId])
 
@@ -150,8 +142,18 @@ export function useDrawing({ activeId, geoTransform, geoPending, detailsPending,
     }
   }
 
+  function undoPoint() {
+    const next = measurePointsRef.current.slice(0, -1)
+    measurePointsRef.current = next
+    setMeasurePoints(next)
+    // The point can have ended the tool while the undo waited for it.
+    setActiveTool(activeTool)
+  }
+
   function handleMeasureClose() {
-    // Without a surface the toolbar keeps profile and volume disabled.
+    // A double-click ends a drawing too, also one with too few corners.
+    if (activeTool === 'none' || measurePointsRef.current.length < TOOLS[activeTool].needs) return
+    // Without a surface profile and volume are off.
     if (surfaceGate.available && activeId !== null) {
       const { geo } = surfaceGate
       const outline = measurePointsRef.current.map((p) => p.worldPos)
@@ -171,26 +173,7 @@ export function useDrawing({ activeId, geoTransform, geoPending, detailsPending,
     setActiveTool('none')
   }
 
-  function leaveTool() {
-    handleClearMeasure()
-    setActiveTool('none')
-  }
-
-  function showMeasurement({ kind, points }: SavedMeasurement) {
-    leaveTool()
-    const shown = points.map(({ x, y, z, lat, lon, alt }) => ({
-      worldPos: { x, y, z },
-      gps: lat != null && lon != null ? { lat, lon, alt: alt ?? 0 } : null,
-    }))
-    measurePointsRef.current = shown
-    setMeasurePoints(shown)
-    setMeasureMode(kind === 'distance' ? 'measure-dist' : kind === 'area' ? 'measure-area' : null)
-    setSavedDrawing(drawing + 1)
-    const mean = (axis: 'x' | 'y' | 'z') => points.reduce((sum, p) => sum + p[axis], 0) / points.length
-    setFocus({ x: mean('x'), y: mean('y'), z: mean('z') })
-  }
-
-  function handleClearMeasure() {
+  function clear() {
     surfaceRunId.current += 1
     setDrawing((n) => n + 1)
     setSurfaceRun(null)
@@ -201,11 +184,24 @@ export function useDrawing({ activeId, geoTransform, geoPending, detailsPending,
     setVolumeResult(null)
   }
 
+  function chooseTool(tool: ActiveTool) {
+    // Every tool starts a new drawing; points must not carry over between them.
+    clear()
+    setActiveTool(tool)
+  }
+
   return {
-    activeTool, setActiveTool, measurePoints, measureMode, profileSamples, volumeResult, drawing,
-    unsaved: savedDrawing === drawing || onPlane ? null : drawn,
-    onPlane: !!drawn && onPlane, setSavedDrawing, announcement,
+    activeTool, chooseTool, measurePoints, measureMode, profileSamples, volumeResult, drawing,
+    /** The tool has closed itself, and what it drew is still there. */
+    finished: activeTool === 'none' && measureMode !== null,
+    /** The value, and the points it is for: the ones before stay until the next value is known. */
+    measured: measured?.drawing === drawing && measured.value && measurePoints.length > 0
+      ? { ...measured.value, points: measured.points }
+      : null,
+    onPlane: measurePoints.some((point) => point.worldPos.onPlane),
     focus, setFocus, surfaceGate, surfaceStatus, locateClick,
-    handleMeasurePoint, handleMeasureClose, handleClearMeasure, leaveTool, showMeasurement,
+    handleMeasurePoint, handleMeasureClose, undoPoint, clear, leaveTool: () => chooseTool('none'),
   }
 }
+
+export type Drawing = ReturnType<typeof useDrawing>

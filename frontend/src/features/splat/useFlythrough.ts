@@ -32,7 +32,7 @@ export function useFlythrough(
     mutationFn: (keyframes: FlythroughKeyframe[]) =>
       post<FlythroughStatus>(`/reconstruction/${reconstructionId}/render-video`, { keyframes }),
     onSuccess: () => {
-      setFlythroughMessage('Server render queued.')
+      setFlythroughMessage('The video file is being made.')
       void queryClient.invalidateQueries({ queryKey: ['flythrough-status', reconstructionId] })
     },
     onError: (err: Error) => setFlythroughMessage(err.message),
@@ -55,7 +55,7 @@ export function useFlythrough(
         duration_s: 3,
       },
     ])
-    setFlythroughMessage('Keyframe saved.')
+    setFlythroughMessage('View added.')
   }
 
   /** Only one loop may move the camera, so whatever starts next calls this. */
@@ -69,7 +69,7 @@ export function useFlythrough(
   function previewFlythrough(): Promise<boolean> {
     const viewer = viewerRef.current
     if (!viewer || flythroughKeyframes.length < 2) {
-      setFlythroughMessage('Add at least two keyframes.')
+      setFlythroughMessage('Add at least two views first.')
       return Promise.resolve(false)
     }
     const { camera, controls } = viewer
@@ -116,7 +116,7 @@ export function useFlythrough(
   async function recordFlythrough() {
     const canvas = containerRef.current?.querySelector('canvas') as HTMLCanvasElement | null
     if (!canvas?.captureStream || typeof MediaRecorder === 'undefined') {
-      setFlythroughMessage('Browser recording is not available here; use Server MP4.')
+      setFlythroughMessage('This browser cannot record. Use Make video file (MP4).')
       return
     }
     const mimeCandidates = [
@@ -147,10 +147,10 @@ export function useFlythrough(
         return
       }
       downloadBlob(new Blob(chunks, { type: mimeType || 'video/webm' }), `flythrough_${reconstructionId}.${extension}`)
-      setFlythroughMessage(`Downloaded ${extension.toUpperCase()} flythrough.`)
+      setFlythroughMessage(`The recording was downloaded (${extension.toUpperCase()}).`)
     }
     setRecording(true)
-    setFlythroughMessage('Recording browser flythrough…')
+    setFlythroughMessage('Recording. The scene has to stay in view.')
     recorder.start()
     finished = await previewFlythrough()
     if (recorderRef.current === recorder && recorder.state !== 'inactive') {

@@ -28,7 +28,7 @@ it.each([
   training = [run(9, 'running_gsplat', session)]
   open()
   expect(await screen.findByText(/Training is using the GPU/)).toBeTruthy()
-  const still = screen.getByRole('img', { name: 'Still of run #8' })
+  const still = screen.getByRole('img', { name: 'Still of run 8' })
   expect(still.getAttribute('src')).toBe('/reconstruction/8/thumbnail')
   expect(viewers).toHaveLength(0)
   await userEvent.click(screen.getByRole('button', { name: 'Open the scene anyway' }))
@@ -39,7 +39,7 @@ it.each([
 it('shows only the sentence and the button without a thumbnail', async () => {
   training = [run(9, 'running_gsplat')]
   open()
-  fireEvent.error(await screen.findByRole('img', { name: 'Still of run #8' }))
+  fireEvent.error(await screen.findByRole('img', { name: 'Still of run 8' }))
   expect(screen.queryByRole('img')).toBeNull()
   expect(sentence()).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Open the scene anyway' })).toBeTruthy()

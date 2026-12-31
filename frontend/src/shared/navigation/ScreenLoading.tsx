@@ -10,3 +10,12 @@ export function ScreenLoading() {
     </div>
   )
 }
+
+/** The same for View, on the dark ground of the scene and the map: nothing white flashes before them. */
+export function ViewLoading() {
+  return (
+    <div className="fm-ground" data-theme="dark">
+      <p role="status" className="fm-scene-cover">Loading…</p>
+    </div>
+  )
+}

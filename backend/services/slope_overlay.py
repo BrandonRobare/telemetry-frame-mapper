@@ -30,7 +30,7 @@ def build_slope_overlay(dsm_path: Path, output_path: Path) -> dict:
     """Create (or reuse) a transparent PNG slope overlay for an existing DSM GeoTIFF."""
     if not dsm_path.is_file():
         raise ValueError(
-            "DSM is unavailable; export a DSM GeoTIFF before enabling the slope overlay"
+            "The slope needs a surface model (DSM) of this scene, and none has been made yet"
         )
 
     try:

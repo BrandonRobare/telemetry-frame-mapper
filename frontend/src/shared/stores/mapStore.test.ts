@@ -80,8 +80,8 @@ describe('mapStore active layers', () => {
       .filter((file) => file.isFile() && /(?<!\.test)\.tsx?$/.test(file.name))
       .map((file) => readFileSync(join(file.parentPath, file.name), 'utf8'))
 
-    // LayerControls renders a checkbox per key via the generic activeLayers[key],
-    // so a key only earns its checkbox if some component reads it by name (#666).
+    // MapPanels renders a switch per key via the generic activeLayers[key],
+    // so a key only earns its switch if some component reads it by name (#666).
     const unread = Object.keys(useMapStore.getState().activeLayers)
       .filter((key) => !sources.some((src) => src.includes(`activeLayers.${key}`)))
 

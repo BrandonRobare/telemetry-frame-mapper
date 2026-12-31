@@ -82,10 +82,12 @@ it('opens the import window for a session without photos, and leads to Overview 
   expect(onImport).toHaveBeenCalledTimes(1)
 })
 
-it('offers the import on the map too when no session is selected', async () => {
+it.each([
+  ['map', 'primary'], ['reconstruct', 'primary'], ['export', 'primary'], ['plan', 'ghost'],
+] as const)('has the import on %s as a %s button when no session is selected', async (current, variant) => {
   api([])
-  renderWithQuery(<Bar screen="map" />)
-  expect(await screen.findByRole('button', { name: 'Import photos' })).toBeTruthy()
+  renderWithQuery(<Bar screen={current} />)
+  expect((await screen.findByRole('button', { name: 'Import photos' })).getAttribute('data-variant')).toBe(variant)
 })
 
 it.each([

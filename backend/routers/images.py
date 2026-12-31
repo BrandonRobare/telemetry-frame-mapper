@@ -33,6 +33,8 @@ class ImageOut(BaseModel):
     latitude: float | None
     longitude: float | None
     altitude_m: float | None
+    # altitude_m is known to be above sea level, not above take-off.
+    altitude_is_msl: bool = False
     original_latitude: float | None
     original_longitude: float | None
     original_altitude_m: float | None

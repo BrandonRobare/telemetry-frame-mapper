@@ -64,6 +64,29 @@ afterEach(() => {
   window.history.replaceState(null, '', '/')
 })
 
+describe('a photo chosen on the map', () => {
+  it('is selected, also where a filter would hide it, and only the first time', async () => {
+    window.history.replaceState(null, '', '/?flag=blurry')
+    useMapStore.setState({ targetPhotoId: 2 })
+    const { unmount } = await open([row(1, { flag: 'blurry' }), row(2), row(3)])
+    expect(names()).toHaveLength(3)
+    expect(selected()).toEqual([2])
+    expect(useMapStore.getState().targetPhotoId).toBeNull()
+    unmount()
+    window.history.replaceState(null, '', '/')
+    await open([row(1), row(2), row(3)])
+    expect(selected()).toEqual([1])
+  })
+
+  it('may be gone', async () => {
+    window.history.replaceState(null, '', '/?flag=blurry')
+    useMapStore.setState({ targetPhotoId: 9 })
+    await open([row(1, { flag: 'blurry' }), row(2)])
+    expect(names()).toHaveLength(1)
+    expect(selected()).toEqual([1])
+  })
+})
+
 describe('the photos', () => {
   it('say their number, why they are left out and whether they are ticked', async () => {
     await open([row(1), row(2, { flag: 'blurry', usable: false }), row(3), row(4, { usable: false })], [3])

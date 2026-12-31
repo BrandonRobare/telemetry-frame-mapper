@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import AnnotationsList from './AnnotationsList'
+import NotesPanel from './NotesPanel'
 import { useToast } from '../../shared/hooks/useToast'
 import type { Annotation } from '../../types/api'
 
@@ -19,7 +19,7 @@ const annotation: Annotation = {
 }
 
 const DELETE_PATH = '/reconstruction/9/annotations/3'
-const DELETE_BUTTON = 'Delete annotation Cracked pier'
+const DELETE_BUTTON = 'Delete note Cracked pier'
 
 function stubFetch(onDelete: () => Response) {
   const deleteCalls: string[] = []
@@ -39,7 +39,7 @@ function renderList() {
   })
   return render(
     <QueryClientProvider client={queryClient}>
-      <AnnotationsList reconstructionId={9} annotations={[annotation]} />
+      <NotesPanel runId={9} notes={[annotation]} measurements={[]} read="done" geoTransform={undefined} />
     </QueryClientProvider>,
   )
 }
@@ -50,8 +50,8 @@ afterEach(() => {
   useToast.setState({ toasts: [] })
 })
 
-describe('AnnotationsList delete', () => {
-  it('names the annotation it acts on and does not delete until the dialog is confirmed', async () => {
+describe('NotesPanel delete', () => {
+  it('names the note it acts on and does not delete until the dialog is confirmed', async () => {
     const deleteCalls = stubFetch(() => new Response(null, { status: 204 }))
     renderList()
 
@@ -65,11 +65,11 @@ describe('AnnotationsList delete', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull()
 
     await userEvent.click(screen.getByRole('button', { name: DELETE_BUTTON }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete annotation' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete note' }))
     await waitFor(() => expect(deleteCalls).toEqual([DELETE_PATH]))
   })
 
-  it('reports a refused delete and leaves the annotation on screen', async () => {
+  it('reports a refused delete and leaves the note on screen', async () => {
     stubFetch(() => new Response(JSON.stringify({ detail: 'Annotation is locked' }), {
       status: 409,
       headers: { 'content-type': 'application/json' },
@@ -77,7 +77,7 @@ describe('AnnotationsList delete', () => {
     renderList()
 
     await userEvent.click(screen.getByRole('button', { name: DELETE_BUTTON }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete annotation' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete note' }))
 
     await waitFor(() => {
       expect(useToast.getState().toasts).toEqual([

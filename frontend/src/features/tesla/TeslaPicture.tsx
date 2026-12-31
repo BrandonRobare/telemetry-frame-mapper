@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useOver } from '../../shared/components/useOver'
 import { capital } from '../../shared/utils/capital'
 import { loadPicture, useRevoke, type Answer } from './drivePicture'
 import { formatTime } from './time'
@@ -10,16 +11,18 @@ type Shown = Answer & { role: string; time: number }
 const name = (role: string) => capital(role.replace('_', ' '))
 
 /** One camera's picture at the playhead. It owns no time: it shows what `time` asks for. */
-export default function TeslaPicture({ path, cameras, time, end, running, visible }: {
+export default function TeslaPicture({ path, cameras, time, end, running, visible, picked, onPick }: {
   path: string // of the drive
   cameras: string[]
   time: number
   end: number // the window does not hold its end
   running: boolean
   visible: boolean
+  picked: string | null
+  onPick: (camera: string) => void
 }) {
-  const [picked, setPicked] = useState(cameras[0]!)
-  const role = cameras.includes(picked) ? picked : cameras[0]!
+  const { narrow } = useOver()
+  const role = cameras.find((camera) => camera === picked) ?? cameras[0]!
   const [shown, setShown] = useState<Shown | null>(null)
   const latest = useRef(time)
   useEffect(() => {
@@ -60,20 +63,20 @@ export default function TeslaPicture({ path, cameras, time, end, running, visibl
   const what = current && `${name(role)} camera at ${formatTime(current.time)}`
   return (
     <>
-      <label className="flex items-center gap-2" style={{ marginBottom: 8 }}>
-        Camera
-        <select value={role} onChange={(e) => setPicked(e.target.value)}>
-          {cameras.map((camera) => <option key={camera} value={camera}>{name(camera)}</option>)}
-        </select>
-      </label>
-      {!current && <p role="status" style={{ color: 'var(--text-muted)' }}>Reading the picture…</p>}
-      {current && 'url' in current && (
-        <figure style={{ margin: 0 }}>
-          <img src={current.url} alt={what!} style={{ display: 'block', width: '100%', height: 'auto' }} />
-          <figcaption className="text-xs" style={{ color: 'var(--text-muted)', marginTop: 4 }}>{what}</figcaption>
-        </figure>
-      )}
-      {current && 'message' in current && <p>{`${what}: ${current.message}`}</p>}
+      <header>
+        <label>
+          {!narrow && 'Camera'}
+          <select aria-label="Camera" value={role} onChange={(e) => onPick(e.target.value)}>
+            {cameras.map((camera) => <option key={camera} value={camera}>{name(camera)}</option>)}
+          </select>
+        </label>
+      </header>
+      {current && 'url' in current
+        ? <img className="fm-picture" src={current.url} alt={what!} />
+        : <div className="fm-picture" />}
+      {/* Its own time: a picture stays until the next one is there. */}
+      {!current ? <p role="status">Reading the picture…</p>
+        : <p>{'url' in current ? what : `${what}: ${current.message}`}</p>}
     </>
   )
 }

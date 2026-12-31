@@ -1,5 +1,7 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { get } from '../../shared/api/client'
+import { countOf } from '../../shared/utils/count'
+import { formatMoment } from '../../shared/utils/day'
 import type { components } from '../../types/api.generated'
 
 export type TeslaCapture = components['schemas']['TeslaCaptureOut']
@@ -74,7 +76,5 @@ export function useTeslaTiming(sessionId: number, drive: TeslaDrive) {
   })
 }
 
-export function driveName(drive: TeslaDrive) {
-  const where = drive.event ? ` · ${drive.event}` : ''
-  return `${drive.start_time.replace('T', ' ')} · ${drive.minutes} ${drive.minutes === 1 ? 'minute' : 'minutes'}${where}`
-}
+export const driveName = (drive: TeslaDrive) =>
+  [formatMoment(drive.start_time), countOf(drive.minutes, 'minute'), drive.event].filter(Boolean).join(', ')

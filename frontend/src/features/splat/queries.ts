@@ -6,6 +6,7 @@ import type {
   Annotation, CoverageGapCell, FlythroughStatus, GeoTransform, Job, Reconstruction,
   SemanticStatus, SemanticSummary, SystemResources,
 } from '../../types/api'
+import type { SavedMeasurement } from './measureDrawing'
 import type { SemanticOverlay, SemanticOverlayPoint } from './types'
 
 /** Its own request: the newest runs of all sessions may not have one of this session. */
@@ -40,16 +41,15 @@ export function useReconstructionDetails(reconstructionId: number | null) {
   })
 }
 
-export function useCoverageGaps(reconstructionId: number | null, isComplete: boolean) {
+export function useCoverageGaps(reconstructionId: number | null, enabled: boolean) {
   return useQuery<CoverageGapCell[]>({
     queryKey: ['coverage-gaps', reconstructionId],
     queryFn: () => get<CoverageGapCell[]>(`/reconstruction/${reconstructionId!}/coverage-gaps`),
-    enabled: reconstructionId !== null && isComplete,
+    enabled: reconstructionId !== null && enabled,
     staleTime: Infinity,
     retry: false,
   })
 }
-
 
 function parseSemanticOverlay(buffer: ArrayBuffer): SemanticOverlay {
   const view = new DataView(buffer)
@@ -121,6 +121,14 @@ export function useAnnotations(reconstructionId: number | null) {
     queryFn: () => get<Annotation[]>(`/reconstruction/${reconstructionId!}/annotations`),
     enabled: reconstructionId !== null,
     staleTime: 30_000,
+  })
+}
+
+export function useMeasurements(reconstructionId: number | null) {
+  return useQuery<SavedMeasurement[]>({
+    queryKey: ['measurements', reconstructionId],
+    queryFn: () => get<SavedMeasurement[]>(`/reconstruction/${reconstructionId!}/measurements`),
+    enabled: reconstructionId !== null,
   })
 }
 

@@ -72,7 +72,7 @@ export async function upload(page: Page, app: App, folder: string, name: string)
 export async function importCapture(page: Page, app: App) {
   const id = await upload(page, app, app.capture, SURVEY)
   await selectTab(page, 'View')
-  await expect(page.locator('.leaflet-overlay-pane path.leaflet-interactive')).toHaveCount(4)
+  await expect(page.locator('.leaflet-photos-pane path')).toHaveCount(4)
   return id
 }
 

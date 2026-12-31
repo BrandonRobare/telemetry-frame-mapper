@@ -3009,6 +3009,11 @@
       },
       "ImageOut": {
         "properties": {
+          "altitude_is_msl": {
+            "default": false,
+            "title": "Altitude Is Msl",
+            "type": "boolean"
+          },
           "altitude_m": {
             "anyOf": [
               {

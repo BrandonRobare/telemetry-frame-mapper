@@ -1,8 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { get } from '../../shared/api/client'
 import { Caution } from '../../shared/components/Badge'
 import Button from '../../shared/components/Button'
+import EmptyState from '../../shared/components/EmptyState'
+import { Icon } from '../../shared/components/Icon'
+import { OpenButton, Over, OverPanel } from '../../shared/components/Over'
+import ReadError from '../../shared/components/ReadError'
+import { useOver } from '../../shared/components/useOver'
+import { useSize } from '../../shared/hooks/useSize'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { capital } from '../../shared/utils/capital'
 import type { components } from '../../types/api.generated'
@@ -15,7 +22,6 @@ type Segment = Route['segments'][number]
 type Sample = Segment['samples'][number]
 type Placed = Sample & { east_m: number; north_m: number }
 
-const muted = { color: 'var(--text-muted)' }
 const TICK_MS = 100
 const FOLLOW_M = 60 // across the drawing while it follows the car
 
@@ -60,8 +66,11 @@ function round125(most: number) {
   return power * (most >= 5 * power ? 5 : most >= 2 * power ? 2 : 1)
 }
 
-/** North up, one scale for both axes. Units are metres, y grows southwards. */
+/** North up, one scale for both axes. In pixels of its own size, so that words and lines keep theirs. */
 function Drawing({ segments, at, time, follow }: { segments: Segment[]; at: Sample | null; time: number; follow: boolean }) {
+  const box = useRef<SVGSVGElement>(null)
+  const [{ width, height }, setSize] = useState({ width: 520, height: 520 })
+  useSize(box, (width, height) => setSize({ width, height }))
   const drawn = segments.flatMap(lines)
   const all = drawn.flat()
   const east = all.map((s) => s.east_m)
@@ -69,159 +78,107 @@ function Drawing({ segments, at, time, follow }: { segments: Segment[]; at: Samp
   const [left, right] = [Math.min(...east), Math.max(...east)]
   const [low, high] = [Math.min(...north), Math.max(...north)]
   // Never closer than 20 m across, so the scatter of a standing car does not look like a drive.
-  const whole = Math.max(right - left, high - low, 20) * 1.3
+  const whole = Math.min(width / Math.max(right - left, 20), height / Math.max(high - low, 20)) / 1.3
   // While the car has no position, following stays where it last had one.
   const car = at && placed(at) ? at : (all.filter((s) => s.t_us <= time).at(-1) ?? all[0]!)
-  const size = follow ? Math.min(FOLLOW_M, whole / 2) : whole // closer even on a short drive
-  const x = (follow ? car.east_m : (left + right) / 2) - size / 2
-  const y = -(follow ? car.north_m : (low + high) / 2) - size / 2
-  const unit = size / 100
-  const bar = round125(size / 4)
+  const scale = follow ? Math.max(Math.min(width, height) / FOLLOW_M, whole * 2) : whole // closer even on a short drive
+  const [middleEast, middleNorth] = follow ? [car.east_m, car.north_m] : [(left + right) / 2, (low + high) / 2]
+  const x = (s: Placed) => width / 2 + (s.east_m - middleEast) * scale
+  const y = (s: Placed) => height / 2 - (s.north_m - middleNorth) * scale
+  const bar = round125(Math.min(width, height) / 4 / scale)
   const first = all[0]!
   const last = all[all.length - 1]!
-  const text = { fontSize: unit * 4, fill: 'var(--text)' }
   return (
     <svg
-      role="img"
+      ref={box} role="img" className="fm-over-free fm-route"
       aria-label={`Route from above, north up. The scale bar is ${bar} metres.`}
-      viewBox={`${x} ${y} ${size} ${size}`}
-      className="fm-panel"
-      style={{ display: 'block', width: '100%', maxWidth: 'min(560px, max(280px, 55vh))', aspectRatio: '1' }}
     >
       {drawn.map((line) =>
         line.length > 1 ? (
-          <polyline
-            key={line[0]!.t_us}
-            points={line.map((s) => `${s.east_m},${-s.north_m}`).join(' ')}
-            fill="none"
-            stroke="var(--accent)"
-            strokeWidth={unit * 0.8}
-            strokeLinejoin="round"
-          />
+          <polyline key={line[0]!.t_us} points={line.map((s) => `${x(s)},${y(s)}`).join(' ')} />
         ) : (
-          <circle key={line[0]!.t_us} cx={line[0]!.east_m} cy={-line[0]!.north_m} r={unit * 0.6} fill="var(--accent)" />
+          <circle key={line[0]!.t_us} cx={x(line[0]!)} cy={y(line[0]!)} r="3" fill="var(--accent)" />
         ),
       )}
-      <circle cx={first.east_m} cy={-first.north_m} r={unit * 1.6} fill="var(--surface)" stroke="var(--text)" strokeWidth={unit * 0.6} />
-      <text x={first.east_m + unit * 3} y={-first.north_m + unit * 4} style={text}>Start</text>
-      <rect x={last.east_m - unit * 1.4} y={-last.north_m - unit * 1.4} width={unit * 2.8} height={unit * 2.8} fill="var(--text)" />
-      <text x={last.east_m + unit * 3} y={-last.north_m - unit * 2} style={text}>End</text>
+      <circle cx={x(first)} cy={y(first)} r="8" fill="var(--surface)" stroke="var(--text)" strokeWidth="3" />
+      <text x={x(first) + 16} y={y(first) + 20}>Start</text>
+      <rect x={x(last) - 7} y={y(last) - 7} width="14" height="14" fill="var(--text)" />
+      <text x={x(last) + 16} y={y(last) - 10}>End</text>
       {at && placed(at) && (
-        <g data-testid="playhead" transform={`translate(${at.east_m} ${-at.north_m}) rotate(${at.heading_deg ?? 0})`}>
-          {at.heading_deg === null ? (
-            <circle r={unit * 2} fill="var(--mark)" stroke="var(--mark-line)" strokeWidth={unit * 0.5} />
-          ) : (
-            <path d={`M0 ${-unit * 3.5} L${unit * 2.2} ${unit * 2.5} L0 ${unit} L${-unit * 2.2} ${unit * 2.5} Z`} fill="var(--mark)" stroke="var(--mark-line)" strokeWidth={unit * 0.5} />
-          )}
+        <g
+          data-testid="playhead" transform={`translate(${x(at)} ${y(at)}) rotate(${at.heading_deg ?? 0})`}
+          fill="var(--mark)" stroke="var(--mark-line)" strokeWidth="2.5"
+        >
+          {at.heading_deg === null ? <circle r="10" /> : <path d="M0 -18 12 13 0 6 -12 13Z" />}
         </g>
       )}
-      <line x1={x + unit * 4} y1={y + size - unit * 5} x2={x + unit * 4 + bar} y2={y + size - unit * 5} stroke="var(--text)" strokeWidth={unit * 0.8} />
-      <text x={x + unit * 4} y={y + size - unit * 7} style={text}>{`${bar} m`}</text>
-      <text x={x + size - unit * 8} y={y + unit * 6} style={text}>N ↑</text>
+      <path d={`M2 ${height - 4}h${bar * scale}`} stroke="var(--text)" strokeWidth="3" />
+      <text x="2" y={height - 12}>{`${bar} m`}</text>
+      <text x={width - 26} y="16">N ↑</text>
     </svg>
   )
 }
 
+/** What the car recorded. */
+function Values({ at }: { at: Sample | null }) {
+  if (!at) return <p>Nothing was recorded at this time.</p>
+  const rows: [string, string | null][] = [
+    ['Speed', at.speed_mps === null ? null : `${Math.round(Math.abs(at.speed_mps) * 3.6)} km/h`],
+    ['Heading', at.heading_deg === null ? null : `${Math.round(at.heading_deg) % 360}°`],
+    ['Gear', at.gear === null ? null : capital(at.gear)],
+  ]
+  return (
+    <dl className="fm-numbers">
+      {rows.map(([name, value]) => (
+        <div key={name}>
+          <dt>{name}</dt>
+          <dd>{value ?? 'Not recorded'}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
 
-function Values({ time, at }: { time: number; at: Sample | null }) {
-  const missing = 'not recorded'
-  const rows: [string, string][] = [['Time', formatTime(time)]]
-  if (at) {
-    rows.push(
-      ['Speed', at.speed_mps === null ? missing : `${Math.round(Math.abs(at.speed_mps) * 3.6)} km/h`],
-      ['Heading', at.heading_deg === null ? missing : `${Math.round(at.heading_deg) % 360}°`],
-      ['Gear', at.gear === null ? missing : capital(at.gear)],
-    )
-  }
+function Follow({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  const { close } = useOver()
+  return (
+    <Button variant="quiet" aria-pressed={on} onClick={() => { onChange(!on); close() }}>
+      <Icon name="pin" />Follow car
+    </Button>
+  )
+}
+
+/** The panels on the drawing: which drive it is, what is known of it, and what was recorded at the playhead. */
+function Panels({ choice, gaps, follow, card }: { choice: ReactNode; gaps?: ReactNode; follow?: ReactNode; card?: ReactNode }) {
+  const { narrow, open, close } = useOver()
   return (
     <>
-      <dl style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', columnGap: 12, margin: '8px 0' }}>
-        {rows.map(([name, text]) => (
-          <div key={name} style={{ display: 'contents' }}>
-            <dt style={muted}>{name}</dt>
-            <dd style={{ margin: 0 }}>{text}</dd>
-          </div>
-        ))}
-      </dl>
-      {!at && <p style={{ margin: '8px 0' }}>Nothing was recorded at this time.</p>}
+      <div className="fm-over-side">
+        {narrow && <OpenButton name="drive" at="top"><Icon name="film" />Drive</OpenButton>}
+        {narrow && open === 'drive' && (
+          <OverPanel title="Drive" onClose={close}>
+            <div className="fm-line">{choice}</div>
+            {gaps}
+            <div className="fm-rows">{follow}</div>
+          </OverPanel>
+        )}
+        {!narrow && <div className="fm-over-foot"><div className="fm-panel fm-line">{choice}{follow}</div></div>}
+      </div>
+      <div className="fm-over-side">
+        {!(narrow && open === 'drive') && card}
+        {!narrow && gaps && <div className="fm-panel fm-over-notice">{gaps}</div>}
+      </div>
     </>
   )
 }
 
-/** The drawing and the one playhead that everything here follows. */
-function Playback({ route, path, visible }: { route: Route; path: string; visible: boolean }) {
-  const start = route.start_us!
-  const end = route.end_us!
-  const [head, setHead] = useState(start)
-  const [playing, setPlaying] = useState(false)
-  const [follow, setFollow] = useState(false)
-  // Leaving the panel stops it for good: coming back must not start anything.
-  if (playing && !visible) setPlaying(false)
-  const time = Math.min(Math.max(head, start), end)
-  const running = playing && visible && time < end
+const START = { head: 0, playing: false, follow: false, camera: null as string | null }
 
-  useEffect(() => {
-    if (!running) return
-    let before = Date.now()
-    const timer = setInterval(() => {
-      const now = Date.now()
-      const passed = (now - before) * 1000
-      before = now
-      setHead((value) => Math.min(value + passed, end))
-    }, TICK_MS)
-    return () => clearInterval(timer)
-  }, [running, end])
-
-  const toggle = () => {
-    if (!running && time >= end) setHead(start)
-    setPlaying(!running)
-  }
-  const at = sampleAt(route.segments, time)
-  return (
-    <div className="flex flex-wrap items-start gap-4">
-      <div style={{ flex: '1 1 300px', minWidth: 0, maxWidth: 560 }}>
-        {route.has_position ? (
-          <Drawing segments={route.segments} at={at} time={time} follow={follow} />
-        ) : (
-          <p>No position was recorded in this window, so there is no route to draw.</p>
-        )}
-        <div className="flex items-center gap-2 flex-wrap" style={{ marginTop: 8, maxWidth: 560 }}>
-          <Button onClick={toggle}>{running ? 'Pause' : 'Play'}</Button>
-          <input
-            type="range"
-            aria-label="Time in the window"
-            aria-valuetext={formatTime(time)}
-            min={start}
-            max={end}
-            step={100_000}
-            value={time}
-            onChange={(e) => setHead(Number(e.target.value))}
-            style={{ flex: 1, minWidth: 140, minHeight: 24 }}
-          />
-          {route.has_position && (
-            <Button variant={follow ? 'primary' : 'ghost'} aria-pressed={follow} onClick={() => setFollow(!follow)}>
-              Follow car
-            </Button>
-          )}
-        </div>
-        <Values time={time} at={at} />
-        {route.gaps.length > 0 && (
-          <p className="text-xs" style={muted}>
-            {`Nothing was recorded from ${route.gaps.map(([a, b]) => `${formatTime(a)} to ${formatTime(b)}`).join(', ')}.`}
-          </p>
-        )}
-      </div>
-      {route.cameras.length > 0 && (
-        <div style={{ flex: '1 1 300px', minWidth: 0, maxWidth: 640 }}>
-          <TeslaPicture path={path} cameras={route.cameras} time={time} end={end} running={running} visible={visible} />
-        </div>
-      )}
-    </div>
-  )
-}
-
-/** One drive's route, read from the recordings each time it is opened and kept nowhere. */
-function DriveRoute({ sessionId, digest, visible }: { sessionId: number; digest: string; visible: boolean }) {
+/** One drive's route, read from the recordings each time it is opened and kept nowhere, and the one playhead
+    that everything here follows. The panels stay when another drive is chosen, and with them the focus. */
+function DriveRoute({ sessionId, digest, visible, choice }: {
+  sessionId: number; digest: string; visible: boolean; choice: ReactNode
+}) {
   const path = `/sessions/${sessionId}/tesla/drives/${digest}`
   const { data, error, isFetching, refetch } = useQuery({
     queryKey: ['tesla-route', sessionId, digest],
@@ -232,27 +189,80 @@ function DriveRoute({ sessionId, digest, visible }: { sessionId: number; digest:
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })
-  const again = (
-    <Button variant="ghost" disabled={isFetching} onClick={() => void refetch()}>Try again</Button>
+  const route = data?.state === 'ok' && !error ? data : null
+  const start = route?.start_us ?? 0
+  const end = route?.end_us ?? 0
+  const [now, setNow] = useState({ ...START, digest })
+  if (now.digest !== digest) setNow({ ...START, digest })
+  // Leaving the panel stops it for good: coming back must not start anything.
+  else if (now.playing && !visible) setNow({ ...now, playing: false })
+  const time = Math.min(Math.max(now.head, start), end)
+  const running = now.playing && visible && time < end
+
+  useEffect(() => {
+    if (!running) return
+    let before = Date.now()
+    const timer = setInterval(() => {
+      const clock = Date.now()
+      const passed = (clock - before) * 1000
+      before = clock
+      setNow((now) => ({ ...now, head: Math.min(Math.max(now.head, start) + passed, end) }))
+    }, TICK_MS)
+    return () => clearInterval(timer)
+  }, [running, start, end])
+
+  const at = route && sampleAt(route.segments, time)
+  return (
+    <>
+      {!route && (
+        <div className="fm-scene-cover">
+          {error ? <p role="alert">{error.message}</p>
+            : data ? <Caution role="status">{data.message}</Caution>
+              : <p role="status">Reading the recordings…</p>}
+          {(error ?? data) && <Button variant="ghost" disabled={isFetching} onClick={() => void refetch()}>Try again</Button>}
+        </div>
+      )}
+      <Over>
+        {route && (route.has_position
+          ? <Drawing segments={route.segments} at={at} time={time} follow={now.follow} />
+          : <p className="fm-over-free">No position was recorded in this window, so there is no route to draw.</p>)}
+        <Panels
+          choice={choice}
+          gaps={route && route.gaps.length > 0 && (
+            <p>{`Nothing was recorded from ${route.gaps.map(([a, b]) => `${formatTime(a)} to ${formatTime(b)}`).join(', ')}.`}</p>
+          )}
+          follow={route?.has_position && <Follow on={now.follow} onChange={(follow) => setNow({ ...now, follow })} />}
+          card={route && (
+            <section aria-label="At this time" className="fm-panel fm-photo-card fm-drive-card">
+              {route.cameras.length > 0 && (
+                <TeslaPicture
+                  key={digest} path={path} cameras={route.cameras} time={time} end={end} running={running} visible={visible}
+                  picked={now.camera} onPick={(camera) => setNow({ ...now, camera })}
+                />
+              )}
+              <Values at={at} />
+            </section>
+          )}
+        />
+        {route && (
+          <div className="fm-panel fm-line fm-over-wide">
+            <Button
+              variant="quiet"
+              onClick={() => setNow({ ...now, head: !running && time >= end ? start : time, playing: !running })}
+            >
+              <Icon name={running ? 'pause' : 'play'} />{running ? 'Pause' : 'Play'}
+            </Button>
+            <input
+              type="range" aria-label="Time in the window" aria-valuetext={formatTime(time)}
+              min={start} max={end} step={100_000} value={time}
+              onChange={(e) => setNow({ ...now, head: Number(e.target.value) })}
+            />
+            <span className="fm-number">{formatTime(time)}</span>
+          </div>
+        )}
+      </Over>
+    </>
   )
-  if (error) {
-    return (
-      <>
-        <p role="alert" style={{ color: 'var(--danger)' }}>{error.message}</p>
-        {again}
-      </>
-    )
-  }
-  if (!data) return <p role="status" style={muted}>Reading the recordings…</p>
-  if (data.state !== 'ok') {
-    return (
-      <>
-        <Caution role="status">{data.message}</Caution>
-        {again}
-      </>
-    )
-  }
-  return <Playback route={data} path={path} visible={visible} />
 }
 
 function SessionRoute({ sessionId, visible }: { sessionId: number; visible: boolean }) {
@@ -263,47 +273,46 @@ function SessionRoute({ sessionId, visible }: { sessionId: number; visible: bool
   const [picked, setPicked] = useState<string | null>(null)
   const saved = drives.data?.drives.filter((d) => d.window_saved) ?? []
   const drive = saved.find((d) => d.digest === picked) ?? saved[0]
-  const error = capture.error ?? drives.error
+  const failed = capture.isLoadingError || drives.isLoadingError
+  const loading = !found || (found.manifest_state === 'ready' && !drives.data)
 
-  if (error) return <p role="alert" style={{ color: 'var(--danger)' }}>{error.message}</p>
-  if (!found || (found.manifest_state === 'ready' && !drives.data)) return <p style={muted}>Loading…</p>
-  if (!drive) {
+  if (!failed && !loading && !drive) {
     return (
-      <>
-        <p>No window is saved yet. Measure a drive and choose a window under Clips.</p>
-        <Button onClick={() => setRequestedTab('review')}>Open Clips</Button>
-      </>
+      <EmptyState
+        heading="h2"
+        title="No route yet"
+        description="The route is drawn for the saved window of a drive. Measure a drive and choose a window under Clips."
+      >
+        <Button variant="ghost" onClick={() => setRequestedTab('review')}>Open Clips</Button>
+      </EmptyState>
     )
   }
   return (
-    <>
-      {saved.length === 1 ? (
-        <p style={muted}>{driveName(drive)}</p>
+    <div className="fm-ground" data-theme="dark">
+      {drive ? (
+        <DriveRoute
+          sessionId={sessionId} digest={drive.digest} visible={visible}
+          choice={saved.length > 1 ? (
+            <select aria-label="Drive" value={drive.digest} onChange={(e) => setPicked(e.target.value)}>
+              {saved.map((d) => <option key={d.digest} value={d.digest}>{driveName(d)}</option>)}
+            </select>
+          ) : <span className="fm-line-name">{driveName(drive)}</span>}
+        />
       ) : (
-        <fieldset style={{ border: 0, margin: '0 0 8px', padding: 0, maxHeight: 120, overflowY: 'auto' }}>
-          <legend className="sr-only">Drive</legend>
-          {saved.map((d) => (
-            <label key={d.digest} className="flex items-center gap-2" style={{ minHeight: 24, cursor: 'pointer' }}>
-              <input type="radio" name="tesla-route-drive" checked={d.digest === drive.digest} onChange={() => setPicked(d.digest)} />
-              {driveName(d)}
-            </label>
-          ))}
-        </fieldset>
+        <div className="fm-scene-cover">{failed ? <ReadError what="the drives" /> : <p role="status">Loading…</p>}</div>
       )}
-      <DriveRoute key={drive.digest} sessionId={sessionId} digest={drive.digest} visible={visible} />
-    </>
+    </div>
   )
 }
 
 /** View of a Tesla session: the route of a saved window, drawn here without any map. */
 export default function TeslaRoute({ visible }: { visible: boolean }) {
   const sessionId = useMapStore((s) => s.selectedSessionId)
+  if (sessionId === null) return null
   return (
-    <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
+    <>
       <h1 className="sr-only">Route</h1>
-      <div className="flex-1 overflow-y-auto p-4 text-sm" style={{ color: 'var(--text)' }}>
-        {sessionId !== null && <SessionRoute key={sessionId} sessionId={sessionId} visible={visible} />}
-      </div>
-    </div>
+      <SessionRoute key={sessionId} sessionId={sessionId} visible={visible} />
+    </>
   )
 }

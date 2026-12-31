@@ -17,6 +17,24 @@ export class FakeViewer {
   keyDownListener = null
   url = ''
   addSplatScene = vi.fn(async (url: string) => { this.url = url })
+  splatRenderReady = true
+  splatMesh = { scenes: [{ splatBuffer: { of: 'preview' } }] }
+  /** The download that goes on, for a test to move along and end. */
+  download: { url: string; progress(percent?: number): void; finish(): void; fail(): void; abort(): void } | null = null
+  downloadSplatSceneToSplatBuffer = (url: string, _least: number, progress: (percent?: number) => void) => {
+    const settle = {} as { finish(): void; fail(): void }
+    const promise = new Promise<object>((resolve, reject) => {
+      settle.finish = () => resolve({ of: 'full' })
+      settle.fail = () => reject(new Error('Fetch failed'))
+    })
+    const abort = vi.fn(() => settle.fail())
+    this.download = { url, progress, ...settle, abort }
+    return Object.assign(promise, { abort })
+  }
+  addSplatBuffersToMesh = (buffers: object[]) => {
+    this.splatMesh.scenes = buffers.map((splatBuffer) => ({ splatBuffer: splatBuffer as { of: string } }))
+  }
+  addSplatBuffers = vi.fn(async (buffers: object[]) => { this.addSplatBuffersToMesh(buffers) })
   start = vi.fn()
   stop = vi.fn()
   updateCameraTransition() {}
@@ -34,6 +52,23 @@ export class FakeViewer {
 }
 
 export const library = { Viewer: FakeViewer, SceneFormat: { Ply: 0 }, SceneRevealMode: { Default: 0, Instant: 1 } }
+
+/** jsdom has no canvas to draw on. Each letter is 7 px wide here; restoring all mocks takes it away. */
+export function fakePen() {
+  const pen = {
+    fillText: vi.fn(), measureText: (text: string) => ({ width: text.length * 7 }),
+    scale() {}, beginPath() {}, roundRect() {}, arc() {}, fill() {}, stroke() {},
+  }
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as never)
+  return pen
+}
+
+/** The start of a scene file with that many splats, all that is read before a download. */
+export const sceneFile = (splats: number) => new Response(
+  `ply\nformat binary_little_endian 1.0\nelement vertex ${splats}\n${
+    Array.from({ length: 17 }, (_, i) => `property float p${i}\n`).join('')}end_header\n\u0001\u0002`,
+  { status: 206 },
+)
 
 /** X is east, Y is down, Z is north; one scene unit is two metres. */
 export const GEO = {
@@ -53,7 +88,7 @@ export function sceneApi(answer: Answer = () => undefined) {
     const own = answer(url, init)
     if (own) return own
     if (url === '/sessions/4') return jsonResponse({ id: 4, name: 'Roof', source: 'drone', photo_count: 3, usable_count: 3 })
-    if (url.startsWith('/images?')) return jsonResponse([{ id: 1, latitude: 40, longitude: -75, flags: [] }])
+    if (url.startsWith('/images?')) return jsonResponse([{ id: 1, filename: 'DJI_0001.JPG', latitude: 40, longitude: -75 }])
     if (asksForRuns(url)) return jsonResponse([run(8)])
     if (url.startsWith('/jobs/?status=running_gsplat')) return jsonResponse([])
     if (url === '/system/resources') return jsonResponse({ workflows: [] })
@@ -65,6 +100,11 @@ export function sceneApi(answer: Answer = () => undefined) {
       return jsonResponse([])
     }
     if (url === '/target-areas/') return jsonResponse([])
+    if (url.startsWith('/reconstruction/frame-selection/')) return jsonResponse({ image_ids: [] })
+    if (url.endsWith('/semantic-labels/status')) return jsonResponse({ id: 8, semantic_status: null })
+    if (url.includes('/semantic-labels/overlay')) return new Response(new Uint8Array(4)) // no points
+    if (url.endsWith('/splat?lod=preview')) return sceneFile(100_000)
+    if (url.endsWith('/splat?lod=full')) return sceneFile(1_000_000)
     if (url.endsWith('/surface-point')) return jsonResponse({ point: [0, -6, 0] })
     if (url.endsWith('/surface-heights')) {
       const { points } = JSON.parse(String(init.body)) as { points: unknown[] }

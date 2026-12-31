@@ -4207,6 +4207,11 @@ export interface components {
         };
         /** ImageOut */
         ImageOut: {
+            /**
+             * Altitude Is Msl
+             * @default false
+             */
+            altitude_is_msl?: boolean;
             /** Altitude M */
             altitude_m: number | null;
             /** Brightness Score */

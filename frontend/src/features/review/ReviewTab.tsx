@@ -7,7 +7,7 @@ import { ScreenLoading } from '../../shared/navigation/ScreenLoading'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { countOf } from '../../shared/utils/count'
 import type { Image } from '../../types/api'
-import { captions as captionsOf, FLAG_BADGE } from './photo'
+import { byTime, captionsById, FLAG_BADGE } from './photo'
 import PhotoGrid from './PhotoGrid'
 import PhotoPanel from './PhotoPanel'
 import PhotoViewer from './PhotoViewer'
@@ -19,7 +19,6 @@ import { usePhotoEdits, useTicks } from './usePhotoEdits'
 /* As in index.css: panels go below the picture, and a photo opens as its own page. */
 const onPhone = () => !!globalThis.matchMedia?.('(max-width: 820px)').matches
 
-const byTime = (a: Image, b: Image) => (a.timestamp ?? '9').localeCompare(b.timestamp ?? '9') || a.id - b.id
 const byError = (a: Image, b: Image) => (a.colmap_error_px ?? Infinity) - (b.colmap_error_px ?? Infinity) || byTime(a, b)
 
 /** A photo opened on a phone is a step of its own, so the phone's Back leads to the photos. */
@@ -52,9 +51,12 @@ function usePhotoPage(onBack: () => void) {
 function Frames({ sessionId, photos, ticks }: { sessionId: number; photos: Image[]; ticks: ReturnType<typeof useTicks> }) {
   const setRequestedTab = useMapStore((s) => s.setRequestedTab)
   const edits = usePhotoEdits(sessionId)
-  const [flag, setFlag] = useState(() => getUrlParam('flag'))
+  // The photo chosen on the map, once: it is selected here, and no filter may hide it.
+  const [asked] = useState(() => photos.find((p) => p.id === useMapStore.getState().targetPhotoId)?.id)
+  useEffect(() => useMapStore.getState().setTargetPhotoId(null), [])
+  const [flag, setFlag] = useState(() => (asked ? null : getUrlParam('flag')))
   const [sort, setSort] = useState(() => (getUrlParam('sort') === 'reproj' ? 'reproj' : 'time'))
-  const [selection, setSelection] = useState(START)
+  const [selection, setSelection] = useState(() => (asked ? choose(START, [asked], asked) : START))
   const [selecting, setSelecting] = useState(false)
   const [full, setFull] = useState<number | null>(null)
   const page = usePhotoPage(useCallback(() => setFull(null), []))
@@ -63,10 +65,7 @@ function Frames({ sessionId, photos, ticks }: { sessionId: number; photos: Image
   useEffect(() => setUrlParam('flag', flag), [flag])
   useEffect(() => setUrlParam('sort', sort === 'reproj' ? sort : null), [sort])
 
-  const captions = useMemo(() => {
-    const names = captionsOf(photos.map((p) => p.filename))
-    return new Map(photos.map((p, i) => [p.id, names[i]!]))
-  }, [photos])
+  const captions = useMemo(() => captionsById(photos), [photos])
   const shown = useMemo(
     () => photos.filter((p) => !flag || p.flag === flag).sort(sort === 'reproj' ? byError : byTime),
     [photos, flag, sort],

@@ -24,7 +24,7 @@ interface PendingAnnotation {
 /** Clicks on the canvas: placing annotation and measurement points. */
 export function useCanvasTools({
   viewerRef, containerRef, viewerReady, activeTool, geoTransform, onMeasurePoint, onMeasureClose,
-  drawing, locateClick,
+  onUndoPoint, drawing, locateClick,
 }: {
   viewerRef: RefObject<SplatViewerHandle | null>
   containerRef: RefObject<HTMLDivElement | null>
@@ -33,11 +33,12 @@ export function useCanvasTools({
   geoTransform: GeoTransform | undefined
   onMeasurePoint: (pt: MeasurePoint) => void
   onMeasureClose: () => void
+  onUndoPoint: () => void
   drawing: number
   locateClick: LocatePoint | null
 }) {
   // The keyboard goes through the same handlers as the mouse; they live in the effect below.
-  const keys = useRef<{ place(): void; finish(): void } | null>(null)
+  const keys = useRef<{ place(): void; finish(): void; undo(): void } | null>(null)
   const [pendingAnnotation, setPendingAnnotation] = useState<PendingAnnotation | null>(null)
   const { castRay } = useRayCast(viewerRef, containerRef, locateClick)
 
@@ -109,8 +110,8 @@ export function useCanvasTools({
       })
     }
 
-    function settleClick(note: ClickProgress['note']) {
-      setClicks((c) => ({ drawing, placing: c.placing - 1, note }))
+    function settleClick(note: ClickProgress['note'], placed = 1) {
+      setClicks((c) => ({ drawing, placing: c.placing - placed, note }))
     }
 
     function place(hit: RayCastResult) {
@@ -172,6 +173,10 @@ export function useCanvasTools({
         handleClick(new MouseEvent('click', { clientX: left + width / 2, clientY: top + height / 2, detail: 1 }))
       },
       finish: () => whenCast(onMeasureClose),
+      undo: () => whenCast(() => {
+        onUndoPoint()
+        settleClick(null, 0)
+      }),
     }
     return () => {
       keys.current = null
@@ -179,7 +184,7 @@ export function useCanvasTools({
       container.removeEventListener('dblclick', handleDblClick)
       container.style.cursor = ''
     }
-  }, [containerRef, activeTool, viewerReady, castRay, geoTransform, onMeasurePoint, onMeasureClose, locateClick, drawing])
+  }, [containerRef, activeTool, viewerReady, castRay, geoTransform, onMeasurePoint, onMeasureClose, onUndoPoint, locateClick, drawing])
 
   const clickNote = activeTool === 'none' || clicks.drawing !== drawing
     ? null
@@ -192,5 +197,6 @@ export function useCanvasTools({
     placing: clicks.drawing === drawing ? clicks.placing : 0,
     placeAtCentre: () => keys.current?.place(),
     finish: () => keys.current?.finish(),
+    undo: () => keys.current?.undo(),
   }
 }

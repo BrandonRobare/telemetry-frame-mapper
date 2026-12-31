@@ -3,11 +3,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import userEvent from '@testing-library/user-event'
-import type { Line } from 'three'
 import ViewSection from './ViewSection'
 import { useMapStore } from '../stores/mapStore'
 import { asksForRuns, renderWithQuery } from '../../test/api'
-import { sceneApi, viewers } from '../../test/splatLibrary'
+import { fakePen, sceneApi, viewers } from '../../test/splatLibrary'
 
 vi.mock('@mkkellogg/gaussian-splats-3d', async () => (await import('../../test/splatLibrary')).library)
 
@@ -16,7 +15,7 @@ type Panel = 'splat' | 'map' | 'side-by-side'
 let fetchMock: ReturnType<typeof sceneApi>
 beforeEach(() => {
   viewers.length = 0
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ roundRect() {}, fill() {}, fillText() {} } as never)
+  fakePen()
   fetchMock = sceneApi()
   useMapStore.setState({ selectedSessionId: 4 })
 })
@@ -35,8 +34,8 @@ async function open(first: Panel) {
 
 /** The canvas, once the splat is loaded. */
 async function canvas() {
-  await screen.findByRole('button', { name: 'Add Keyframe' })
-  return screen.getByRole('application', { name: /3D scene of run #8/ })
+  await screen.findByRole('button', { name: 'Reset view' })
+  return screen.getByRole('application', { name: /3D scene of run 8/ })
 }
 const mapPanel = () => document.querySelector('.leaflet-container')
 const hidden = (element: Element) => element.closest('[hidden]') !== null
@@ -73,7 +72,7 @@ it('keeps one viewer, its camera and the drawing across all three panels', async
   expect(viewer.addSplatScene).toHaveBeenCalledOnce()
   expect(viewer.url).toContain('/reconstruction/8/splat?lod=preview')
   expect(viewer.camera.position.toArray()).toEqual([3, -4, -5])
-  expect((viewer.threeScene.children[0]!.children[0] as Line).type).toBe('Points')
+  expect(viewer.threeScene.children[0]!.children.map((mark) => mark.type)).toEqual(['Points'])
   expect(viewer.dispose).not.toHaveBeenCalled()
 
   view.unmount()
@@ -104,8 +103,9 @@ it('stops a flythrough when the scene is hidden', async () => {
   const view = await open('splat')
   await canvas()
   const cancel = vi.spyOn(window, 'cancelAnimationFrame')
-  await userEvent.click(await screen.findByRole('button', { name: 'Add Keyframe' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Add Keyframe' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Flythrough' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Add this view' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Add this view' }))
   await userEvent.click(screen.getByRole('button', { name: 'Preview' }))
   cancel.mockClear()
   view.show('map')
@@ -132,7 +132,7 @@ it('says why the map does not follow a scene with no location', async () => {
 
 it('keeps the scene when the map fails', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  fetchMock = sceneApi((url) => (url === '/sessions/4' ? new Response('{"id":4,"name":{}}', { headers: { 'content-type': 'application/json' } }) : undefined))
+  fetchMock = sceneApi((url) => (url.startsWith('/images?') ? new Response('[{"id":1,"filename":{}}]', { headers: { 'content-type': 'application/json' } }) : undefined))
   await open('side-by-side')
   expect(await screen.findByText(/This screen failed to render/)).toBeTruthy()
   expect(await canvas()).toBeTruthy()
@@ -141,7 +141,7 @@ it('keeps the scene when the map fails', async () => {
 it('says a session without a scene has none, and links to Reconstruct', async () => {
   fetchMock = sceneApi((url) => (asksForRuns(url) ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : undefined))
   await open('splat')
-  expect(await screen.findByText('No reconstructions for this session. Start one in Reconstruct.')).toBeTruthy()
+  expect(await screen.findByText('No run of this session has made one. Start a run in Reconstruct.')).toBeTruthy()
   await userEvent.click(screen.getByRole('button', { name: 'Open Reconstruct' }))
   expect(useMapStore.getState().requestedTab).toBe('reconstruct')
 })

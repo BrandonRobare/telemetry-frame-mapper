@@ -8,7 +8,7 @@ import type { CaptureSource } from '../pipeline/stages'
 import { usePipelineStatus } from '../pipeline/usePipelineStatus'
 import { useSessionSource } from '../pipeline/useSessionSource'
 import { useMapStore } from '../stores/mapStore'
-import { ScreenLoading } from './ScreenLoading'
+import { ScreenLoading, ViewLoading } from './ScreenLoading'
 import { PLACES, SCREENS, availableScreen, isScreenId, screenFromUrl, writeScreenToUrl, type ScreenId } from './screens'
 import { TopBar } from './TopBar'
 import { restoreSelection, useSelection } from './useSelection'
@@ -119,6 +119,7 @@ export default function Shell() {
   // them does not remount it.
   const { place } = SCREENS[shown]
   const frame = place === 'view' || place === 'settings' ? place : shown
+  const loading = place === 'view' ? <ViewLoading /> : <ScreenLoading />
 
   return (
     <div className="fm-app">
@@ -133,10 +134,10 @@ export default function Shell() {
         */}
         <ErrorBoundary key={frame} inline>
           {/* Inside the keyed boundary (#594), so a chunk-load failure stays in it. */}
-          <Suspense fallback={<ScreenLoading />}>
+          <Suspense fallback={loading}>
             {/* A session screen waits for the source, so it asks only for what that has. */}
             {readFailed ? <ReadError /> : findingSession || (source === undefined && isSessionScreen(shown))
-              ? <ScreenLoading />
+              ? loading
               : renderScreen(shown, source, openImport)}
           </Suspense>
         </ErrorBoundary>

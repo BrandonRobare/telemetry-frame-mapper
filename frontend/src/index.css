@@ -468,6 +468,18 @@ select {
 .fm-messages {
   bottom: calc(var(--tabs, 0px) + 16px);
   max-height: calc(100dvh - var(--tabs, 0px) - 32px);
+
+  /* Above the row of buttons at the bottom of View. */
+  .fm-app:has(.fm-over) > & {
+    bottom: calc(var(--tabs, 0px) + 72px);
+    max-height: calc(100dvh - var(--tabs, 0px) - 88px);
+  }
+
+  /* In its narrow form the panels open at the bottom, so below the row of buttons at the top. */
+  .fm-app:has(.fm-view-panel:not([hidden]) .fm-over[data-narrow]) > & {
+    inset-block: calc(var(--bar) + var(--control) + 28px) auto;
+    max-height: calc(100dvh - var(--bar) - var(--control) - var(--tabs, 0px) - 44px);
+  }
 }
 
 /* The app's places fold into a menu. */
@@ -1541,10 +1553,50 @@ select {
   }
 }
 
-/* The switch between the scene, the map and both. */
+/* ---------------------------------------------------------------------------
+   View: the scene, the map or the drive fills the window, and everything else lies on it.
+   The scene and the map stay mounted and are shown one at a time or side by side.
+--------------------------------------------------------------------------- */
+.fm-view,
+.fm-view-panel {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Layers inside stay inside: those of a map go up to 1000. */
+.fm-view-panel {
+  --switch: calc(var(--control) + 16px);
+  --card: clamp(300px, min(30vw, 50vh), 480px);
+  isolation: isolate;
+}
+
+.fm-view-panel[hidden] {
+  display: none;
+}
+
+/* The switch lies on the first one only. */
+.fm-view-panel:not([hidden]) ~ .fm-view-panel {
+  --switch: 0px;
+  box-shadow: inset 1px 0 0 var(--border);
+}
+
+/* Scene, Map, Side by side. */
 .fm-panel-switch {
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 1;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+
+  .fm-view:has([data-presenting]) > & {
+    display: none;
+  }
 }
 
 .fm-panel-item {
@@ -1555,6 +1607,7 @@ select {
   white-space: nowrap;
   background: transparent;
   border: none;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 
   &:hover {
@@ -1572,18 +1625,684 @@ select {
   }
 }
 
-/* View: the scene and the map stay mounted and are shown one at a time or side by side. */
-.fm-view,
-.fm-view-panel {
-  display: flex;
+/* The picture, scene or map under the panels. */
+.fm-ground {
+  position: relative;
   flex: 1;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  background: var(--bg);
 }
 
-.fm-view-panel[hidden] {
-  display: none;
+/* In place of the scene: why it is not there. */
+.fm-scene-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 64px 16px;
+  color: var(--text-muted);
+  text-align: center;
+  background: var(--bg);
+
+  > p {
+    max-width: 420px;
+    margin: 0;
+  }
+}
+
+/* shared/components/Over: two columns, each with panels at the top and more at its foot. */
+.fm-over {
+  position: absolute;
+  inset: 12px;
+  z-index: 20;
+  container-type: size;
+  display: grid;
+  grid-template: minmax(0, 1fr) / auto minmax(0, 1fr);
+  gap: 8px;
+  pointer-events: none;
+}
+
+.fm-over-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 0;
+
+  &:first-of-type {
+    padding-top: var(--switch);
+  }
+
+  & + & {
+    align-items: flex-end;
+  }
+}
+
+/* The bar stands on the edge, and what its buttons open stands on the bar. */
+.fm-over-foot {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: inherit;
+  gap: 8px;
+  min-height: 0;
+  margin-top: auto;
+}
+
+:is(.fm-over-side, .fm-over-foot) > :not(.fm-over-foot),
+.fm-over-wide {
+  pointer-events: auto;
+}
+
+/* The slider of a drive, below both columns. */
+.fm-over-wide {
+  grid-column: 1 / -1;
+
+  &.fm-line {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  > label {
+    padding-left: 10px;
+  }
+
+  > .fm-button {
+    min-width: 88px;
+  }
+
+  > input {
+    flex: 1;
+    min-width: 0;
+    min-height: var(--control);
+  }
+
+  > .fm-number {
+    padding-right: 10px;
+  }
+}
+
+/* The place between the panels. What is drawn beyond it goes on under them. */
+.fm-over-free {
+  position: absolute;
+  inset: var(--switch) calc(var(--card) + 20px) 104px 0;
+  z-index: -1;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+/* The route of a drive. */
+.fm-route {
+  width: calc(100% - var(--card) - 20px);
+  height: calc(100% - var(--switch) - 104px);
+  overflow: visible;
+
+  polyline {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 4;
+    stroke-linejoin: round;
+  }
+
+  /* The line of the route can run below a word. */
+  text {
+    fill: var(--text);
+    stroke: var(--bg);
+    stroke-width: 6;
+    stroke-linejoin: round;
+    paint-order: stroke;
+    font-size: var(--text-xs);
+  }
+}
+
+.fm-over-notice {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  max-width: min(320px, var(--card));
+  padding: 8px 12px;
+  font-size: var(--text-xs);
+}
+
+.fm-sheet {
+  width: 300px;
+  max-width: 100%;
+  min-height: 0;
+  padding: 0 12px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding: calc(var(--control) + 12px) 0 8px;
+  font-size: var(--text-xs);
+
+  h2,
+  h3 {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  p {
+    margin: 6px 0;
+    color: var(--text-muted);
+  }
+
+  p[role='alert'] {
+    color: var(--danger);
+  }
+
+  summary {
+    min-height: var(--control);
+  }
+}
+
+/* The upper ones give way first, down to a few rows. */
+.fm-over-side > .fm-sheet:not(.fm-tool) {
+  flex-shrink: 1000;
+  min-height: 96px;
+}
+
+.fm-sheet-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  /* Around it and below it there is room for the line of a control with the focus. */
+  margin: 0 -8px 4px 0;
+  padding: 4px 0;
+  background: var(--surface);
+}
+
+.fm-sheet-foot {
+  margin-top: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+
+  a {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+/* One row of buttons and words. */
+.fm-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  font-size: var(--text-xs);
+
+  &.fm-panel {
+    padding: 3px;
+  }
+
+  > .fm-button {
+    padding-inline: 10px;
+  }
+
+  > [role='status'] {
+    padding: 0 6px;
+  }
+
+  > [role='progressbar'] {
+    width: 120px;
+  }
+
+  > p {
+    width: 100%;
+    margin: 4px 6px;
+  }
+}
+
+/* Buttons with a picture and a name, one below the other. */
+.fm-rows {
+  display: grid;
+
+  > .fm-button {
+    justify-content: flex-start;
+    padding: 0 10px;
+  }
+
+  > hr {
+    margin: 4px 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  > p {
+    max-width: 210px;
+    margin: 4px 10px;
+  }
+}
+
+.fm-sheet-tools {
+  width: auto;
+  padding: 4px;
+}
+
+/* What the colours in the scene stand for. */
+.fm-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  max-width: 420px;
+  padding: 8px 12px;
+  font-size: var(--text-xs);
+
+  &[role='group'] {
+    gap: 2px;
+    padding: 3px;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  i {
+    width: 10px;
+    height: 10px;
+  }
+}
+
+/* Measuring: the value so far, in large type. */
+.fm-tool {
+  padding: 10px 12px 12px;
+
+  .fm-tool-says {
+    color: var(--text);
+    font-size: var(--text-sm);
+  }
+
+  strong {
+    font-size: var(--text-lg);
+  }
+
+  form,
+  label {
+    display: grid;
+    gap: 6px;
+  }
+}
+
+.fm-tool-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* Notes and measurements: picture, name, value, delete. */
+.fm-notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 4px;
+  }
+
+  li > span:first-child {
+    display: inline-flex;
+  }
+
+  li > :nth-child(2) {
+    justify-content: flex-start;
+    padding: 0 6px;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+}
+
+/* A run: its name, and at the right how many photos or how far. */
+.fm-run-choice {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  width: 100%;
+  margin-bottom: 4px;
+
+  &.fm-box {
+    padding: 8px 10px;
+  }
+
+  > :is([role='progressbar'], p) {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+}
+
+.fm-quality {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.fm-flight {
+  display: grid;
+  gap: 8px;
+
+  p {
+    margin: 0;
+  }
+
+  p:empty {
+    display: none;
+  }
+}
+
+/* The map lies in a layer of its own, below the panels: Leaflet's go up to 1000. */
+.fm-map {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+/* Whose map it is, the basemap and the zoom. */
+.fm-map-bar > small {
+  padding: 0 8px;
+  color: var(--text-muted);
+  font-size: inherit;
+}
+
+/* What belongs to a layer of the map. */
+.fm-map-layer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  max-width: 360px;
+  padding: 8px 12px;
+  font-size: var(--text-xs);
+
+  strong {
+    font-weight: 600;
+  }
+
+  p {
+    margin: 0;
+    color: var(--text-muted);
+  }
+
+  p[role='alert'] {
+    color: var(--danger);
+  }
+
+  .fm-line {
+    justify-content: space-between;
+  }
+
+  /* A list is as wide as its longest name, unless its label may be narrower. */
+  label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+}
+
+.fm-line-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  color: var(--text-muted);
+}
+
+/* The photo chosen on the map. */
+.fm-photo-card {
+  display: grid;
+  width: 300px;
+  max-width: 100%;
+  font-size: var(--text-xs);
+
+  > header {
+    display: flex;
+    align-items: center;
+    padding: 3px 3px 3px 12px;
+  }
+
+  h2 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  > p:not(.sr-only) {
+    margin: 0;
+    padding: 0 12px 12px;
+    color: var(--text-muted);
+  }
+
+  > .fm-picture {
+    aspect-ratio: 4 / 3;
+  }
+
+  > .fm-numbers {
+    margin: 0;
+    padding: 10px 12px 0;
+  }
+
+  > .fm-button {
+    margin: 4px 3px 3px;
+  }
+}
+
+/* One camera of a drive, and what was recorded with its picture. */
+.fm-drive-card {
+  width: var(--card);
+
+  > header > label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  > img.fm-picture {
+    height: auto;
+    aspect-ratio: auto;
+  }
+
+  > p:not(.sr-only) {
+    padding-top: 8px;
+  }
+
+  > .fm-numbers {
+    padding: 0 12px 12px;
+  }
+}
+
+/* Too little room for all of them: each is behind a button, and what one opens stands above the
+   buttons at the bottom. The picture keeps a quarter of the height. */
+.fm-over[data-narrow] {
+  grid-template:
+    'switch top' minmax(calc(var(--switch) - 8px), auto)
+    'notice notice' auto
+    '. .' minmax(25%, 1fr)
+    'sheet sheet' minmax(0, auto)
+    'left right' auto / minmax(0, 1fr) auto;
+
+  .fm-over-side,
+  .fm-over-foot {
+    display: contents;
+  }
+
+  .fm-over-open {
+    justify-self: end;
+    align-self: end;
+    grid-area: right;
+  }
+
+  .fm-over-open[data-at='top'] {
+    align-self: start;
+    grid-area: top;
+  }
+
+  .fm-over-open[data-at='left'] {
+    justify-self: start;
+    grid-area: left;
+  }
+
+  .fm-over-notice {
+    grid-area: notice;
+  }
+
+  .fm-sheet {
+    grid-area: sheet;
+    width: 100%;
+    min-height: 0;
+    max-width: 420px;
+  }
+
+  /* What stands on its own in the wide form is a part of the sheet here. */
+  .fm-sheet :is(.fm-panel, .fm-map-layer) {
+    padding-inline: 0;
+    border: 0;
+  }
+
+  .fm-sheet .fm-line-name {
+    padding-left: 0;
+  }
+
+  .fm-rows {
+    grid-template-columns: 1fr 1fr;
+
+    > :is(hr, p) {
+      grid-column: 1 / -1;
+      max-width: none;
+    }
+  }
+
+  /* The photo stands at the bottom, its picture beside the numbers, and the map's buttons above it. */
+  .fm-photo-card {
+    grid-area: left / left / right / right;
+    grid-template-columns: auto minmax(0, 1fr);
+    width: 100%;
+    max-width: 420px;
+
+    > :is(header, p) {
+      grid-column: 1 / -1;
+    }
+
+    > .fm-picture {
+      grid-row: 2 / span 2;
+      width: min(112px, 32cqw);
+      height: 100%;
+      aspect-ratio: auto;
+    }
+
+    > .fm-numbers {
+      grid-template-columns: repeat(3, auto);
+      gap: 8px;
+    }
+  }
+
+  .fm-map-bar {
+    grid-area: 3 / 1 / 4 / -1;
+    place-self: end;
+  }
+
+  .fm-over-free {
+    position: static;
+    grid-area: 3 / 1 / 4 / -1;
+    width: 100%;
+    height: 100%;
+  }
+
+  .fm-over-wide {
+    grid-row: 6;
+  }
+
+  /* With the slider below the card, the drawing gives way before they do. */
+  &:has(.fm-drive-card) {
+    grid-template-rows: minmax(calc(var(--switch) - 8px), auto) auto minmax(0, 1fr) auto auto;
+  }
+
+  /* Its picture is what one looks at, so it gets more than half of the width. */
+  .fm-drive-card:has(> .fm-picture) {
+    grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+
+    > :is(header, p, dl) {
+      grid-column: 2;
+    }
+
+    > header > label,
+    > header select {
+      flex: 1;
+      min-width: 0;
+    }
+
+    > .fm-picture {
+      grid-row: 1 / span 3;
+      align-self: start;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 4 / 3;
+    }
+
+    > img.fm-picture {
+      aspect-ratio: auto;
+    }
+
+    > .fm-numbers {
+      grid-template-columns: 1fr;
+      gap: 0;
+
+      > div {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+      }
+    }
+  }
+}
+
+/* Low, but not narrow: the drive's card stands beside the drawing. */
+@container (min-width: 480px) and (max-height: 540px) {
+  .fm-over[data-narrow] .fm-drive-card {
+    grid-area: 3 / 1 / 6 / -1;
+    place-self: end;
+    width: 60%;
+  }
+
+  .fm-over[data-narrow]:has(.fm-drive-card) .fm-over-free {
+    width: calc(100% - min(60%, 420px) - 8px);
+  }
+}
+
+/* A run's button there: its name, and below it how much of the scene is loaded. */
+.fm-run-button {
+  display: grid;
+  justify-items: start;
+  padding: 4px 0;
+  line-height: 1.25;
+  text-align: left;
+
+  small {
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+    font-weight: 400;
+  }
 }
 
 /* Stacked, each panel keeps a usable height and the section scrolls. */
@@ -1609,14 +2328,33 @@ select {
   }
 }
 
-/* A short sidebar scrolls; its rows keep their height. */
-.fm-scene-sidebar > * {
-  flex-shrink: 0;
+/* The picture of a drive and its slider leave little height for the route there. */
+@media (max-width: 535px) {
+  .fm-view:has(.fm-drive-card) {
+    overflow-y: auto;
+  }
+
+  .fm-view-panel:has(.fm-drive-card) {
+    min-height: 480px;
+  }
 }
 
 .fm-scene-canvas {
-  position: relative;
+  position: absolute;
+  inset: 0;
   outline: none;
+}
+
+.fm-scene-cross {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 5;
+  transform: translate(-50%, -50%);
+  color: var(--mark);
+  font-size: var(--text-xl);
+  line-height: 1;
+  pointer-events: none;
 }
 
 /* Drawn over the scene or map, which would cover an outline. */
@@ -2644,6 +3382,8 @@ main:focus-visible {
 /* Leaflet's own buttons and credits, in the colours of the dark panels around them.
    :root outranks Leaflet's rules, which load later. */
 :root .leaflet-container {
+  background: var(--bg);
+
   .leaflet-control-attribution,
   .leaflet-control-attribution a {
     font-size: var(--text-xs);
@@ -2746,6 +3486,14 @@ main:focus-visible {
    Leaflet-heavy views instead of clipping them off-canvas.
 --------------------------------------------------------------------------- */
 @media (max-width: 430px) {
+  .fm-panel-item {
+    padding-inline: 8px;
+
+    @media (max-width: 359px) {
+      padding-inline: 5px;
+    }
+  }
+
   .fm-import-dialog {
     width: 100% !important;
     padding: 18px 16px !important;
@@ -2789,33 +3537,14 @@ main:focus-visible {
     padding: 16px 12px 24px !important;
   }
 
-  .fm-map-layout,
   .fm-plan-layout {
     flex-direction: column;
     overflow-y: auto;
   }
 
-  .fm-map-canvas,
   .fm-plan-map {
     min-height: 320px;
     flex: 1 1 320px;
-  }
-
-  .fm-layer-controls {
-    left: 8px !important;
-    right: 8px;
-    top: 8px !important;
-    min-width: 0 !important;
-    padding: 8px 10px !important;
-    max-height: 42dvh;
-    overflow-y: auto;
-  }
-
-  .fm-session-sidebar {
-    width: 100% !important;
-    max-height: 45dvh;
-    border-left: 0 !important;
-    border-top: 1px solid var(--border);
   }
 
   .fm-plan-panel {
@@ -2851,12 +3580,11 @@ main:focus-visible {
     min-height: var(--surface-height);
   }
 
-  :is(.fm-view, .fm-plan-layout) :is(.fm-scene-canvas, .leaflet-container) {
+  .fm-ground,
+  .fm-plan-layout .leaflet-container {
     min-height: var(--surface-height);
   }
 
-  .fm-scene-sidebar,
-  .fm-session-sidebar,
   .fm-plan-panel {
     max-height: var(--surface-height) !important;
   }

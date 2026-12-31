@@ -1,18 +1,26 @@
-import { useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
-import { Button } from '../../shared/components/Button'
+import { useMemo, useState } from 'react'
+import type { Map as LeafletMap } from 'leaflet'
 import EmptyState from '../../shared/components/EmptyState'
-import { useMapStore } from '../../shared/stores/mapStore'
-import { useSession } from './hooks/useSession'
-import { useFootprints } from './hooks/useFootprints'
-import { useCoverageResult } from './hooks/useCoverageResult'
-import { useSlopeOverlay } from './hooks/useSlopeOverlay'
+import ReadError from '../../shared/components/ReadError'
 import { isLiveImportStatus, useSessionProgress } from '../../shared/api/useSessionProgress'
+import { useMapStore } from '../../shared/stores/mapStore'
+import { countOf } from '../../shared/utils/count'
+import { byTime, captionsById } from '../review/photo'
+import { runUse } from '../review/runSelection'
+import { useImages } from '../review/useImages'
+import { useTicks } from '../review/usePhotoEdits'
+import CoveragePanel from './CoveragePanel'
+import { useCoverageResult } from './hooks/useCoverageResult'
+import { useFootprints } from './hooks/useFootprints'
+import { hasPosition } from './hooks/useLocatedPhotos'
+import { useSlopeOverlay } from './hooks/useSlopeOverlay'
+import { useTargetAreas } from './hooks/useTargetAreas'
 import LeafletMapView from './LeafletMap'
-import LayerControls from './LayerControls'
-import SessionSidebar from './SessionSidebar'
+import type { MapPhoto } from './mapBehaviour'
+import MapPanels from './MapPanels'
 import NoLocation from './NoLocation'
-import { useMapLocation } from './useMapLocation'
+import PhotoCard from './PhotoCard'
+import SlopePanel from './SlopePanel'
 
 interface Props {
   onImport?: () => void
@@ -22,38 +30,11 @@ interface Props {
 }
 
 export default function MapTab({ onImport, secondary = false, follow = false }: Props) {
-  const { selectedSessionId, sidebarOpen, toggleSidebar, activeLayers } = useMapStore(useShallow((s) => ({
-    selectedSessionId: s.selectedSessionId, sidebarOpen: s.sidebarOpen,
-    toggleSidebar: s.toggleSidebar, activeLayers: s.activeLayers,
-  })))
-  const [picked, setPicked] = useState<{ sessionId: number | null; id: number } | null>(null)
-  const selected = picked?.sessionId === selectedSessionId ? picked.id : null
-  const select = (id: number) => setPicked({ sessionId: selectedSessionId, id })
-
-  const { data: session, isLoading: sessionLoading, isLoadingError: sessionFailed } = useSession(selectedSessionId)
-  const { data: importProgress, isLoading: progressLoading } = useSessionProgress(selectedSessionId)
-  const isImporting = isLiveImportStatus(importProgress?.status)
-  const { data: footprints = [], isLoading, isLoadingError: footprintsFailed, error } = useFootprints(selectedSessionId, {
-    live: isImporting,
-  })
-  const { data: coverage, isLoadingError: coverageFailed } = useCoverageResult(selectedSessionId)
-  const slopeOverlay = useSlopeOverlay(selectedSessionId, activeLayers.slope)
-  const settled = !isLoading && !footprintsFailed && !progressLoading && !isImporting
-  const empty = footprints.length === 0
-  const location = useMapLocation(
-    selectedSessionId, settled && (empty || (session?.photo_count ?? 0) > footprints.length),
-  )
-  const outlined = new Set(footprints.map((footprint) => footprint.image_id))
-  const points = location.located?.filter((img) => !outlined.has(img.id)) ?? []
-  const noLocation = empty && location.located?.length === 0
-
-  const sidebarWidth = sidebarOpen ? 200 : 20
-
-  const heading = !secondary && <h1 className="sr-only">Map</h1>
-  if (!selectedSessionId) {
-    return (
-      <>
-        {heading}
+  const sessionId = useMapStore((s) => s.selectedSessionId)
+  return (
+    <>
+      {!secondary && <h1 className="sr-only">Map</h1>}
+      {sessionId === null ? (
         <EmptyState
           heading="h2"
           title="No session selected"
@@ -61,84 +42,103 @@ export default function MapTab({ onImport, secondary = false, follow = false }: 
           actionLabel="Import a capture"
           onAction={onImport}
         />
-      </>
-    )
-  }
+      ) : <SessionMap key={sessionId} sessionId={sessionId} follow={follow} />}
+    </>
+  )
+}
+
+const list = <T,>(data: T[] | undefined): T[] => (Array.isArray(data) ? data : [])
+
+function SessionMap({ sessionId, follow }: { sessionId: number; follow: boolean }) {
+  const activeLayers = useMapStore((s) => s.activeLayers)
+  const [map, setMap] = useState<LeafletMap | null>(null)
+  const [chosenId, setChosenId] = useState<number | null>(null)
+  const [areaId, setAreaId] = useState<number | null>(null)
+
+  const { data: progress, isLoading: progressLoading } = useSessionProgress(sessionId)
+  const importing = isLiveImportStatus(progress?.status)
+  const images = useImages(sessionId)
+  const outlines = useFootprints(sessionId, { live: importing })
+  const { ticked, failed: ticksFailed } = useTicks(sessionId)
+  const { data: coverage, isLoadingError: coverageFailed } = useCoverageResult(sessionId)
+  const { data: allAreas, isLoadingError: areasFailed } = useTargetAreas()
+  const slope = useSlopeOverlay(sessionId, activeLayers.slope)
+
+  const all = images.data
+  const captions = useMemo(() => captionsById(list(all)), [all])
+  const photos = useMemo(() => {
+    const ticks = new Set(ticked)
+    return list(all).filter(hasPosition).sort(byTime)
+      .map((photo): MapPhoto => ({ ...photo, used: runUse(photo, ticks).used }))
+  }, [all, ticked])
+  const footprints = useMemo(() => list(outlines.data), [outlines.data])
+  const chosen = photos.find((photo) => photo.id === chosenId)
+
+  const areas = list(allAreas)
+  const area = areas.find(({ id }) => id === (areaId ?? coverage?.target_area_id)) ?? areas[0]
+  const result = coverage && coverage.target_area_id === area?.id ? coverage : null
+
+  const empty = photos.length === 0 && footprints.length === 0
+  // Nothing is decided from half an answer.
+  const asking = images.isLoading || outlines.isLoading || progressLoading || (empty && images.isFetching)
+  const cover = images.isLoadingError || ticksFailed
+    ? <ReadError what="the photos" />
+    : !importing && (asking
+      ? <p role="status">Loading the photos…</p>
+      : empty && outlines.isLoadingError && <ReadError what="the footprints" />)
+  if (cover) return <div className="fm-ground" data-theme="dark"><div className="fm-scene-cover">{cover}</div></div>
+  if (empty && !importing) return <NoLocation sessionId={sessionId} photos={list(all).length} />
+
+  const outlined = new Set(footprints.map((footprint) => footprint.image_id))
+  const without = photos.filter((photo) => !outlined.has(photo.id)).length
 
   return (
-    <div className="fm-map-layout flex flex-1 overflow-hidden relative">
-      {heading}
-      {/* Map + floating controls */}
-      <div className="fm-map-canvas relative flex-1 flex flex-col" data-theme={noLocation ? undefined : 'dark'} style={{ background: 'var(--bg)' }}>
-        {isImporting && (
-          <div
-            className="fm-panel absolute z-20 flex items-center gap-2 text-xs"
-            style={{ top: 12, left: 12, padding: '6px 10px', color: 'var(--text)' }}
-          >
-            <span className="tg-button-spinner" aria-hidden="true" />
-            Importing…{' '}
-            {importProgress && importProgress.total > 0
-              ? `${importProgress.processed}/${importProgress.total} frames mapped`
-              : `${footprints.length} frames mapped`}
-          </div>
-        )}
-        {noLocation ? (
-          <NoLocation sessionId={selectedSessionId} photos={location.photos ?? 0} />
-        ) : (
-          <>
-            <LeafletMapView
-              footprints={footprints}
-              points={points}
-              coverage={coverage ?? null}
-              slopeOverlay={slopeOverlay.data ?? null}
-              isLoading={isLoading || (empty && location.loading)}
-              error={footprintsFailed ? error : empty ? location.error : null}
-              selected={selected}
-              onSelect={select}
-              follow={follow}
-            />
-            <LayerControls
-              noCoverage={coverage === null}
-              slopeError={slopeOverlay.error instanceof Error ? slopeOverlay.error.message : undefined}
-            />
-            {points.length > 0 && (
-              <p
-                className="fm-panel absolute z-[1000] text-xs"
-                style={{ left: 12, bottom: 12, right: 60, maxWidth: 420, margin: 0, padding: '6px 10px', color: 'var(--text)' }}
-              >
-                {points.length === 1
-                  ? '1 photo has a location but no map footprint, so it is drawn as a point.'
-                  : `${points.length} photos have a location but no map footprint, so they are drawn as points.`}{' '}
-                A footprint needs the height above take-off, which a flight log can add under GPS Sync.
-              </p>
-            )}
-          </>
-        )}
-      </div>
-
-      {/* Collapse / expand tab — sibling of aside so overflow-y-auto can't clip it */}
-      {sidebarOpen && (
-        <Button
-          variant="ghost"
-          onClick={toggleSidebar}
-          title="Collapse sidebar"
-          className="fm-square"
-          style={{ position: 'absolute', right: sidebarWidth, top: '50%', transform: 'translateY(-50%)', zIndex: 500, width: 24, borderRight: 'none', borderRadius: 'var(--radius-sm) 0 0 var(--radius-sm)' }}
-        >
-          ›
-        </Button>
-      )}
-
-      {/* Sidebar */}
-      <SessionSidebar
-        session={session}
-        coverage={coverage}
-        frameCount={footprints.length}
-        isLoading={isLoading || sessionLoading}
-        readFailed={sessionFailed || footprintsFailed || coverageFailed}
+    <div className="fm-ground" data-theme="dark">
+      <LeafletMapView
+        photos={photos}
         footprints={footprints}
-        selected={selected}
-        onSelect={select}
+        chosen={chosen}
+        onChoose={setChosenId}
+        importing={importing}
+        area={area?.geom_geojson}
+        gaps={result?.gap_geojson}
+        slope={slope.data}
+        follow={follow}
+        onMap={setMap}
+      />
+      <MapPanels
+        map={map}
+        photoCount={photos.length}
+        notice={importing && (
+          <span>
+            Importing: {progress && progress.total > 0
+              ? `${progress.processed} of ${countOf(progress.total, 'photo')}`
+              : `${countOf(footprints.length, 'photo')} so far`}
+          </span>
+        )}
+        footprints={outlines.isLoadingError
+          ? <ReadError what="the footprints" />
+          : without > 0 && !importing && (
+            <p>
+              {countOf(without, 'photo')} {without === 1 ? 'has' : 'have'} no footprint. It needs the height above
+              take-off, which a flight log can add under GPS Sync.
+            </p>
+          )}
+        coverage={coverageFailed || areasFailed ? <ReadError what="the coverage" /> : allAreas && coverage !== undefined && (
+          <CoveragePanel
+            sessionId={sessionId} areas={areas} area={area} onArea={setAreaId} result={result}
+            outlined={footprints.length > 0 || outlines.isLoadingError}
+          />
+        )}
+        slope={slope.runsFailed
+          ? <ReadError what="the slope" />
+          : <SlopePanel loading={!slope.data && !slope.error} error={slope.error} />}
+        card={photos.length > 0 && (
+          <PhotoCard
+            photos={photos} captions={captions} chosen={chosen}
+            elsewhere={list(all).length - photos.length} onChoose={setChosenId}
+          />
+        )}
       />
     </div>
   )

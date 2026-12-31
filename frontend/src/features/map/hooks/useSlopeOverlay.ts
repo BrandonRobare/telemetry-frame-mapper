@@ -64,6 +64,7 @@ export function useSlopeOverlay(sessionId: number | null, enabled: boolean) {
   return {
     ...overlay,
     data,
+    runsFailed: jobs.isLoadingError,
     error: noReconstruction ? new Error('No completed reconstruction is available for this session.') : overlay.error,
   }
 }

@@ -59,7 +59,7 @@ test('import a capture, review a frame, reconstruct, share and revoke', async ({
     selectTab(page, 'View', 'Scene'),
   ])
   expect(preview.status()).toBe(200)
-  await expect(page.getByRole('button', { name: 'Add Keyframe' })).toBeVisible()
+  await expect(page.getByText('Preview: 9% of the scene')).toBeVisible()
 
   await selectTab(page, 'Export')
   await page.getByRole('button', { name: 'Generate Share Link' }).click()

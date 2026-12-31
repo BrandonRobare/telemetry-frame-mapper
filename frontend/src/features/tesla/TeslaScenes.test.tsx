@@ -81,6 +81,7 @@ function api(start: { scenes?: Scene[]; blocker?: string; refuse?: string; queue
 beforeEach(() => { viewers.length = 0; useMapStore.setState({ selectedSessionId: 4, selectedProjectId: null }) })
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   useMapStore.setState({ selectedSessionId: null, requestedTab: null, teslaSceneId: null })
 })
@@ -194,13 +195,32 @@ it('opens the newest finished scene from the car and moves along the drive', asy
   expect(viewer.camera.position.toArray()).toEqual([2.5, 0, 0])
   fireEvent.keyDown(canvas, { key: '+' })
   expect(viewer.camera.position.x).toBeGreaterThan(2.5)
+  await userEvent.click(await button('Reset view'))
+  expect(viewer.camera.position.toArray()).toEqual([2.5, 0, 0])
+})
+
+it('puts the tools and the scene behind a button where there is little room', async () => {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ width: 366, height: 700 } as DOMRect)
+  api({ scenes: [scene(2), scene(1)] })
+  openView()
+  expect(await screen.findByRole('slider', { name: 'Along the drive' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'From above' })).toBeNull()
+  const open = await button('Tools')
+  await userEvent.click(open)
+  const sheet = within(screen.getByRole('region', { name: 'Tools' }))
+  expect(sheet.getByRole('combobox', { name: 'Scene' })).toBeTruthy()
+  expect(sheet.getByRole('button', { name: 'Delete scene' })).toBeTruthy()
+  await userEvent.click(sheet.getByRole('button', { name: 'From above' }))
+  expect(viewers[0]!.camera.position.y).toBeLessThan(-5)
+  expect(screen.queryByRole('region', { name: 'Tools' })).toBeNull() // the scene can be seen again
+  expect(document.activeElement).toBe(open)
 })
 
 it.each([
-  [1187, 'Moving cars were taken out of 1,187 pictures.'],
-  [1, 'Moving cars were taken out of 1 picture.'],
-  [0, 'No moving cars were taken out.'],
-  [undefined, 'Moving cars were not looked for.'],
+  [1187, 'Moving cars taken out of 1,187 pictures'],
+  [1, 'Moving cars taken out of 1 picture'],
+  [0, 'No moving cars taken out'],
+  [undefined, 'Moving cars not looked for'],
 ])('says what became of moving cars (%s)', async (cars, words) => {
   api({ scenes: [scene(1)], cars })
   openView()
@@ -213,9 +233,13 @@ it('switches scenes, lets go of the old one, and opens the one asked for', async
   openView()
   const choice = (await screen.findByRole('combobox', { name: 'Scene' })) as HTMLSelectElement
   await waitFor(() => expect(viewers[0]?.url).toBe('/sessions/4/tesla/scenes/1/splat'))
+  await userEvent.click(await button('From above'))
   await userEvent.selectOptions(choice, '2')
   await waitFor(() => expect(viewers[1]?.url).toBe('/sessions/4/tesla/scenes/2/splat'))
   expect(viewers[0]!.dispose).toHaveBeenCalledOnce()
+  // It begins at the start again, and the arrow keys can go on through the scenes.
+  await waitFor(async () => expect((await button('From the car')).getAttribute('aria-pressed')).toBe('true'))
+  expect(document.activeElement).toBe(choice)
 })
 
 it.each([
