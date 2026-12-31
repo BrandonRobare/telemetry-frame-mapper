@@ -436,6 +436,7 @@ def _render_html(
 </style>
 </head>
 <body>
+<main>
 <h1>{name}</h1>
 <p>{_flight_days(images)} Survey report made {_day(datetime.now())}.</p>
 {figure}
@@ -454,6 +455,7 @@ def _render_html(
 
 <h2>Notes in the 3D scene</h2>
 {notes_html}
+</main>
 
 <footer>
   <p>Made with Telemetry Frame Mapper.</p>

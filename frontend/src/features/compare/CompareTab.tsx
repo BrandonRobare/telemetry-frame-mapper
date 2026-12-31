@@ -213,7 +213,8 @@ export default function CompareTab() {
     <div className="flex flex-col flex-1 overflow-hidden">
       <BackLine to="projects" title="Compare" />
       <div className="fm-main">
-        <section className="fm-panel fm-part fm-stack">
+        {/* A narrow window scrolls the table sideways, which has to be possible by keyboard too. */}
+        <section className="fm-panel fm-part fm-stack" aria-label="Site trend" tabIndex={trends?.points.length ? 0 : undefined}>
           <h2>Site trend</h2>
           {selectedProjectId === null && <p className="fm-muted">Choose a project to see its sessions over time.</p>}
           {selectedProjectId !== null && trendsLoading && <p className="fm-muted">Loading…</p>}

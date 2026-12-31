@@ -332,7 +332,7 @@ export default function GpsSyncTab() {
         )}
 
         {previewEnabled && (
-          <section className="fm-panel fm-part">
+          <section className="fm-panel fm-part" aria-label="Matches" tabIndex={hasMatches ? 0 : undefined}>
             <h2>Matches</h2>
 
             {matchPreviewQuery.isLoading && (
