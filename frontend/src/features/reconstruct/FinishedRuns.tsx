@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { apiUrl, post } from '../../shared/api/client'
-import { StatusBadge } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
 import { Icon } from '../../shared/components/Icon'
 import { Numbers } from '../../shared/components/Numbers'
@@ -15,6 +14,7 @@ import type { GcpAccuracyReport, Job, QualityScorecard } from '../../types/api'
 import { RunDetails } from '../jobs/RunDetails'
 import { ofRun } from '../jobs/useRuns'
 import { useRunPhotos, useScorecard } from './queries'
+import { Finished } from './RunParts'
 import { PlacedPhotos } from './RunPhotos'
 
 const metres = (value: number | null | undefined) => (value == null ? null : `${value.toFixed(3)} m`)
@@ -87,7 +87,7 @@ function ControlPoints({ sessionId }: { sessionId: number }) {
 }
 
 /** What a run made, or why it made nothing. */
-function Result({ run, onStarted, onShow }: { run: Job; onStarted: (id: number) => void; onShow?: (section: HTMLElement | null) => void }) {
+function Result({ run, onStarted }: { run: Job; onStarted: (id: number) => void }) {
   const [part, setPart] = useState<'quality' | 'points' | null>(null)
   const complete = run.status === 'complete'
   const { data: card, isLoadingError } = useScorecard(run.id, complete)
@@ -101,11 +101,7 @@ function Result({ run, onStarted, onShow }: { run: Job; onStarted: (id: number) 
   )
 
   return (
-    <section className="fm-stack" aria-label={runName(run)} ref={onShow}>
-      <div className="fm-head">
-        <h2>{runName(run)}</h2>
-        <StatusBadge {...reconstructionStatusBadge(run.status, run.sessions_left_out)} />
-      </div>
+    <>
       {complete && <Picture src={run.picture ?? (photo === undefined ? null : `/images/${photo}/thumb`)} alt="" />}
       <p className="fm-muted">
         {[
@@ -142,30 +138,21 @@ function Result({ run, onStarted, onShow }: { run: Job; onStarted: (id: number) 
       )}
       {card && part === 'quality' && <QualityReport card={card} />}
       {part === 'points' && <ControlPoints sessionId={run.session_id} />}
-    </section>
+    </>
   )
 }
 
-const show = (section: HTMLElement | null) => section?.scrollIntoView?.({ block: 'nearest' })
-
 /** The runs that are over: what one of them made, and the way to the others. */
 export default function FinishedRuns({ runs, onStarted }: { runs: Job[]; onStarted: (id: number) => void }) {
-  const [chosen, setChosen] = useState<number | null>(null)
-  const run = runs.find(({ id }) => id === chosen) ?? latestScene(runs) ?? runs.find(({ status }) => status === 'complete') ?? runs[0]!
   return (
-    <aside className="fm-about" aria-label="Finished runs">
-      <Result key={run.id} run={run} onStarted={onStarted} onShow={chosen === null ? undefined : show} />
-      {runs.length > 1 && (
-        <section aria-label="All runs">
-          <div className="fm-head"><h2>All runs</h2></div>
-          {runs.map((other) => (
-            <button key={other.id} type="button" className="fm-option fm-run-choice" aria-pressed={other.id === run.id} onClick={() => setChosen(other.id)}>
-              <span>{runName(other)}</span>{' '}
-              <StatusBadge {...reconstructionStatusBadge(other.status, other.sessions_left_out)} />
-            </button>
-          ))}
-        </section>
-      )}
-    </aside>
+    <Finished
+      title="All runs"
+      all={runs}
+      first={latestScene(runs) ?? runs.find(({ status }) => status === 'complete') ?? runs[0]!}
+      name={runName}
+      badge={(run) => reconstructionStatusBadge(run.status, run.sessions_left_out)}
+    >
+      {(run) => <Result run={run} onStarted={onStarted} />}
+    </Finished>
   )
 }

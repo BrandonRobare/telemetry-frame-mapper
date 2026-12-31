@@ -1,4 +1,5 @@
 import { Caution, StatusBadge } from '../../shared/components/Badge'
+import { Fold } from '../../shared/components/Fold'
 import { countOf } from '../../shared/utils/count'
 import { formatTime } from './time'
 import { ROLES, type TeslaTiming } from './useTeslaCapture'
@@ -25,10 +26,9 @@ export default function WindowAnswer({ window, blocker }: { window: Window; bloc
         : <Caution>{blocker}{window.status === 'ready' && window.measurement_current && ' Route can still show this part.'}</Caution>}
       {reasons.map((message) => <p key={message}>{message}</p>)}
       {holes.length > 0 && (
-        <details>
-          <summary>{`Gaps in ${countOf(holes.length, 'camera')}`}</summary>
+        <Fold title={`Gaps in ${countOf(holes.length, 'camera')}`}>
           {holes.map((h) => <p key={h.role} className="fm-muted">{holeText(h)}</p>)}
-        </details>
+        </Fold>
       )}
     </div>
   )

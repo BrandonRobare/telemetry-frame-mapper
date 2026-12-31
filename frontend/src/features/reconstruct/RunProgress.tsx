@@ -1,9 +1,4 @@
-import { useEffect, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { post } from '../../shared/api/client'
 import { Button } from '../../shared/components/Button'
-import ConfirmDialog from '../../shared/components/ConfirmDialog'
-import { Icon } from '../../shared/components/Icon'
 import { Numbers } from '../../shared/components/Numbers'
 import { Progress } from '../../shared/components/Progress'
 import { formatDuration, runDoing, runTitle, stepText } from '../../shared/jobs/status'
@@ -13,43 +8,9 @@ import type { Job } from '../../types/api'
 import { ReconstructionLog } from '../jobs/ReconstructionLog'
 import { useSystemResources } from '../splat/queries'
 import { usePlaced, useRunPhotos, useWaitsFor } from './queries'
+import { Steps, TimeSoFar } from './RunParts'
 import { Few } from './RunPhotos'
 import { lastLike, runSteps } from './runSteps'
-
-export function CancelRun({ run }: { run: Job }) {
-  const qc = useQueryClient()
-  const [asking, setAsking] = useState(false)
-  const cancel = useMutation({
-    mutationFn: () => post(`/reconstruction/${run.id}/cancel`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['jobs'] }),
-  })
-  return (
-    <>
-      <Button variant="ghost" disabled={cancel.isPending || run.status === 'cancelling'} onClick={() => setAsking(true)}>Cancel run</Button>
-      {cancel.error && <p role="alert" className="fm-error">{cancel.error.message}</p>}
-      <ConfirmDialog
-        open={asking}
-        title={`Cancel run ${run.id}?`}
-        description="What it has done so far is lost. The photos and the earlier runs stay."
-        confirmLabel="Cancel run"
-        cancelLabel="Keep running"
-        danger
-        onCancel={() => setAsking(false)}
-        onConfirm={() => { setAsking(false); cancel.mutate() }}
-      />
-    </>
-  )
-}
-
-/** The time since a run began. It draws itself again every second. */
-function TimeSoFar({ since }: { since: string }) {
-  const [, setNow] = useState(0)
-  useEffect(() => {
-    const timer = setInterval(() => setNow((n) => n + 1), 1000)
-    return () => clearInterval(timer)
-  }, [])
-  return formatDuration(since, null)
-}
 
 /** The run that is not finished: how far it is, its steps, its photos and its log. */
 export default function RunProgress({ run, runs }: { run: Job; runs: Job[] }) {
@@ -83,20 +44,7 @@ export default function RunProgress({ run, runs }: { run: Job; runs: Job[] }) {
           }}
         />
       </section>
-      {steps.length > 0 && (
-        <section aria-label="Steps">
-          <div className="fm-head"><h2>Steps</h2></div>
-          <ol className="fm-steps">
-            {steps.map(({ name, text, state }, i) => (
-              <li key={name} data-state={state}>
-                {state === 'pending' ? <span className="fm-step-number" aria-hidden="true">{i + 1}</span> : <Icon name={state === 'done' ? 'check' : 'right'} />}
-                <span>{name}</span>{' '}
-                <span>{text}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
+      {steps.length > 0 && <Steps steps={steps} />}
       {photos.length > 0 && (
         <section aria-label="Photos in this run">
           <div className="fm-head">

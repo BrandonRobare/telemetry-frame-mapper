@@ -36,6 +36,7 @@ function api() {
     })
     if (url.endsWith('/sessions')) return jsonResponse([SESSION])
     if (url === '/sessions/4/tesla/drives') return jsonResponse({ drives: [] })
+    if (url === '/sessions/4/tesla/scenes') return jsonResponse({ scenes: [] })
     if (url === '/projects') return jsonResponse([{ id: 1, name: 'P' }])
     if (asksForRuns(url)) return jsonResponse([])
     return jsonResponse(null)
@@ -87,9 +88,9 @@ it('offers no export for a Tesla session', async () => {
   expect(screen.queryByRole('link')).toBeNull()
 })
 
-it('shows the saved windows in Reconstruct, not the drone form', async () => {
+it('shows the parts of a drive in Reconstruct, not the form for photos', async () => {
   api()
   renderWithQuery(<ReconstructSection />)
-  expect(await screen.findByText(/No window is saved yet/)).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'Start Reconstruction' })).toBeNull()
+  expect(await screen.findByText('No part of a drive is saved yet')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Start run' })).toBeNull()
 })

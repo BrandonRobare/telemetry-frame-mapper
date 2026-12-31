@@ -90,7 +90,7 @@ export async function tabTo(page: Page, control: Locator) {
 export const PLACES: [string, string[], string[]][] = [
   ['Overview', ['', 'Log'], [SURVEY, 'Log']],
   ['Frames', ['', 'GPS Sync'], ['Frames', 'GPS Sync']],
-  ['Reconstruct', [''], ['Reconstruct']],
+  ['Reconstruct', [''], ['New run']],
   ['View', ['Scene', 'Map', 'Side by side'], ['Scene', 'Map', 'Scene']],
   ['Export', [''], ['Export']],
   ['Projects', ['', 'Compare'], ['Projects', 'Compare']],
@@ -119,8 +119,8 @@ export function panelButton(page: Page, panel: string) {
 
 export async function reconstruct(page: Page) {
   await selectTab(page, 'Reconstruct')
-  await page.getByRole('button', { name: 'Start Reconstruction', exact: true }).click()
-  await expect(page.getByRole('link', { name: /Download \.ply/ })).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('button', { name: 'Start run', exact: true }).click()
+  await expect(page.getByRole('link', { name: 'Download PLY' })).toBeVisible({ timeout: 30_000 })
 }
 
 /** The photos on Frames, apart from the options of select fields. */

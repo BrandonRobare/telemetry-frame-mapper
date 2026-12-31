@@ -1,4 +1,5 @@
 import { Caution } from '../../shared/components/Badge'
+import { Fold } from '../../shared/components/Fold'
 import Picture from '../../shared/components/Picture'
 import ReadError from '../../shared/components/ReadError'
 import { countOf } from '../../shared/utils/count'
@@ -62,10 +63,9 @@ export function PlacedPhotos({ runId }: { runId: number }) {
           ? <Caution key={session.session_id}>{line}</Caution>
           : <p key={session.session_id}>{line}</p>
       })}
-      <details>
-        <summary>{missing.length === 1 ? 'Show the photo that was not placed' : `Show the ${countOf(missing.length, 'photo')} that were not placed`}</summary>
+      <Fold title={missing.length === 1 ? 'The photo that was not placed' : `The ${countOf(missing.length, 'photo')} that were not placed`}>
         <ul className="fm-missing">{missing.map((image) => <li key={image.id}>{image.filename}</li>)}</ul>
-      </details>
+      </Fold>
     </div>
   )
 }

@@ -33,6 +33,8 @@ describe('what a run is doing', () => {
 
   it.each([
     ['iter 775/1250', 'Iteration 775 of 1250'], ['bundle adjustment', 'Working out where each photo was taken'],
+    ['training 1/1250', 'Iteration 1 of 1250'],
+    ['loading COLMAP model', 'Loading the placed photos'],
     ['tidying up', 'Tidying up'],
   ])('says %s as %s', (step, words) => {
     expect(stepText(step)).toBe(words)

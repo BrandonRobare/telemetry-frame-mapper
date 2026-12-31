@@ -244,6 +244,12 @@ select {
   border-color: var(--danger);
 }
 
+p.fm-error {
+  margin: 0;
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
+}
+
 /* A button that holds only an icon. */
 .fm-square {
   width: var(--control);
@@ -1477,6 +1483,11 @@ select {
   bottom: -4px;
   border-block: 4px solid var(--mark);
   box-shadow: 0 0 0 1px var(--mark-line);
+
+  /* The handles are its sides. Without them it needs its own. */
+  .fm-drive-strip:not(:has(input)) & {
+    border-inline: 4px solid var(--mark);
+  }
 }
 
 .fm-strip-slider {
@@ -2717,7 +2728,7 @@ select {
     font-weight: 600;
   }
 
-  &[data-columns='2'] {
+  &:is([data-columns='2'], [data-columns='4']) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -3480,6 +3491,24 @@ select {
   }
 }
 
+/* A box to tick, with what it does below its name. */
+.fm-tick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: fit-content;
+  min-height: var(--control);
+
+  > input {
+    margin: 0;
+  }
+}
+
+.fm-tick-hint {
+  padding-left: 36px;
+  color: var(--text-muted);
+}
+
 .fm-start-run {
   display: flex;
   flex-wrap: wrap;
@@ -3608,15 +3637,6 @@ main:focus-visible {
 }
 
 /* shared/components/LogPanel */
-.fm-log {
-  margin-top: 6px;
-  font-size: var(--text-xs);
-}
-
-.fm-log > summary {
-  color: var(--text-muted);
-}
-
 .fm-log > pre {
   margin: 4px 0 0;
   padding: 6px 8px;

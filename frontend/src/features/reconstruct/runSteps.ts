@@ -10,6 +10,15 @@ export interface RunStep {
   state: 'done' | 'active' | 'pending'
 }
 
+/** `at` is the number of the step in work, -1 before the first. Each step has its name, what it
+    will do, and what to say once it is done. */
+export const stepList = (steps: [name: string, later: string, done: string][], at: number, step: string | null): RunStep[] =>
+  steps.map(([name, later, done], i) => ({
+    name,
+    text: i < at ? done : i === at ? `Now: ${lower(stepText(step ?? 'starting'))}` : later,
+    state: i < at ? 'done' : i === at ? 'active' : 'pending',
+  }))
+
 /** What a run does one after the other, and how far it is. Empty for one whose steps are not
     known: another computer works on it, or it is being cancelled. */
 export function runSteps(run: Pick<Job, 'status' | 'step' | 'frames_used'>, placed: string | null, trainer: boolean): RunStep[] {
@@ -17,18 +26,13 @@ export function runSteps(run: Pick<Job, 'status' | 'step' | 'frames_used'>, plac
     : run.status === 'running_colmap' ? (run.step === COPYING ? 0 : 1)
       : run.status === 'running_gsplat' ? 2 : null
   if (at === null) return []
-  const steps: [name: string, later: string, done: string][] = [
+  // Without a trainer a run ends with the camera positions.
+  return stepList([
     ['Prepare', 'Copies the photos', `${countOf(run.frames_used, 'photo')} copied`],
     ['Align', 'Works out where each photo was taken', placed ? `${placed} photos placed` : 'Photos placed'],
     ['Train', 'Builds the 3D scene from the placed photos', ''],
     ['View', 'You can open the scene when it is ready', ''],
-  ]
-  // Without a trainer a run ends with the camera positions.
-  return steps.slice(0, trainer ? 4 : 2).map(([name, later, done], i) => ({
-    name,
-    text: i < at ? done : i === at ? `Now: ${lower(stepText(run.step))}` : later,
-    state: i < at ? 'done' : i === at ? 'active' : 'pending',
-  }))
+  ].slice(0, trainer ? 4 : 2) as [string, string, string][], at, run.step)
 }
 
 /** The newest finished run of the same quality, for how long another one will take. */

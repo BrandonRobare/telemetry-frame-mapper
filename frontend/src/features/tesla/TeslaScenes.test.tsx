@@ -8,6 +8,7 @@ import JobsTab from '../jobs/JobsTab'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import { viewers } from '../../test/splatLibrary'
 import { useMapStore } from '../../shared/stores/mapStore'
+import { formatMoment } from '../../shared/utils/day'
 
 vi.mock('@mkkellogg/gaussian-splats-3d', async () => (await import('../../test/splatLibrary')).library)
 vi.mock('../splat/teslaScene', async (original) => ({
@@ -23,7 +24,7 @@ const DRIVE = {
 }
 const TIMING = {
   session_id: 4, digest: 'a', state: 'complete', error: null, job_id: 7, measurement: 'm1', duration_us: 60 * SECOND,
-  max_window_us: 120 * SECOND, max_scene_us: 30 * SECOND, total_minutes: 0, offset: 0, minutes: [], window_blocker: null, scene_blocker: null, moving_cars_blocker: null,
+  max_window_us: 120 * SECOND, max_scene_us: 30 * SECOND, total_minutes: 0, offset: 0, minutes: [], cameras: ['front', 'back', 'left_repeater', 'right_repeater', 'left_pillar', 'right_pillar'], window_blocker: null, scene_blocker: null, moving_cars_blocker: null,
   window: {
     start_us: 10 * SECOND, end_us: 32 * SECOND, status: 'ready', reasons: [], holes: [],
     eligibility: [{ solver: 'visual_rig', eligible: true, reasons: [] }],
@@ -38,7 +39,7 @@ const pose = (seconds: number, x: number) => ({ t_us: seconds * SECOND, position
 const VIEW = { background: [0.5, 0.6, 0.7], pictures_without_moving_cars: null as number | null, cameras: [pose(10, 0), pose(20, 5), pose(32, 11)] }
 
 type Scene = ReturnType<typeof scene>
-function api(start: { scenes?: Scene[]; blocker?: string; refuse?: string; queue?: unknown[]; view?: unknown; cars?: number; carsBlocker?: string } = {}) {
+function api(start: { scenes?: Scene[]; drives?: unknown[]; blocker?: string; refuse?: string; queue?: unknown[]; running?: unknown[]; view?: unknown; cars?: number; carsBlocker?: string } = {}) {
   const state = { scenes: start.scenes ?? [] }
   const posts: string[] = []
   const asked: unknown[] = []
@@ -65,13 +66,15 @@ function api(start: { scenes?: Scene[]; blocker?: string; refuse?: string; queue
     if (url.startsWith('/sessions/4/tesla/capture')) return jsonResponse({
       inspection_state: 'complete', manifest_state: 'ready', digest: 'c', total_groups: 0, offset: 0, groups: [],
     })
-    if (url === '/sessions/4/tesla/drives') return jsonResponse({ drives: [DRIVE] })
+    if (url === '/sessions/4/tesla/drives') return jsonResponse({ drives: start.drives ?? [DRIVE] })
     if (url.includes('/timing')) return jsonResponse({
       ...TIMING, scene_blocker: start.blocker ?? null, moving_cars_blocker: start.carsBlocker ?? null,
     })
     if (url === '/sessions/4/tesla/scenes') return jsonResponse({ scenes: state.scenes })
     if (url.endsWith('/view')) return start.view ? jsonResponse(start.view, 404) : jsonResponse({ ...VIEW, pictures_without_moving_cars: start.cars ?? null })
     if (url.startsWith('/jobs/queue?job_type=tesla_scene')) return jsonResponse(start.queue ?? [])
+    if (url.startsWith('/jobs/queue?status=running')) return jsonResponse(start.running ?? [])
+    if (url === '/reconstruction/7/status') return jsonResponse({ id: 7, session_id: 5 })
     if (url.startsWith('/jobs/')) return jsonResponse([])
     return jsonResponse(null)
   })
@@ -90,57 +93,123 @@ const button = (name: string) => screen.findByRole('button', { name }) as Promis
 
 // ---- Reconstruct ----
 
-it('builds a scene once per click, follows it, cancels it and offers it again', async () => {
+const title = () => screen.getByRole('heading', { level: 1 })
+const beside = (name: string) => within(screen.getByRole('region', { name }))
+
+it('shows the saved part as a picture, and says when and how long it is', async () => {
+  api()
+  renderWithQuery(<ReconstructSection />)
+  await button('Build scene')
+  expect(title().textContent).toBe('New scene')
+  expect(screen.getByText(`22 seconds of ${formatMoment(DRIVE.start_time)}.`)).toBeTruthy()
+  expect(screen.getByText('Ready for a 3D scene')).toBeTruthy()
+  expect(document.querySelector<HTMLElement>('.fm-strip-part')!.style.left).toMatch(/^16\.6/)
+  expect(screen.queryByRole('slider')).toBeNull() // it is chosen in Clips
+  expect(document.querySelector('aside')).toBeNull() // nothing was built yet
+  await userEvent.click(await button('Choose in Clips'))
+  expect(useMapStore.getState().requestedTab).toBe('review')
+})
+
+it('builds a scene once per click, goes to its progress, and cancels it only after asking', async () => {
   const { posts } = api()
   renderWithQuery(<ReconstructSection />)
   await userEvent.dblClick(await button('Build scene'))
-  const bar = await screen.findByRole('progressbar', { name: 'Scene build progress' })
+  const bar = await screen.findByRole('progressbar', { name: 'Scene 1: progress' })
   expect(bar.getAttribute('aria-valuenow')).toBe('5')
-  expect(screen.getByText('5% · following the car')).toBeTruthy()
+  expect(title().textContent).toBe('Scene 1')
+  expect(document.activeElement).toBe(title())
+  expect(beside('Steps').getAllByRole('listitem').map((li) => [li.dataset.state, li.textContent])).toEqual([
+    ['done', 'Read Clips read'], ['active', 'Follow Now: following the car'], ['pending', '3Prepare Chooses the pictures and takes out moving cars'],
+    ['pending', '4Train Builds the 3D scene from the pictures'], ['pending', '5View You can open the scene when it is ready'],
+  ])
   expect(posts).toEqual(['/sessions/4/tesla/drives/a/scene'])
+  // The form for another one is folded, and says why it has to wait.
   expect(screen.queryByRole('button', { name: /^Build/ })).toBeNull()
+  await userEvent.click(screen.getByText('New scene'))
+  expect((await button('Build scene')).disabled).toBe(true)
+  expect(screen.getByText('Scene 1 is not finished yet.')).toBeTruthy()
 
   await userEvent.click(await button('Cancel build'))
-  expect(await screen.findByText('The build was cancelled.')).toBeTruthy()
+  const dialog = within(screen.getByRole('alertdialog', { name: 'Cancel scene 1?' }))
+  expect(posts).toHaveLength(1)
+  await userEvent.click(dialog.getByRole('button', { name: 'Cancel build' }))
+  await waitFor(() => expect(title().textContent).toBe('New scene'))
   expect(posts.at(-1)).toBe('/jobs/queue/21/cancel')
+  expect(beside('Scene 1').getByText('Cancelled')).toBeTruthy()
   expect((await button('Build scene')).disabled).toBe(false)
 })
 
-it('opens the drive’s own finished scene, and keeps it on offer after a failed second build', async () => {
-  api({ scenes: [scene(3, { state: 'failed', error: 'The clips moved.' }), scene(2, { digest: 'b' }), scene(1)] })
+it('says what a waiting build waits for', async () => {
+  api({
+    scenes: [scene(1, { state: 'pending', progress_pct: 0 })],
+    running: [{ id: 9, job_type: 'reconstruction', target_id: 7, status: 'running' }],
+  })
+  renderWithQuery(<ReconstructSection />)
+  expect(await screen.findByText('Waits for run 7 to finish.')).toBeTruthy()
+  expect(screen.queryByRole('progressbar')).toBeNull()
+})
+
+it('gives the reason of a failed build first, and keeps the finished scenes beside it', async () => {
+  api({
+    scenes: [scene(3, { state: 'failed', error: 'The clips moved.' }), scene(2, { digest: 'b', picture: '/scenes/2/picture' }), scene(1)],
+    queue: [{ id: 22, job_type: 'tesla_scene', target_id: 4, status: 'completed', started_at: '2026-01-02T04:00:00Z', completed_at: '2026-01-02T04:18:00Z' }],
+    cars: 12,
+  })
   renderWithQuery(<ReconstructSection />)
   expect(await screen.findByText('The clips moved.')).toBeTruthy()
-  expect(screen.getByText(/Built from 00:10.0 to 00:32.0, 1,026 pictures/)).toBeTruthy()
+  expect(title().textContent).toBe('Scene 3')
   expect(await button('Build again')).toBeTruthy()
+
+  const newest = beside('Scene 2')
+  expect(newest.getByText(/, took 18 min$/)).toBeTruthy()
+  await waitFor(() => expect(newest.getAllByRole('definition').map((n) => n.textContent)).toEqual(['1,026', '22 s', '6', 'Taken out']))
+  expect(document.querySelector('aside img')!.getAttribute('src')).toContain('/scenes/2/picture')
+  expect(newest.getByText('From 00:10.0 to 00:32.0 of a drive that is no longer listed.')).toBeTruthy()
+
+  await userEvent.click(beside('All scenes').getByRole('button', { name: /Scene 1/ }))
+  expect(beside('Scene 1').getByText(`From 00:10.0 to 00:32.0 of ${formatMoment(DRIVE.start_time)}.`)).toBeTruthy()
   await userEvent.click(await button('Open scene'))
   expect(useMapStore.getState()).toMatchObject({ teslaSceneId: 1, requestedTab: 'splat' })
 })
 
-it.each([
-  ['the window or computer does not allow one', { blocker: 'Choose a window of at most 30 seconds for a scene.' }, /at most 30 seconds/],
-  ['another drive is being built', { scenes: [scene(1, { digest: 'b', state: 'pending' })] }, /another drive is being built/],
-])('says why no scene can be built when %s', async (_name, start, reason) => {
-  const { posts } = api(start)
+it('lets one choose between drives, and builds from the chosen one', async () => {
+  const { posts } = api({ drives: [DRIVE, { ...DRIVE, digest: 'b', start_time: '2026-01-03T10:30:00', minutes: 2 }] })
   renderWithQuery(<ReconstructSection />)
-  expect(await screen.findByText(reason)).toBeTruthy()
+  await button('Build scene')
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Drive' }), 'b')
+  expect(await screen.findByText(`22 seconds of ${formatMoment('2026-01-03T10:30:00')}.`)).toBeTruthy()
+  await userEvent.click(await button('Build scene'))
+  expect(posts).toEqual(['/sessions/4/tesla/drives/b/scene'])
+})
+
+it('leads to Clips while no part is saved', async () => {
+  api({ drives: [{ ...DRIVE, window_saved: false }] })
+  renderWithQuery(<ReconstructSection />)
+  expect(await screen.findByRole('heading', { level: 2, name: 'No part of a drive is saved yet' })).toBeTruthy()
+  expect(title().textContent).toBe('New scene')
+  await userEvent.click(await button('Open Clips'))
+  expect(useMapStore.getState().requestedTab).toBe('review')
+})
+
+it('says why no scene can be built when the window or computer does not allow one', async () => {
+  const { posts } = api({ blocker: 'Choose a window of at most 30 seconds for a scene.' })
+  renderWithQuery(<ReconstructSection />)
   const build = await button('Build scene')
   expect(build.disabled).toBe(true)
+  expect(document.getElementById(build.getAttribute('aria-describedby')!)!.textContent).toBe('Choose a window of at most 30 seconds for a scene.')
+  expect(screen.queryByRole('checkbox')).toBeNull() // no choice where nothing can be built
   await userEvent.click(build)
   expect(posts).toEqual([])
 })
 
-it('takes moving cars out unless told not to, and remembers that for the next build', async () => {
+it('takes moving cars out unless told not to', async () => {
   const { asked } = api()
   renderWithQuery(<ReconstructSection />)
-  const box = () => screen.findByRole<HTMLInputElement>('checkbox', { name: 'Take out moving cars' })
-  expect((await box()).checked).toBe(true)
+  const box = await screen.findByRole<HTMLInputElement>('checkbox', { name: 'Take out moving cars' })
+  expect(box.checked).toBe(true)
+  await userEvent.click(box)
   await userEvent.click(await button('Build scene'))
-  await userEvent.click(await button('Cancel build'))
-  await userEvent.click(await box())
-  await userEvent.click(await button('Build scene'))
-  await userEvent.click(await button('Cancel build'))
-  expect((await box()).checked).toBe(false)
-  expect(asked).toEqual([{ take_out_moving_cars: true }, { take_out_moving_cars: false }])
+  await waitFor(() => expect(asked).toEqual([{ take_out_moving_cars: false }]))
 })
 
 it('says why moving cars cannot be taken out, and still builds', async () => {
@@ -151,14 +220,7 @@ it('says why moving cars cannot be taken out, and still builds', async () => {
   })
   expect([box.checked, box.disabled]).toEqual([false, true])
   await userEvent.click(await button('Build scene'))
-  expect(asked).toEqual([{ take_out_moving_cars: false }])
-})
-
-it('offers no choice about moving cars where no scene can be built', async () => {
-  api({ blocker: 'Scenes need a Mac.' })
-  renderWithQuery(<ReconstructSection />)
-  expect(await screen.findByText('Scenes need a Mac.')).toBeTruthy()
-  expect(screen.queryByRole('checkbox')).toBeNull()
+  await waitFor(() => expect(asked).toEqual([{ take_out_moving_cars: false }]))
 })
 
 it('shows a refusal in the server’s words', async () => {
@@ -244,7 +306,7 @@ it('switches scenes, lets go of the old one, and opens the one asked for', async
 
 it.each([
   ['nothing was built', [], 'No 3D scene yet'],
-  ['one is being built', [scene(1, { state: 'running', step: 'training', progress_pct: 40 })], '40% · training'],
+  ['one is being built', [scene(1, { state: 'running', step: 'training 300/7000', progress_pct: 40.6 })], '40%, iteration 300 of 7000'],
 ])('says so when %s, and leads to Reconstruct', async (_name, scenes, text) => {
   api({ scenes })
   openView()
@@ -312,7 +374,7 @@ it('lists scene builds in Activity, with the step of a running one, and cancels 
     created_at: null, started_at: '2026-01-02T04:00:00Z', completed_at: '2026-01-02T04:15:20Z', remote_job_id: null, ...over,
   })
   const { posts } = api({
-    scenes: [scene(1, { state: 'running', step: 'training', progress_pct: 40.6 }), scene(0, { picture: '/scenes/0/picture' })],
+    scenes: [scene(1, { state: 'running', step: 'training 300/7000', progress_pct: 40.6 }), scene(0, { picture: '/scenes/0/picture' })],
     queue: [entry(21, 'running', { completed_at: null }), entry(20, 'completed'), entry(19, 'failed', { error_msg: 'The clips moved.' })],
   })
   renderWithQuery(<JobsTab />)
@@ -326,7 +388,7 @@ it('lists scene builds in Activity, with the step of a running one, and cancels 
   expect(gone!.textContent).toMatch(/Dashcam scene .*Failed/) // a deleted scene has no number any more
 
   await userEvent.click(within(running!).getByRole('button'))
-  expect(screen.getByText('Training')).toBeTruthy()
+  expect(screen.getByText('Iteration 300 of 7000')).toBeTruthy()
   await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(posts).toEqual(['/jobs/queue/21/cancel'])
 })

@@ -413,7 +413,8 @@ describe('what a run made', () => {
     expect(await screen.findByText('Partly complete')).toBeTruthy()
     expect(screen.queryByText('Complete')).toBeNull()
     expect((await screen.findByText(/South field: none of 1 photos placed/))).toBeTruthy()
-    expect(screen.getByText('lost.jpg')).toBeTruthy()
+    await userEvent.click(screen.getByText('The photo that was not placed'))
+    expect(await screen.findByText('lost.jpg')).toBeTruthy()
   })
 
   it('says that the files of a run are gone instead of 0 placed', async () => {

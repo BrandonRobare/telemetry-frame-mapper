@@ -88,7 +88,7 @@ export default function NewRun({ sessionId, runs, live, onStarted }: Props) {
       <section aria-label="Photos">
         {photosFailed && <ReadError what="the photos" />}
         {photos && photos.total > 0 && <Few ids={photos.image_ids} />}
-        <div className="flex flex-wrap items-center gap-x-3">
+        <div className="flex flex-wrap items-center gap-x-6">
           {photos && (
             <p>
               <strong>
@@ -97,7 +97,8 @@ export default function NewRun({ sessionId, runs, live, onStarted }: Props) {
               {picked ? `${picked}.` : skipped > 0 && `${leftOut(skipped, images)} ${skipped === 1 ? 'is' : 'are'} skipped.`}
             </p>
           )}
-          <Button variant="quiet" onClick={() => setRequestedTab('review')}>Choose in Frames</Button>
+          {/* Its words begin where the line does, also on a line of its own. */}
+          <Button variant="quiet" className="-ml-3" onClick={() => setRequestedTab('review')}>Choose in Frames</Button>
         </div>
       </section>
 

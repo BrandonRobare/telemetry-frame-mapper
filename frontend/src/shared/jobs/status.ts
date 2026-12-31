@@ -56,11 +56,13 @@ const STEPS: Partial<Record<string, string>> = {
   'model conversion': 'Saving the positions',
   'colmap complete': 'Saving the positions',
   training: 'Starting',
+  'loading COLMAP model': 'Loading the placed photos',
+  'exporting splat PLY': 'Saving the scene',
 }
 
-/** What a run says it is doing: "iter 775/1250" is "Iteration 775 of 1250". */
+/** What a run says it is doing: "training 775/1250" is "Iteration 775 of 1250". */
 export const stepText = (step: string) =>
-  STEPS[step] ?? capital(step).replace(/^Iter (\d+)\/(\d+)$/, 'Iteration $1 of $2')
+  STEPS[step] ?? capital(step).replace(/^(?:Iter|Training) (\d+)\/(\d+)$/, 'Iteration $1 of $2')
 
 /** "42 s", "9 min", "1 h 20 min" */
 export function formatSeconds(seconds: number): string {
