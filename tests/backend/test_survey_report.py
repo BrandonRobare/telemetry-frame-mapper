@@ -1,6 +1,12 @@
 from __future__ import annotations
 
+import base64
+import io
+import re
 from datetime import datetime, timedelta
+
+import pytest
+from PIL import Image as Picture
 
 from backend.db.models import Annotation, Image, Reconstruction
 from backend.db.models import Session as SessionModel
@@ -153,7 +159,7 @@ def test_survey_report_endpoint_html(client):
     assert resp.status_code == 200
     assert resp.headers["content-type"] == "text/html; charset=utf-8"
     assert "<!DOCTYPE html>" in resp.text
-    assert "Survey Report" in resp.text
+    assert "Survey report" in resp.text
 
 
 def test_survey_report_get_serves_the_export_tab_links(client):
@@ -168,7 +174,7 @@ def test_survey_report_get_serves_the_export_tab_links(client):
     html = client.get(f"/export/survey-report?session_id={session.id}&format=html")
     assert html.status_code == 200
     assert html.headers["content-type"] == "text/html; charset=utf-8"
-    assert "Survey Report" in html.text
+    assert "Survey report" in html.text
 
     data = client.get(f"/export/survey-report?session_id={session.id}&format=json")
     assert data.status_code == 200
@@ -281,9 +287,10 @@ def test_survey_report_endpoint_empty_session_html(client):
     assert resp.status_code == 200
     assert resp.headers["content-type"] == "text/html; charset=utf-8"
     assert "<!DOCTYPE html>" in resp.text
-    assert "<dt>Total frames</dt><dd>0</dd>" in resp.text
-    assert "<dt>GPS frames</dt><dd>0</dd>" in resp.text
-    assert "No frames in this session." in resp.text
+    assert "<dt>Photos</dt><dd>0</dd>" in resp.text
+    assert "<dt>With a position</dt><dd>0</dd>" in resp.text
+    assert "No photos in this session." in resp.text
+    assert "<img" not in resp.text
 
 
 def test_survey_report_endpoint_empty_session_pdf(client, monkeypatch):
@@ -312,7 +319,7 @@ def test_survey_report_endpoint_empty_session_pdf(client, monkeypatch):
     assert resp.headers["content-type"] == "application/pdf"
     assert resp.content == b"%PDF-1.7 fake"
     assert len(rendered) == 1
-    assert "<dt>Total frames</dt><dd>0</dd>" in rendered[0]
+    assert "<dt>Photos</dt><dd>0</dd>" in rendered[0]
 
 
 def test_survey_report_endpoint_survives_unavailable_preflight(client, monkeypatch):
@@ -339,8 +346,8 @@ def test_survey_report_endpoint_survives_unavailable_preflight(client, monkeypat
     assert data["coverage"]["available"] is False
     assert data["frame_summary"]["total"] == 3
     assert html_resp.status_code == 200
-    assert "Preflight quality check could not run" in html_resp.text
-    assert "Coverage data is not available" in html_resp.text
+    assert "The check of the photos could not run." in html_resp.text
+    assert "No coverage is known." in html_resp.text
 
 
 def test_survey_report_html_escapes_text_and_keeps_the_print_hint_off_paper(client):
@@ -360,3 +367,80 @@ def test_survey_report_html_escapes_text_and_keeps_the_print_hint_off_paper(clie
     assert '<p class="print-hint">' in html
     assert "@media print {{" not in html
     assert ".print-hint { display:none; }" in html
+
+
+def _jpeg(path, size):
+    Picture.new("RGB", size, (90, 120, 60)).save(path, "JPEG")
+    return str(path)
+
+
+def _shown(html):
+    """The size of the picture inside a report, which must come before its first heading."""
+    head = html[html.index("<body>"):html.index("<h2")]
+    (data,) = re.findall(r'<img src="data:image/jpeg;base64,([^"]+)"', head)
+    assert "<img" not in html[html.index("<h2"):]
+    return Picture.open(io.BytesIO(base64.b64decode(data))).size
+
+
+def test_the_report_starts_with_name_date_and_picture(client, tmp_path):
+    from backend.services.survey_report import build_survey_report
+
+    db = client.app.state.test_db_session
+    session = _make_session(db)
+    photo = _add_image(db, session.id, 0, timestamp=datetime(2026, 10, 14, 12, 0))
+    photo.filepath = _jpeg(tmp_path / "photo.jpg", (2400, 1800))
+    db.commit()
+
+    html = build_survey_report(session.id, db)["html"]
+    head = html[html.index("<body>"):html.index("<h2")]
+    assert "<h1>Survey Report Test</h1>" in head
+    assert "Photos taken 14 Oct 2026." in head
+    assert _shown(html) == (1600, 1200)  # smaller than the photo, large enough for paper
+    assert "The first photo." in head
+
+    run = Reconstruction(
+        session_id=session.id, status="complete", step="done", preset="quick", frames_used=71,
+        frames_registered=69, thumb_path=_jpeg(tmp_path / "scene.jpg", (800, 600)),
+    )
+    # A newer run that only placed the photos does not hide the scene.
+    db.add_all([run, Reconstruction(session_id=session.id, status="complete", step="colmap_only")])
+    db.commit()
+    html = build_survey_report(session.id, db)["html"]
+    assert _shown(html) == (800, 600)
+    assert f"Run {run.id}, quick: 69 of 71 photos placed." in html
+
+
+@pytest.mark.parametrize("content", [None, b"not a picture"])
+def test_the_report_does_without_a_picture_it_cannot_read(client, tmp_path, content):
+    from backend.services.survey_report import build_survey_report
+
+    db = client.app.state.test_db_session
+    session = _make_session(db)
+    photo = _add_image(db, session.id, 0)
+    photo.filepath = str(tmp_path / "photo.jpg")
+    if content:
+        (tmp_path / "photo.jpg").write_bytes(content)
+    db.commit()
+
+    html = build_survey_report(session.id, db)["html"]
+    assert "<img" not in html
+    assert "<figure" not in html
+    assert "Photos taken" in html
+
+
+def test_the_report_is_black_on_white_and_loads_nothing(client):
+    from backend.services.survey_report import build_survey_report
+
+    db = client.app.state.test_db_session
+    session = _make_session(db)
+    _add_image(db, session.id, 0, flag="blurry", usable=False)
+    db.add(Reconstruction(session_id=session.id, status="failed", preset="full"))
+    db.commit()
+
+    html = build_survey_report(session.id, db)["html"]
+    style, body = html.split("</style>")
+    assert set(re.findall(r"#[0-9a-f]{3,8}\b", style)) == {"#000", "#444", "#bbb", "#fff"}
+    assert "style=" not in body
+    assert min(map(int, re.findall(r"(\d+)px", " ".join(re.findall(r"font[^;]*;", style))))) == 13
+    assert not re.findall(r"(?:src|href)=|url\(|https?:", html)
+    assert "TFM Operator" not in html
