@@ -1093,6 +1093,15 @@ select {
       display: inline-flex;
     }
 
+    /* The way back stays where it is on the page of a photo. */
+    .fm-photo-none {
+      padding-top: 4px;
+
+      > .fm-photo-back {
+        margin: 0 0 12px -12px;
+      }
+    }
+
     .fm-photo-steps {
       position: sticky;
       bottom: 0;
