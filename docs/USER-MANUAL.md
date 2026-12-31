@@ -211,8 +211,8 @@ and the app remembers the last selection in this browser. Old `?tab=` links stil
 | **Session > Frames** | Review | The photos, as many as fit, and beside them everything about the selected one: quality, place, COLMAP's error, whether a run uses it, and its defects. Several can be changed at once; see below |
 | **Session > Frames, GPS Sync** | GPS Sync | Gives photos without a location one from a DJI flight log (.csv): choose the log, correct the time offset, read which photo gets which time, then apply |
 | **Session > Reconstruct** | Reconstruct | Start quick/full reconstruction jobs |
-| **Session > View, Map** | Map | Leaflet + ESRI satellite basemap, footprint polygons, coverage overlay, session stats sidebar. While a session is still importing, footprints stream in live (an "Importing…" badge shows frame progress) so coverage gaps are visible before the import finishes — the coverage-gap analysis itself still requires the explicit "Run coverage analysis" button |
-| **Session > View, Scene** | Splat Viewer | In-browser gaussian-splat rendering, PSNR/SSIM sparklines, coverage-gap heatmap, GPS-pinned annotations, distance/area/profile/volume measurement with saved distances and areas, flythrough recording, presentation/narration mode. See **View** below |
+| **Session > View, Map** | Map | A dot for every photo on a satellite map, with switches for footprints, coverage and slope, and a card with the chosen photo. During an import the footprints appear as the photos come in; coverage is worked out only when you press **Check coverage**. See **View** below |
+| **Session > View, Scene** | Splat Viewer | The 3D scene, with tools to measure and annotate, notes and measurements, the runs with their training curves, coverage gaps, semantic labels, flythrough and presentation. See **View** below |
 | **Session > View, Side by side** | (the Split View button) | The scene and the map together; the map follows the 3D camera. Below 768 px wide they stack |
 | **Session > Export** | Export | WebODM georeferencing CSV-only zip, GeoJSON, LAS point cloud, mesh (GLB/OBJ/MTL) |
 | **Projects, Compare** | Compare | Voxel change detection between two reconstructions of the same site (both must be georeferenced; otherwise the request is refused with `422`), plus a selected-project trend table of existing session quality, coverage, and completed-reconstruction metrics. `—` means a metric has not yet been recorded. **Saved comparisons** opens earlier comparisons and lets you delete ones that block deleting a session, project or reconstruction. |
@@ -258,27 +258,49 @@ hardly matters. "Partly complete" means that a merge placed no photo from one of
 instead of showing an empty map and links to GPS Sync, Frames and the 3D scene.
 
 **Photos with only a height above sea level.** A footprint needs the height above take-off. DJI
-photos and frames made by the command line carry it. Other photos are drawn as points and do not
+photos and frames made by the command line carry it. Other photos are only a dot on the map and do not
 count towards coverage until a flight log adds the height under GPS Sync.
 
 ### View
 
 **View** has three panels, **Scene**, **Map** and **Side by side**. It opens on Scene when the
-session has a finished scene and on Map otherwise. Switching panels keeps the loaded scene, the
-camera, a drawing in progress and the map position; leaving View releases them.
+session has a finished scene and on Map otherwise. The scene or the map fills the window, and everything
+else lies on it. Where there is little room, such as on a phone or beside the map, **Tools**, the run and
+the notes are buttons, and each opens a panel at the bottom. Switching panels keeps the loaded
+scene, the camera, a drawing in progress and the map position; leaving View releases them.
+
+**Preview and full scene.** A scene opens as a preview. The line beside the run, at the bottom left, says
+how much of the scene that is. **Load all**, with the size of the file on it, loads the rest into the
+same view, and **Cancel** stops that. If it fails, the preview stays.
 
 **While training.** While a run on this computer is training, a scene that is not already open
 shows its still image instead of loading, because both use the GPU. **Open the scene anyway** loads
 it. It opens by itself when training ends. Runs on a remote worker do not count.
 
 **Measuring.** Measuring needs a scene with a proven scale and location (GPS or control points);
-otherwise all measuring tools are off and the scene says so. After drawing a distance or an area,
-**Save** keeps it, with an optional name, in metres or square metres. Saved measurements are listed
-beside the scene, where they can be shown, deleted or exported as CSV or GeoJSON. Profile and
-volume results cannot be saved, nor can a distance or area with a point on the flat plane used when
-surface heights cannot be read. Tesla scenes offer no measuring.
+otherwise all measuring tools are off and the scene says so. Choose **Distance**, **Area**, **Profile**
+or **Volume** and press the scene at each point. The panel for the tool says the value so far and has
+**Undo point**, **Finish** and **Cancel**. A double-click on the last point also finishes, and a distance ends
+with its second point. After a distance or an area, **Save** keeps it, with an optional name, in metres or
+square metres. Profile and volume results cannot be saved, nor can a distance or area with a point on the
+flat plane used when surface heights cannot be read. Tesla scenes offer no measuring.
 
-**Keyboard.** Tab to the 3D canvas, then:
+**Notes and measurements** lists what was saved, together with the notes placed with **Annotate**. Press
+one to turn the view to it, or its bin to delete it. **Export**, in the same panel, has the notes as
+GeoJSON and the measurements as CSV or GeoJSON.
+
+**Flythrough.** Press **Flythrough**, move the scene and press **Add this view**, at least twice. Then
+**Preview** the flight, **Record in the browser**, or **Make video file (MP4)**, which needs an NVIDIA GPU.
+Closing the panel keeps the views and does not stop a recording.
+
+**Map.** Every photo with a location is a dot: white when the run uses it, dark when it does not, yellow
+when it is chosen. Press a dot, or go through the photos with the arrows on the card. The card shows the
+photo, its height, its sharpness and whether the run uses it, and **Open in Frames** goes to it there. The
+switches show or hide the photos, their footprints, the coverage of an area and the slope of the ground.
+For coverage, choose an area drawn under **Plan** and press **Check coverage**; gaps are yellow. The slope
+needs a surface model (DSM) of the scene, which so far only the API makes; see **API-only workflows**.
+
+**Keyboard.** Tab to the 3D scene, then:
 
 | Key | Action |
 |-----|--------|
@@ -289,10 +311,8 @@ surface heights cannot be read. Tesla scenes offer no measuring.
 | Enter | With a tool active, place a point at the crosshair in the middle |
 | Escape | Leave the tool |
 
-Area, Profile and Volume also have a **Finish** button; double-click still works. Annotations and
-saved measurements are listed as text beside the canvas. The map has a list of footprints by file
-name, 25 at a time; choosing one marks it and brings it into view on the map. Clicking a footprint
-on the map itself opens the scene, or marks the footprint when the scene is already beside the map.
+Every note and measurement can be reached through its list, and every photo on the map through the
+arrows on its card, so neither needs a mouse.
 
 **Theme.** New installs start dark. **Settings**, **Preferences**, **General**, **Theme** offers
 **Dark**, **Light** and **As computer**, which follows the computer's own setting. The choice is kept
@@ -550,7 +570,7 @@ backend runs (and all tests pass) without the GPU stack installed.
 5. **Spherical-harmonic warmup** raises the active SH degree gradually for stable
    view-dependent color.
 6. **Evaluation** every N iterations renders held sample views and records PSNR +
-   SSIM; these become the sparkline you see under **View > Scene**. (Metrics are on
+   SSIM; these become the lines you see under **View > Scene** when you open the run. (Metrics are on
    training views — at drone-survey frame counts a holdout split would cost
    reconstruction quality.)
 7. **Export** the final gaussians to `splat.ply` in INRIA layout.
@@ -593,7 +613,7 @@ feature matching included, run identically under both (see §2b).
   georeferenced reconstruction with a splat. Heights are metres on the photos' altitude scale
   (for DJI, above take-off), not sea level. In a merge that is the take-off of one session, the
   largest that is not a single straight pass; the run log names it and says how far the others moved.
-- **"The scene may be tilted"** above a scene means that its photos spread less than 3 m to the side
+- **"The scene may be tilted"** on a scene means that its photos spread less than 3 m to the side
   of the flight line, or that no session of a merge is wide enough to compare the take-off heights.
   GPS can be off by that much, so nothing says how far the scene leans. Measuring still works, but
   heights, volumes and positions beside the line may be wrong. Exports carry the same text as
@@ -618,7 +638,7 @@ feature matching included, run identically under both (see §2b).
   - **Distance** gives two lengths: horizontal, and slope (the straight line between the two points,
     height included). **Area** is horizontal, as on a map, even when the corners differ in height.
   - Without surface heights, Distance and Area place points on a flat plane instead (height 0 m, or
-    scene Y = 0 without a geo-transform) and the toolbar warns that the numbers can be wrong.
+    scene Y = 0 without a geo-transform) and the panel for the tool warns that the numbers can be wrong.
     Without a geo-transform the units are scene units and Annotate is off.
   - This has been checked on synthetic splats of known shape, not against a surveyed site. Check a
     known object before relying on a number.
@@ -627,13 +647,10 @@ feature matching included, run identically under both (see §2b).
     and `median_height_m`. `POST /reconstruction/{id}/surface-point` with `origin` and `direction`
     returns the `point` where that line first meets the surface, or `null`. Reconstructions without
     a geo-transform get `422`.
-- **Presentation mode**: under **View > Scene**, once you've captured at least two
-  flythrough keyframes, click **Present** to enter a chrome-free walkthrough —
-  the sidebar, toolbar, and split-pane map hide and the camera flies the same
-  keyframe path with pause/resume and 0.5x/1x/1.5x/2x speed. GPS-pinned
-  annotations surface as narration callouts as the camera passes near them.
-  Keyboard: `Space` pause/resume, `←`/`→` jump to the previous/next keyframe,
-  `Esc` exit.
+- **Presentation mode**: under **View > Scene**, **Present** flies through the views added under
+  **Flythrough** without any panels or the map beside it, with a pause and 0.5x, 1x, 1.5x and 2x speed.
+  With fewer than two views it opens that panel first. Notes appear as captions when the camera passes near
+  them. Keyboard: `Space` pauses and goes on, `←` and `→` go to the previous and next view, `Esc` leaves.
 
 ### Validated performance (RTX 3050 Ti, 4 GB)
 
@@ -926,12 +943,12 @@ silicon and a window of at most 30 seconds.
 - The step and the percentage are shown under the button and in **Activity**. **Cancel build** stops
   it and keeps nothing of it.
 - **Open scene** shows the result under **View**, **Scene**. It opens where the front camera was; the
-  slider moves along the drive, and **From above** shows the whole stretch with the car's path. Drag,
-  scroll or use the arrow keys to look around. The scene looks best from the road the car drove on,
+  slider **Along the drive** moves along it, **From above** shows the whole stretch with the car's path, and
+  **From the car** goes back. Drag, scroll or use the arrow keys to look around. The scene looks best from the road the car drove on,
   gets blurry away from it, and shows moving traffic as smears unless it is taken out as below.
-- **Build again** makes another scene and keeps the earlier ones; choose between them above the scene.
+- **Build again** makes another scene and keeps the earlier ones; choose between them at the bottom left.
   A 22-second scene takes about 170 MB.
-- **Delete scene**, above the scene, removes the one on show and its files after asking. It cannot be
+- The bin beside that choice deletes the scene on show and its files after asking. It cannot be
   undone, and your recordings are not touched. A scene still being built is cancelled in
   **Activity** instead. Deleting the session deletes all its scenes.
 - A Tesla scene has no proven scale or location, so it cannot be measured, placed on the map or
@@ -951,8 +968,8 @@ model zoo. The app never downloads it.
 The detector runs on this computer. Each vehicle's place on the road is worked out from the car's
 path; one seen to travel about 15 m or more along the road counts as moving and is replaced by what the
 street looks like without it. Parked cars stay. So do people, cars that cross your road or move off
-slowly, and all traffic when moving cars are in more than half of the pictures. Above an open scene the
-app says how many pictures moving cars were taken out of. It says they were not looked for when the
+slowly, and all traffic when moving cars are in more than half of the pictures. At the bottom left
+an open scene says how many pictures moving cars were taken out of. It says they were not looked for when the
 box was off, and for scenes built before this was added.
 
 **Play the route back.** Under **View**, **Route** draws where the car went in a saved window: north
@@ -960,8 +977,8 @@ up, to scale, on a blank background with no map. **Play** runs at real speed, or
 any time to read the speed, heading and gear there. Where nothing was recorded the line is broken and
 the marker disappears. **Follow car** draws the route closer and keeps the car in the middle as
 the time moves; while there is no position it stays where the car last had one. Press it again for
-the whole route. Beside the drawing, or under it on a narrow screen, is one camera's picture at
-the same time; **Camera** chooses which. While playing it changes about twice a second at most, so it
+the whole route. The card on the drawing has one camera's picture at the same time; **Camera** chooses
+which. Where there is little room, the choice of the drive and **Follow car** are behind **Drive**. While playing it changes about twice a second at most, so it
 is a way to look around a moment and not smooth video. A camera with a gap, no file or no line-up with
 the others shows no picture and says why. Pictures are read from the recording when asked for and are
 not saved. This needs ffmpeg. The route is read from the recordings each time it is opened, so they have to
@@ -1019,6 +1036,17 @@ Set `mode=gcp` with `include_gcp=true` to drive it from ground control points in
 ```bash
 curl -O -J "http://127.0.0.1:8000/reconstruction/1/download-bundle"
 ```
+
+**Surface model (DSM)** — the heights of a scene as a GeoTIFF in `exports/{id}/dsm.tif`. It is made from the
+point cloud, so press **Download LAS** under **View > Scene** once before. **Slope** on the map is worked
+out from it.
+
+```bash
+curl -X POST "http://127.0.0.1:8000/export/reconstructions/1/elevation?product=dsm&resolution_m=1"
+```
+
+`resolution_m` is the size of a cell. When it is finer than the points are dense, most cells stay empty and
+there is no slope to show.
 
 **Checkpoint validation** — scores a finished reconstruction against independently surveyed points,
 which is the honest way to measure accuracy (points used for registration cannot also validate it).

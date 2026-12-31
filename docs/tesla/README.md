@@ -75,7 +75,7 @@ Use the current project header, theme and controls. Show the source badge **Dron
 - **Header** shows drive name, selected span, detected cameras, preset, last result and actions to run, resume or open the last successful scene.
 - **Calibration** lists each role, dimensions, coverage, solved or reused calibration, calibration version, offset and fit residual when measured. Use “Not measured” for unknown values. Show why a rig is invalid and offer Inspect calibration and Recalibrate when supported.
 - **Stages** show status in text, start and elapsed time, measured progress, concise blocker and next action. Expand a row to inspect inputs, attempt history, warnings, logs, outputs and dependent work. Adapt upstream substeps to these rows. A combined step has no independent retry unless the adapter proves one.
-- **Viewer** links pose time and actual clip time. Distinguish measured GPS, estimated local motion and the snapshot time. Stack panels on narrow screens. Support keyboard control, visible focus and text announcements for changes without relying on color.
+- **Viewer** links pose time and actual clip time. Distinguish measured GPS, estimated local motion and the snapshot time. Panels lie on the scene and the route, and open below on narrow screens. Support keyboard control, visible focus and text announcements for changes without relying on color.
 
 | Stage | Evidence for success | Rerun when |
 |---|---|---|

@@ -22,6 +22,15 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Clips** shows every camera of a drive at one moment, also before measuring, and the whole drive as a
   strip of pictures: drag its two edges to choose the part for the scene, and the cameras show where you
   are. In the API, `GET /sessions/{id}/tesla/drives/{digest}/picture` takes `clock=drive`.
+- **View** fills the window with the scene or the map, and everything else lies on it; on a phone the
+  tools, the run and the notes are three buttons. The scene says how much of it is loaded, and **Load all**
+  loads the rest into the same view, with the camera and the measurements as they were
+  ([#1250](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1250)). While you measure, the value so far
+  stands beside **Undo point**, **Finish** and **Cancel**, and **Flythrough** is a panel you open
+  ([#1258](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1258)).
+- On the map every photo is a dot, and a card shows the chosen one; its arrows lead to every photo, so
+  none needs a mouse. A press on the map no longer jumps to the scene, and the map's downloads are under
+  **Export** only. In the API, `GET /images` says with `altitude_is_msl` when a height is above sea level.
 - **Projects** has one search for names, notes, tags, logs and defects, and one window to tag, move,
   save or delete a session, or several at once.
 - The check before a run says "Problem found", "Check this" or "No problem found", with the reason first.

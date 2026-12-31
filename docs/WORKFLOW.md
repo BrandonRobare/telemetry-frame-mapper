@@ -67,7 +67,7 @@ When the import finishes, the window shows the photo check with one of three res
 
 ## 5. Review on the map, plan, and flag
 
-- **View > Map** — footprint polygons and the coverage overlay on ESRI satellite imagery. The sidebar shows session stats, coverage % and quality flags; "Run coverage analysis" recomputes coverage. Tags and notes are on **Overview**. **Projects** can filter the sessions by tag, and **Select** there ticks several to move to a project, tag, save to zip files or delete together.
+- **View > Map** — every photo as a dot on ESRI satellite imagery, with switches for footprints, coverage and slope. Press a dot, or use the arrows on the card, to see a photo; **Check coverage** works out how much of an area the photos cover, and gaps are yellow. Tags and notes are on **Overview**. **Projects** can filter the sessions by tag, and **Select** there ticks several to move to a project, tag, save to zip files or delete together.
 - **Frames > Review** — thumbnail grid; cycle per-image flags (good / blurry / no_gps / dark / bright; import sets `unscored` when scoring failed), and toggle which frames feed reconstruction. The edit bar changes every photo the filter shows; each button says how many, and **Undo** restores the earlier marks. After a reconstruction has run, per-frame COLMAP reprojection-error badges appear here — sort by them to find weak frames.
 
 ### Dense rerun for weak registration
@@ -111,10 +111,10 @@ When a job finishes (complete, failed, or cancelled) the app shows a message wit
 ## 7. View the splat
 
 **View > Scene** (needs a `complete` reconstruction with a splat):
-- streams the preview LOD into an interactive 3D canvas; PSNR/SSIM training sparklines in the sidebar,
+- opens the preview LOD in an interactive 3D canvas and says how much of the scene that is; **Load all** loads the rest. The PSNR/SSIM training curves are in the panel of the run,
 - GPS-pinned annotations (exportable as GeoJSON), distance/area measurement tools; **View > Side by side** puts the scene next to a map that follows the camera,
-- coverage-gap heatmap overlay showing under-observed regions — use it to plan a re-fly,
-- flythrough: set keyframes, preview, and record in-browser (WebM) or request a server-rendered MP4.
+- **Coverage gaps** marks under-observed regions in the scene — use it to plan a re-fly,
+- **Flythrough**: add two or more views, preview the flight, and record in-browser (WebM) or request a server-rendered MP4.
 
 ## 8. Export
 
@@ -129,13 +129,13 @@ When a job finishes (complete, failed, or cancelled) the app shows a message wit
 - **GeoJSON** — frame positions/footprints,
 - **Point cloud (LAS 1.4)** — from the COLMAP sparse model, colorized from the splat when present, UTM CRS embedded,
 - **DSM GeoTIFF** — `POST /export/reconstructions/{id}/elevation?product=dsm&resolution_m=0.25`
-- **Slope heatmap** — after exporting that DSM, enable **Slope** in the **Layers**
-  control of **View > Map**. The map requests `GET /export/reconstructions/{id}/slope`, which caches a transparent
-  PNG at `exports/{id}/slope.png`; its `X-Slope-Bounds` header provides Leaflet bounds. Pixels without
-  neighbouring DSM elevations remain transparent, and a missing DSM returns 422 rather than a fake slope.
   rasterizes the cached LAS point cloud at the requested metre grid resolution. Empty cells are `-9999` nodata.
   `product=dem` is available only when that LAS has ASPRS ground (class 2) labels; otherwise the API returns 422
   rather than treating non-ground surfaces as terrain,
+- **Slope heatmap** — after exporting that DSM, switch on **Slope** under **View > Map**. The map requests
+  `GET /export/reconstructions/{id}/slope`, which caches a transparent PNG at `exports/{id}/slope.png`; its
+  `X-Slope-Bounds` header provides Leaflet bounds. Pixels without neighbouring DSM elevations remain transparent,
+  and a missing DSM returns 422 rather than a fake slope,
 - **Mesh (GLB/OBJ/MTL)** — optional, requires a manual [SuGaR](https://github.com/Anttwo/SuGaR) install (not on PyPI); always writes `mesh_georef.json` so the mesh keeps its UTM transform.
 - **USD handoff (USDA)** — `GET /export/reconstructions/{id}/usd` downloads a ZIP containing a
   standard USDA `Mesh` generated from the existing OBJ, its OBJ/GLB source assets, and

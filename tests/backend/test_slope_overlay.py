@@ -77,7 +77,7 @@ def test_slope_route_returns_png_bounds_and_422_when_dsm_is_missing(client, monk
 
     missing = client.get(f"/export/reconstructions/{rec.id}/slope")
     assert missing.status_code == 422
-    assert "DSM is unavailable" in missing.json()["detail"]
+    assert "needs a surface model (DSM)" in missing.json()["detail"]
 
     dsm_dir = tmp_path / "exports" / str(rec.id)
     dsm_dir.mkdir(parents=True)
