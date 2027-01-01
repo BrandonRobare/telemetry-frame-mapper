@@ -12,6 +12,9 @@ import {
 import { projectIdForApi, useMapStore } from '../../shared/stores/mapStore'
 import { useQuickReport } from '../map/hooks/useQuickReport'
 import RapidQACard from '../overview/RapidQACard'
+import { Progress } from '../../shared/components/Progress'
+import { Icon } from '../../shared/components/Icon'
+import { Caution } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
 import { apiUrl } from '../../shared/api/client'
 import { validateImportPath } from './validateImportPath'
@@ -279,7 +282,7 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
       onClick={(e) => { if (e.target === e.currentTarget && !isBusy) handleClose() }}
       style={{
         position: 'fixed', inset: 0, zIndex: 1000,
-        background: 'rgba(0,0,0,0.55)',
+        background: 'var(--scrim)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         padding: 12,
       }}
@@ -288,17 +291,13 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
       <div
         ref={dialogRef}
         onKeyDown={trapTab}
-        className="fm-import-dialog"
+        className="fm-window fm-import-dialog"
         style={{
-          background: 'var(--surface)',
-          border: '1px solid var(--border-strong)',
-          borderRadius: 2,
           width: 520,
           maxWidth: '100%',
           maxHeight: 'calc(100dvh - 24px)',
           overflowY: 'auto',
           padding: '24px 28px',
-          boxShadow: '0 24px 60px -20px rgba(74,52,30,0.55)',
           position: 'relative',
         }}
       >
@@ -308,30 +307,17 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
             Import Session
           </h2>
           {!isBusy && (
-            <button
-              onClick={handleClose}
-              aria-label="Close"
-              style={{
-                background: 'none', border: 'none', cursor: 'pointer',
-                color: 'var(--text-muted)', fontSize: 18, lineHeight: 1, padding: 4,
-              }}
-            >
-              ✕
-            </button>
+            <Button variant="quiet" onClick={handleClose} aria-label="Close" className="fm-square">
+              <Icon name="close" />
+            </Button>
           )}
         </div>
 
         {/* Backend health warning */}
         {backendStatus !== 'ok' && (
           <div
-            className="text-xs rounded"
-            style={{
-              padding: '8px 12px',
-              marginBottom: 16,
-              background: backendDown ? 'var(--danger-soft)' : 'var(--surface-2)',
-              border: `1px solid ${backendDown ? 'var(--danger-accent)' : 'var(--border)'}`,
-              color: backendDown ? 'var(--danger)' : 'var(--text-muted)',
-            }}
+            className={`text-xs ${backendDown ? 'fm-error' : 'fm-box'}`}
+            style={{ padding: '8px 12px', marginBottom: 16 }}
           >
             {backendDown ? (
               <>
@@ -341,10 +327,9 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
                     display: 'block',
                     marginTop: 5,
                     padding: '4px 8px',
-                    background: 'rgba(46,42,34,0.10)',
-                    borderRadius: 'var(--radius-sm)',
+                    background: 'var(--accent-soft)',
                     fontFamily: 'var(--font-mono)',
-                    fontSize: 11,
+                    fontSize: 'var(--text-xs)',
                     userSelect: 'all',
                   }}
                 >
@@ -397,17 +382,7 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Field A, 2026-05-02"
               disabled={isBusy}
-              style={{
-                width: '100%', boxSizing: 'border-box',
-                padding: '8px 12px',
-                background: 'var(--surface-2)',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-sm)',
-                color: 'var(--text)',
-                fontSize: 13,
-                fontFamily: 'inherit',
-                opacity: isBusy ? 0.6 : 1,
-              }}
+              style={{ width: '100%', boxSizing: 'border-box', opacity: isBusy ? 0.6 : 1 }}
             />
           </div>
 
@@ -415,7 +390,6 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
             <Button
               type="button"
               variant={mode === 'browser' ? 'primary' : 'ghost'}
-              size="sm"
               disabled={isBusy}
               onClick={() => setMode('browser')}
             >
@@ -424,7 +398,6 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
             <Button
               type="button"
               variant={mode === 'server-path' ? 'primary' : 'ghost'}
-              size="sm"
               disabled={isBusy}
               onClick={() => setMode('server-path')}
             >
@@ -445,6 +418,7 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
                 onChange={(e) => { if (e.target.files) handleFilesSelected(e.target.files) }}
               />
               <div
+                className="fm-box"
                 role="button"
                 tabIndex={0}
                 onClick={() => fileInputRef.current?.click()}
@@ -457,9 +431,8 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
                   handleFilesSelected(e.dataTransfer.files)
                 }}
                 style={{
-                  border: '1px dashed var(--border-strong)',
-                  background: 'var(--surface-2)',
-                  borderRadius: 'var(--radius-sm)',
+                  borderStyle: 'dashed',
+                  borderColor: 'var(--border-strong)',
                   padding: 18,
                   color: 'var(--text-muted)',
                   cursor: isBusy ? 'default' : 'pointer',
@@ -477,15 +450,11 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
                   : 'Choose a folder synced by OneDrive, Google Drive, Dropbox, or another desktop client. Files are uploaded in chunks; the app never receives cloud-provider credentials.'}
               </p>
               {skippedFiles.length > 0 && (
-                <p
-                  className="text-xs"
-                  style={{ color: 'var(--warning)', marginTop: 4 }}
-                  role="status"
-                >
+                <Caution className="text-xs" style={{ marginTop: 4 }} role="status">
                   {skippedFiles.length} non-JPEG file{skippedFiles.length === 1 ? '' : 's'} skipped:{' '}
                   {skippedFiles.slice(0, 3).join(', ')}
                   {skippedFiles.length > 3 ? ` (+${skippedFiles.length - 3} more)` : ''}
-                </p>
+                </Caution>
               )}
             </div>
           ) : (
@@ -507,17 +476,7 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
                 onChange={(e) => { setFolderPath(e.target.value); setPathError(null) }}
                 placeholder="e.g. 2026-05-02-field-a"
                 disabled={isBusy}
-                style={{
-                  width: '100%', boxSizing: 'border-box',
-                  padding: '8px 12px',
-                  background: 'var(--surface-2)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 'var(--radius-sm)',
-                  color: 'var(--text)',
-                  fontSize: 13,
-                  fontFamily: 'inherit',
-                  opacity: isBusy ? 0.6 : 1,
-                }}
+                style={{ width: '100%', boxSizing: 'border-box', opacity: isBusy ? 0.6 : 1 }}
               />
               <p className="text-xs" style={{ color: 'var(--text-muted)', marginTop: 5 }}>
                 Relative path inside the server's imports/ folder. Copy your JPEG files there first.
@@ -541,23 +500,7 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
                 </span>
                 <span>{uploadPct}%</span>
               </div>
-              <div
-                style={{
-                  height: 6, borderRadius: 3,
-                  background: 'var(--surface-2)',
-                  overflow: 'hidden',
-                }}
-              >
-                <div
-                  style={{
-                    height: '100%',
-                    width: `${uploadPct}%`,
-                    background: 'var(--accent)',
-                    borderRadius: 3,
-                    transition: 'width 0.3s ease',
-                  }}
-                />
-              </div>
+              <Progress label="Upload progress" value={uploadPct} />
             </div>
           )}
 
@@ -573,36 +516,15 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
                 </span>
                 <span>{progressPct}%</span>
               </div>
-              <div
-                style={{
-                  height: 6, borderRadius: 3,
-                  background: 'var(--surface-2)',
-                  overflow: 'hidden',
-                }}
-              >
-                <div
-                  style={{
-                    height: '100%',
-                    width: `${progressPct}%`,
-                    background: 'var(--accent)',
-                    borderRadius: 3,
-                    transition: 'width 0.3s ease',
-                  }}
-                />
-              </div>
+              <Progress label="Import progress" value={progressPct} />
             </div>
           )}
 
           {/* Progress lost (e.g. API restarted mid-import) — terminal, not an error */}
           {progressUnavailable && (
             <div
-              className="text-xs rounded"
-              style={{
-                padding: '8px 12px', marginBottom: 16,
-                background: 'var(--surface-2)',
-                border: '1px solid var(--border)',
-                color: 'var(--text-muted)',
-              }}
+              className="fm-box text-xs"
+              style={{ padding: '8px 12px', marginBottom: 16, color: 'var(--text-muted)' }}
             >
               Progress unavailable — the import may have been interrupted; check the session list.
             </div>
@@ -611,13 +533,8 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
           {/* Error */}
           {errorMessage && (
             <div
-              className="text-xs rounded"
-              style={{
-                padding: '8px 12px', marginBottom: 16,
-                background: 'var(--danger-soft)',
-                border: '1px solid var(--danger-accent)',
-                color: 'var(--danger)',
-              }}
+              className="fm-error text-xs"
+              style={{ padding: '8px 12px', marginBottom: 16 }}
             >
               {errorMessage}
             </div>
@@ -627,31 +544,20 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
           {importDoneSessionId && quickReport && !postImportDismissed && !isBusy && (
             <div style={{ marginBottom: 16 }}>
               <div className="flex items-center justify-between mb-2">
-                <span
-                  className="text-xs font-semibold"
-                  style={{ color: 'var(--text)', fontFamily: 'var(--font-display)' }}
-                >
+                <span className="text-xs font-semibold" style={{ color: 'var(--text)' }}>
                   Import complete — Quick QA
                 </span>
-                <button
-                  type="button"
+                <Button
+                  variant="quiet"
                   onClick={() => {
                     setPostImportDismissed(true)
                     handleClose()
                   }}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    cursor: 'pointer',
-                    color: 'var(--text-muted)',
-                    fontSize: 14,
-                    lineHeight: 1,
-                    padding: '2px 4px',
-                  }}
                   aria-label="Dismiss and close"
+                  className="fm-square"
                 >
-                  ✕
-                </button>
+                  <Icon name="close" />
+                </Button>
               </div>
               <RapidQACard report={quickReport} compact />
             </div>
@@ -660,18 +566,17 @@ export default function ImportModal({ open, onClose }: ImportModalProps) {
           {/* Actions */}
           <div className="fm-import-actions flex gap-2 justify-end">
             {isBrowserUploading ? (
-              <Button type="button" variant="ghost" size="sm" onClick={cancelBrowserUpload}>
+              <Button type="button" variant="ghost" onClick={cancelBrowserUpload}>
                 Cancel upload
               </Button>
             ) : !isBusy && (
-              <Button type="button" variant="ghost" size="sm" onClick={handleClose}>
+              <Button type="button" variant="ghost" onClick={handleClose}>
                 Cancel
               </Button>
             )}
             <Button
               type="submit"
               variant="primary"
-              size="sm"
               disabled={
                 isBusy
                 || backendDown

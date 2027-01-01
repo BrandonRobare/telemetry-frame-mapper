@@ -85,7 +85,7 @@ export default function PhotoViewer({ photos, openId, sessionId, ticked, onOpen,
   const use = runUse(img, ticked)
 
   return (
-    <dialog
+    <dialog className="fm-window"
       ref={dialog}
       aria-label={img.filename}
       onCancel={(e) => {
@@ -94,14 +94,12 @@ export default function PhotoViewer({ photos, openId, sessionId, ticked, onOpen,
       }}
       style={{
         margin: 'auto', padding: 12, overflowY: 'auto',
-        width: 'min(960px, calc(100vw - 16px))', maxHeight: 'calc(100dvh - 16px)',
-        background: 'var(--surface)', color: 'var(--text)',
-        border: '1px solid var(--border-strong)', borderRadius: 'var(--edge)',
+        width: 'min(960px, calc(100vw - 16px))', maxHeight: 'calc(100dvh - 16px)', color: 'var(--text)',
       }}
     >
       <div className="flex items-center justify-between gap-3 mb-2">
         <h2 className="text-sm font-semibold truncate" style={{ margin: 0, minWidth: 0 }}>{img.filename}</h2>
-        <Button variant="ghost" size="sm" onClick={onClose}>Close</Button>
+        <Button variant="ghost" onClick={onClose}>Close</Button>
       </div>
       <Picture key={img.id} img={img} />
       <div className="flex flex-wrap items-center gap-3 mt-2 text-xs" style={{ color: 'var(--text-muted)' }}>
@@ -116,10 +114,10 @@ export default function PhotoViewer({ photos, openId, sessionId, ticked, onOpen,
         <ReconstructionTick checked={ticked.has(img.id)} onChange={(checked) => onSelect(img.id, checked)} />
         <span className="flex gap-2" style={{ marginLeft: 'auto' }}>
           {/* aria-disabled, so the button keeps focus at either end of the list. */}
-          <Button variant="ghost" size="sm" aria-disabled={!previous} onClick={() => previous && onOpen(previous.id)}>
+          <Button variant="ghost" aria-disabled={!previous} onClick={() => previous && onOpen(previous.id)}>
             Previous photo
           </Button>
-          <Button variant="ghost" size="sm" aria-disabled={!next} onClick={() => next && onOpen(next.id)}>
+          <Button variant="ghost" aria-disabled={!next} onClick={() => next && onOpen(next.id)}>
             Next photo
           </Button>
         </span>

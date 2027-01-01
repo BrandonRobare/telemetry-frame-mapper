@@ -29,7 +29,7 @@ export function SessionHeader({ findingSession, screen, status, onSelect, onImpo
         <select
           aria-label="Session"
           title="Select active session"
-          className="fm-control fm-session-select"
+          className="fm-session-select"
           value={sessionId ?? ''}
           onChange={(e) => setSession(Number(e.target.value))}
         >
@@ -45,7 +45,6 @@ export function SessionHeader({ findingSession, screen, status, onSelect, onImpo
         {/* On the screen the step belongs to, that screen has the control for it. */}
         {(sessionId === null || nextAction.tab !== screen) && (
           <Button
-            size="sm"
             disabled={state === 'unknown'}
             // With no session the step is the import itself, not a screen to open.
             onClick={() => (sessionId === null ? onImport() : onSelect(nextAction.tab as ScreenId))}

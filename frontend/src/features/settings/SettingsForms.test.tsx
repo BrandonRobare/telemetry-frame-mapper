@@ -11,6 +11,7 @@ import { useSettingsStore } from './settingsStore'
 import SplatSettings from './SplatSettings'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 import { settingsFixture } from '../../test/settings'
+import { useMapStore } from '../../shared/stores/mapStore'
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
@@ -35,7 +36,7 @@ it.each([
 })
 
 it.each([
-  { name: 'General', Component: GeneralSettings, advanced: false, controls: ['Default Landing Tab', 'Units', 'Coordinate Format', 'Decimal places', 'Default Basemap', 'Target CRS', 'Data Directory'] },
+  { name: 'General', Component: GeneralSettings, advanced: false, controls: ['Theme', 'Default Landing Tab', 'Units', 'Coordinate Format', 'Decimal places', 'Default Basemap', 'Target CRS', 'Data Directory'] },
   { name: 'Mission', Component: MissionPlanningSettings, advanced: false, controls: ['Default Altitude (ft)', 'Flight Log Tolerance (s)'] },
   { name: 'Reconstruction', Component: ReconstructionSettings, advanced: true, controls: ['Default Preset', 'COLMAP Threads', 'SIFT Max Features', 'Feature Matcher', 'Camera Model'] },
   { name: 'Render', Component: RenderExportSettings, advanced: true, controls: ['Flythrough FPS', 'LOD Medium Ratio'] },
@@ -147,4 +148,15 @@ it('saves the ingest checkbox, the display preferences and every splat field', a
   expect(bodies[1]).toEqual({
     reconstruction: { presets: { quick: { iterations: 2000, max_gaussians: 500000, sh_degree: 2, downscale_factor: 8 } } },
   })
+})
+
+it('changes the theme at once, without Save', async () => {
+  mockApi(() => jsonResponse(settingsFixture))
+  renderWithQuery(<GeneralSettings settings={settingsFixture} />)
+  await userEvent.selectOptions(screen.getByLabelText('Theme'), 'Light')
+  expect(document.documentElement.dataset.theme).toBe('light')
+  await userEvent.selectOptions(screen.getByLabelText('Theme'), 'As computer')
+  expect(useMapStore.getState().theme).toBe('system')
+  // jsdom has no matchMedia, so the computer counts as not light.
+  expect(document.documentElement.dataset.theme).toBe('dark')
 })

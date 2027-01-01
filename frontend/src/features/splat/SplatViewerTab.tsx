@@ -231,7 +231,7 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
       )}
 
       {/* Viewer */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, background: 'var(--scene-bg)', overflow: 'hidden' }}>
+      <div data-theme="dark" style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, background: 'var(--bg)', overflow: 'hidden' }}>
         {(notice ?? geoTransform?.warning) && !presenting && (
           <SceneNotice
             failed={notice === 'failed'}
@@ -242,7 +242,7 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
         )}
         {activeId !== null && hold.held ? (
           hold.checking
-            ? <div className="flex-1 flex items-center justify-center" style={{ color: 'var(--scene-text-muted)' }}>Loading…</div>
+            ? <div className="flex-1 flex items-center justify-center" style={{ color: 'var(--text-muted)' }}>Loading…</div>
             : <TrainingStill key={activeId} runId={activeId} onOpen={hold.open} />
         ) : activeId !== null ? (
           <SplatCanvas
@@ -273,10 +273,10 @@ export default function SplatViewerTab({ visible = true, followMap = false }: {
             onLeaveTool={leaveTool}
           />
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center gap-3" style={{ color: 'var(--scene-text-muted)' }}>
+          <div className="flex-1 flex flex-col items-center justify-center gap-3" style={{ color: 'var(--text-muted)' }}>
             {running.length > 0 ? 'Reconstruction in progress…' : 'Select a reconstruction'}
             {running.length > 0 && (
-              <Button variant="ghost" size="sm" onClick={() => setRequestedTab('reconstruct')}>Open Reconstruct</Button>
+              <Button variant="ghost" onClick={() => setRequestedTab('reconstruct')}>Open Reconstruct</Button>
             )}
           </div>
         )}

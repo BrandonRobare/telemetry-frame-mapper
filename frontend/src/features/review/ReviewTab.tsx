@@ -3,12 +3,14 @@ import { useState, useEffect, useRef, type CSSProperties, type KeyboardEvent as 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { get, patch, post } from '../../shared/api/client'
 import { useMapStore } from '../../shared/stores/mapStore'
+import { Icon } from '../../shared/components/Icon'
+import { Button } from '../../shared/components/Button'
+import { StatusBadge } from '../../shared/components/Badge'
 import TabHeader from '../../shared/components/TabHeader'
 import EmptyState from '../../shared/components/EmptyState'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import InfoHint from '../../shared/components/InfoHint'
-import { FrustumCard, FrustumMark } from '../../shared/components/FrustumCard'
-import { ReconstructLoader } from '../../shared/components/Skeleton'
+import { ScreenLoading } from '../../shared/navigation/ScreenLoading'
 import { useToast } from '../../shared/hooks/useToast'
 import { getUrlParam, setUrlParam } from '../../shared/hooks/useUrlState'
 import { CATEGORY_LABELS, SEVERITY_LABELS } from '../session-log/defects'
@@ -93,90 +95,56 @@ function StatsBar({ images, activeFlag, onFlagClick, visibleCount, selectedCount
   const countOf = (flag: string) => counts.get(flag) ?? 0
   const usableCount = images.filter((img) => img.usable).length
 
-  const items: { label: string; flag: Image['flag']; count: number; color: string }[] = [
-    { label: 'Good',   flag: 'good',   count: countOf('good'),   color: 'var(--success)' },
-    { label: 'Blurry', flag: 'blurry', count: countOf('blurry'), color: 'var(--warning)' },
-    { label: 'No GPS', flag: 'no_gps', count: countOf('no_gps'), color: 'var(--tan-text)' },
-    { label: 'Dark',   flag: 'dark',   count: countOf('dark'),   color: 'var(--text-faint)' },
-    { label: 'Bright', flag: 'bright', count: countOf('bright'), color: 'var(--text-faint)' },
+  const items: { label: string; flag: Image['flag']; count: number }[] = [
+    { label: 'Good',   flag: 'good',   count: countOf('good') },
+    { label: 'Blurry', flag: 'blurry', count: countOf('blurry') },
+    { label: 'No GPS', flag: 'no_gps', count: countOf('no_gps') },
+    { label: 'Dark',   flag: 'dark',   count: countOf('dark') },
+    { label: 'Bright', flag: 'bright', count: countOf('bright') },
   ]
   // Scoring failures are rare, so only offer that filter when there is something to show.
   if (countOf('unscored') > 0 || activeFlag === 'unscored') {
-    items.push({ label: 'Unscored', flag: 'unscored', count: countOf('unscored'), color: 'var(--danger)' })
+    items.push({ label: 'Unscored', flag: 'unscored', count: countOf('unscored') })
   }
 
   return (
     <div
-      className="fm-review-stats flex gap-6 items-center shrink-0 px-5 py-3 text-sm"
+      className="fm-review-stats flex flex-wrap gap-x-2 items-center shrink-0 px-5 py-2 text-sm"
       style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}
     >
-      <span className="flex items-center gap-2" style={{ color: 'var(--text-muted)', fontWeight: 500 }}>
-        <FrustumMark size={15} color="var(--accent)" />
+      <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>
         {activeFlag ? `${visibleCount} / ${images.length}` : `${images.length}`} frames
       </span>
-      {items.map(({ label, flag, count, color }) => {
+      {items.map(({ label, flag, count }) => {
         const active = activeFlag === flag
         return (
-          <button
-            key={flag}
-            onClick={() => onFlagClick(flag)}
-            className="flex items-center gap-1.5"
-            style={{
-              background: active ? 'var(--surface-2)' : 'none',
-              border: 'none',
-              borderRadius: 'var(--radius-sm)',
-              padding: active ? '2px 6px' : '2px 0',
-              cursor: 'pointer',
-              fontFamily: 'inherit',
-              fontSize: 'inherit',
-              opacity: activeFlag && !active ? 0.45 : 1,
-            }}
-          >
-            <span
-              className="inline-block rounded-full shrink-0"
-              style={{ width: 8, height: 8, background: color }}
-            />
-            <span style={{ color: 'var(--text)' }}>{count}</span>
-            <span style={{ color: active ? 'var(--text)' : 'var(--text-muted)' }}>{label}</span>
-          </button>
+          <Button variant="quiet" key={flag} onClick={() => onFlagClick(flag)} aria-pressed={active}>
+            {count} <span style={{ color: 'var(--text-muted)' }}>{label}</span>
+          </Button>
         )
       })}
       {activeFlag && (
-        <button
-          onClick={() => onFlagClick(activeFlag)}
-          style={{
-            background: 'none', border: 'none', cursor: 'pointer',
-            color: 'var(--text-muted)', fontSize: 11, fontFamily: 'inherit',
-            padding: 0, marginLeft: -8,
-          }}
-        >
-          ✕ clear
-        </button>
+        <Button variant="quiet" onClick={() => onFlagClick(activeFlag)}>
+          <Icon name="close" size={14} />
+          Clear
+        </Button>
       )}
-      <button
+      <Button
+        variant="quiet"
         onClick={() => onSortChange(sortBy === 'reproj' ? 'none' : 'reproj')}
-        style={{
-          background: sortBy === 'reproj' ? 'var(--surface-2)' : 'none',
-          border: 'none',
-          borderRadius: 'var(--radius-sm)',
-          padding: '2px 6px',
-          cursor: 'pointer',
-          fontFamily: 'inherit',
-          fontSize: 'inherit',
-          color: sortBy === 'reproj' ? 'var(--text)' : 'var(--text-muted)',
-        }}
         title="Sort by reprojection error (ascending)"
+        aria-pressed={sortBy === 'reproj'}
       >
-        ⊕ reproj
-      </button>
+        reproj
+      </Button>
       <InfoHint text="Reprojection error: how far COLMAP's solved 3D point lands from where the camera actually saw it. Lower is better. Under 1px is good." />
-      <span style={{ marginLeft: 'auto', color: 'var(--text-muted)', fontSize: 12 }}>
+      <span style={{ marginLeft: 'auto', color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}>
         {selectedCount > 0 && (
-          <span style={{ color: 'var(--accent-strong)', fontWeight: 600, marginRight: 8 }}>
+          <span style={{ color: 'var(--accent)', fontWeight: 600, marginRight: 8 }}>
             {selectedCount} selected for reconstruction
           </span>
         )}
-        <span style={{ color: 'var(--success)', fontWeight: 600 }}>{usableCount}</span>
+        <span style={{ color: 'var(--text)', fontWeight: 600 }}>{usableCount}</span>
         {' / '}{images.length}{' usable'}
       </span>
     </div>
@@ -225,27 +193,18 @@ function ImageCard({ img, sessionId, isSelected, onSelect, onOpen }: CardProps) 
     onError: (err: Error) => addToast(err.message, 'error'),
   })
 
-  const badge = FLAG_BADGE[img.flag ?? ''] ?? { bg: 'var(--surface-2)', text: 'var(--text-muted)', label: img.flag ?? 'Unknown' }
+  const badge = FLAG_BADGE[img.flag ?? ''] ?? { label: img.flag ?? 'Unknown', kind: 'plain' as const }
 
   return (
     <div
-      className="flex flex-col overflow-hidden"
-      style={{
-        background: 'var(--surface)',
-        border: isSelected
-          ? '1px solid var(--accent)'
-          : img.usable ? '1px solid var(--border)' : '1px solid var(--danger-accent)',
-        position: 'relative',
-        minHeight: 152,
-      }}
+      className={`flex flex-col ${isSelected ? 'fm-marked' : ''}`}
+      style={{ background: 'var(--surface)', position: 'relative', minHeight: 152 }}
     >
-      {/* thumbnail — framed as a camera frustum (the near image plane) */}
-      <FrustumCard opacity={img.usable ? 0.5 : 0.28}>
       <button
         type="button"
         aria-label={`Enlarge ${img.filename}`}
         onClick={(e) => onOpen(img.id, e.currentTarget)}
-        className="flex items-center justify-center text-sm font-bold"
+        className="flex items-center justify-center text-sm font-semibold"
         style={{
           width: '100%', height: 120, padding: 0, border: 'none', cursor: 'zoom-in',
           background: 'var(--surface-2)', overflow: 'hidden',
@@ -264,21 +223,21 @@ function ImageCard({ img, sessionId, isSelected, onSelect, onOpen }: CardProps) 
                 const fb = document.createElement('div')
                 fb.className = 'initials-fallback'
                 fb.textContent = initials(img.filename)
-                fb.style.cssText = 'font-size:1.5rem;color:var(--text-muted);'
+                fb.style.cssText = 'color:var(--text-muted);'
                 parent.appendChild(fb)
               }
             }}
           />
         ) : (
-          <span style={{ color: 'var(--text-muted)', fontSize: '1.5rem' }}>
+          <span style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xl)' }}>
             {initials(img.filename)}
           </span>
         )}
       </button>
-      </FrustumCard>
 
       {/* flag badge — top-right, clickable */}
-      <button
+      <Button
+        variant="ghost"
         onClick={() => {
           const prev = img.flag ?? 'good'
           const next = nextFlag(prev)
@@ -296,40 +255,24 @@ function ImageCard({ img, sessionId, isSelected, onSelect, onOpen }: CardProps) 
         title="Click to cycle flag"
         aria-label={`Flag: ${badge.label}, click to cycle`}
         disabled={flagMutation.isPending}
-        style={{
-          position: 'absolute', top: 6, right: 6,
-          padding: '2px 7px', borderRadius: 4, fontSize: 11, fontWeight: 600,
-          border: 'none', cursor: 'pointer',
-          background: badge.bg, color: badge.text,
-          opacity: flagMutation.isPending ? 0.6 : 1, fontFamily: 'inherit',
-        }}
+        style={{ position: 'absolute', top: 6, right: 6, minHeight: 28, padding: '0 8px' }}
+        data-theme="dark"
       >
-        {badge.label}
-      </button>
+        <StatusBadge {...badge} />
+      </Button>
 
       {/* filename + scores */}
       <div className="px-2 pt-1.5 text-xs" style={{ color: 'var(--text-muted)' }}>
         <div className="truncate" title={img.filename}>{img.filename}</div>
-        <div className="flex gap-2 mt-0.5" style={{ fontSize: 10 }}>
+        <div className="flex flex-wrap gap-x-2 mt-0.5">
           {img.sharpness_score != null && (
-            <span title="Sharpness (Laplacian variance)">◈ {img.sharpness_score.toFixed(0)}</span>
+            <span title="Sharpness (Laplacian variance)">Sharp {img.sharpness_score.toFixed(0)}</span>
           )}
           {img.brightness_score != null && (
-            <span title="Brightness (mean pixel 0-255)">☀ {img.brightness_score.toFixed(0)}</span>
+            <span title="Brightness (mean pixel 0-255)">Bright {img.brightness_score.toFixed(0)}</span>
           )}
           {img.colmap_error_px != null && (
-            <span
-              title="COLMAP mean reprojection error"
-              style={{
-                color: img.colmap_error_px < 1.0
-                  ? 'var(--success)'
-                  : img.colmap_error_px < 2.0
-                  ? 'var(--warning)'
-                  : 'var(--danger)',
-              }}
-            >
-              ⊕ {img.colmap_error_px.toFixed(1)}px
-            </span>
+            <span title="COLMAP mean reprojection error">Error {img.colmap_error_px.toFixed(1)} px</span>
           )}
         </div>
       </div>
@@ -343,21 +286,15 @@ function ImageCard({ img, sessionId, isSelected, onSelect, onOpen }: CardProps) 
       <UsableButton img={img} sessionId={sessionId} style={{ margin: '4px 8px 8px', width: 'calc(100% - 16px)' }} />
 
       {/* flag defect toggle + inline form */}
-      <button
+      <Button
+        variant="ghost"
         onClick={() => setShowDefectForm((v) => !v)}
-        className="text-xs cursor-pointer"
-        style={{
-          margin: '0 8px 8px', padding: '3px 0', borderRadius: 'var(--radius-sm)',
-          fontSize: 11, fontWeight: 600, border: '1px solid var(--border-strong)',
-          background: showDefectForm ? 'var(--surface-2)' : 'transparent',
-          color: 'var(--text-muted)', fontFamily: 'inherit',
-          width: 'calc(100% - 16px)',
-        }}
         aria-expanded={showDefectForm}
         title="Flag a defect on this photo"
+        style={{ margin: '0 8px 8px' }}
       >
-        ⚑ Flag defect
-      </button>
+        Flag defect
+      </Button>
       {showDefectForm && (
         <DefectQuickForm
           isSubmitting={createDefect.isPending}
@@ -384,21 +321,17 @@ function DefectQuickForm({ isSubmitting, onCancel, onSubmit }: DefectQuickFormPr
   const [severity, setSeverity] = useState<DefectSeverity | ''>('')
   const [note, setNote] = useState('')
 
-  const selectStyle: CSSProperties = {
-    background: 'var(--surface-2)', border: '1px solid var(--border)', color: 'var(--text)',
-    fontFamily: 'inherit', fontSize: 11, padding: '3px 4px', width: '100%',
-  }
 
   return (
     <div
       className="flex flex-col gap-1.5"
-      style={{ margin: '0 8px 8px', padding: 8, background: 'var(--surface-2)', borderRadius: 'var(--radius-sm)' }}
+      style={{ margin: '0 8px 8px' }}
     >
       <select
         aria-label="Defect category"
         value={category}
         onChange={(e) => setCategory(e.target.value as DefectCategory)}
-        style={selectStyle}
+        className="w-full"
       >
         {DEFECT_CATEGORIES.map((c) => (
           <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>
@@ -408,7 +341,7 @@ function DefectQuickForm({ isSubmitting, onCancel, onSubmit }: DefectQuickFormPr
         aria-label="Defect severity"
         value={severity}
         onChange={(e) => setSeverity(e.target.value as DefectSeverity | '')}
-        style={selectStyle}
+        className="w-full"
       >
         <option value="">Severity (optional)</option>
         {DEFECT_SEVERITIES.map((s) => (
@@ -420,31 +353,19 @@ function DefectQuickForm({ isSubmitting, onCancel, onSubmit }: DefectQuickFormPr
         value={note}
         onChange={(e) => setNote(e.target.value)}
         placeholder="Note (optional)"
-        style={selectStyle}
+        className="w-full"
       />
       <div className="flex gap-1.5">
-        <button
+        <Button
           onClick={() => onSubmit(category, severity === '' ? null : severity, note.trim() === '' ? null : note.trim())}
           disabled={isSubmitting}
-          className="text-xs cursor-pointer"
-          style={{
-            flex: 1, padding: '3px 0', border: 'none', borderRadius: 'var(--radius-sm)',
-            background: 'var(--accent-strong)', color: 'var(--on-accent)', fontFamily: 'inherit',
-            opacity: isSubmitting ? 0.7 : 1,
-          }}
+          style={{ flex: 1 }}
         >
           {isSubmitting ? 'Saving…' : 'Save'}
-        </button>
-        <button
-          onClick={onCancel}
-          className="text-xs cursor-pointer"
-          style={{
-            padding: '3px 8px', border: '1px solid var(--border-strong)', borderRadius: 'var(--radius-sm)',
-            background: 'transparent', color: 'var(--text-muted)', fontFamily: 'inherit',
-          }}
-        >
+        </Button>
+        <Button variant="ghost" onClick={onCancel}>
           Cancel
-        </button>
+        </Button>
       </div>
     </div>
   )
@@ -491,12 +412,8 @@ function BatchToolbar({
     })
   }
 
-  const btn: CSSProperties = {
-    background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)',
-    padding: '3px 9px', cursor: 'pointer', color: 'var(--text)', fontFamily: 'var(--font-display)', fontSize: 12,
-  }
   const groupLabel: CSSProperties = {
-    fontSize: 11, color: 'var(--text-faint)', fontFamily: 'var(--font-mono)', letterSpacing: '0.06em', textTransform: 'uppercase',
+    fontSize: 'var(--text-xs)', color: 'var(--text-faint)',
   }
   const divider = <span aria-hidden="true" style={{ width: 1, height: 14, background: 'var(--border)', margin: '0 2px', flexShrink: 0 }} />
   return (
@@ -506,37 +423,35 @@ function BatchToolbar({
       style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}
     >
       <span style={groupLabel}>Select</span>
-      <button style={btn} onClick={onSelectAllShown}>All shown ({shownCount})</button>
-      <button style={btn} onClick={onSelectUsable}>Usable ({usableCount})</button>
-      <button style={{ ...btn, opacity: selectedCount === 0 ? 0.5 : 1, cursor: selectedCount === 0 ? 'default' : 'pointer' }} onClick={onClear} disabled={selectedCount === 0}>
+      <Button variant="ghost" onClick={onSelectAllShown}>All shown ({shownCount})</Button>
+      <Button variant="ghost" onClick={onSelectUsable}>Usable ({usableCount})</Button>
+      <Button variant="ghost" onClick={onClear} disabled={selectedCount === 0}>
         Clear
-      </button>
+      </Button>
       {divider}
-      <button style={btn} disabled={disabled} onClick={() => editShown('usable', true, 'Usable')}>Mark all {shownCount} shown usable</button>
-      <button style={btn} disabled={disabled} onClick={() => editShown('usable', false, 'Skip')}>Skip all {shownCount} shown</button>
+      <Button variant="ghost" disabled={disabled} onClick={() => editShown('usable', true, 'Usable')}>Mark all {shownCount} shown usable</Button>
+      <Button variant="ghost" disabled={disabled} onClick={() => editShown('usable', false, 'Skip')}>Skip all {shownCount} shown</Button>
       {FLAG_CYCLE.map((flag) => {
         const label = FLAG_BADGE[flag]?.label ?? flag
         return (
-          <button key={flag} style={btn} disabled={disabled} onClick={() => editShown('flag', flag, label)}>
+          <Button key={flag} variant="ghost" disabled={disabled} onClick={() => editShown('flag', flag, label)}>
             Flag all {shownCount} shown as {label}
-          </button>
+          </Button>
         )
       })}
-      <span style={{ marginLeft: 'auto', paddingLeft: 12, fontSize: 11, color: 'var(--text-faint)', fontFamily: 'var(--font-mono)' }}>
-        {selectedCount} selected · a · u · esc
-      </span>
     </div>
     {!bulk.isPending && (undo || bulk.isError) && (
       <div className="shrink-0 px-5 py-1.5 text-sm" role={bulk.isError ? 'alert' : 'status'}>
         {bulk.isError ? `Could not save all edits. ${bulk.error.message}` : undo?.message}
         {undo && (
-          <button
+          <Button
+            variant="ghost"
             autoFocus
-            style={{ ...btn, marginLeft: 8 }}
+            style={{ marginLeft: 8 }}
             onClick={() => bulk.mutate(undo.edits, { onSuccess: () => setUndo(null) })}
           >
             Undo
-          </button>
+          </Button>
         )}
       </div>
     )}
@@ -575,7 +490,7 @@ export default function ReviewTab() {
     return (
       <EmptyState
         title="No session selected"
-        description="Pick a session above, or use + Import to add a capture. Review lets you flag frames and choose what to reconstruct."
+        description="Pick a session above, or use Import to add a capture. Review lets you flag frames and choose what to reconstruct."
         actionLabel="Open Overview"
         onAction={() => setRequestedTab('overview')}
       />
@@ -586,9 +501,7 @@ export default function ReviewTab() {
 
   if (isLoading) {
     return (
-      <div className="flex-1 flex items-center justify-center p-6" style={{ background: 'var(--bg)' }}>
-        <ReconstructLoader label="Loading frames…" height={200} style={{ width: 'min(440px, 80%)' }} />
-      </div>
+      <ScreenLoading />
     )
   }
 
@@ -675,8 +588,9 @@ export default function ReviewTab() {
         onClear={requestClearSelection}
       />
       {selectionData && (
-        <p className="shrink-0 px-5 py-1.5 text-xs" style={{ color: 'var(--text-muted)', margin: 0, borderBottom: '1px solid var(--border)' }}>
-          {runSummary(list, selectedSet)}
+        <p className="flex flex-wrap justify-between gap-x-4 shrink-0 px-5 py-1.5 text-xs" style={{ color: 'var(--text-muted)', margin: 0, borderBottom: '1px solid var(--border)' }}>
+          <span>{runSummary(list, selectedSet)}</span>
+          <span style={{ color: 'var(--text-faint)' }}>{selectedSet.size} selected · a · u · esc</span>
         </p>
       )}
       {openId !== null && (

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { get } from '../../shared/api/client'
+import { Caution } from '../../shared/components/Badge'
 import Button from '../../shared/components/Button'
 import TabHeader from '../../shared/components/TabHeader'
 import { useMapStore } from '../../shared/stores/mapStore'
@@ -78,13 +79,14 @@ function Drawing({ segments, at, time, follow }: { segments: Segment[]; at: Samp
   const bar = round125(size / 4)
   const first = all[0]!
   const last = all[all.length - 1]!
-  const text = { fontSize: unit * 3.5, fill: 'var(--text)' }
+  const text = { fontSize: unit * 4, fill: 'var(--text)' }
   return (
     <svg
       role="img"
       aria-label={`Route from above, north up. The scale bar is ${bar} metres.`}
       viewBox={`${x} ${y} ${size} ${size}`}
-      style={{ display: 'block', width: '100%', maxWidth: 'min(560px, max(280px, 55vh))', aspectRatio: '1', background: 'var(--surface)', border: '1px solid var(--border)' }}
+      className="fm-panel"
+      style={{ display: 'block', width: '100%', maxWidth: 'min(560px, max(280px, 55vh))', aspectRatio: '1' }}
     >
       {drawn.map((line) =>
         line.length > 1 ? (
@@ -107,9 +109,9 @@ function Drawing({ segments, at, time, follow }: { segments: Segment[]; at: Samp
       {at && placed(at) && (
         <g data-testid="playhead" transform={`translate(${at.east_m} ${-at.north_m}) rotate(${at.heading_deg ?? 0})`}>
           {at.heading_deg === null ? (
-            <circle r={unit * 2} fill="var(--danger)" />
+            <circle r={unit * 2} fill="var(--mark)" stroke="var(--mark-line)" strokeWidth={unit * 0.5} />
           ) : (
-            <path d={`M0 ${-unit * 3.5} L${unit * 2.2} ${unit * 2.5} L0 ${unit} L${-unit * 2.2} ${unit * 2.5} Z`} fill="var(--danger)" />
+            <path d={`M0 ${-unit * 3.5} L${unit * 2.2} ${unit * 2.5} L0 ${unit} L${-unit * 2.2} ${unit * 2.5} Z`} fill="var(--mark)" stroke="var(--mark-line)" strokeWidth={unit * 0.5} />
           )}
         </g>
       )}
@@ -185,7 +187,7 @@ function Playback({ route, path, visible }: { route: Route; path: string; visibl
           <p>No position was recorded in this window, so there is no route to draw.</p>
         )}
         <div className="flex items-center gap-2 flex-wrap" style={{ marginTop: 8, maxWidth: 560 }}>
-          <Button size="sm" onClick={toggle}>{running ? 'Pause' : 'Play'}</Button>
+          <Button onClick={toggle}>{running ? 'Pause' : 'Play'}</Button>
           <input
             type="range"
             aria-label="Time in the window"
@@ -195,10 +197,10 @@ function Playback({ route, path, visible }: { route: Route; path: string; visibl
             step={100_000}
             value={time}
             onChange={(e) => setHead(Number(e.target.value))}
-            style={{ flex: 1, minWidth: 140, minHeight: 24, accentColor: 'var(--accent)' }}
+            style={{ flex: 1, minWidth: 140, minHeight: 24 }}
           />
           {route.has_position && (
-            <Button size="sm" variant={follow ? 'primary' : 'ghost'} aria-pressed={follow} onClick={() => setFollow(!follow)}>
+            <Button variant={follow ? 'primary' : 'ghost'} aria-pressed={follow} onClick={() => setFollow(!follow)}>
               Follow car
             </Button>
           )}
@@ -232,7 +234,7 @@ function DriveRoute({ sessionId, digest, visible }: { sessionId: number; digest:
     refetchOnReconnect: false,
   })
   const again = (
-    <Button variant="ghost" size="sm" disabled={isFetching} onClick={() => void refetch()}>Try again</Button>
+    <Button variant="ghost" disabled={isFetching} onClick={() => void refetch()}>Try again</Button>
   )
   if (error) {
     return (
@@ -246,7 +248,7 @@ function DriveRoute({ sessionId, digest, visible }: { sessionId: number; digest:
   if (data.state !== 'ok') {
     return (
       <>
-        <p role="status" style={{ color: 'var(--warning)' }}>{data.message}</p>
+        <Caution role="status">{data.message}</Caution>
         {again}
       </>
     )
@@ -270,7 +272,7 @@ function SessionRoute({ sessionId, visible }: { sessionId: number; visible: bool
     return (
       <>
         <p>No window is saved yet. Measure a drive and choose a window under Clips.</p>
-        <Button size="sm" onClick={() => setRequestedTab('review')}>Open Clips</Button>
+        <Button onClick={() => setRequestedTab('review')}>Open Clips</Button>
       </>
     )
   }

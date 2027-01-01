@@ -1,4 +1,6 @@
 import { useMemo } from 'react'
+import { Icon } from '../../shared/components/Icon'
+import { Button } from '../../shared/components/Button'
 import { downloadBlob } from '../../shared/utils/downloadBlob'
 import type { VolumeResult } from './measurementMath'
 
@@ -40,46 +42,30 @@ export default function VolumePanel({ volume, warning, referenceElevation, onCle
 
   return (
     <div
-      style={{
-        marginTop: 8,
-        padding: '8px 10px',
-        borderRadius: 'var(--radius-sm)',
-        background: 'var(--surface-2)',
-        border: '1px solid var(--border)',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 6,
-      }}
+      className="fm-box"
+      style={{ marginTop: 8, padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: 6 }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--text)' }}>
+        <span style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text)' }}>
           Cut / Fill Volume
         </span>
-        <button
-          onClick={onClear}
-          style={{
-            background: 'none', border: 'none', cursor: 'pointer',
-            color: 'var(--text-muted)', fontSize: 10, padding: 0,
-          }}
-        >
-          ✕ Clear
-        </button>
+        <Button variant="quiet" onClick={onClear}>Clear</Button>
       </div>
 
-      <div style={{ fontSize: 10, color: 'var(--text-muted)', marginBottom: 2 }}>
+      <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginBottom: 2 }}>
         Base: level plane at {referenceElevation.toFixed(2)} m, the mean surface height along the
         outline (photos&apos; altitude scale; DJI: above take-off)
         {volume.sampleCount > 0 && ` · ${volume.sampleCount} grid cells · ${volume.gridSpacingM.toFixed(2)} m spacing`}
       </div>
 
       {coveredPct < 100 && (
-        <div style={{ fontSize: 10, color: 'var(--text)' }}>
+        <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text)' }}>
           Covers {coveredPct}% of the outlined area. The rest has no surface data and is not counted.
         </div>
       )}
 
       {/* Results table */}
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 10 }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-xs)' }}>
         <thead>
           <tr>
             <th style={{ textAlign: 'left', color: 'var(--text-muted)', fontWeight: 400, paddingBottom: 4 }}></th>
@@ -89,20 +75,20 @@ export default function VolumePanel({ volume, warning, referenceElevation, onCle
         </thead>
         <tbody>
           <tr>
-            <td style={{ color: 'var(--success)', paddingBottom: 2 }}>Cut</td>
-            <td style={{ textAlign: 'right', color: 'var(--success)', fontVariantNumeric: 'tabular-nums' }}>
+            <td style={{ color: 'var(--text)', paddingBottom: 2 }}>Cut</td>
+            <td style={{ textAlign: 'right', color: 'var(--text)' }}>
               {fmtVol(volume.cut_m3)}
             </td>
-            <td style={{ textAlign: 'right', color: 'var(--success)', fontVariantNumeric: 'tabular-nums' }}>
+            <td style={{ textAlign: 'right', color: 'var(--text)' }}>
               {fmtVol(volume.cut_yd3)}
             </td>
           </tr>
           <tr>
-            <td style={{ color: 'var(--accent-strong)', paddingBottom: 2 }}>Fill</td>
-            <td style={{ textAlign: 'right', color: 'var(--accent-strong)', fontVariantNumeric: 'tabular-nums' }}>
+            <td style={{ color: 'var(--text)', paddingBottom: 2 }}>Fill</td>
+            <td style={{ textAlign: 'right', color: 'var(--text)' }}>
               {fmtVol(volume.fill_m3)}
             </td>
-            <td style={{ textAlign: 'right', color: 'var(--accent-strong)', fontVariantNumeric: 'tabular-nums' }}>
+            <td style={{ textAlign: 'right', color: 'var(--text)' }}>
               {fmtVol(volume.fill_yd3)}
             </td>
           </tr>
@@ -110,28 +96,20 @@ export default function VolumePanel({ volume, warning, referenceElevation, onCle
             <td style={{ fontWeight: 600, color: 'var(--text)', paddingTop: 2 }}>
               {netLabel}
             </td>
-            <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
+            <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--text)' }}>
               {netSign}{fmtVol(Math.abs(volume.net_m3))}
             </td>
-            <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
+            <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--text)' }}>
               {netSign}{fmtVol(Math.abs(volume.net_yd3))}
             </td>
           </tr>
         </tbody>
       </table>
 
-      <button
-        onClick={triggerCsvDownload}
-        style={{
-          padding: '2px 6px', borderRadius: 2, fontSize: 10,
-          border: '1px solid var(--border)', background: 'var(--surface-2)',
-          color: 'var(--text)', cursor: 'pointer', fontFamily: 'inherit',
-          alignSelf: 'flex-start',
-        }}
-        title="Download CSV"
-      >
-        ↓ Export CSV
-      </button>
+      <Button variant="ghost" onClick={triggerCsvDownload} title="Download CSV" style={{ alignSelf: 'flex-start' }}>
+        <Icon name="download" />
+        Export CSV
+      </Button>
     </div>
   )
 }

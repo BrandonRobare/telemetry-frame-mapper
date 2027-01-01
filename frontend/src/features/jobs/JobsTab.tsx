@@ -11,6 +11,7 @@ import {
 } from '../../shared/api/reconstructionStatusEvents'
 import { RECONSTRUCTION_STATUS_BADGES, formatDuration, reconstructionStatusBadge } from '../../shared/jobs/status'
 import type { Job, SystemResources, SystemTool, WorkflowStatus } from '../../types/api'
+import { Icon } from '../../shared/components/Icon'
 import { SkeletonRow } from '../../shared/components/Skeleton'
 import TabHeader from '../../shared/components/TabHeader'
 import { Button } from '../../shared/components/Button'
@@ -75,7 +76,7 @@ function ResourceBar() {
         style={{
           display: 'flex', gap: 20, padding: '7px 16px',
           background: 'var(--surface)', borderBottom: '1px solid var(--border)',
-          fontSize: 11, color: 'var(--text-muted)', alignItems: 'center', flexShrink: 0,
+          fontSize: 'var(--text-xs)', color: 'var(--text-muted)', alignItems: 'center', flexShrink: 0,
         }}
       >
         <span>CPU <strong style={{ color: 'var(--text)' }}>{res.cpu_pct.toFixed(0)}%</strong></span>
@@ -85,12 +86,12 @@ function ResourceBar() {
           {' / '}{res.ram_total_gb.toFixed(0)} GB ({ramPct}%)
         </span>
         {res.gpu_pct != null && (
-          <span>GPU <strong style={{ color: 'var(--success)' }}>{res.gpu_pct.toFixed(0)}%</strong></span>
+          <span>GPU <strong style={{ color: 'var(--text)' }}>{res.gpu_pct.toFixed(0)}%</strong></span>
         )}
         {res.vram_used_gb != null && res.vram_total_gb != null && (
           <span>
             VRAM{' '}
-            <strong style={{ color: 'var(--success)' }}>{res.vram_used_gb.toFixed(1)}</strong>
+            <strong style={{ color: 'var(--text)' }}>{res.vram_used_gb.toFixed(1)}</strong>
             {' / '}{res.vram_total_gb.toFixed(0)} GB
           </span>
         )}
@@ -116,19 +117,14 @@ function ToolStatusCard({ tool }: { tool: SystemTool }) {
   }
 
   return (
-    <div
-      style={{
-        minWidth: 0, padding: 10, borderRadius: 'var(--radius-md)',
-        border: '1px solid var(--border)', background: 'var(--surface)',
-      }}
-    >
+    <div className="fm-panel" style={{ minWidth: 0, padding: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
         <span className="text-xs font-semibold" style={{ color: 'var(--text)' }}>{tool.label}</span>
         <span style={{ marginLeft: 'auto' }}>
-          <StatusBadge color={tool.available ? 'sage' : 'red'} label={tool.available ? 'Available' : 'Unavailable'} />
+          <StatusBadge kind={tool.available ? 'done' : 'failed'} label={tool.available ? 'Available' : 'Unavailable'} />
         </span>
       </div>
-      <div style={{ color: 'var(--text-muted)', fontSize: 11, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
+      <div style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xs)', lineHeight: 1.5, overflowWrap: 'anywhere' }}>
         <div title={tool.path ?? undefined} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           Path: {tool.path ?? 'Not found'}
         </div>
@@ -142,12 +138,8 @@ function ToolStatusCard({ tool }: { tool: SystemTool }) {
         <Button
           type="button"
           variant="ghost"
-          size="sm"
           onClick={() => { void copyInstallCommands() }}
-          style={{
-            marginTop: 8,
-            padding: '4px 8px',
-          }}
+          style={{ marginTop: 8 }}
         >
           Copy install
         </Button>
@@ -161,7 +153,7 @@ function WorkflowStatusPill({ workflow }: { workflow: WorkflowStatus }) {
   const state = workflow.available ? 'ready' : missing > 0 ? `${missing} missing` : 'unavailable'
   return (
     <StatusBadge
-      color={workflow.available ? 'sage' : 'muted'}
+      kind={workflow.available ? 'done' : 'plain'}
       label={`${workflow.label}: ${state}`}
       title={missing > 0 ? `Missing: ${workflow.missing.join(', ')}` : undefined}
     />
@@ -191,10 +183,7 @@ function SystemHealthDashboard({ resources }: { resources: SystemResources }) {
         <h2 className="text-sm font-semibold" style={{ color: 'var(--text)', margin: 0, marginRight: 'auto' }}>
           System Health
         </h2>
-        <span
-          className="text-xs"
-          style={{ color: resources.accelerator.splat_backend_available ? 'var(--success)' : 'var(--text-muted)' }}
-        >
+        <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
           {formatAcceleratorStatus(resources)}
         </span>
       </div>
@@ -203,11 +192,7 @@ function SystemHealthDashboard({ resources }: { resources: SystemResources }) {
           <WorkflowStatusPill key={workflow.key} workflow={workflow} />
         ))}
       </div>
-      <div
-        style={{
-          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 8,
-        }}
-      >
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 8, }}>
         {resources.tools.map((tool) => <ToolStatusCard key={tool.key} tool={tool} />)}
       </div>
     </section>
@@ -329,13 +314,10 @@ export default function JobsTab() {
                 const s = reconstructionStatusBadge(job.status)
                 return (
                   <div
+                    className="fm-panel"
                     key={job.id}
                     ref={job.id === startedId ? showStarted : undefined}
-                    style={{
-                      background: 'var(--surface)',
-                      border: '1px solid var(--accent)',
-                      borderRadius: 'var(--radius-md)', padding: '14px 16px',
-                    }}
+                    style={{ padding: '14px 16px' }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                       <span className="text-xs" style={{ color: 'var(--text-muted)' }}>#{job.id}</span>
@@ -379,11 +361,7 @@ export default function JobsTab() {
                 setHistoryPage(0)
               }}
               placeholder="Search jobs…"
-              style={{
-                minWidth: 180, padding: '6px 8px', borderRadius: 'var(--radius-sm)',
-                border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)',
-                fontSize: 12,
-              }}
+              style={{ minWidth: 180 }}
             />
             <select
               aria-label="Filter job history by status"
@@ -391,11 +369,6 @@ export default function JobsTab() {
               onChange={(event) => {
                 setStatusFilter(event.target.value as JobStatusFilter)
                 setHistoryPage(0)
-              }}
-              style={{
-                padding: '6px 8px', borderRadius: 'var(--radius-sm)',
-                border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)',
-                fontSize: 12,
               }}
             >
               <option value="all">All statuses</option>
@@ -408,7 +381,7 @@ export default function JobsTab() {
             </select>
           </div>
           {done.length === 0 ? (
-            <div style={{ padding: '16px 10px', color: 'var(--text-muted)', fontSize: 13 }}>
+            <div style={{ padding: '16px 10px', color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}>
               {/* Widening the window for a search refetches; without this the
                   panel flashes a "no match" that is not yet true. */}
               {isLoadingHistory
@@ -426,7 +399,6 @@ export default function JobsTab() {
                   <td>
                     {expandable ? (
                       <Button
-                        size="sm"
                         variant="ghost"
                         aria-expanded={open}
                         aria-controls={open ? `job-${job.id}-details` : undefined}
@@ -434,7 +406,8 @@ export default function JobsTab() {
                         style={{ whiteSpace: 'nowrap' }}
                         onClick={() => setOpenId(open ? null : job.id)}
                       >
-                        {open ? '▾' : '▸'} {job.id}
+                        <Icon name={open ? 'down' : 'right'} size={14} />
+                        {job.id}
                       </Button>
                     ) : job.id}
                   </td>
@@ -476,14 +449,12 @@ export default function JobsTab() {
               Search covers the {HISTORY_SEARCH_LIMIT} most recent jobs.
             </p>
           )}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, color: 'var(--text-muted)', fontSize: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}>
             <Button
               type="button"
               variant="ghost"
-              size="sm"
               disabled={historyPage === 0}
               onClick={() => setHistoryPage((page) => Math.max(0, page - 1))}
-              style={{ padding: '5px 10px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)' }}
             >
               Previous
             </Button>
@@ -491,10 +462,8 @@ export default function JobsTab() {
             <Button
               type="button"
               variant="ghost"
-              size="sm"
               disabled={!hasNextHistoryPage}
               onClick={() => setHistoryPage((page) => page + 1)}
-              style={{ padding: '5px 10px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)' }}
             >
               Next
             </Button>

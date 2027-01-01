@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#F7F1DE" />
+    <meta name="theme-color" content="#202224" />
     <!-- PWA installability (#364): the manifest's start_url points at the
          mobile quick-check view — that's what "Add to Home Screen" opens. -->
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -14,6 +14,12 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Quick Check" />
     <title>Telemetry Frame Mapper</title>
+    <script>
+      // Before the first paint, so that the other theme does not flash. The same rule as in mapStore.ts.
+      try { var theme = localStorage.getItem('theme') } catch { /* then dark */ }
+      document.documentElement.dataset.theme =
+        theme === 'light' || (theme === 'system' && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark'
+    </script>
   </head>
   <body>
     <div id="root"></div>

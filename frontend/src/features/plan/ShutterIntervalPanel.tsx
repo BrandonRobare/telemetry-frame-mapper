@@ -4,6 +4,7 @@ import {
   DJI_MIN_INTERVAL_S,
   computeShutterInterval,
 } from './shutterInterval'
+import { Caution } from '../../shared/components/Badge'
 
 interface Props {
   /** Live flight settings from the plan panel, so results stay in sync. */
@@ -26,20 +27,17 @@ export default function ShutterIntervalPanel({ altitudeFt, forwardOverlapPct }: 
   return (
     <div style={{ marginTop: 20 }}>
       <h3
-        className="text-xs font-semibold uppercase"
-        style={{ color: 'var(--text-muted)', letterSpacing: '0.06em', marginBottom: 12 }}
+        className="text-xs font-semibold"
+        style={{ color: 'var(--text-muted)', marginBottom: 12 }}
       >
         Shutter Interval
       </h3>
 
       {/* Speed slider */}
       <div style={{ marginBottom: 12 }}>
-        <div
-          className="flex justify-between text-xs"
-          style={{ color: 'var(--text-muted)', marginBottom: 6 }}
-        >
+        <div className="flex justify-between text-xs" style={{ color: 'var(--text-muted)', marginBottom: 6 }}>
           <span>Flight Speed</span>
-          <span style={{ color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
+          <span style={{ color: 'var(--text)' }}>
             {speedMs.toFixed(1)} m/s
           </span>
         </div>
@@ -50,7 +48,7 @@ export default function ShutterIntervalPanel({ altitudeFt, forwardOverlapPct }: 
           step={0.5}
           value={speedMs}
           onChange={(e) => setSpeedMs(Number(e.target.value))}
-          style={{ width: '100%', accentColor: 'var(--accent)', cursor: 'pointer' }}
+          style={{ width: '100%', cursor: 'pointer' }}
         />
       </div>
 
@@ -60,16 +58,9 @@ export default function ShutterIntervalPanel({ altitudeFt, forwardOverlapPct }: 
           Camera
         </div>
         <select
-          className="text-xs"
           value={presetIdx}
           onChange={(e) => setPresetIdx(Number(e.target.value))}
-          style={{
-            width: '100%',
-            padding: '4px 8px',
-            border: '1px solid var(--border)',
-            background: 'var(--surface-2)',
-            color: 'var(--text)',
-          }}
+          style={{ width: '100%' }}
         >
           {CAMERA_PRESETS.map((p, i) => (
             <option key={p.name} value={i}>
@@ -80,13 +71,7 @@ export default function ShutterIntervalPanel({ altitudeFt, forwardOverlapPct }: 
       </div>
 
       {/* Results */}
-      <div
-        style={{
-          padding: '10px 12px',
-          background: 'var(--surface-2)',
-          border: '1px solid var(--border)',
-        }}
-      >
+      <div className="fm-box" style={{ padding: '10px 12px' }}>
         {result ? (
           <>
             {[
@@ -96,16 +81,16 @@ export default function ShutterIntervalPanel({ altitudeFt, forwardOverlapPct }: 
             ].map(([label, value]) => (
               <div key={label} className="flex justify-between text-xs" style={{ marginBottom: 6 }}>
                 <span style={{ color: 'var(--text-muted)' }}>{label}</span>
-                <span style={{ color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
+                <span style={{ color: 'var(--text)' }}>
                   {value}
                 </span>
               </div>
             ))}
             {result.belowDjiMinInterval && (
-              <div className="text-xs" style={{ color: 'var(--warning)', marginTop: 4 }}>
+              <Caution className="text-xs" style={{ marginTop: 4 }}>
                 Below the ~{DJI_MIN_INTERVAL_S} s DJI timed-shot minimum — slow down, fly
                 higher, or reduce overlap.
-              </div>
+              </Caution>
             )}
           </>
         ) : (

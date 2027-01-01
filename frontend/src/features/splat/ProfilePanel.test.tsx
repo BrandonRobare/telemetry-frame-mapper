@@ -17,10 +17,12 @@ vi.mock('../../shared/utils/downloadBlob', () => ({ downloadBlob }))
 
 afterEach(() => {
   cleanup()
-  document.documentElement.style.removeProperty('--accent-strong')
+  document.documentElement.style.removeProperty('--accent')
   document.documentElement.style.removeProperty('--text-muted')
   document.documentElement.style.removeProperty('--border')
   document.documentElement.style.removeProperty('--bg')
+  document.documentElement.style.removeProperty('--text-xs')
+  document.documentElement.style.removeProperty('--font-sans')
   vi.restoreAllMocks()
 })
 
@@ -44,10 +46,13 @@ async function clickSvgDownloadAndCaptureAnchor(): Promise<HTMLAnchorElement> {
 describe('ProfilePanel SVG export', () => {
   it('resolves every CSS custom property to a concrete value before serializing', async () => {
     // Mirrors real index.css tokens so the resolved colors are checkable.
-    document.documentElement.style.setProperty('--accent-strong', '#9A5E32')
+    document.documentElement.style.setProperty('--accent', '#9A5E32')
     document.documentElement.style.setProperty('--text-muted', '#6B6456')
     document.documentElement.style.setProperty('--border', '#E4D8C2')
     document.documentElement.style.setProperty('--bg', '#F7F1DE')
+    document.documentElement.style.setProperty('--text-xs', '0.8125rem')
+    // The build writes these quotation marks, whatever index.css has.
+    document.documentElement.style.setProperty('--font-sans', '"Barlow", sans-serif')
 
     render(<ProfilePanel samples={samples} onClear={() => {}} />)
 
@@ -57,6 +62,9 @@ describe('ProfilePanel SVG export', () => {
     )
 
     expect(svgString).not.toContain('var(--')
+    // The file has no index.css, so it carries its text size and font itself.
+    const file = new DOMParser().parseFromString(svgString, 'image/svg+xml').documentElement
+    expect(file.getAttribute('style')).toContain('font-size: 0.8125rem; font-family: "Barlow", sans-serif')
     // Profile polyline keeps a concrete stroke color, not just "not var(...)".
     expect(svgString).toMatch(/<polyline[^>]*stroke="#9A5E32"/)
   })
@@ -66,14 +74,15 @@ describe('ProfilePanel SVG export', () => {
     const svg = decodeURIComponent((await clickSvgDownloadAndCaptureAnchor()).href)
     expect(svg).toContain('<desc>Too narrow.</desc>')
     expect(svg).toContain('Heights may be wrong')
-    expect(svg).toContain('viewBox="0 0 240 156"')
+    // The picture grows by the two lines, and nothing in it is scaled.
+    expect(svg).toMatch(/<svg[^>]*viewBox="0 0 153 176"[^>]*height="176"/)
   })
 
   it('leaves the on-screen chart theme-reactive (still using CSS variables)', () => {
     render(<ProfilePanel samples={samples} onClear={() => {}} />)
 
     const liveSvg = document.getElementById('elevation-profile-svg')
-    expect(liveSvg?.innerHTML).toContain('var(--accent-strong)')
+    expect(liveSvg?.innerHTML).toContain('var(--accent)')
   })
 })
 

@@ -87,7 +87,7 @@ export function ConfirmDialog({
     <div
       role="presentation"
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: 'rgba(29, 23, 18, 0.46)' }}
+      style={{ background: 'var(--scrim)' }}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !loading) onCancel()
       }}
@@ -100,19 +100,13 @@ export function ConfirmDialog({
         aria-describedby={descriptionId}
         tabIndex={-1}
         onKeyDown={handleKeyDown}
-        className="w-full max-w-sm p-5"
-        style={{
-          background: 'var(--surface)',
-          border: '1px solid var(--border-strong)',
-          borderRadius: 'var(--edge)',
-          boxShadow: 'var(--shadow-3)',
-          color: 'var(--text)',
-        }}
+        className="fm-window w-full max-w-sm p-5"
+        style={{ color: 'var(--text)' }}
       >
-        <h2 id={titleId} className="font-semibold" style={{ fontSize: 'var(--text-lg)', lineHeight: 'var(--leading-tight)', margin: 0 }}>
+        <h2 id={titleId} className="font-semibold" style={{ fontSize: 'var(--text-lg)', margin: 0 }}>
           {title}
         </h2>
-        <div id={descriptionId} className="mt-2" style={{ color: 'var(--text-muted)', fontSize: 'var(--text-sm)', lineHeight: 'var(--leading-normal)' }}>
+        <div id={descriptionId} className="mt-2" style={{ color: 'var(--text-muted)', fontSize: 'var(--text-sm)' }}>
           {description}
         </div>
         <div className="mt-5 flex justify-end gap-2">

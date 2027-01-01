@@ -27,7 +27,6 @@ export function RunDetails({ job, onStarted }: { job: Job; onStarted: (id: numbe
       <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
         Session:{' '}
         <Button
-          size="sm"
           variant="ghost"
           onClick={() => {
             setSession(job.session_id)

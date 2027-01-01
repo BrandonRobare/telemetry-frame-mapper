@@ -5,6 +5,7 @@ import { CircleMarker, MapContainer, TileLayer, GeoJSON, ImageOverlay, ZoomContr
 import type { Layer } from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { Footprint, CoverageResult } from '../../types/api'
+import { MARK, PLAIN_MARK } from '../../shared/marks'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { isRenderableGeoJSON, parseRenderableGeoJSON } from '../../shared/utils/geojson'
 import { prefersReducedMotion } from '../../shared/motion/reducedMotion'
@@ -28,12 +29,6 @@ const BASEMAPS = {
     attribution: 'Local offline tiles',
   },
 } as const
-
-// Leaflet sets these as SVG presentation attributes, so they must be literal
-// hex (CSS vars don't resolve there). Kept in sync with the warm-light tokens:
-// --accent (terracotta) and --sage.
-const FOOTPRINT_COLOR = '#B87C4C'
-const COVERAGE_COLOR = '#A8BBA3'
 
 interface Props {
   footprints: Footprint[]
@@ -134,27 +129,11 @@ export default function LeafletMapView({
   return (
     <div className="relative w-full h-full">
       <label
-        className="absolute z-[1000] flex items-center gap-2 text-xs"
-        style={{
-          top: 12,
-          right: 12,
-          background: 'var(--surface)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-sm)',
-          padding: '6px 8px',
-          color: 'var(--text)',
-        }}
+        className="fm-panel absolute z-[1000] flex items-center gap-2 text-xs"
+        style={{ top: 12, right: 12, padding: '6px 8px', color: 'var(--text)' }}
       >
         Basemap
-        <select
-          value={basemapId}
-          onChange={(event) => setBasemapId(event.target.value)}
-          style={{
-            background: 'var(--bg)',
-            color: 'var(--text)',
-            border: '1px solid var(--border)',
-          }}
-        >
+        <select value={basemapId} onChange={(event) => setBasemapId(event.target.value)}>
           {Object.entries(BASEMAPS).map(([id, provider]) => (
             <option key={id} value={id}>{provider.label}</option>
           ))}
@@ -163,16 +142,8 @@ export default function LeafletMapView({
 
       {basemapId === 'offline_mbtiles' && (
         <div
-          className="absolute z-20 text-xs"
-          style={{
-            top: 54,
-            right: 12,
-            background: 'var(--surface)',
-            border: '1px solid var(--accent)',
-            borderRadius: 'var(--radius-sm)',
-            padding: '6px 8px',
-            color: 'var(--text-muted)',
-          }}
+          className="fm-panel absolute z-20 text-xs"
+          style={{ top: 54, right: 12, padding: '6px 8px', color: 'var(--text-muted)' }}
         >
           Offline mode expects local tiles at /tiles/{'{z}'}/{'{x}'}/{'{y}'}.png.
         </div>
@@ -215,10 +186,10 @@ export default function LeafletMapView({
             style={(feature) => {
               const picked = selected !== null && feature?.properties?.id === selected
               return {
-                color: FOOTPRINT_COLOR,
-                fillColor: FOOTPRINT_COLOR,
-                fillOpacity: picked ? 0.4 : 0.13,
-                weight: picked ? 4 : 1.5,
+                color: picked ? MARK : PLAIN_MARK,
+                fillColor: MARK,
+                fillOpacity: picked ? 0.2 : 0,
+                weight: picked ? 3 : 1,
               }
             }}
             onEachFeature={onEachFootprint}
@@ -231,7 +202,7 @@ export default function LeafletMapView({
             center={[point.latitude, point.longitude]}
             radius={4}
             interactive={false}
-            pathOptions={{ color: FOOTPRINT_COLOR, fillColor: FOOTPRINT_COLOR, fillOpacity: 0.6, weight: 1.5 }}
+            pathOptions={{ color: PLAIN_MARK, fillColor: PLAIN_MARK, fillOpacity: 1, weight: 1 }}
           />
         ))}
 
@@ -239,12 +210,7 @@ export default function LeafletMapView({
           <GeoJSON
             key={`cov-${coverage?.id}`}
             data={gapGeoJSON as GeoJSON.GeoJsonObject}
-            style={{
-              color: COVERAGE_COLOR,
-              fillColor: COVERAGE_COLOR,
-              fillOpacity: 0.12,
-              weight: 1.5,
-            }}
+            style={{ color: MARK, fillColor: MARK, fillOpacity: 0.35, weight: 1 }}
           />
         )}
 

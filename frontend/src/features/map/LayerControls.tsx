@@ -1,10 +1,9 @@
 import { useMapStore } from '../../shared/stores/mapStore'
 
-// Checkbox accent colors mirror the warm-light map layer colors.
 const LAYERS = [
-  { key: 'footprints' as const, label: 'Footprints', color: 'var(--accent)' },
-  { key: 'coverage' as const, label: 'Coverage', color: 'var(--sage)' },
-  { key: 'slope' as const, label: 'Slope', color: 'var(--danger-accent)' },
+  { key: 'footprints' as const, label: 'Footprints' },
+  { key: 'coverage' as const, label: 'Coverage' },
+  { key: 'slope' as const, label: 'Slope' },
 ]
 
 interface Props {
@@ -18,22 +17,13 @@ export default function LayerControls({ noCoverage, slopeError }: Props) {
 
   return (
     <div
-      className="fm-layer-controls absolute top-3 left-3 z-[1000]"
-      style={{
-        background: 'var(--surface)',
-        border: '1px solid var(--border-strong)',
-        boxShadow: 'var(--shadow-1)',
-        padding: '10px 12px',
-        minWidth: 140,
-      }}
+      className="fm-panel fm-layer-controls absolute top-3 left-3 z-[1000]"
+      style={{ padding: '10px 12px', minWidth: 140 }}
     >
-      <div
-        className="text-xs uppercase tracking-wide mb-2"
-        style={{ color: 'var(--text-muted)', letterSpacing: '0.06em', fontFamily: 'var(--font-display)' }}
-      >
+      <div className="text-xs mb-2" style={{ color: 'var(--text-muted)' }}>
         Layers
       </div>
-      {LAYERS.map(({ key, label, color }) => (
+      {LAYERS.map(({ key, label }) => (
         <label
           key={key}
           className="flex items-center gap-2 text-xs cursor-pointer mb-1.5"
@@ -43,7 +33,7 @@ export default function LayerControls({ noCoverage, slopeError }: Props) {
             type="checkbox"
             checked={activeLayers[key]}
             onChange={() => toggleLayer(key)}
-            style={{ accentColor: color, width: 12, height: 12 }}
+            style={{ width: 12, height: 12 }}
           />
           {label}
         </label>

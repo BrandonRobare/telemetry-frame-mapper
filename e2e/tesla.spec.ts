@@ -1,6 +1,7 @@
 // level: e2e; area: reconstruction-splat
 import { expect, type Locator, type Page } from '@playwright/test'
 import { docker, selectTab, tabTo, test } from './fixtures'
+import { expectLook } from './look'
 
 const REFUSAL = 'Tesla Dashcam sessions can only be inspected, organised and deleted.'
 const NOT_A_MAC = 'Scenes can only be built on a Mac with Apple silicon and msplat installed.'
@@ -20,7 +21,7 @@ async function onScreen(page: Page, ...controls: Locator[]) {
 }
 
 test('import a Tesla folder, build a scene and follow the route', async ({ page, context, app }) => {
-  test.setTimeout(200_000)
+  test.setTimeout(300_000)
   const offHost: string[] = []
   context.on('request', request => {
     const url = new URL(request.url())
@@ -30,7 +31,7 @@ test('import a Tesla folder, build a scene and follow the route', async ({ page,
 
   // Import the folder, see the clips, measure both drives and save a window of each.
   await page.goto(app.origin)
-  await page.getByRole('button', { name: '+ Import', exact: true }).click()
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.getByRole('radio', { name: 'Tesla Dashcam' }).check()
   const form = page.getByRole('form', { name: 'Tesla Dashcam recordings' })
   await form.getByLabel('Session name').fill('Made-up drives')
@@ -118,6 +119,22 @@ test('import a Tesla folder, build a scene and follow the route', async ({ page,
   await routes.nth(1).check()
   await expect(page.getByText('No position was recorded in this window, so there is no route to draw.')).toBeVisible()
   await expect(route).toBeHidden()
+
+  // Every screen of the drive can be read and pressed, in both themes.
+  for (const theme of ['dark', 'light']) {
+    await page.evaluate(name => localStorage.setItem('theme', name), theme)
+    await page.reload()
+    for (const width of [1440, 1024, 390]) {
+      await page.setViewportSize({ width, height: 900 })
+      for (const [place, panel] of [['Overview'], ['Clips'], ['Reconstruct'], ['View', 'Scene'], ['View', 'Route'], ['Export']]) {
+        await selectTab(page, place, panel)
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+        await expectLook(page, `${place} ${panel ?? ''} of a drive at ${width}, ${theme}`)
+      }
+    }
+  }
+  await selectTab(page, 'View', 'Route')
+  await routes.nth(1).check()
 
   // A narrow screen, by keyboard.
   await page.setViewportSize({ width: 375, height: 800 })

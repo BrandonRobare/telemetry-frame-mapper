@@ -25,7 +25,7 @@ export default function AnnotationsList({ reconstructionId, annotations, onShow 
       exports={[{
         href: `/reconstruction/${reconstructionId}/annotations.geojson`,
         download: `annotations_${reconstructionId}.geojson`,
-        text: '↓ Export GeoJSON',
+        text: 'Export GeoJSON',
       }]}
     />
   )

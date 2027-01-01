@@ -35,7 +35,7 @@ export default function TeslaBuilds({ builds }: { builds: Build[] }) {
             <tr key={build.id}>
               <td>
                 {build.status === 'running'
-                  ? <StatusBadge color="terracotta" label="Building" />
+                  ? <StatusBadge kind="plain" label="Building" />
                   : <StatusBadge {...reconstructionStatusBadge(build.status === 'completed' ? 'complete' : build.status)} />}
               </td>
               <td>{build.target_id}</td>
@@ -47,7 +47,7 @@ export default function TeslaBuilds({ builds }: { builds: Build[] }) {
               </td>
               <td>
                 {live && (
-                  <Button variant="ghost" size="sm" disabled={cancel.isPending} onClick={() => cancel.mutate(build.id)}>
+                  <Button variant="ghost" disabled={cancel.isPending} onClick={() => cancel.mutate(build.id)}>
                     Cancel
                   </Button>
                 )}

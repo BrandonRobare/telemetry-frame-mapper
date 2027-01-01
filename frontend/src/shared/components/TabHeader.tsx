@@ -1,5 +1,6 @@
 import React from 'react'
 import { useMapStore } from '../stores/mapStore'
+import { Button } from './Button'
 
 interface TabHeaderProps {
   /** Tab name. */
@@ -29,9 +30,8 @@ export function TabHeader({ title, description, nextTab, nextLabel, right }: Tab
       <div style={{ minWidth: 0 }}>
         <h1
           style={{
-            fontFamily: 'var(--font-display)',
             fontWeight: 600,
-            fontSize: 15,
+            fontSize: 'var(--text-sm)',
             color: 'var(--text)',
             margin: 0,
             lineHeight: 1.2,
@@ -39,20 +39,16 @@ export function TabHeader({ title, description, nextTab, nextLabel, right }: Tab
         >
           {title}
         </h1>
-        <p style={{ fontSize: 12.5, color: 'var(--text-muted)', margin: '2px 0 0', lineHeight: 1.4 }}>
+        <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '2px 0 0', lineHeight: 1.4 }}>
           {description}
         </p>
       </div>
       <div className="fm-tab-header-actions flex items-center gap-3 shrink-0">
         {right}
         {nextTab && (
-          <button
-            onClick={() => setRequestedTab(nextTab)}
-            className="cursor-pointer border-none bg-transparent"
-            style={{ fontFamily: 'var(--font-display)', fontSize: 12.5, color: 'var(--accent-strong)', padding: 0, whiteSpace: 'nowrap' }}
-          >
-            {nextLabel ?? 'Next'} →
-          </button>
+          <Button variant="quiet" onClick={() => setRequestedTab(nextTab)} className="whitespace-nowrap">
+            {nextLabel ?? 'Next'}
+          </Button>
         )}
       </div>
     </div>

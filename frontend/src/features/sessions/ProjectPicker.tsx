@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useProjects } from './useProjects'
 import { useMapStore } from '../../shared/stores/mapStore'
+import { Button } from '../../shared/components/Button'
 import { Skeleton } from '../../shared/components/Skeleton'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import { ApiError, del, post } from '../../shared/api/client'
@@ -9,25 +10,6 @@ import type { Project } from '../../types/api'
 
 /** Sentinel option value — real ids are numbers. */
 const NEW_PROJECT = '__new__'
-
-const SELECT_STYLE: React.CSSProperties = {
-  background: 'var(--surface-2)',
-  border: '1px solid var(--border)',
-  borderRadius: 'var(--radius-sm)',
-  color: 'var(--text)',
-  fontSize: 12,
-  fontFamily: 'inherit',
-  padding: '3px 8px',
-  cursor: 'pointer',
-  maxWidth: 200,
-  height: 28,
-}
-
-const INPUT_STYLE: React.CSSProperties = {
-  ...SELECT_STYLE,
-  cursor: 'text',
-  width: 150,
-}
 
 export default function ProjectPicker() {
   const { data: projects, isLoading } = useProjects()
@@ -108,7 +90,7 @@ export default function ProjectPicker() {
 
   if (creating) {
     return (
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0 8px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, padding: '0 8px' }}>
         <input
           ref={inputRef}
           value={name}
@@ -119,24 +101,15 @@ export default function ProjectPicker() {
           }}
           placeholder="Project name"
           aria-label="New project name"
-          style={INPUT_STYLE}
+          style={{ width: 150 }}
           disabled={createProject.isPending}
         />
-        <button
-          onClick={submit}
-          disabled={createProject.isPending}
-          className="text-xs cursor-pointer border-none bg-transparent"
-          style={{ color: 'var(--accent-strong)', fontFamily: 'inherit' }}
-        >
+        <Button variant="ghost" onClick={submit} disabled={createProject.isPending}>
           {createProject.isPending ? 'Creating…' : 'Create'}
-        </button>
-        <button
-          onClick={cancel}
-          className="text-xs cursor-pointer border-none bg-transparent"
-          style={{ color: 'var(--text-muted)', fontFamily: 'inherit' }}
-        >
+        </Button>
+        <Button variant="quiet" onClick={cancel}>
           Cancel
-        </button>
+        </Button>
         {error && (
           <span className="text-xs" style={{ color: 'var(--danger)' }} role="alert">
             {error}
@@ -154,7 +127,7 @@ export default function ProjectPicker() {
         <select
           value={selectedProjectId ?? 'all'}
           onChange={(e) => handleChange(e.target.value)}
-          style={SELECT_STYLE}
+          style={{ maxWidth: 200 }}
           title="Select project"
         >
           <option value="all">All projects</option>
@@ -175,16 +148,15 @@ export default function ProjectPicker() {
           {/* Without this the create affordance disappeared as soon as one project existed. */}
           <option value={NEW_PROJECT}>+ New project…</option>
         </select>
-        <button
+        <Button
+          variant="danger"
           onClick={() => setProjectToDelete(selected ?? null)}
           aria-label="Delete selected project"
           title="Delete selected project"
           disabled={!selected}
-          className="text-xs cursor-pointer border-none bg-transparent"
-          style={{ color: 'var(--danger)', fontFamily: 'inherit' }}
         >
           Delete
-        </button>
+        </Button>
       </div>
       <ConfirmDialog
         open={projectToDelete !== null}
@@ -197,14 +169,13 @@ export default function ProjectPicker() {
           )}
           {deleteProject.error instanceof ApiError
             && deleteProject.error.blockingReferences.some((ref) => ref.type === 'comparison') && (
-            <button
-              type="button"
+            <Button
+              variant="quiet"
               onClick={() => { closeDelete(); setRequestedTab('compare') }}
-              className="text-xs cursor-pointer border-none bg-transparent"
-              style={{ color: 'var(--accent-strong)', fontFamily: 'inherit', padding: 0, marginTop: 4 }}
+              style={{ marginTop: 4 }}
             >
               Open Compare
-            </button>
+            </Button>
           )}
         </>}
         confirmLabel="Delete project"

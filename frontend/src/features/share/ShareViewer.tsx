@@ -1,6 +1,7 @@
 import type { ShareViewerPayload } from '../../types/api'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Button } from '../../shared/components/Button'
 import { ApiError, apiUrl, get, post } from '../../shared/api/client'
 
 /** The `code` GET /share/token/{token} sends with its 401 for a locked link. */
@@ -44,7 +45,6 @@ export default function ShareViewer() {
               width: 40,
               height: 4,
               background: 'var(--accent)',
-              borderRadius: 2,
             }}
           />
           <span className="text-sm">Loading shared reconstruction…</span>
@@ -99,7 +99,7 @@ export default function ShareViewer() {
       >
         <h1
           className="text-sm font-semibold"
-          style={{ fontFamily: 'var(--font-display)', margin: 0 }}
+          style={{ margin: 0 }}
         >
           Telemetry Frame Mapper · Shared View
         </h1>
@@ -112,10 +112,7 @@ export default function ShareViewer() {
         className="flex-1 p-6 mx-auto flex flex-col gap-6"
         style={{ maxWidth: 640, width: '100%' }}
       >
-        <section
-          className="p-5 flex flex-col gap-3"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-        >
+        <section className="fm-panel p-5 flex flex-col gap-3">
           <h2 className="text-base font-semibold" style={{ margin: 0 }}>
             Reconstruction #{data.reconstruction_id}
           </h2>
@@ -148,10 +145,7 @@ export default function ShareViewer() {
         </section>
 
         {/* Download links */}
-        <section
-          className="p-5 flex flex-col gap-4"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-        >
+        <section className="fm-panel p-5 flex flex-col gap-4">
           <h2 className="text-base font-semibold" style={{ margin: 0 }}>
             Available Artifacts
           </h2>
@@ -166,47 +160,17 @@ export default function ShareViewer() {
 
           <div className="flex gap-2 flex-wrap">
             {data.artifacts.pointcloud && (
-              <a
-                href={artifactUrl(data.artifacts.pointcloud, token, data.legacy_token_required)}
-                className="text-sm no-underline whitespace-nowrap"
-                style={{
-                  padding: '5px 10px',
-                  borderRadius: 'var(--radius-sm)',
-                  background: 'var(--accent-soft)',
-                  border: '1px solid var(--accent-soft)',
-                  color: 'var(--accent-strong)',
-                }}
-              >
+              <a href={artifactUrl(data.artifacts.pointcloud, token, data.legacy_token_required)} className="fm-button">
                 Download Point Cloud (LAS)
               </a>
             )}
             {data.artifacts.mesh_glb && (
-              <a
-                href={artifactUrl(data.artifacts.mesh_glb, token, data.legacy_token_required)}
-                className="text-sm no-underline whitespace-nowrap"
-                style={{
-                  padding: '5px 10px',
-                  borderRadius: 'var(--radius-sm)',
-                  background: 'var(--accent-soft)',
-                  border: '1px solid var(--accent-soft)',
-                  color: 'var(--accent-strong)',
-                }}
-              >
+              <a href={artifactUrl(data.artifacts.mesh_glb, token, data.legacy_token_required)} className="fm-button">
                 Download Mesh (GLB)
               </a>
             )}
             {data.artifacts.mesh_obj && (
-              <a
-                href={artifactUrl(data.artifacts.mesh_obj, token, data.legacy_token_required)}
-                className="text-sm no-underline whitespace-nowrap"
-                style={{
-                  padding: '5px 10px',
-                  borderRadius: 'var(--radius-sm)',
-                  background: 'var(--accent-soft)',
-                  border: '1px solid var(--accent-soft)',
-                  color: 'var(--accent-strong)',
-                }}
-              >
+              <a href={artifactUrl(data.artifacts.mesh_obj, token, data.legacy_token_required)} className="fm-button">
                 Download Mesh (OBJ)
               </a>
             )}
@@ -235,22 +199,15 @@ function ShareError({ status, message }: { status: number; message: string }) {
       style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--text)' }}
     >
       <h1
-        className="text-5xl font-bold"
-        style={{ fontFamily: 'var(--font-display)', color: 'var(--text-muted)', margin: 0 }}
+        className="text-xl font-semibold"
+        style={{ color: 'var(--text-muted)', margin: 0 }}
       >
         {status}
       </h1>
       <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
         {message}
       </p>
-      <a
-        href="/"
-        className="text-sm no-underline"
-        style={{
-          marginTop: 8,
-          color: 'var(--accent-strong)',
-        }}
-      >
+      <a href="/" className="fm-button" style={{ marginTop: 8 }}>
         Back to Telemetry Frame Mapper
       </a>
     </main>
@@ -285,8 +242,8 @@ function SharePasswordPrompt({
       style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--text)' }}
     >
       <form
-        className="p-5 flex flex-col gap-3"
-        style={{ width: 320, background: 'var(--surface)', border: '1px solid var(--border)' }}
+        className="fm-panel p-5 flex flex-col gap-3"
+        style={{ width: 320 }}
         onSubmit={(event) => { event.preventDefault(); void onSubmit() }}
       >
         <h1 className="text-base font-semibold" style={{ margin: 0 }}>Password-protected share</h1>
@@ -301,7 +258,7 @@ function SharePasswordPrompt({
           required
         />
         {error && <p className="text-sm" style={{ color: 'var(--danger)', margin: 0 }}>{error}</p>}
-        <button type="submit" disabled={busy || !password}>Unlock</button>
+        <Button type="submit" disabled={busy || !password}>Unlock</Button>
       </form>
     </main>
   )

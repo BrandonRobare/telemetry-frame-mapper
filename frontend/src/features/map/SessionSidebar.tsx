@@ -5,6 +5,8 @@ import type { Session, CoverageResult, Footprint } from '../../types/api'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { apiUrl, get } from '../../shared/api/client'
 import { useRunCoverage } from '../../shared/api/mutations'
+import { Progress } from '../../shared/components/Progress'
+import { Button } from '../../shared/components/Button'
 import { Skeleton } from '../../shared/components/Skeleton'
 import SessionTagsNotes from '../sessions/SessionTagsNotes'
 import FootprintList from './FootprintList'
@@ -25,12 +27,9 @@ interface Props {
 
 function StatCard({ label, value, color }: { label: string; value: React.ReactNode; color?: string }) {
   return (
-    <div className="p-2" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
-      <div className="text-xs" style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-display)' }}>{label}</div>
-      <div
-        className="text-base font-semibold mt-0.5"
-        style={{ color: color ?? 'var(--accent-strong)', fontFamily: 'var(--font-mono)' }}
-      >
+    <div className="fm-box p-2">
+      <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{label}</div>
+      <div className="fm-number text-lg" style={{ color: color ?? 'var(--text)' }}>
         {value}
       </div>
     </div>
@@ -47,7 +46,7 @@ function SidebarSkeleton() {
       <Skeleton width="80%" height={14} />
       <div className="grid grid-cols-2 gap-1.5" style={{ marginTop: 4 }}>
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} style={{ background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: 8 }}>
+          <div className="fm-box" key={i} style={{ padding: 8 }}>
             <Skeleton width="70%" height={8} />
             <div style={{ height: 6 }} />
             <Skeleton width="50%" height={12} />
@@ -75,14 +74,9 @@ export default function SessionSidebar({
   if (!sidebarOpen) {
     // No explicit width: the 24px WCAG target floor in index.css sizes the rail.
     return (
-      <button
-        onClick={toggleSidebar}
-        className="shrink-0 flex items-center justify-center cursor-pointer border-none"
-        style={{ background: 'var(--surface)', borderLeft: '1px solid var(--border)', color: 'var(--text-muted)' }}
-        title="Expand sidebar"
-      >
+      <Button variant="quiet" onClick={toggleSidebar} title="Expand sidebar" className="fm-square shrink-0">
         ‹
-      </button>
+      </Button>
     )
   }
 
@@ -117,7 +111,7 @@ export default function SessionSidebar({
     >
       {/* Session header */}
       <div className="p-3" style={{ borderBottom: '1px solid var(--border)' }}>
-        <div className="text-xs uppercase tracking-wide mb-2" style={{ color: 'var(--text-muted)' }}>
+        <div className="text-xs mb-2" style={{ color: 'var(--text-muted)' }}>
           Session
         </div>
         <div className="text-sm font-semibold" style={{ color: 'var(--text)' }}>{session.name}</div>
@@ -138,9 +132,9 @@ export default function SessionSidebar({
       <div className="p-3" style={{ borderBottom: '1px solid var(--border)' }}>
         <div className="grid grid-cols-2 gap-1.5">
           <StatCard label="Mapped" value={frameCount} />
-          <StatCard label="Usable" value={session.usable_count} color="var(--success)" />
+          <StatCard label="Usable" value={session.usable_count} />
           <StatCard label="Frames" value={session.photo_count} />
-          <StatCard label="Coverage" value={covPct !== null ? `${covPct.toFixed(0)}%` : '—'} color="var(--success)" />
+          <StatCard label="Coverage" value={covPct !== null ? `${covPct.toFixed(0)}%` : '—'} />
         </div>
       </div>
 
@@ -149,14 +143,9 @@ export default function SessionSidebar({
         <div className="px-3 py-2" style={{ borderBottom: '1px solid var(--border)' }}>
           <div className="flex justify-between text-xs mb-1">
             <span style={{ color: 'var(--text-muted)' }}>Coverage</span>
-            <span style={{ color: 'var(--success)' }}>{covPct.toFixed(0)}%</span>
+            <span style={{ color: 'var(--text)' }}>{covPct.toFixed(0)}%</span>
           </div>
-          <div className="rounded-full h-1" style={{ background: 'var(--surface-2)' }}>
-            <div
-              className="h-full rounded-full transition-all duration-700"
-              style={{ width: `${covPct}%`, background: 'var(--sage)' }}
-            />
-          </div>
+          <Progress label="Coverage" value={covPct} />
         </div>
       )}
 
@@ -165,16 +154,16 @@ export default function SessionSidebar({
 
       {/* Quality flags */}
       <div className="px-3 py-2 flex-1" style={{ borderBottom: '1px solid var(--border)' }}>
-        <div className="text-xs uppercase tracking-wide mb-2" style={{ color: 'var(--text-muted)' }}>
+        <div className="text-xs mb-2" style={{ color: 'var(--text-muted)' }}>
           Quality Flags
         </div>
         <div className="space-y-1">
           <div className="flex justify-between text-xs">
-            <span style={{ color: 'var(--success)' }}>● Good</span>
+            <span style={{ color: 'var(--text-muted)' }}>Good</span>
             <span style={{ color: 'var(--text)' }}>{session.usable_count}</span>
           </div>
           <div className="flex justify-between text-xs">
-            <span style={{ color: 'var(--warning)' }}>● Blurry/Dark</span>
+            <span style={{ color: 'var(--text-muted)' }}>Blurry/Dark</span>
             <span style={{ color: 'var(--text)' }}>{Math.max(0, session.photo_count - session.usable_count)}</span>
           </div>
         </div>
@@ -182,43 +171,29 @@ export default function SessionSidebar({
 
       {/* Downloads */}
       <div className="px-3 py-2" style={{ borderBottom: '1px solid var(--border)' }}>
-        <div className="text-xs uppercase tracking-wide mb-2" style={{ color: 'var(--text-muted)' }}>
+        <div className="text-xs mb-2" style={{ color: 'var(--text-muted)' }}>
           Downloads
         </div>
-        <div className="grid gap-1.5" style={{ gridTemplateColumns: 'max-content 1fr 1fr' }}>
+        <div className="flex flex-wrap gap-1.5">
           {(['geojson', 'kml', 'kmz'] as const).map((format) => (
-            <button
+            <Button
+              variant="ghost"
               key={`footprints-${format}`}
               onClick={() => downloadFile(`/footprints/export?session_id=${session.id}&format=${format}`)}
               disabled={frameCount === 0}
-              className="rounded text-xs cursor-pointer transition-all duration-150 active:scale-[0.98]"
-              style={{
-                padding: '5px 3px',
-                background: 'transparent',
-                color: 'var(--text)',
-                border: '1px solid var(--border-strong)',
-                opacity: frameCount === 0 ? 0.5 : 1,
-              }}
             >
               FP {format.toUpperCase()}
-            </button>
+            </Button>
           ))}
           {(['geojson', 'kml', 'kmz'] as const).map((format) => (
-            <button
+            <Button
+              variant="ghost"
               key={`coverage-${format}`}
               onClick={() => downloadFile(`/coverage/results/export?session_id=${session.id}&format=${format}`)}
               disabled={!coverage?.id}
-              className="rounded text-xs cursor-pointer transition-all duration-150 active:scale-[0.98]"
-              style={{
-                padding: '5px 3px',
-                background: 'transparent',
-                color: 'var(--text)',
-                border: '1px solid var(--border-strong)',
-                opacity: !coverage?.id ? 0.5 : 1,
-              }}
             >
               Cov {format.toUpperCase()}
-            </button>
+            </Button>
           ))}
         </div>
         {!isLoading && frameCount === 0 && (
@@ -243,15 +218,6 @@ export default function SessionSidebar({
                 aria-label="Target area"
                 value={selectedId ?? ''}
                 onChange={(e) => setTargetAreaId(e.target.value ? Number(e.target.value) : null)}
-                className="text-sm"
-                style={{
-                  padding: '6px 8px',
-                  background: 'var(--surface-2)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 'var(--radius-sm)',
-                  color: 'var(--text)',
-                  fontFamily: 'inherit',
-                }}
               >
                 {areas.map((ta) => (
                   <option key={ta.id} value={ta.id}>{ta.name}</option>
@@ -262,20 +228,12 @@ export default function SessionSidebar({
                 Draw a target area in Plan first.
               </p>
             )}
-            <button
+            <Button
               onClick={() => selectedId !== null && runCoverage.mutate({ sessionId: session.id, targetAreaId: selectedId })}
               disabled={disabled}
-              className="text-sm cursor-pointer border-none transition-all duration-150 active:scale-[0.98]"
-              style={{
-                padding: '8px',
-                background: disabled ? 'var(--border-strong)' : 'var(--accent-strong)',
-                color: disabled ? 'var(--text)' : 'var(--on-accent)',
-                fontFamily: 'inherit',
-                opacity: disabled ? 0.7 : 1,
-              }}
             >
               {runCoverage.isPending ? 'Running…' : 'Run coverage analysis'}
-            </button>
+            </Button>
           </div>
         )
       })()}

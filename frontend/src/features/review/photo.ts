@@ -1,15 +1,16 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { apiUrl } from '../../shared/api/client'
+import type { StateKind } from '../../shared/components/Badge'
 import type { Image } from '../../types/api'
 
-// ---- badge colour ----
-export const FLAG_BADGE: Record<string, { bg: string; text: string; label: string }> = {
-  good:   { bg: 'var(--success-soft)', text: 'var(--success)',   label: 'Good' },
-  blurry: { bg: 'var(--warning-soft)', text: 'var(--warning)',   label: 'Blurry' },
-  no_gps: { bg: 'var(--tan-soft)',     text: 'var(--tan-text)',  label: 'No GPS' },
-  dark:   { bg: 'var(--surface-2)',    text: 'var(--text-muted)', label: 'Dark' },
-  bright: { bg: 'var(--surface-2)',    text: 'var(--text-muted)', label: 'Bright' },
-  unscored: { bg: 'var(--danger-soft)', text: 'var(--danger)',   label: 'Unscored' },
+/** What the check found on a photo, in words. */
+export const FLAG_BADGE: Record<string, { label: string; kind: StateKind }> = {
+  good: { label: 'Good', kind: 'done' },
+  blurry: { label: 'Blurry', kind: 'caution' },
+  no_gps: { label: 'No GPS', kind: 'caution' },
+  dark: { label: 'Dark', kind: 'caution' },
+  bright: { label: 'Bright', kind: 'caution' },
+  unscored: { label: 'Unscored', kind: 'failed' },
 }
 
 // ---- thumb URL helper ----

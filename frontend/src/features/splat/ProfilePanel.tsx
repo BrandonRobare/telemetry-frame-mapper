@@ -1,4 +1,6 @@
 import { useMemo } from 'react'
+import { Icon } from '../../shared/components/Icon'
+import { Button } from '../../shared/components/Button'
 import { downloadBlob } from '../../shared/utils/downloadBlob'
 import type { ProfileSample } from './measurementMath'
 
@@ -27,9 +29,10 @@ export default function ProfilePanel({ samples, warning, onClear }: ProfilePanel
   const maxY = elevations.length > 0 ? Math.max(...elevations) : 1
   const rangeY = maxY - minY || 1
 
-  const svgWidth = 240
+  // As wide as the column it stands in, so that nothing is scaled and the text stays readable.
+  const svgWidth = 153
   const svgHeight = 140
-  const pad = { top: 12, right: 12, bottom: 22, left: 46 }
+  const pad = { top: 12, right: 6, bottom: 22, left: 42 }
   const plotW = svgWidth - pad.left - pad.right
   const plotH = svgHeight - pad.top - pad.bottom
 
@@ -63,7 +66,7 @@ export default function ProfilePanel({ samples, warning, onClear }: ProfilePanel
     })
   }
 
-  const xTickCount = 2
+  const xTickCount = 1
   const xTicks: { x: number; label: string }[] = []
   for (let i = 0; i <= xTickCount; i++) {
     const dist = (maxDist * i) / xTickCount
@@ -83,10 +86,8 @@ export default function ProfilePanel({ samples, warning, onClear }: ProfilePanel
     const svgEl = document.getElementById('elevation-profile-svg')
     if (!svgEl) return
     const clone = svgEl.cloneNode(true) as SVGSVGElement
-    // Inline styles so the exported SVG looks right standalone
-    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
     if (warning) {
-      // One line below the chart, and the whole text as the drawing's description.
+      // Two lines below the chart, and the whole text as the drawing's description.
       const add = (tag: string, text: string) => {
         const el = document.createElementNS('http://www.w3.org/2000/svg', tag)
         el.textContent = text
@@ -94,14 +95,17 @@ export default function ProfilePanel({ samples, warning, onClear }: ProfilePanel
         return el
       }
       add('desc', warning)
-      const line = add('text', 'Heights may be wrong: the scene may be tilted.')
-      for (const [name, value] of Object.entries({ x: 4, y: svgHeight + 11, 'font-size': 9, fill: 'var(--text-muted)' })) {
-        line.setAttribute(name, String(value))
+      for (const [i, text] of ['Heights may be wrong:', 'the scene may be tilted.'].entries()) {
+        const line = add('text', text)
+        for (const [name, value] of Object.entries({ x: 4, y: svgHeight + 13 + i * 16, fill: 'var(--text-muted)' })) {
+          line.setAttribute(name, String(value))
+        }
       }
-      clone.setAttribute('viewBox', `0 0 ${svgWidth} ${svgHeight + 16}`)
+      clone.setAttribute('viewBox', `0 0 ${svgWidth} ${svgHeight + 36}`)
+      clone.setAttribute('height', String(svgHeight + 36))
     }
     const serializer = new XMLSerializer()
-    // The gridlines/axes/path all reference var(--border|text-muted|accent-strong|bg)
+    // The gridlines/axes/path all reference var(--border|text-muted|accent|bg)
     // so the on-screen chart tracks theme changes live. CSS custom properties only
     // resolve against the document though, so once this clone is serialized and
     // detached it has nothing to resolve against and every stroke/fill silently
@@ -117,33 +121,17 @@ export default function ProfilePanel({ samples, warning, onClear }: ProfilePanel
 
   return (
     <div
-      style={{
-        marginTop: 8,
-        padding: '8px 10px',
-        borderRadius: 'var(--radius-sm)',
-        background: 'var(--surface-2)',
-        border: '1px solid var(--border)',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 6,
-      }}
+      className="fm-box"
+      style={{ marginTop: 8, padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: 6 }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--text)' }}>
+        <span style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text)' }}>
           Elevation Profile
         </span>
-        <button
-          onClick={onClear}
-          style={{
-            background: 'none', border: 'none', cursor: 'pointer',
-            color: 'var(--text-muted)', fontSize: 10, padding: 0,
-          }}
-        >
-          ✕ Clear
-        </button>
+        <Button variant="quiet" onClick={onClear}>Clear</Button>
       </div>
 
-      <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+      <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
         {elevations.length === 0
           ? 'No surface data along this line.'
           : missing > 0
@@ -155,7 +143,10 @@ export default function ProfilePanel({ samples, warning, onClear }: ProfilePanel
       {elevations.length > 0 && <svg
         id="elevation-profile-svg"
         viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-        style={{ width: '100%', height: 'auto', background: 'var(--bg)', borderRadius: 2 }}
+        width={svgWidth}
+        height={svgHeight}
+        // Written here and not as classes, so that the downloaded picture keeps them.
+        style={{ background: 'var(--bg)', fontSize: 'var(--text-xs)', fontFamily: 'var(--font-sans)' }}
       >
         {/* Grid lines */}
         {yTicks.map((t) => (
@@ -169,11 +160,9 @@ export default function ProfilePanel({ samples, warning, onClear }: ProfilePanel
         {yTicks.map((t) => (
           <text
             key={`ylabel-${t.y}`}
-            x={pad.left - 3} y={t.y + 3}
+            x={pad.left - 4} y={t.y + 4}
             textAnchor="end"
             fill="var(--text-muted)"
-            fontSize="11"
-            fontFamily="monospace"
           >
             {t.label}
           </text>
@@ -182,11 +171,9 @@ export default function ProfilePanel({ samples, warning, onClear }: ProfilePanel
         {xTicks.map((t) => (
           <text
             key={`xlabel-${t.x}`}
-            x={t.x} y={svgHeight - 2}
-            textAnchor="middle"
+            x={t.x} y={svgHeight - 5}
+            textAnchor={t.x > pad.left ? 'end' : 'start'}
             fill="var(--text-muted)"
-            fontSize="11"
-            fontFamily="monospace"
           >
             {t.label}
           </text>
@@ -198,7 +185,7 @@ export default function ProfilePanel({ samples, warning, onClear }: ProfilePanel
             // A lone sample is drawn as a dot: a zero-length line with round caps.
             points={(run.length === 1 ? [run[0], run[0]] : run).join(' ')}
             fill="none"
-            stroke="var(--accent-strong)"
+            stroke="var(--accent)"
             strokeWidth="1.5"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -216,33 +203,23 @@ export default function ProfilePanel({ samples, warning, onClear }: ProfilePanel
       </svg>}
 
       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'space-between' }}>
-        <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+        <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
           {samples.length} samples · {maxDist.toFixed(1)} m
         </span>
         <div style={{ display: 'flex', gap: 4 }}>
-          <button
-            onClick={triggerCsvDownload}
-            style={{
-              padding: '2px 6px', borderRadius: 2, fontSize: 10,
-              border: '1px solid var(--border)', background: 'var(--surface-2)',
-              color: 'var(--text)', cursor: 'pointer', fontFamily: 'inherit',
-            }}
-            title="Download CSV"
-          >
-            ↓ CSV
-          </button>
-          <button
+          <Button variant="ghost" onClick={triggerCsvDownload} title="Download CSV">
+            <Icon name="download" />
+            CSV
+          </Button>
+          <Button
+            variant="ghost"
             onClick={triggerSvgDownload}
             disabled={elevations.length === 0}
-            style={{
-              padding: '2px 6px', borderRadius: 2, fontSize: 10,
-              border: '1px solid var(--border)', background: 'var(--surface-2)',
-              color: 'var(--text)', cursor: 'pointer', fontFamily: 'inherit',
-            }}
             title="Download SVG chart"
           >
-            ↓ SVG
-          </button>
+            <Icon name="download" />
+            SVG
+          </Button>
         </div>
       </div>
     </div>
@@ -261,7 +238,8 @@ function inlineCssVariables(svgString: string, source: Element): string {
   const computed = getComputedStyle(source)
   return svgString.replace(/var\((--[\w-]+)\)/g, (fullMatch, name: string) => {
     const value = computed.getPropertyValue(name).trim()
-    return value || fullMatch
+    // A font name stands in quotation marks, which would end the attribute it goes into.
+    return value.replaceAll('"', '&quot;') || fullMatch
   })
 }
 

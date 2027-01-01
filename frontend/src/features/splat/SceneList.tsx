@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiUrl, del } from '../../shared/api/client'
+import { Icon } from '../../shared/components/Icon'
+import { Button } from '../../shared/components/Button'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import { useToast } from '../../shared/hooks/useToast'
 
@@ -12,10 +14,6 @@ export interface SceneEntry {
   color?: string
 }
 
-const rowButton = {
-  background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)',
-  fontSize: 11, padding: '0 2px', lineHeight: 1, fontFamily: 'inherit',
-} as const
 
 /** Saved things in a scene, as text: show one, delete one, export them all. */
 export default function SceneList({ title, noun, entries, path, queryKey, onShow, exports, children }: {
@@ -42,51 +40,43 @@ export default function SceneList({ title, noun, entries, path, queryKey, onShow
 
   return (
     <div style={{ marginTop: 8 }}>
-      <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 4 }}>
+      <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 4 }}>
         {title} ({entries.length})
       </div>
       {children}
       <ul aria-label={title} style={{ display: 'flex', flexDirection: 'column', gap: 3, listStyle: 'none', margin: 0, padding: 0 }}>
         {entries.map((entry) => (
           <li
+            className="fm-box"
             key={entry.id}
-            style={{
-              display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4,
-              padding: '3px 6px', borderRadius: 'var(--radius-sm)',
-              border: '1px solid var(--border)', background: 'var(--surface-2)',
-            }}
+            style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4, padding: '6px 8px' }}
           >
-            {entry.color && <span style={{ width: 8, height: 8, borderRadius: 2, background: entry.color, flexShrink: 0 }} />}
-            <span style={{ flex: 1, fontSize: 10, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <span style={{ flexBasis: '100%', fontSize: 'var(--text-xs)', color: 'var(--text)', overflowWrap: 'anywhere' }}>
+              {entry.color && <span style={{ display: 'inline-block', width: 8, height: 8, marginRight: 6, background: entry.color }} />}
               {entry.name}
             </span>
-            {onShow && (
-              <button type="button" style={rowButton} aria-label={`Show ${entry.name} in the scene`} onClick={() => onShow(entry.id)}>
-                Show
-              </button>
+            {entry.detail && (
+              <span style={{ flexBasis: '100%', fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>{entry.detail}</span>
             )}
-            <button
-              type="button"
-              style={rowButton}
+            {onShow && (
+              <Button variant="quiet" aria-label={`Show ${entry.name} in the scene`} onClick={() => onShow(entry.id)}>
+                Show
+              </Button>
+            )}
+            <Button
+              variant="quiet"
               onClick={() => setDoomed(entry)}
               aria-label={`Delete ${noun} ${entry.name}`}
               title={`Delete ${noun} ${entry.name}`}
+              className="fm-square"
             >
-              ×
-            </button>
-            {entry.detail && (
-              <span style={{ flexBasis: '100%', fontSize: 10, color: 'var(--text-muted)' }}>{entry.detail}</span>
-            )}
+              <Icon name="close" />
+            </Button>
           </li>
         ))}
       </ul>
       {entries.length > 0 && exports.map(({ href, download, text }) => (
-        <a
-          key={href}
-          href={apiUrl(href)}
-          download={download}
-          style={{ display: 'block', marginTop: 6, fontSize: 10, color: 'var(--accent-strong)', textDecoration: 'none' }}
-        >
+        <a key={href} href={apiUrl(href)} download={download} className="fm-button" style={{ marginTop: 6 }}>
           {text}
         </a>
       ))}

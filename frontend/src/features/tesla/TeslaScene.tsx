@@ -88,12 +88,13 @@ function Viewer({ sessionId, scene, about, visible }: {
         role="application"
         aria-label="3D scene"
         aria-describedby="tesla-scene-keys"
+        data-theme="dark"
         onKeyDown={(event) => {
           if (event.ctrlKey || event.metaKey || event.altKey || !viewer.current) return
           if (moveCamera(viewer.current, event.key, event.shiftKey)) event.preventDefault()
         }}
         onPointerDown={(event) => event.currentTarget.focus({ preventScroll: true })}
-        style={{ flex: 1, minHeight: 0, position: 'relative', background: sky ? `rgb(${sky})` : 'var(--scene-bg)' }}
+        style={{ flex: 1, minHeight: 0, position: 'relative', background: sky ? `rgb(${sky})` : 'var(--bg)' }}
       />
       <p id="tesla-scene-keys" className="sr-only">
         Arrow keys orbit, Shift with the arrow keys pans, + and − zoom, and 0 returns to the first view.
@@ -103,8 +104,8 @@ function Viewer({ sessionId, scene, about, visible }: {
           <p role="alert" style={{ color: 'var(--danger)', margin: 0 }}>{error}</p>
         ) : (
           <>
-            <Button variant="ghost" size="sm" disabled={!ready} onClick={() => show('car')}>From the car</Button>
-            <Button variant="ghost" size="sm" disabled={!ready} onClick={() => show('above')}>From above</Button>
+            <Button variant="ghost" disabled={!ready} onClick={() => show('car')}>From the car</Button>
+            <Button variant="ghost" disabled={!ready} onClick={() => show('above')}>From above</Button>
             <input
               type="range" aria-label="Along the drive" aria-valuetext={formatTime(time)} disabled={!ready}
               min={first} max={last} step={100_000} value={time} style={{ flex: 1, minWidth: 120 }}
@@ -114,7 +115,7 @@ function Viewer({ sessionId, scene, about, visible }: {
                 show('car', at)
               }}
             />
-            <span style={{ fontVariantNumeric: 'tabular-nums' }}>{formatTime(time)}</span>
+            <span>{formatTime(time)}</span>
             <span role="status" style={{ color: 'var(--text-muted)' }}>{ready ? '' : 'Loading the scene…'}</span>
           </>
         )}
@@ -204,7 +205,7 @@ export default function TeslaScene({ visible }: { visible: boolean }) {
                 </select>
               </label>
             )}
-            <Button variant="ghost" size="sm" onClick={() => { remove.reset(); setDoomed(scene) }}>Delete scene</Button>
+            <Button variant="ghost" onClick={() => { remove.reset(); setDoomed(scene) }}>Delete scene</Button>
             {remove.error && <p role="alert" style={{ color: 'var(--danger)', margin: 0 }}>{remove.error.message}</p>}
           </div>
           <OpenScene key={scene.id} sessionId={sessionId} scene={scene} visible={visible} />

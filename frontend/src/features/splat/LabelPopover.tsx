@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Button } from '../../shared/components/Button'
+import { MARK } from '../../shared/marks'
 
 interface LabelPopoverProps {
   screenX: number
@@ -9,27 +11,25 @@ interface LabelPopoverProps {
 
 export default function LabelPopover({ screenX, screenY, onSave, onCancel }: LabelPopoverProps) {
   const [label, setLabel] = useState('')
-  const [color, setColor] = useState('#ff6b35')
+  const [color, setColor] = useState(MARK)
 
   return (
     <div
+      className="fm-window"
       style={{
         position: 'absolute',
-        left: Math.min(screenX + 8, window.innerWidth - 200),
-        top: Math.min(screenY + 8, window.innerHeight - 120),
+        // Inside the scene: past its edge, the focused field would scroll the scene out of its frame.
+        left: `max(0px, min(${screenX + 8}px, 100% - 188px))`,
+        top: `max(0px, min(${screenY + 8}px, 100% - 200px))`,
         zIndex: 100,
-        background: 'var(--surface)',
-        border: '1px solid var(--border)',
-        borderRadius: 2,
         padding: '10px 12px',
         display: 'flex',
         flexDirection: 'column',
         gap: 8,
         width: 180,
-        boxShadow: '0 4px 12px rgba(0,0,0,0.4)',
       }}
     >
-      <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text)' }}>New annotation</div>
+      <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text)' }}>New annotation</div>
       <input
         autoFocus
         value={label}
@@ -39,44 +39,27 @@ export default function LabelPopover({ screenX, screenY, onSave, onCancel }: Lab
           if (e.key === 'Escape') onCancel()
         }}
         placeholder="Label…"
-        style={{
-          background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 2,
-          color: 'var(--text)', fontSize: 12, padding: '4px 6px', fontFamily: 'inherit',
-        }}
       />
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <label style={{ fontSize: 10, color: 'var(--text-muted)', flex: 1 }}>Color</label>
+        <label style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', flex: 1 }}>Color</label>
         <input
           type="color"
           value={color}
           onChange={(e) => setColor(e.target.value)}
-          style={{ width: 28, height: 22, border: 'none', background: 'none', cursor: 'pointer', padding: 0 }}
+          style={{ width: 'var(--control)', height: 'var(--control)', border: 'none', background: 'none', cursor: 'pointer', padding: 0 }}
         />
       </div>
       <div style={{ display: 'flex', gap: 6 }}>
-        <button
+        <Button
           onClick={() => label.trim() && onSave(label.trim(), color)}
           disabled={!label.trim()}
-          style={{
-            flex: 1, padding: '4px 0', borderRadius: 'var(--radius-sm)', border: 'none',
-            background: label.trim() ? 'var(--accent-strong)' : 'var(--surface-2)',
-            color: label.trim() ? 'var(--on-accent)' : 'var(--text-muted)',
-            cursor: label.trim() ? 'pointer' : 'default',
-            fontSize: 11, fontFamily: 'inherit',
-          }}
+          style={{ flex: 1 }}
         >
           Save
-        </button>
-        <button
-          onClick={onCancel}
-          style={{
-            flex: 1, padding: '4px 0', borderRadius: 2,
-            border: '1px solid var(--border)', background: 'none',
-            color: 'var(--text-muted)', cursor: 'pointer', fontSize: 11, fontFamily: 'inherit',
-          }}
-        >
+        </Button>
+        <Button variant="ghost" onClick={onCancel} style={{ flex: 1 }}>
           Cancel
-        </button>
+        </Button>
       </div>
     </div>
   )

@@ -28,33 +28,13 @@ export default function SessionSearch({ onSelect }: Props) {
         onFocus={() => setOpen(true)}
         placeholder="Search sessions"
         aria-label="Search all sessions"
-        style={{
-          width: 140,
-          height: 28,
-          padding: '3px 7px',
-          background: 'var(--surface-2)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-sm)',
-          color: 'var(--text)',
-          fontSize: 12,
-          fontFamily: 'inherit',
-        }}
+        style={{ width: 140 }}
       />
       <select
         value={source}
         onChange={(event) => setSource(event.target.value as SessionSearchSource | '')}
         aria-label="Search source"
         title="Filter search results"
-        style={{
-          height: 28,
-          padding: '2px 4px',
-          background: 'var(--surface-2)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-sm)',
-          color: 'var(--text-muted)',
-          fontSize: 11,
-          fontFamily: 'inherit',
-        }}
       >
         {SEARCH_SOURCES.map((item) => <option key={item} value={item}>{item || 'All'}</option>)}
       </select>
@@ -62,27 +42,25 @@ export default function SessionSearch({ onSelect }: Props) {
         <div
           role="listbox"
           aria-label="Session search results"
-          className="absolute"
-          style={{ top: 34, left: 0, width: 320, maxWidth: 'calc(100vw - 24px)', zIndex: 50, background: 'var(--surface)', border: '1px solid var(--border-strong)', boxShadow: 'var(--shadow-2)', padding: 4 }}
+          className="fm-window absolute"
+          style={{ top: 34, left: 0, width: 320, maxWidth: 'calc(100vw - 24px)', zIndex: 50, padding: 4 }}
         >
-          {search.isLoading && <div style={{ padding: 8, fontSize: 12, color: 'var(--text-muted)' }}>Searching…</div>}
-          {search.isError && <div style={{ padding: 8, fontSize: 12, color: 'var(--danger)' }}>Search failed</div>}
-          {search.data?.length === 0 && <div style={{ padding: 8, fontSize: 12, color: 'var(--text-muted)' }}>No matching sessions</div>}
+          {search.isLoading && <div style={{ padding: 8, fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>Searching…</div>}
+          {search.isError && <div style={{ padding: 8, fontSize: 'var(--text-xs)', color: 'var(--danger)' }}>Search failed</div>}
+          {search.data?.length === 0 && <div style={{ padding: 8, fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>No matching sessions</div>}
           {search.data?.map((result) => (
             <button
+              type="button"
               key={result.id}
               role="option"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => { onSelect(result); setOpen(false); setQuery('') }}
-              className="w-full text-left cursor-pointer border-none"
-              style={{ padding: '6px 8px', background: 'transparent', color: 'var(--text)', fontFamily: 'inherit' }}
-              onMouseEnter={(event) => { event.currentTarget.style.background = 'var(--surface-2)' }}
-              onMouseLeave={(event) => { event.currentTarget.style.background = 'transparent' }}
+              className="fm-option w-full"
             >
-              <div style={{ fontSize: 12, fontWeight: 600 }}>{result.name}</div>
+              <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600 }}>{result.name}</div>
               {result.matches.map((match, index) => (
-                <div key={`${match.source}-${index}`} style={{ marginTop: 2, fontSize: 11, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  <span style={{ color: 'var(--accent-strong)' }}>{sourceLabel(match.source)}:</span> {match.snippet}
+                <div key={`${match.source}-${index}`} style={{ marginTop: 2, fontSize: 'var(--text-xs)', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <span style={{ color: 'var(--accent)' }}>{sourceLabel(match.source)}:</span> {match.snippet}
                 </div>
               ))}
             </button>

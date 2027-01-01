@@ -7,7 +7,7 @@ export default function TrainingStill({ runId, onOpen }: { runId: number; onOpen
   return (
     <div
       className="flex-1 flex flex-col items-center justify-center gap-3"
-      style={{ padding: 16, minHeight: 0, color: 'var(--scene-text-soft)' }}
+      style={{ padding: 16, minHeight: 0, color: 'var(--text)' }}
     >
       {!missing && (
         <img
@@ -17,10 +17,10 @@ export default function TrainingStill({ runId, onOpen }: { runId: number; onOpen
           style={{ maxWidth: '100%', maxHeight: 512, minHeight: 0, objectFit: 'contain' }}
         />
       )}
-      <p style={{ margin: 0, fontSize: 13, textAlign: 'center' }}>
+      <p style={{ margin: 0, fontSize: 'var(--text-xs)', textAlign: 'center' }}>
         Training is using the GPU, so the 3D scene is not loaded.
       </p>
-      <Button variant="ghost" size="sm" onClick={onOpen}>Open the scene anyway</Button>
+      <Button variant="ghost" onClick={onOpen}>Open the scene anyway</Button>
     </div>
   )
 }

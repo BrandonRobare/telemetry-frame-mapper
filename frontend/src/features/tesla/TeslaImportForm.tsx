@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ApiError, post } from '../../shared/api/client'
 import { addImportedSession } from '../../shared/api/mutations'
+import { Caution } from '../../shared/components/Badge'
 import Button from '../../shared/components/Button'
 import { projectIdForApi, useMapStore } from '../../shared/stores/mapStore'
 import type { Session } from '../../types/api'
@@ -104,20 +105,20 @@ export default function TeslaImportForm({ name, onNameChange, backendDown, onBus
     <form aria-label="Tesla Dashcam recordings" onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 text-xs">
       <label className="flex flex-col gap-1.5" style={{ color: 'var(--text-muted)' }}>
         Session name
-        <input className="fm-control" value={name} maxLength={200} autoComplete="off" disabled={locked}
+        <input value={name} maxLength={200} autoComplete="off" disabled={locked}
           onChange={(e) => onNameChange(e.target.value)} />
       </label>
 
       {noRoots ? (
-        <p role="status" style={{ color: 'var(--warning)', margin: 0 }}>
+        <Caution role="status">
           No folder is allowed for dashcam recordings yet. Add tesla.media_roots to config.yaml, for
           example a list holding the folder that contains your TeslaCam folder.
-        </p>
+        </Caution>
       ) : (
         <>
           <label className="flex flex-col gap-1.5" style={{ color: 'var(--text-muted)' }}>
             Folder
-            <input className="fm-control" list="tesla-media-roots" value={folder} autoComplete="off" spellCheck={false}
+            <input list="tesla-media-roots" value={folder} autoComplete="off" spellCheck={false}
               disabled={locked || lines.length > 0} onChange={(e) => setTyped(e.target.value)} />
           </label>
           <datalist id="tesla-media-roots">
@@ -128,12 +129,12 @@ export default function TeslaImportForm({ name, onNameChange, backendDown, onBus
             only read.
           </p>
           <details>
-            <summary className="cursor-pointer" style={{ color: 'var(--text)', minHeight: 24 }}>
+            <summary style={{ color: 'var(--text)' }}>
               Choose single files instead
             </summary>
             <label className="flex flex-col gap-1.5" style={{ color: 'var(--text-muted)', marginTop: 6 }}>
               File locations, one per line
-              <textarea className="fm-control" rows={4} value={files} spellCheck={false} autoComplete="off"
+              <textarea rows={4} value={files} spellCheck={false} autoComplete="off"
                 disabled={locked} onChange={(e) => setFiles(e.target.value)} />
             </label>
             {lines.length > 0 && (
@@ -146,10 +147,7 @@ export default function TeslaImportForm({ name, onNameChange, backendDown, onBus
       )}
 
       {error && (
-        <p role="alert" className="rounded" style={{
-          margin: 0, padding: '8px 12px', background: 'var(--danger-soft)',
-          border: '1px solid var(--danger-accent)', color: 'var(--danger)',
-        }}>
+        <p role="alert" className="fm-error" style={{ margin: 0, padding: '8px 12px' }}>
           {error}
         </p>
       )}
@@ -157,14 +155,14 @@ export default function TeslaImportForm({ name, onNameChange, backendDown, onBus
 
       <div className="fm-import-actions flex gap-2 justify-end flex-wrap">
         {!busy && (
-          <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+          <Button type="button" variant="ghost" onClick={onClose}>
             {sessionId === null ? 'Cancel' : 'Close'}
           </Button>
         )}
         {sessionId !== null && !busy && (
-          <Button type="button" variant="ghost" size="sm" onClick={() => open(sessionId)}>Open the session</Button>
+          <Button type="button" variant="ghost" onClick={() => open(sessionId)}>Open the session</Button>
         )}
-        <Button type="submit" size="sm" disabled={busy || backendDown || !ready}>
+        <Button type="submit" disabled={busy || backendDown || !ready}>
           {sessionId === null ? 'Create and inspect' : 'Try the inspection again'}
         </Button>
       </div>

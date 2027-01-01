@@ -1,6 +1,7 @@
 // level: e2e; area: reconstruction-splat
 import { expect, type Locator, type Page } from '@playwright/test'
 import { importCapture, reconstruct, selectTab, tabTo, test } from './fixtures'
+import { expectLook } from './look'
 
 async function press(page: Page, control: Locator) {
   await tabTo(page, control)
@@ -37,7 +38,7 @@ for (const width of [375, 1280]) {
       await expect(footprint).toHaveAttribute('aria-pressed', 'true')
       await expect(map).toBeVisible()
       await expect(canvas).toBeHidden()
-      await expect(page.locator('.leaflet-overlay-pane path[stroke-width="4"]')).toHaveCount(1)
+      await expect(page.locator('.leaflet-overlay-pane path[stroke-width="3"]')).toHaveCount(1)
     }
     await panel('Side by side')
     await expect(canvas).toBeVisible()
@@ -69,6 +70,15 @@ for (const width of [375, 1280]) {
 
     const size = await canvas.locator('canvas').evaluate((el: HTMLCanvasElement) => [el.width, el.height])
     expect(Math.min(...size)).toBeGreaterThan(50)
+
+    await press(page, page.getByRole('button', { name: 'Annotate' }))
+    await expect(page.getByText(/Clicks land on/)).toBeVisible()
+    await canvas.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByPlaceholder('Label…')).toBeFocused()
+    await expectLook(page, `Annotation form and message on the scene at ${width}`)
+    await page.keyboard.press('Escape')
+    await expect(canvas).toBeFocused()
 
     await press(page, page.getByRole('button', { name: /Distance/ }))
     await expect(page.getByText(/Clicks land on/)).toBeVisible()

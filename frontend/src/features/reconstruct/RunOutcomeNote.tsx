@@ -7,12 +7,8 @@ export function RunOutcomeNote({ id }: { id: string }) {
   const outcome = runOutcome(tools)
   if (!outcome) return null
   return (
-    <div
-      id={id}
-      className="text-sm"
-      style={outcome.blocked ? { borderLeft: '3px solid var(--danger-accent)', paddingLeft: 10 } : undefined}
-    >
-      {outcome.text}
+    <div id={id} className="text-sm">
+      <span style={outcome.blocked ? { color: 'var(--danger)' } : undefined}>{outcome.text}</span>
       {outcome.install && (
         <> Install it with:<code style={{ display: 'block', whiteSpace: 'pre-wrap' }}>{outcome.install}</code></>
       )}

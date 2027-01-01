@@ -61,8 +61,8 @@ export default function SplatSettings({ settings }: { settings: AppSettings }) {
         return (
           <section key={name}>
             <h3
-              className="text-xs font-semibold uppercase"
-              style={{ color: 'var(--text-muted)', letterSpacing: '0.06em', margin: '0 0 12px' }}
+              className="text-xs font-semibold"
+              style={{ color: 'var(--text-muted)', margin: '0 0 12px' }}
             >
               {name} preset
             </h3>
@@ -76,7 +76,6 @@ export default function SplatSettings({ settings }: { settings: AppSettings }) {
                     step={100}
                     value={p.iterations}
                     onChange={(e) => updatePreset(name, 'iterations', Number(e.target.value))}
-                    className="fm-control"
                     style={{ maxWidth: 140 }}
                   />
                 )}
@@ -96,7 +95,6 @@ export default function SplatSettings({ settings }: { settings: AppSettings }) {
                       step={10000}
                       value={p.max_gaussians}
                       onChange={(e) => updatePreset(name, 'max_gaussians', Number(e.target.value))}
-                      className="fm-control"
                       style={{ maxWidth: 140 }}
                     />
                   )}
@@ -116,7 +114,6 @@ export default function SplatSettings({ settings }: { settings: AppSettings }) {
                       max={3}
                       value={p.sh_degree}
                       onChange={(e) => updatePreset(name, 'sh_degree', Number(e.target.value))}
-                      className="fm-control"
                       style={{ maxWidth: 140 }}
                     />
                   )}
@@ -136,7 +133,6 @@ export default function SplatSettings({ settings }: { settings: AppSettings }) {
                       max={8}
                       value={p.downscale_factor}
                       onChange={(e) => updatePreset(name, 'downscale_factor', Number(e.target.value))}
-                      className="fm-control"
                       style={{ maxWidth: 140 }}
                     />
                   )}
@@ -149,12 +145,7 @@ export default function SplatSettings({ settings }: { settings: AppSettings }) {
 
       {dirty && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={updateMutation.isPending || hasErrors}
-            onClick={handleSave}
-          >
+          <Button variant="primary" disabled={updateMutation.isPending || hasErrors} onClick={handleSave}>
             {updateMutation.isPending ? 'Saving…' : 'Save changes'}
           </Button>
           {updateMutation.isError && (

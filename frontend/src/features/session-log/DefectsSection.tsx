@@ -2,11 +2,13 @@ import ReadError from '../../shared/components/ReadError'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiUrl, del, get } from '../../shared/api/client'
+import { Icon } from '../../shared/components/Icon'
+import { Button } from '../../shared/components/Button'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import { useToast } from '../../shared/hooks/useToast'
-import type { Defect, Image } from '../../types/api'
-import { formatCategoryLabel, severityColorVar } from './defects'
-
+import type { Defect, DefectSeverity, Image } from '../../types/api'
+import { StatusBadge } from '../../shared/components/Badge'
+import { formatCategoryLabel, SEVERITY_LABELS } from './defects'
 
 /** Names the specific row a delete button acts on. */
 function defectLabel(defect: Defect): string {
@@ -45,10 +47,7 @@ export default function DefectsSection({ sessionId }: { sessionId: number }) {
 
   return (
     <section style={{ padding: '16px 24px 0' }}>
-      <div
-        className="text-xs uppercase tracking-wide"
-        style={{ color: 'var(--text-muted)', marginBottom: 8 }}
-      >
+      <div className="text-xs" style={{ color: 'var(--text-muted)', marginBottom: 8 }}>
         Defects ({defects.length})
       </div>
 
@@ -64,7 +63,7 @@ export default function DefectsSection({ sessionId }: { sessionId: number }) {
       {defects.length > 0 && (
         <div style={{ overflowX: 'auto' }}>
           <table
-            style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, color: 'var(--text)' }}
+            style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-xs)', color: 'var(--text)' }}
           >
             <thead>
               <tr style={{ borderBottom: '1px solid var(--border)' }}>
@@ -82,14 +81,15 @@ export default function DefectsSection({ sessionId }: { sessionId: number }) {
             <tbody>
               {defects.map((defect) => (
                 <tr key={defect.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                  <td style={{ padding: '8px 12px', fontFamily: 'var(--font-mono)' }}>
+                  <td style={{ padding: '8px 12px' }}>
                     {formatCategoryLabel(defect.category)}
                   </td>
                   <td style={{ padding: '8px 12px' }}>
                     {defect.severity ? (
-                      <span style={{ color: severityColorVar(defect.severity), fontWeight: 600 }}>
-                        {defect.severity}
-                      </span>
+                      <StatusBadge
+                        kind={defect.severity === 'high' ? 'caution' : 'plain'}
+                        label={SEVERITY_LABELS[defect.severity as DefectSeverity] ?? defect.severity}
+                      />
                     ) : (
                       <span style={{ color: 'var(--text-faint)' }}>—</span>
                     )}
@@ -115,11 +115,8 @@ export default function DefectsSection({ sessionId }: { sessionId: number }) {
                               justifyContent: 'center',
                               width: 24,
                               height: 24,
-                              borderRadius: 3,
-                              overflow: 'hidden',
                               background: 'var(--surface-2)',
-                              border: '1px solid var(--border)',
-                              fontSize: 10,
+                              fontSize: 'var(--text-xs)',
                               color: 'var(--text-muted)',
                             }}
                           >
@@ -138,20 +135,15 @@ export default function DefectsSection({ sessionId }: { sessionId: number }) {
                     </div>
                   </td>
                   <td style={{ padding: '8px 12px', textAlign: 'right' }}>
-                    <button
+                    <Button
+                      variant="quiet"
                       onClick={() => setDefectToDelete(defect)}
                       aria-label={`Delete ${defectLabel(defect)}`}
                       title={`Delete ${defectLabel(defect)}`}
-                      className="text-xs cursor-pointer"
-                      style={{
-                        background: 'transparent',
-                        border: '1px solid var(--border-strong)',
-                        color: 'var(--text-muted)',
-                        padding: '2px 8px',
-                      }}
+                      className="fm-square"
                     >
-                      ✕
-                    </button>
+                      <Icon name="close" />
+                    </Button>
                   </td>
                 </tr>
               ))}

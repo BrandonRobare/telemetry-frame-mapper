@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { get } from '../../shared/api/client'
+import { Caution } from '../../shared/components/Badge'
+import { Button } from '../../shared/components/Button'
 import ReadError from '../../shared/components/ReadError'
 import { describeMissing } from './describeMissing'
 import type { components } from '../../types/api.generated'
 
 type PhotoSizes = components['schemas']['PhotoSizesOut']
 type Diagnostics = components['schemas']['ReconstructionDiagnosticsOut']
-
-const NOTE = { borderLeft: '3px solid var(--warning-accent)', paddingLeft: 10, margin: 0 }
 
 /** Said before Start: photos COLMAP drops for their size without an error, and too many for the memory. */
 export function PhotoSizeNote({ sessionIds, targetAreaId, preset }: {
@@ -29,18 +29,18 @@ export function PhotoSizeNote({ sessionIds, targetAreaId, preset }: {
   return (
     <>
       {data.left_out > 0 && (
-        <p role="status" className="text-sm" style={NOTE}>
+        <Caution role="status" className="text-sm">
           {data.left_out} of {data.total} photos have another size and will be left out. A run only uses photos
           the size of the first one by name, {data.kept_filename} ({data.kept_width} × {data.kept_height}).
-        </p>
+        </Caution>
       )}
       {data.memory_short && (
-        <p role="status" className="text-sm" style={NOTE}>
+        <Caution role="status" className="text-sm">
           Too little memory for these pictures. Training needs about {Math.round(data.memory_short.needed_gb)} GB for
           them alone, and this computer has {Math.round(data.memory_short.total_gb)} GB for everything. It may become very
           slow or stop.
           Select fewer photos under Frames{preset === 'full' ? ', or use the Quick preset' : ''}.
-        </p>
+        </Caution>
       )}
     </>
   )
@@ -59,17 +59,9 @@ export function PlacedPhotos({ jobId, open }: { jobId: number; open: boolean }) 
 
   return (
     <div className="text-xs" style={{ marginTop: 4 }}>
-      <button
-        onClick={() => setToggled(!expanded)}
-        aria-expanded={expanded}
-        style={{
-          background: 'var(--surface-2)', border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-sm)', padding: '3px 10px',
-          color: 'var(--accent-strong)', cursor: 'pointer',
-        }}
-      >
-        {expanded ? '▲ Hide placed photos' : '▼ Placed photos'}
-      </button>
+      <Button variant="ghost" onClick={() => setToggled(!expanded)} aria-expanded={expanded}>
+        {expanded ? 'Hide placed photos' : 'Placed photos'}
+      </Button>
       {expanded && isLoading && <p>Loading…</p>}
       {expanded && isLoadingError && <ReadError />}
       {expanded && data && !data.model_found && (
@@ -90,7 +82,7 @@ export function PlacedPhotos({ jobId, open }: { jobId: number; open: boolean }) 
           </ul>
           {missing.length > 0 && (
             <details>
-              <summary style={{ cursor: 'pointer' }}>
+              <summary>
                 {missing.length === 1 ? 'Show the photo that was not placed' : `Show the ${missing.length} photos that were not placed`}
               </summary>
               <ul style={{ maxHeight: 200, overflowY: 'auto', margin: '6px 0', paddingLeft: 18 }}>

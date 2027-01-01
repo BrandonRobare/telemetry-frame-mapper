@@ -2,6 +2,7 @@ import {
   ArrowHelper, Box3, BufferGeometry, Group, Line, LineBasicMaterial, Matrix4,
   PerspectiveCamera, Quaternion, Scene, Vector3, type Vector3Tuple,
 } from 'three'
+import { MARK, PLAIN_MARK } from '../../shared/marks'
 import type { PlyCamera, SplatViewerHandle } from './plyViewer'
 
 interface CameraPose {
@@ -101,10 +102,10 @@ export function createTeslaScene(manifest: TeslaView, aspect: number) {
   const overlay = new Group()
   const path = new Line(
     new BufferGeometry().setFromPoints(points),
-    new LineBasicMaterial({ color: 0x63e4ef, depthWrite: false }),
+    new LineBasicMaterial({ color: PLAIN_MARK, depthWrite: false }),
   )
   const length = Math.min(radius * 0.34, 3)
-  const arrow = new ArrowHelper(forward, position, length, 0xffbe52, length * 0.36, length * 0.28)
+  const arrow = new ArrowHelper(forward, position, length, MARK, length * 0.36, length * 0.28)
   arrow.line.renderOrder = arrow.cone.renderOrder = 1
   overlay.add(path, arrow)
   threeScene.add(overlay)

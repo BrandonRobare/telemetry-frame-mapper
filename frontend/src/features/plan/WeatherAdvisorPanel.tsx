@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { StatusBadge, type StateKind } from '../../shared/components/Badge'
 import { evaluateFlightWeather, fetchWeatherForecast, type WeatherVerdict } from './weatherAdvisor'
 
 interface Props {
@@ -7,16 +8,10 @@ interface Props {
   lon: number | null
 }
 
-const VERDICT_COLOR: Record<WeatherVerdict, string> = {
-  go: 'var(--success)',
-  caution: 'var(--warning)',
-  'no-go': 'var(--danger)',
-}
-
-const VERDICT_LABEL: Record<WeatherVerdict, string> = {
-  go: 'GO',
-  caution: 'CAUTION',
-  'no-go': 'NO-GO',
+const VERDICT: Record<WeatherVerdict, { label: string; kind: StateKind }> = {
+  go: { label: 'Good to fly', kind: 'done' },
+  caution: { label: 'Caution', kind: 'caution' },
+  'no-go': { label: 'Do not fly', kind: 'failed' },
 }
 
 export default function WeatherAdvisorPanel({ lat, lon }: Props) {
@@ -35,19 +30,13 @@ export default function WeatherAdvisorPanel({ lat, lon }: Props) {
   return (
     <div style={{ marginTop: 20 }}>
       <h3
-        className="text-xs font-semibold uppercase"
-        style={{ color: 'var(--text-muted)', letterSpacing: '0.06em', marginBottom: 12 }}
+        className="text-xs font-semibold"
+        style={{ color: 'var(--text-muted)', marginBottom: 12 }}
       >
         Weather Advisor
       </h3>
 
-      <div
-        style={{
-          padding: '10px 12px',
-          background: 'var(--surface-2)',
-          border: '1px solid var(--border)',
-        }}
-      >
+      <div className="fm-box" style={{ padding: '10px 12px' }}>
         {!hasCoords && (
           <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
             Draw a target area to check conditions.
@@ -69,12 +58,7 @@ export default function WeatherAdvisorPanel({ lat, lon }: Props) {
         {hasCoords && assessment && (
           <>
             <div className="flex justify-between items-center" style={{ marginBottom: 8 }}>
-              <span
-                className="text-xs font-semibold"
-                style={{ color: VERDICT_COLOR[assessment.verdict], letterSpacing: '0.04em' }}
-              >
-                {VERDICT_LABEL[assessment.verdict]}
-              </span>
+              <StatusBadge {...VERDICT[assessment.verdict]} />
             </div>
             <div
               className="text-xs"
@@ -86,20 +70,9 @@ export default function WeatherAdvisorPanel({ lat, lon }: Props) {
               {assessment.summary}
             </div>
             {assessment.factors.map((factor) => (
-              <div
-                key={factor.label}
-                className="flex justify-between text-xs"
-                style={{ marginBottom: 4 }}
-              >
+              <div key={factor.label} className="flex justify-between text-xs" style={{ marginBottom: 4 }}>
                 <span style={{ color: 'var(--text-muted)' }}>{factor.label}</span>
-                <span
-                  style={{
-                    color: VERDICT_COLOR[factor.verdict],
-                    fontVariantNumeric: 'tabular-nums',
-                  }}
-                >
-                  {factor.detail}
-                </span>
+                <StatusBadge kind={factor.verdict === 'go' ? 'plain' : VERDICT[factor.verdict].kind} label={factor.detail} />
               </div>
             ))}
           </>

@@ -1,5 +1,4 @@
 import { useEffect } from 'react'
-import { MotionGlobalConfig, useReducedMotion } from 'framer-motion'
 import { useSettingsStore } from './features/settings/settingsStore'
 import SkipLink from './shared/components/SkipLink'
 import ShareViewer from './features/share/ShareViewer'
@@ -12,14 +11,11 @@ export default function App() {
   // Job-completion notifications (toast + desktop when tab is hidden), #380.
   useJobCompletionNotifications()
 
-  // Carry the in-app "Reduced motion" setting to CSS (the root attribute) and to
-  // framer-motion, which otherwise animates regardless.
+  // Carry the in-app "Reduced motion" setting to CSS and to the scene's camera.
   const reducedMotion = useSettingsStore((s) => s.reducedMotion)
-  const systemReducedMotion = useReducedMotion()
   useEffect(() => {
     document.documentElement.setAttribute('data-reduced-motion', String(reducedMotion))
-    MotionGlobalConfig.skipAnimations = reducedMotion || !!systemReducedMotion
-  }, [reducedMotion, systemReducedMotion])
+  }, [reducedMotion])
 
   return (
     <>

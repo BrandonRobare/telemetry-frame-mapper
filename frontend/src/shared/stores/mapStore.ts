@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 
-export type Theme = 'dark' | 'light'
+/** As chosen in Settings. `system` follows the computer. */
+export type Theme = 'dark' | 'light' | 'system'
 export type BasemapId = string
 /** null means no scope has been chosen yet. */
 export type ProjectScope = number | 'all' | 'none' | null
@@ -35,7 +36,7 @@ interface MapStore {
   setProject: (id: ProjectScope) => void
   setSession: (id: number | null) => void
   toggleLayer: (key: keyof ActiveLayers) => void
-  toggleTheme: () => void
+  setTheme: (theme: Theme) => void
   toggleSidebar: () => void
   requestedTab: string | null
   setRequestedTab: (tab: string | null) => void
@@ -50,23 +51,23 @@ interface MapStore {
   setSyncedViewport: (vp: SyncedViewport) => void
 }
 
-function isTheme(value: string | null): value is Theme {
-  return value === 'dark' || value === 'light'
-}
-
+// Every start has always written the theme, so nothing stored means a new install: dark.
 export function getSavedTheme(): Theme {
   try {
-    if (typeof localStorage === 'undefined') return 'light'
     const saved = localStorage.getItem('theme')
-    return isTheme(saved) ? saved : 'light'
+    return saved === 'light' || saved === 'system' ? saved : 'dark'
   } catch {
-    return 'light'
+    return 'dark'
   }
 }
 
+const lightComputer = globalThis.matchMedia?.('(prefers-color-scheme: light)')
+
+// index.html follows the same rule before the first paint.
 function applyTheme(theme: Theme) {
   if (typeof document !== 'undefined') {
-    document.documentElement.dataset.theme = theme
+    const light = theme === 'light' || (theme === 'system' && lightComputer?.matches)
+    document.documentElement.dataset.theme = light ? 'light' : 'dark'
   }
   try {
     if (typeof localStorage !== 'undefined') {
@@ -120,12 +121,10 @@ export const useMapStore = create<MapStore>((set) => ({
   toggleLayer: (key) =>
     set((s) => ({ activeLayers: { ...s.activeLayers, [key]: !s.activeLayers[key] } })),
 
-  toggleTheme: () =>
-    set((s) => {
-      const next = s.theme === 'dark' ? 'light' : 'dark'
-      applyTheme(next)
-      return { theme: next }
-    }),
+  setTheme: (theme) => {
+    applyTheme(theme)
+    set({ theme })
+  },
 
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
 
@@ -140,3 +139,5 @@ export const useMapStore = create<MapStore>((set) => ({
   syncedViewport: null,
   setSyncedViewport: (vp) => set({ syncedViewport: vp }),
 }))
+
+lightComputer?.addEventListener('change', () => applyTheme(useMapStore.getState().theme))

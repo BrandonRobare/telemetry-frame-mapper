@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { GeoJSON, MapContainer, TileLayer, useMap } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
+import { PLAIN_MARK } from '../../shared/marks'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { useFootprints } from '../map/hooks/useFootprints'
 import type { Footprint } from '../../types/api'
@@ -66,7 +67,7 @@ function SessionFootprints({ footprints }: { footprints: Footprint[] }) {
   return overlay.features.length > 0 ? (
     <GeoJSON
       data={overlay}
-      style={{ color: '#B87C4C', fillColor: '#B87C4C', fillOpacity: 0.16, weight: 1.5 }}
+      style={{ color: PLAIN_MARK, fillOpacity: 0, weight: 1 }}
     />
   ) : null
 }

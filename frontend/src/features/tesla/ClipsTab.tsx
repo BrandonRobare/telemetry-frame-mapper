@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { post } from '../../shared/api/client'
+import { Caution, StatusBadge, type StateKind } from '../../shared/components/Badge'
 import Button from '../../shared/components/Button'
 import EmptyState from '../../shared/components/EmptyState'
 import Progress from '../../shared/components/Progress'
@@ -36,11 +37,11 @@ const STATES: Record<TeslaCapture['inspection_state'], string> = {
 const muted = { color: 'var(--text-muted)' }
 
 /** A state in words, opening to why. A native disclosure, so keys and taps both work. */
-function Why({ mark, label, color, children }: { mark: string; label: string; color: string; children: React.ReactNode }) {
+function Why({ label, kind, children }: { label: string; kind: StateKind; children: React.ReactNode }) {
   return (
     <details>
-      <summary className="cursor-pointer" style={{ color, minHeight: 24, whiteSpace: 'nowrap' }}>
-        {`${mark} ${label}`}
+      <summary style={{ whiteSpace: 'nowrap' }}>
+        <StatusBadge kind={kind} label={label} />
       </summary>
       <p className="text-xs" style={{ ...muted, margin: '4px 0 0', minWidth: 160, overflowWrap: 'anywhere' }}>{children}</p>
     </details>
@@ -49,23 +50,23 @@ function Why({ mark, label, color, children }: { mark: string; label: string; co
 
 function Cell({ group, role }: { group: Group; role: string }) {
   const clip = group.clips.find((c) => c.role === role)
-  if (clip?.state === 'usable') return <span style={{ color: 'var(--success)', whiteSpace: 'nowrap' }}>✓ Usable</span>
+  if (clip?.state === 'usable') return <StatusBadge kind="done" label="Usable" />
   if (clip) {
     return (
-      <Why mark="!" label={PROBLEMS[clip.state] ?? clip.state} color="var(--warning)">
+      <Why label={PROBLEMS[clip.state] ?? clip.state} kind="caution">
         {clip.message} File: {clip.name}
       </Why>
     )
   }
   if (group.missing_roles.includes(role)) {
     return (
-      <Why mark="✕" label="Missing" color="var(--danger)">
+      <Why label="Missing" kind="failed">
         No file for this camera at this time. A file that was set aside is listed below the table.
       </Why>
     )
   }
   // Only pillar cameras are ever not expected: a four-camera car has none.
-  return <span style={{ ...muted, whiteSpace: 'nowrap' }}>– Not recorded</span>
+  return <StatusBadge kind="plain" label="Not recorded" />
 }
 
 function Minutes({ groups }: { groups: Group[] }) {
@@ -73,10 +74,11 @@ function Minutes({ groups }: { groups: Group[] }) {
   return (
     // Scrolls both ways by itself, so the camera names and the time stay in view.
     <div
+      className="fm-panel"
       role="region"
       aria-label="Scrollable camera table"
       tabIndex={0}
-      style={{ overflow: 'auto', maxHeight: '70vh', border: '1px solid var(--border)', background: 'var(--surface)' }}
+      style={{ overflow: 'auto', maxHeight: '70vh' }}
     >
       <table aria-label="Cameras by minute" className="fm-table">
         <thead>
@@ -169,22 +171,21 @@ export default function ClipsTab() {
             )}
             {busy && <Progress label="Inspection progress" />}
             {!found.media_available && (
-              <p style={{ color: 'var(--warning)' }}>
+              <Caution>
                 The drive or folder with these recordings is not connected.
                 {found.manifest_state === 'ready' && ' What was found last time is shown below.'}
-              </p>
+              </Caution>
             )}
             {found.manifest_state === 'inspect_again' && (
-              <p style={{ color: 'var(--warning)' }}>
+              <Caution>
                 The last result was stored by another version of the app and cannot be read. Inspect
                 the clips again.
-              </p>
+              </Caution>
             )}
             <div className="flex gap-2 flex-wrap" style={{ margin: '8px 0 16px' }}>
               {busy ? (
                 <Button
                   variant="ghost"
-                  size="sm"
                   disabled={run.isPending}
                   onClick={once(`/jobs/queue/${found.inspection_job_id}/cancel`)}
                 >
@@ -192,7 +193,6 @@ export default function ClipsTab() {
                 </Button>
               ) : (
                 <Button
-                  size="sm"
                   disabled={run.isPending || !found.media_available}
                   onClick={once(`/sessions/${sessionId}/tesla/inspect`)}
                 >
@@ -207,10 +207,10 @@ export default function ClipsTab() {
                   {`Minutes: ${found.total_groups} · Complete: ${found.complete_groups} · With missing cameras: ${found.incomplete_groups} · Set-aside files: ${found.quarantine.length}`}
                 </p>
                 {found.encrypted_folder && (
-                  <p style={{ color: 'var(--warning)' }}>
+                  <Caution>
                     There is an encrypted folder. View or decrypt it in the car that recorded it, or
                     at dashcam.tesla.com, then select the result.
-                  </p>
+                  </Caution>
                 )}
                 <DriveSection
                   key={sessionId}
@@ -221,7 +221,7 @@ export default function ClipsTab() {
                 {groups.length > 0 ? <Minutes groups={groups} /> : <p style={muted}>No clips were found.</p>}
                 {hasNextPage && (
                   <div className="flex items-center gap-2 flex-wrap" style={{ marginTop: 8 }}>
-                    <Button variant="ghost" size="sm" disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}>
+                    <Button variant="ghost" disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}>
                       Show more
                     </Button>
                     <span className="text-xs" style={muted}>{groups.length} of {found.total_groups} minutes shown</span>

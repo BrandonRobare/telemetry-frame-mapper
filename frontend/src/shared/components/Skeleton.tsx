@@ -1,5 +1,4 @@
 import type { CSSProperties } from 'react'
-import PointField from './PointField'
 
 interface SkeletonProps {
   width?: number | string
@@ -9,7 +8,7 @@ interface SkeletonProps {
   style?: CSSProperties
 }
 
-/** Base skeleton block — a warm `--surface-2` rectangle that pulses. */
+/** A grey shape in the size of what is loading. */
 export function Skeleton({
   width = '100%',
   height = 12,
@@ -50,65 +49,10 @@ export function SkeletonText({
 /** Card-shaped skeleton matching the Panel surface. */
 export function SkeletonCard({ style }: { style?: CSSProperties }) {
   return (
-    <div
-      style={{
-        background: 'var(--surface)',
-        border: '1px solid var(--border)',
-        borderRadius: 'var(--radius-lg)',
-        padding: '14px 16px',
-        ...style,
-      }}
-    >
+    <div className="fm-panel" style={{ padding: '14px 16px', ...style }}>
       <Skeleton width="50%" height={11} />
       <div style={{ height: 10 }} />
       <SkeletonText lines={2} />
-    </div>
-  )
-}
-
-/** Reconstruction loader — a point cloud that builds sparse→dense, mirroring
-    what the pipeline does. The loading state for substantial fetches/jobs. */
-export function ReconstructLoader({
-  label = 'Reconstructing…',
-  height = 160,
-  count = 150,
-  style,
-}: {
-  label?: string
-  height?: number | string
-  count?: number
-  style?: CSSProperties
-}) {
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      aria-label={label}
-      style={{
-        position: 'relative',
-        height,
-        background: 'var(--surface-2)',
-        border: '1px solid var(--border)',
-        overflow: 'hidden',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        ...style,
-      }}
-    >
-      <PointField count={count} seed={19} animate="reconstruct" />
-      <span
-        style={{
-          position: 'relative',
-          zIndex: 1,
-          fontFamily: 'var(--font-mono)',
-          fontSize: 12,
-          letterSpacing: '0.02em',
-          color: 'var(--text-muted)',
-        }}
-      >
-        {label}
-      </span>
     </div>
   )
 }
@@ -117,16 +61,8 @@ export function ReconstructLoader({
 export function SkeletonRow({ style }: { style?: CSSProperties }) {
   return (
     <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 10,
-        background: 'var(--surface)',
-        border: '1px solid var(--border)',
-        borderRadius: 'var(--radius-md)',
-        padding: '12px 14px',
-        ...style,
-      }}
+      className="fm-panel"
+      style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', ...style }}
     >
       <Skeleton width={36} height={36} radius="var(--radius-md)" />
       <div style={{ flex: 1 }}>

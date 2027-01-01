@@ -1,5 +1,6 @@
 import { formatTime } from './time'
 import { ROLES, type TeslaTiming } from './useTeslaCapture'
+import { StatusBadge } from '../../shared/components/Badge'
 
 type Minute = TeslaTiming['minutes'][number]
 type Camera = Minute['cameras'][number]
@@ -42,7 +43,7 @@ export function Strip({ minutes, duration, from, to }: { minutes: Minute[]; dura
     ({ position: 'absolute', top: 0, bottom: 0, left: `${(start / duration) * 100}%`, width: `${((end - start) / duration) * 100}%` }) as const
   return (
     <>
-      <div aria-hidden="true" style={{ position: 'relative', height: 20, border: '1px solid var(--border-strong)', background: 'var(--surface)', overflow: 'hidden' }}>
+      <div className="fm-panel" aria-hidden="true" style={{ position: 'relative', height: 20, overflow: 'hidden' }}>
         {minutes.map((m) => (
           <div
             key={m.index}
@@ -50,14 +51,14 @@ export function Strip({ minutes, duration, from, to }: { minutes: Minute[]; dura
               ...place(m.start_us, m.end_us),
               borderLeft: '1px solid var(--border-strong)',
               background: unaligned.includes(m)
-                ? 'repeating-linear-gradient(45deg, var(--warning-accent) 0 3px, transparent 3px 7px)'
+                ? 'repeating-linear-gradient(45deg, var(--border-strong) 0 3px, transparent 3px 7px)'
                 : 'var(--surface-2)',
             }}
           />
         ))}
-        {gaps.map(([a, b]) => <div key={a} style={{ ...place(a, b), background: 'var(--danger-accent)' }} />)}
+        {gaps.map(([a, b]) => <div key={a} style={{ ...place(a, b), background: 'var(--danger)' }} />)}
         {from !== null && to !== null && to > from && (
-          <div style={{ ...place(from, to), border: '2px solid var(--accent-strong)' }} />
+          <div style={{ ...place(from, to), border: '3px solid var(--mark)', outline: '1px solid var(--mark-line)' }} />
         )}
       </div>
       <p data-testid="strip-text" className="text-xs" style={{ ...muted, margin: '4px 0 0' }}>
@@ -73,13 +74,16 @@ export function Strip({ minutes, duration, from, to }: { minutes: Minute[]; dura
 }
 
 function CameraCell({ camera }: { camera: Camera | undefined }) {
-  if (!camera) return <span style={{ ...muted, whiteSpace: 'nowrap' }}>– No file</span>
+  if (!camera) return <StatusBadge kind="plain" label="No file" />
   const lined = camera.offset_us !== null
   const lost = camera.dropped_frames ?? 0
   return (
     <details>
-      <summary className="cursor-pointer" style={{ minHeight: 24, whiteSpace: 'nowrap', color: lost ? 'var(--warning)' : lined ? 'var(--success)' : 'var(--text-muted)' }}>
-        {`${lined ? '✓ Lined up' : '– Not lined up'}${lost ? ', lost frames' : ''}`}
+      <summary style={{ whiteSpace: 'nowrap' }}>
+        <StatusBadge
+          kind={lost ? 'caution' : lined ? 'done' : 'plain'}
+          label={`${lined ? 'Lined up' : 'Not lined up'}${lost ? ', lost frames' : ''}`}
+        />
       </summary>
       <div className="text-xs" style={{ ...muted, minWidth: 180 }}>
         <div>
@@ -95,7 +99,7 @@ function CameraCell({ camera }: { camera: Camera | undefined }) {
         </div>
         {camera.estimates.length > 0 && (
           <details>
-            <summary className="cursor-pointer" style={{ minHeight: 24 }}>Details</summary>
+            <summary>Details</summary>
             <ul style={{ margin: 0, paddingLeft: 16 }}>
               {camera.estimates.map((e) => (
                 <li key={e.method}>
@@ -118,10 +122,11 @@ export function MinuteTable({ minutes }: { minutes: Minute[] }) {
   const stuck = { position: 'sticky', background: 'var(--surface)' } as const
   return (
     <div
+      className="fm-panel"
       role="region"
       aria-label="Scrollable timing table"
       tabIndex={0}
-      style={{ overflow: 'auto', maxHeight: '50vh', border: '1px solid var(--border)', background: 'var(--surface)' }}
+      style={{ overflow: 'auto', maxHeight: '50vh' }}
     >
       <table aria-label="Timing by minute" className="fm-table">
         <thead>

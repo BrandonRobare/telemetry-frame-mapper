@@ -1,21 +1,12 @@
 // @vitest-environment jsdom
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import SessionSidebar from './SessionSidebar'
 import { ToastStack } from '../../shared/components/ToastStack'
 import { useToast } from '../../shared/hooks/useToast'
 import type { Session, CoverageResult } from '../../types/api'
-
-// framer-motion (via the toast stack) reads matchMedia on mount.
-beforeEach(() => {
-  window.matchMedia ??= ((query: string) => ({
-    matches: false, media: query, onchange: null,
-    addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {},
-    dispatchEvent() { return false },
-  })) as unknown as typeof window.matchMedia
-})
 
 const SESSION: Session = {
   id: 1, name: 'Flight 1', folder_path: '/f',

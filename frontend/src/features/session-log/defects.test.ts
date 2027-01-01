@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CATEGORY_LABELS, SEVERITY_LABELS, formatCategoryLabel, severityColorVar } from './defects'
+import { CATEGORY_LABELS, formatCategoryLabel } from './defects'
 
 describe('formatCategoryLabel', () => {
   it('title-cases known categories from the shared label map', () => {
@@ -19,20 +19,3 @@ describe('formatCategoryLabel', () => {
   })
 })
 
-describe('severityColorVar', () => {
-  it('maps known severities to distinct CSS variables', () => {
-    expect(severityColorVar('low')).toBe('var(--text-muted)')
-    expect(severityColorVar('medium')).toBe('var(--warning)')
-    expect(severityColorVar('high')).toBe('var(--danger)')
-  })
-
-  it('returns a neutral fallback for null severity', () => {
-    expect(severityColorVar(null)).toBe('var(--text-faint)')
-  })
-
-  it('has an entry for every key in SEVERITY_LABELS', () => {
-    for (const key of Object.keys(SEVERITY_LABELS)) {
-      expect(severityColorVar(key as never)).toMatch(/^var\(--/)
-    }
-  })
-})

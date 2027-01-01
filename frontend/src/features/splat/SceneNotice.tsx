@@ -1,3 +1,4 @@
+import { Caution } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
 
 /** Why measuring is off in the scene, or why its results may be wrong. */
@@ -13,18 +14,20 @@ export default function SceneNotice({ failed, warning, followMap, onRetry }: {
     <div
       role="status"
       style={{
-        display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '6px 10px', fontSize: 12,
-        background: 'var(--scene-panel)', borderBottom: '1px solid var(--scene-border)',
-        color: failed ? 'var(--scene-danger)' : 'var(--scene-text-soft)',
+        display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '6px 10px', fontSize: 'var(--text-xs)',
+        background: 'var(--surface)', borderBottom: '1px solid var(--border)',
+        color: failed ? 'var(--danger)' : 'var(--text)',
       }}
     >
-      <span>
-        {warning ?? (failed
-          ? 'Could not check the scale and location of this scene, so measuring is off.'
-          : 'This scene has no proven scale or location, so measuring is off.')}
-      </span>
+      {warning ? <Caution>{warning}</Caution> : (
+        <span>
+          {failed
+            ? 'Could not check the scale and location of this scene, so measuring is off.'
+            : 'This scene has no proven scale or location, so measuring is off.'}
+        </span>
+      )}
       {followMap && !warning && <span>The map does not follow the camera.</span>}
-      {failed && <Button variant="ghost" size="sm" onClick={onRetry}>Try again</Button>}
+      {failed && <Button variant="ghost" onClick={onRetry}>Try again</Button>}
     </div>
   )
 }

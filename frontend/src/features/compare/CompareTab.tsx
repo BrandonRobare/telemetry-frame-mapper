@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { isLiveJobStatus } from '../../shared/jobs/status'
 import { apiUrl, del, get, post } from '../../shared/api/client'
+import { Caution } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import { useToast } from '../../shared/hooks/useToast'
@@ -63,7 +64,7 @@ function useProjectTrends(projectId: number | null) {
 }
 
 // Added and removed differ in shape as well as colour.
-const DIFF_COLOR = { new: 'var(--success)', removed: 'var(--danger)' }
+const DIFF_COLOR = { new: 'var(--data-new)', removed: 'var(--data-removed)' }
 
 function DiffMark({ type }: { type: 'new' | 'removed' }) {
   return type === 'new'
@@ -79,16 +80,7 @@ function DiffKey({ type }: { type: 'new' | 'removed' }) {
 function DiffOverlay({ cells }: { cells: ComparisonCell[] }) {
   const normalized = normalizeCellsForOverlay(cells)
   return (
-    <div
-      style={{
-        height: 360,
-        borderRadius: 'var(--radius-md)',
-        border: '1px solid var(--border)',
-        background: 'var(--surface-2)',
-        position: 'relative',
-        overflow: 'hidden',
-      }}
-    >
+    <div className="fm-box" style={{ height: 360, position: 'relative', overflow: 'hidden' }}>
       {/* Positions in percent, so the marks keep their shape at any width. */}
       <svg width="100%" height="100%">
         {normalized.map((cell, index) => (
@@ -106,7 +98,7 @@ function DiffOverlay({ cells }: { cells: ComparisonCell[] }) {
       {normalized.length === 0 && (
         <div
           className="flex items-center justify-center"
-          style={{ position: 'absolute', inset: 0, color: 'var(--text-muted)', fontSize: 13 }}
+          style={{ position: 'absolute', inset: 0, color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}
         >
           No diff cells for the selected layers
         </div>
@@ -220,10 +212,7 @@ export default function CompareTab() {
       />
       <div className="flex-1 overflow-y-auto p-6" style={{ color: 'var(--text)' }}>
       <div className="mx-auto flex flex-col gap-6" style={{ maxWidth: 980 }}>
-        <section
-          className="p-5 flex flex-col gap-3"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-        >
+        <section className="fm-panel p-5 flex flex-col gap-3">
           <div>
             <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
               Site trend
@@ -252,7 +241,7 @@ export default function CompareTab() {
             <div style={{ overflowX: 'auto' }}>
               <table className="w-full text-sm" style={{ borderCollapse: 'collapse', minWidth: 720 }}>
                 <caption className="sr-only">Time-ordered metrics for the selected project</caption>
-                <thead style={{ color: 'var(--text-muted)', fontSize: 12 }}>
+                <thead style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}>
                   <tr>
                     {['Capture', 'Session', 'Usable', 'Coverage', 'Registered', 'PSNR', 'SSIM'].map((label) => (
                       <th key={label} scope="col" className="text-left" style={trendCellStyle}>{label}</th>
@@ -280,10 +269,7 @@ export default function CompareTab() {
           </p>
         </section>
 
-        <section
-          className="p-5 flex flex-col gap-4"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-        >
+        <section className="fm-panel p-5 flex flex-col gap-4">
           <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
             Multi-Session Comparison
           </h2>
@@ -308,7 +294,6 @@ export default function CompareTab() {
                 <select
                   value={reconstructionAId ?? ''}
                   onChange={(event) => setReconstructionAId(Number(event.target.value))}
-                  style={selectStyle}
                 >
                   {completedJobs.map((job) => (
                     <option key={job.id} value={job.id}>{optionLabel(job, sessionsById)}</option>
@@ -321,7 +306,6 @@ export default function CompareTab() {
                 <select
                   value={reconstructionBId ?? ''}
                   onChange={(event) => setReconstructionBId(Number(event.target.value))}
-                  style={selectStyle}
                 >
                   {completedJobs.map((job) => (
                     <option key={job.id} value={job.id}>{optionLabel(job, sessionsById)}</option>
@@ -350,14 +334,14 @@ export default function CompareTab() {
               <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 14rem), 1fr))' }}>
                 <label className="flex flex-col gap-1 text-xs" style={{ color: 'var(--text-muted)' }}>
                   Third view (optional)
-                  <select value={reconstructionCId ?? ''} onChange={(event) => setReconstructionCId(event.target.value ? Number(event.target.value) : null)} style={selectStyle}>
+                  <select value={reconstructionCId ?? ''} onChange={(event) => setReconstructionCId(event.target.value ? Number(event.target.value) : null)}>
                     <option value="">None</option>
                     {completedJobs.map((job) => <option key={job.id} value={job.id}>{optionLabel(job, sessionsById)}</option>)}
                   </select>
                 </label>
                 <label className="flex flex-col gap-1 text-xs" style={{ color: 'var(--text-muted)' }}>
                   Fourth view (optional)
-                  <select value={reconstructionDId ?? ''} onChange={(event) => setReconstructionDId(event.target.value ? Number(event.target.value) : null)} style={selectStyle}>
+                  <select value={reconstructionDId ?? ''} onChange={(event) => setReconstructionDId(event.target.value ? Number(event.target.value) : null)}>
                     <option value="">None</option>
                     {completedJobs.map((job) => <option key={job.id} value={job.id}>{optionLabel(job, sessionsById)}</option>)}
                   </select>
@@ -367,14 +351,14 @@ export default function CompareTab() {
             {gridJobs.length >= 2 && (
               <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 12rem), 1fr))' }}>
                 {gridJobs.map((job) => (
-                  <article key={job.id} className="p-3 flex flex-col gap-2" style={{ border: '1px solid var(--border)', background: 'var(--surface-2)' }}>
+                  <article key={job.id} className="fm-box p-3 flex flex-col gap-2">
                     <div>
                       <p className="text-xs font-medium" style={{ color: 'var(--text)', margin: 0 }}>{sessionsById.get(job.session_id) ?? `Session ${job.session_id}`}</p>
                       <p className="text-xs" style={{ color: 'var(--text-muted)', margin: '2px 0 0' }}>Reconstruction #{job.id} · {job.preset}</p>
                     </div>
                     <p className="text-xs" style={{ color: 'var(--text-muted)', margin: 0 }}>{job.frames_used} frames · {job.status}</p>
                     <CompareMapPane reconstructionId={job.id} sessionId={job.session_id} />
-                    <Button variant="ghost" size="sm" onClick={() => openInViewer(job)}>Open synced 3D view</Button>
+                    <Button variant="ghost" onClick={() => openInViewer(job)}>Open synced 3D view</Button>
                   </article>
                 ))}
               </div>
@@ -383,10 +367,7 @@ export default function CompareTab() {
           )}
         </section>
 
-        <section
-          className="p-5 flex flex-col gap-4"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-        >
+        <section className="fm-panel p-5 flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
@@ -402,7 +383,6 @@ export default function CompareTab() {
                   type="checkbox"
                   checked={showNew}
                   onChange={(event) => setShowNew(event.target.checked)}
-                  style={{ accentColor: 'var(--accent)' }}
                 />
                 <DiffKey type="new" />
                 New
@@ -412,7 +392,6 @@ export default function CompareTab() {
                   type="checkbox"
                   checked={showRemoved}
                   onChange={(event) => setShowRemoved(event.target.checked)}
-                  style={{ accentColor: 'var(--accent)' }}
                 />
                 <DiffKey type="removed" />
                 Removed
@@ -421,7 +400,7 @@ export default function CompareTab() {
                 <a
                   href={apiUrl(`/comparisons/${comparison.id}/diff.geojson`)}
                   download={`comparison_${comparison.id}.geojson`}
-                  style={{ color: 'var(--accent-strong)', textDecoration: 'none' }}
+                  className="fm-button"
                 >
                   Export GeoJSON
                 </a>
@@ -437,8 +416,8 @@ export default function CompareTab() {
           )}
 
           {diff && (
-            <div className="text-sm" style={{ borderLeft: '3px solid var(--warning-accent)', paddingLeft: 10 }}>
-              <p style={{ margin: 0 }}>{diff.warning}</p>
+            <div className="text-sm">
+              <Caution>{diff.warning}</Caution>
               <p style={{ margin: '4px 0 0', color: 'var(--text-muted)' }}>
                 Comparison #{comparisonId} · {formatComparisonDates(diff)}
               </p>
@@ -448,10 +427,7 @@ export default function CompareTab() {
           {comparisonFailed || diffFailed ? <ReadError /> : <DiffOverlay cells={visibleCells} />}
         </section>
 
-        <section
-          className="p-5 flex flex-col gap-3"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-        >
+        <section className="fm-panel p-5 flex flex-col gap-3">
           <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
             Saved comparisons
           </h2>
@@ -470,7 +446,6 @@ export default function CompareTab() {
                 {row.status === 'complete' && (
                   <Button
                     variant="ghost"
-                    size="sm"
                     aria-label={`Open comparison ${row.id}`}
                     onClick={() => setComparisonId(row.id)}
                   >
@@ -479,7 +454,6 @@ export default function CompareTab() {
                 )}
                 <Button
                   variant="ghost"
-                  size="sm"
                   aria-label={`Delete comparison ${row.id}`}
                   disabled={isLiveJobStatus(row.status)}
                   onClick={() => setToDelete(row)}
@@ -506,14 +480,5 @@ export default function CompareTab() {
   )
 }
 
-const selectStyle = {
-  background: 'var(--surface-2)',
-  border: '1px solid var(--border)',
-  borderRadius: 'var(--radius-sm)',
-  color: 'var(--text)',
-  padding: '6px 8px',
-  fontSize: 13,
-  fontFamily: 'inherit',
-}
 
 const trendCellStyle = { padding: '8px 10px 8px 0', whiteSpace: 'nowrap' as const }

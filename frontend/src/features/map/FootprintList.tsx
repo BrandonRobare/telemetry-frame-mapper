@@ -27,20 +27,16 @@ export default function FootprintList({ sessionId, footprints, selected, onSelec
 
   return (
     <div className="px-3 py-2" style={{ borderBottom: '1px solid var(--border)' }}>
-      <div className="text-xs uppercase tracking-wide mb-2" style={{ color: 'var(--text-muted)' }}>Footprints</div>
+      <div className="text-xs mb-2" style={{ color: 'var(--text-muted)' }}>Footprints</div>
       <ul aria-label="Footprints" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
         {shown.map((fp) => (
           <li key={fp.id}>
             <button
               type="button"
-              className="text-xs cursor-pointer"
               aria-pressed={fp.id === selected}
               onClick={() => onSelect(fp.id)}
-              style={{
-                width: '100%', textAlign: 'left', padding: '2px 4px', overflowWrap: 'anywhere', fontFamily: 'inherit',
-                border: `1px solid ${fp.id === selected ? 'var(--accent)' : 'transparent'}`,
-                background: fp.id === selected ? 'var(--accent-soft)' : 'transparent', color: 'var(--text)',
-              }}
+              className="fm-option w-full text-xs"
+              style={{ overflowWrap: 'anywhere' }}
             >
               {names.get(fp.image_id) ?? `Photo #${fp.image_id}`}
             </button>
@@ -49,11 +45,11 @@ export default function FootprintList({ sessionId, footprints, selected, onSelec
       </ul>
       {footprints.length > PAGE && (
         <div className="flex items-center justify-between gap-1 mt-1">
-          <Button variant="ghost" size="sm" aria-label="Previous footprints" disabled={start === 0} onClick={() => setPage(start / PAGE - 1)}>‹</Button>
+          <Button variant="ghost" aria-label="Previous footprints" disabled={start === 0} onClick={() => setPage(start / PAGE - 1)}>‹</Button>
           <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
             {start + 1} to {start + shown.length} of {footprints.length}
           </span>
-          <Button variant="ghost" size="sm" aria-label="Next footprints" disabled={start + PAGE >= footprints.length} onClick={() => setPage(start / PAGE + 1)}>›</Button>
+          <Button variant="ghost" aria-label="Next footprints" disabled={start + PAGE >= footprints.length} onClick={() => setPage(start / PAGE + 1)}>›</Button>
         </div>
       )}
     </div>

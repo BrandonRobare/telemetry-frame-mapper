@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { post } from '../../shared/api/client'
+import { Caution } from '../../shared/components/Badge'
 import Button from '../../shared/components/Button'
 import { Progress } from '../../shared/components/Progress'
 import { isLiveJobStatus } from '../../shared/jobs/status'
@@ -61,7 +62,7 @@ export default function SceneBuild({ sessionId, timing }: { sessionId: number; t
         <>
           <Progress label="Scene build progress" value={live.state === 'pending' ? undefined : live.progress_pct} />
           <Button
-            variant="ghost" size="sm" disabled={run.isPending} style={{ marginTop: 8 }}
+            variant="ghost" disabled={run.isPending} style={{ marginTop: 8 }}
             onClick={once(`/jobs/queue/${live.job_id}/cancel`)}
           >
             Cancel build
@@ -79,7 +80,7 @@ export default function SceneBuild({ sessionId, timing }: { sessionId: number; t
                 <input
                   type="checkbox" checked={takeOut} disabled={!!noDetector} aria-describedby={carsHint}
                   onChange={(e) => setWanted(e.target.checked)}
-                  style={{ accentColor: 'var(--accent)', width: 14, height: 14 }}
+                  style={{ width: 14, height: 14 }}
                 />
                 Take out moving cars
               </label>
@@ -90,18 +91,18 @@ export default function SceneBuild({ sessionId, timing }: { sessionId: number; t
           )}
           <div className="flex items-center gap-2 flex-wrap">
             {finished && (
-              <Button size="sm" onClick={() => { setTeslaSceneId(finished.id); setRequestedTab('splat') }}>
+              <Button onClick={() => { setTeslaSceneId(finished.id); setRequestedTab('splat') }}>
                 Open scene
               </Button>
             )}
             <Button
-              variant={finished ? 'ghost' : 'primary'} size="sm" disabled={!!blocker || run.isPending}
+              variant={finished ? 'ghost' : 'primary'} disabled={!!blocker || run.isPending}
               onClick={once(`/sessions/${sessionId}/tesla/drives/${timing.digest}/scene`, { take_out_moving_cars: takeOut })}
             >
               {finished ? 'Build again' : 'Build scene'}
             </Button>
           </div>
-          {blocker && <p style={{ color: 'var(--warning)', margin: '6px 0 0' }}>{blocker}</p>}
+          {blocker && <Caution style={{ marginTop: 6 }}>{blocker}</Caution>}
         </>
       )}
       {run.error && <p role="alert" style={{ color: 'var(--danger)' }}>{run.error.message}</p>}

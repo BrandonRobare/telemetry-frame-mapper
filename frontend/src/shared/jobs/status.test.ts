@@ -16,17 +16,17 @@ describe('isLiveJobStatus', () => {
 
 describe('reconstructionStatusBadge', () => {
   it('labels known statuses and shows an unknown one as it is', () => {
-    expect(reconstructionStatusBadge('running_remote')).toEqual({ label: 'Remote', color: 'terracotta' })
+    expect(reconstructionStatusBadge('running_remote')).toEqual({ label: 'Remote', kind: 'plain' })
     expect(reconstructionStatusBadge('archived').label).toBe('Archived')
-    expect(reconstructionStatusBadge('running')).toEqual({ label: 'running', color: 'muted' })
+    expect(reconstructionStatusBadge('running')).toEqual({ label: 'running', kind: 'plain' })
   })
 })
 
 describe('reconstruction status vocabulary', () => {
-  it('has a label and colour for every status, including the remote worker', () => {
+  it('has a label and a sign for every status, including the remote worker', () => {
     expect(Object.keys(RECONSTRUCTION_ACTIVITY_LABELS)).toEqual(Object.keys(RECONSTRUCTION_STATUS_BADGES))
-    for (const { label, color } of Object.values(RECONSTRUCTION_STATUS_BADGES)) {
-      expect(label && color).toBeTruthy()
+    for (const { label, kind } of Object.values(RECONSTRUCTION_STATUS_BADGES)) {
+      expect(label && kind).toBeTruthy()
     }
     expect(RECONSTRUCTION_ACTIVITY_LABELS.running_remote).toBe('Remote worker')
   })

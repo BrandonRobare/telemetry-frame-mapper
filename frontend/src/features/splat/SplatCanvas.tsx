@@ -1,11 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiUrl, post } from '../../shared/api/client'
 import { useMapStore } from '../../shared/stores/mapStore'
-import { Skeleton } from '../../shared/components/Skeleton'
 import { useToast } from '../../shared/hooks/useToast'
-import { easeOut } from '../../shared/motion'
 import type { GeoTransform, CoverageGapCell, Annotation } from '../../types/api'
 import { worldToGps } from './useViewerCoords'
 import type { LocatePoint } from './useViewerCoords'
@@ -219,11 +216,11 @@ export default function SplatCanvas({
   if (error) {
     return (
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-        <p style={{ color: 'var(--scene-danger)', fontSize: 13 }}>Viewer error: {error}</p>
+        <p style={{ color: 'var(--danger)', fontSize: 'var(--text-xs)' }}>Viewer error: {error}</p>
         <a
           href={apiUrl(`/reconstruction/${reconstructionId}/splat?lod=full`)}
           download={`splat_${reconstructionId}.ply`}
-          style={{ color: 'var(--scene-accent)', fontSize: 13 }}
+          className="fm-button"
         >
           Download .ply instead
         </a>
@@ -233,24 +230,14 @@ export default function SplatCanvas({
 
   return (
     <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
-      <AnimatePresence>
-        {loading && (
-          <motion.div
-            initial={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.28, ease: easeOut }}
-            style={{
-              position: 'absolute', inset: 0, zIndex: 10,
-              background: 'var(--surface)',
-              display: 'flex', flexDirection: 'column',
-              alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24,
-            }}
-          >
-            <Skeleton width="70%" height={260} radius="var(--radius-lg)" style={{ maxWidth: 560 }} />
-            <span style={{ color: 'var(--text-muted)', fontSize: 13 }}>Loading splat…</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {loading && (
+        <div
+          className="flex items-center justify-center"
+          style={{ position: 'absolute', inset: 0, zIndex: 10, background: 'var(--bg)', color: 'var(--text-muted)' }}
+        >
+          Loading splat…
+        </div>
+      )}
       <SceneSurface
         runId={reconstructionId}
         containerRef={containerRef}

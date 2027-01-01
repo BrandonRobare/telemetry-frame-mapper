@@ -1,33 +1,20 @@
+import { Progress } from '../../shared/components/Progress'
 import { RECONSTRUCTION_STEP_LABELS } from '../../shared/jobs/status'
 import type { Job, TrainingMetricPoint } from '../../types/api'
 import { useGeoTransform } from './queries'
 
 export function RunningCard({ job }: { job: Job }) {
   const label = RECONSTRUCTION_STEP_LABELS[job.status] ?? job.step
-  const barColor = job.status === 'pending' ? 'var(--tan)' : 'var(--accent)'
   return (
-    <div
-      style={{
-        padding: '10px 12px', borderRadius: 'var(--radius-md)',
-        border: '1px solid var(--accent)',
-        background: 'var(--accent-soft)',
-      }}
-    >
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 6 }}>
+    <div className="fm-box" style={{ padding: '10px 12px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--text-xs)', marginBottom: 6 }}>
         <span style={{ color: 'var(--text)', fontWeight: 600 }}>
           #{job.id} · {job.preset}
         </span>
-        <span style={{ color: 'var(--accent-strong)' }}>{job.progress_pct.toFixed(0)}%</span>
+        <span style={{ color: 'var(--accent)' }}>{job.progress_pct.toFixed(0)}%</span>
       </div>
-      <div style={{ height: 4, background: 'var(--surface-2)', borderRadius: 2, overflow: 'hidden' }}>
-        <div
-          style={{
-            height: '100%', background: barColor,
-            width: `${job.progress_pct}%`, transition: 'width 0.6s ease',
-          }}
-        />
-      </div>
-      <div style={{ marginTop: 5, fontSize: 10, color: 'var(--text-muted)' }}>{label}</div>
+      <Progress label={`Run #${job.id} progress`} value={job.progress_pct} />
+      <div style={{ marginTop: 5, fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>{label}</div>
     </div>
   )
 }
@@ -37,13 +24,10 @@ export function GeoTransformPanel({ reconstructionId }: { reconstructionId: numb
   if (!geo) return null
   return (
     <div
-      style={{
-        marginTop: 8, padding: '6px 8px', borderRadius: 'var(--radius-sm)',
-        background: 'var(--surface-2)', fontSize: 10, color: 'var(--text-muted)',
-        border: '1px solid var(--border)',
-      }}
+      className="fm-box"
+      style={{ marginTop: 8, padding: '6px 8px', fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}
     >
-      <div style={{ fontWeight: 600, color: 'var(--text)', marginBottom: 3, fontSize: 10 }}>
+      <div style={{ fontWeight: 600, color: 'var(--text)', marginBottom: 3, fontSize: 'var(--text-xs)' }}>
         Geo-Transform
       </div>
       <div>UTM {geo.utm_zone}</div>
@@ -88,39 +72,34 @@ export function TrainingMetricsPanel({ metrics }: { metrics: TrainingMetricPoint
   if (finalPsnr === undefined || finalSsim === undefined) return null
 
   return (
-    <div
-      style={{
-        marginTop: 8, padding: '6px 8px', borderRadius: 'var(--radius-sm)',
-        background: 'var(--surface-2)', border: '1px solid var(--border)',
-      }}
-    >
-      <div style={{ fontWeight: 600, color: 'var(--text)', marginBottom: 6, fontSize: 10 }}>
+    <div className="fm-box" style={{ marginTop: 8, padding: '6px 8px' }}>
+      <div style={{ fontWeight: 600, color: 'var(--text)', marginBottom: 6, fontSize: 'var(--text-xs)' }}>
         Training Quality
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 2 }}>
-            <span style={{ color: 'var(--text-muted)', fontSize: 10 }}>PSNR</span>
-            <span style={{ color: 'var(--success)', fontSize: 10, fontWeight: 700 }}>
+            <span style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}>PSNR</span>
+            <span style={{ color: 'var(--text)', fontSize: 'var(--text-xs)', fontWeight: 600 }}>
               {finalPsnr.toFixed(1)} dB
             </span>
           </div>
           <svg viewBox="0 0 72 28" style={{ width: '100%', height: 28, display: 'block' }}>
-            {toPolyline(psnrVals, 'var(--success)')}
+            {toPolyline(psnrVals, 'var(--accent)')}
           </svg>
-          <div style={{ color: 'var(--text-muted)', fontSize: 10, textAlign: 'center' }}>pixel accuracy</div>
+          <div style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xs)', textAlign: 'center' }}>pixel accuracy</div>
         </div>
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 2 }}>
-            <span style={{ color: 'var(--text-muted)', fontSize: 10 }}>SSIM</span>
-            <span style={{ color: 'var(--accent-strong)', fontSize: 10, fontWeight: 700 }}>
+            <span style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xs)' }}>SSIM</span>
+            <span style={{ color: 'var(--accent)', fontSize: 'var(--text-xs)', fontWeight: 600 }}>
               {finalSsim.toFixed(2)}
             </span>
           </div>
           <svg viewBox="0 0 72 28" style={{ width: '100%', height: 28, display: 'block' }}>
-            {toPolyline(ssimVals, 'var(--accent-strong)')}
+            {toPolyline(ssimVals, 'var(--accent)')}
           </svg>
-          <div style={{ color: 'var(--text-muted)', fontSize: 10, textAlign: 'center' }}>looks-like score</div>
+          <div style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xs)', textAlign: 'center' }}>looks-like score</div>
         </div>
       </div>
     </div>

@@ -4,7 +4,9 @@ import { useMemo, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { apiUrl, post, get } from '../../shared/api/client'
 import { useToast } from '../../shared/hooks/useToast'
+import { Icon } from '../../shared/components/Icon'
 import { Button } from '../../shared/components/Button'
+import { Caution, StatusBadge } from '../../shared/components/Badge'
 import TabHeader from '../../shared/components/TabHeader'
 import FlightSettingsPanel, { type FlightSettings } from './FlightSettingsPanel'
 import ShutterIntervalPanel from './ShutterIntervalPanel'
@@ -224,17 +226,11 @@ export default function PlanTab() {
       >
         {/* Draw hint */}
         <div
-          className="text-xs rounded"
-          style={{
-            padding: '8px 12px',
-            marginBottom: 20,
-            background: 'var(--accent-soft)',
-            border: '1px solid var(--accent-soft)',
-            color: 'var(--text-muted)',
-          }}
+          className="fm-box text-xs"
+          style={{ padding: '8px 12px', marginBottom: 20, color: 'var(--text-muted)' }}
         >
           {targetAreaId
-            ? '✓ Target area saved. Adjust settings and generate plan.'
+            ? 'Target area saved. Adjust settings and generate plan.'
             : 'Use the polygon tool (top-left of the map) to draw your target area.'}
         </div>
 
@@ -257,20 +253,12 @@ export default function PlanTab() {
               type="number"
               aria-label="Coverage run ID"
               placeholder="Coverage run ID"
-              className="text-xs"
-              style={{
-                flex: 1,
-                padding: '4px 8px',
-                border: '1px solid var(--border)',
-                background: 'var(--surface-2)',
-                color: 'var(--text)',
-              }}
+              style={{ flex: 1 }}
               value={coverageRunId ?? ''}
               onChange={(e) => setCoverageRunId(e.target.value ? Number(e.target.value) : null)}
             />
             <Button
               variant="ghost"
-              size="sm"
               disabled={!coverageRunId || !edgeOk || generateRefly.isPending}
               onClick={() => coverageRunId && generateRefly.mutate(coverageRunId)}
             >
@@ -282,7 +270,6 @@ export default function PlanTab() {
         <div style={{ marginTop: 8 }}>
           <Button
             variant="primary"
-            size="sm"
             style={{ width: '100%' }}
             disabled={!targetAreaId || !edgeOk || isBusy}
             onClick={() => generatePlan.mutate()}
@@ -294,8 +281,8 @@ export default function PlanTab() {
         {planError && (
           <div
             role="alert"
-            className="text-xs"
-            style={{ marginTop: 12, padding: 8, border: '1px solid var(--warning)', color: 'var(--text)' }}
+            className="fm-error text-xs"
+            style={{ marginTop: 12, padding: 8 }}
           >
             {planError}
           </div>
@@ -303,14 +290,7 @@ export default function PlanTab() {
 
         {/* Plan summary */}
         {plan && (
-          <div
-            style={{
-              marginTop: 20,
-              padding: '12px 14px',
-              background: 'var(--surface-2)',
-              border: '1px solid var(--border)',
-            }}
-          >
+          <div className="fm-box" style={{ marginTop: 20, padding: '12px 14px' }}>
             <h4 className="text-xs font-semibold" style={{ color: 'var(--text)', marginBottom: 10 }}>
               Plan Summary
             </h4>
@@ -334,7 +314,7 @@ export default function PlanTab() {
             ].map(([label, value]) => (
               <div key={String(label)} className="flex justify-between text-xs" style={{ marginBottom: 6 }}>
                 <span style={{ color: 'var(--text-muted)' }}>{label}</span>
-                <span style={{ color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>{String(value)}</span>
+                <span style={{ color: 'var(--text)' }}>{String(value)}</span>
               </div>
             ))}
 
@@ -363,23 +343,25 @@ export default function PlanTab() {
             {plan.edge_warnings?.length > 0 && (
               <div
                 role="alert"
-                className="text-xs"
-                style={{ padding: 8, marginBottom: 6, border: '1px solid var(--warning)', color: 'var(--text)' }}
+                className="fm-box text-xs"
+                style={{ padding: 8, marginBottom: 6 }}
               >
-                {plan.edge_warnings.map(warning => <p key={warning}>{warning}.</p>)}
+                {plan.edge_warnings.map(warning => <Caution key={warning}>{warning}.</Caution>)}
               </div>
             )}
 
             {plan.outside_transits?.length > 0 && (
               <div
                 role="alert"
-                className="text-xs"
-                style={{ padding: 8, border: '1px solid var(--warning)', color: 'var(--text)' }}
+                className="fm-box text-xs"
+                style={{ padding: 8 }}
               >
-                <strong>
-                  Transit outside the survey area
-                  {plan.edge_distance_m > 0 && ` or its ${plan.edge_distance_m} m edge distance`}
-                </strong>
+                <Caution>
+                  <strong>
+                    Transit outside the survey area
+                    {plan.edge_distance_m > 0 && ` or its ${plan.edge_distance_m} m edge distance`}
+                  </strong>
+                </Caution>
                 <p>Review these lane crossings before flight or plan the areas separately.</p>
                 <p>{plan.outside_transits.map(i => `${i + 1} → ${i + 2}`).join(', ')}</p>
               </div>
@@ -389,28 +371,27 @@ export default function PlanTab() {
             <div className="flex gap-2" style={{ marginTop: 12, marginBottom: 8 }}>
               <Button
                 variant="ghost"
-                size="sm"
                 style={{ flex: 1 }}
                 disabled={!plan.kml_path}
                 onClick={() => downloadFile(apiUrl(`/plans/${plan.id}/kml`))}
               >
-                KML ↓
+                <Icon name="download" />
+                KML
               </Button>
               <Button
                 variant="ghost"
-                size="sm"
                 style={{ flex: 1 }}
                 disabled={!plan.gpx_path}
                 onClick={() => downloadFile(apiUrl(`/plans/${plan.id}/gpx`))}
               >
-                GPX ↓
+                <Icon name="download" />
+                GPX
               </Button>
             </div>
 
             <div className="flex gap-2">
               <Button
                 variant="ghost"
-                size="sm"
                 style={{ flex: 1 }}
                 disabled={!plan.id || runValidation.isPending}
                 onClick={() => runValidation.mutate()}
@@ -419,7 +400,6 @@ export default function PlanTab() {
               </Button>
               <Button
                 variant="ghost"
-                size="sm"
                 style={{ flex: 1 }}
                 disabled={!plan.id || fetchSegments.isPending}
                 onClick={() => fetchSegments.mutate()}
@@ -433,15 +413,13 @@ export default function PlanTab() {
         {/* Validation results */}
         {validation && (
           <div
-            style={{
-              marginTop: 12,
-              padding: '12px 14px',
-              background: validation.valid ? 'var(--surface-2)' : 'var(--danger-soft)',
-              border: `1px solid ${validation.valid ? 'var(--border)' : 'var(--danger-accent)'}`,
-            }}
+            className="fm-box"
+            style={{ marginTop: 12, padding: '12px 14px', ...(!validation.valid && { borderColor: 'var(--danger)' }) }}
           >
             <h4 className="text-xs font-semibold" style={{ color: 'var(--text)', marginBottom: 10 }}>
-              {validation.valid ? 'Validation — Passed' : 'Validation — FAILED'}
+              {validation.valid
+                ? <StatusBadge kind="done" label="Validation: passed" />
+                : <StatusBadge kind="failed" label="Validation: failed" />}
             </h4>
             {validation.violations.length > 0 && (
               <div style={{ marginBottom: 8 }}>
@@ -457,9 +435,7 @@ export default function PlanTab() {
             )}
             {validation.warnings.length > 0 && (
               <div style={{ marginBottom: (validation.info ?? []).length > 0 ? 8 : 0 }}>
-                <span className="text-xs" style={{ color: 'var(--warning)', fontWeight: 600 }}>
-                  Warnings:
-                </span>
+                <StatusBadge kind="caution" label="Warnings" />
                 {validation.warnings.map((w, i) => (
                   <div key={i} className="text-xs" style={{ color: 'var(--text-muted)' }}>
                     • {w}
@@ -484,30 +460,15 @@ export default function PlanTab() {
 
         {/* Segments */}
         {segments && segments.length > 0 && (
-          <div
-            style={{
-              marginTop: 12,
-              padding: '12px 14px',
-              background: 'var(--surface-2)',
-              border: '1px solid var(--border)',
-            }}
-          >
+          <div className="fm-box" style={{ marginTop: 12, padding: '12px 14px' }}>
             <h4 className="text-xs font-semibold" style={{ color: 'var(--text)', marginBottom: 10 }}>
               Battery Segments ({segments.length})
             </h4>
             {segments.map((seg) => (
-              <div
-                key={seg.index}
-                style={{
-                  marginBottom: 10,
-                  padding: '8px',
-                  border: '1px solid var(--border)',
-                  background: 'var(--surface)',
-                }}
-              >
+              <div className="fm-panel" key={seg.index} style={{ marginBottom: 10, padding: '8px' }}>
                 <div className="flex justify-between text-xs" style={{ marginBottom: 4 }}>
                   <span style={{ color: 'var(--text-muted)' }}>Segment {seg.index + 1}</span>
-                  <span style={{ color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
+                  <span style={{ color: 'var(--text)' }}>
                     Lanes {seg.from_lane + 1}–{seg.to_lane + 1}
                   </span>
                 </div>
@@ -528,21 +489,21 @@ export default function PlanTab() {
                   {seg.kml_path && (
                     <Button
                       variant="ghost"
-                      size="sm"
-                      style={{ flex: 1, fontSize: '0.7rem' }}
+                      style={{ flex: 1 }}
                       onClick={() => downloadFile(apiUrl(`/plans/${plan?.id}/segments/${seg.index}/kml`))}
                     >
-                      KML ↓
+                      <Icon name="download" />
+                      KML
                     </Button>
                   )}
                   {seg.gpx_path && (
                     <Button
                       variant="ghost"
-                      size="sm"
-                      style={{ flex: 1, fontSize: '0.7rem' }}
+                      style={{ flex: 1 }}
                       onClick={() => downloadFile(apiUrl(`/plans/${plan?.id}/segments/${seg.index}/gpx`))}
                     >
-                      GPX ↓
+                      <Icon name="download" />
+                      GPX
                     </Button>
                   )}
                 </div>
@@ -553,12 +514,12 @@ export default function PlanTab() {
       </div>
 
       {/* Map */}
-      <div className="fm-plan-map flex-1 relative">
+      <div className="fm-plan-map flex-1 relative" data-theme="dark">
         <PlanMap lanesGeoJSON={lanesGeoJSON} onPolygonDrawn={handlePolygonDrawn} />
         {isBusy && (
           <div
             className="absolute inset-0 flex items-center justify-center"
-            style={{ background: 'rgba(0,0,0,0.3)', zIndex: 999 }}
+            style={{ background: 'var(--scrim)', zIndex: 999 }}
           >
             <span className="text-sm px-3 py-1" style={{ color: 'var(--text)', background: 'var(--surface)' }}>Working…</span>
           </div>

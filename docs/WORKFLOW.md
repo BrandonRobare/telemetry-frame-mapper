@@ -58,7 +58,7 @@ The backend creates `data/drone_mapping.db` (SQLite) on first run. Start it from
 ## 4. Import a session
 
 1. Move or copy your geotagged folder **under the repo's `imports/` directory**, e.g. `imports/2026-06-11-tower-site/`.
-2. In the UI, click **+ Import**, choose **Server path** and enter the path **relative to `imports/`** — just `2026-06-11-tower-site`. Absolute paths and `..` are rejected by design (path-traversal hardening).
+2. In the UI, click **Import**, choose **Server path** and enter the path **relative to `imports/`** — just `2026-06-11-tower-site`. Absolute paths and `..` are rejected by design (path-traversal hardening).
 3. The progress bar polls until done; the session is then listed under **Projects**.
 
 During import the backend reads GPS EXIF and DJI XMP (relative altitude, yaw, gimbal pitch), scores each image for sharpness/brightness, computes ground footprints, and generates thumbnails. Files that cannot be opened or decoded as images (for example a copy cut short) are skipped and recorded as `image_skipped` in the Session Log. A frame whose quality scoring fails is kept with the `unscored` flag and is not usable (`quality_failed` in the log); a missing thumbnail is logged as `thumbnail_failed`.

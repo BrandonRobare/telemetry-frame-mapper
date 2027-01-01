@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Button } from '../../shared/components/Button'
 import { Field } from '../../shared/components/Field'
 import { useMapStore } from '../../shared/stores/mapStore'
+import type { Theme } from '../../shared/stores/mapStore'
 import { useSettingsStore } from './settingsStore'
 import { useUpdateSettings, type AppSettings } from './api'
 import type { GeneralSettings as GeneralSettingsType } from './api'
@@ -26,7 +27,7 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
     defaultTab, units, coordFormat, coordPrecision, reducedMotion,
     setDefaultTab, setUnits, setCoordFormat, setCoordPrecision, setReducedMotion,
   } = useSettingsStore()
-  const { theme, toggleTheme } = useMapStore()
+  const { theme, setTheme } = useMapStore()
 
   const updateMutation = useUpdateSettings()
 
@@ -59,29 +60,19 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
           Display
         </h3>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <Field label="Theme">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span className="text-sm" style={{ color: 'var(--text)' }}>
-                {theme === 'light' ? 'Light' : 'Dark'}
-              </span>
-              <button
-                type="button"
-                onClick={toggleTheme}
-                className="text-xs cursor-pointer rounded"
-                style={{
-                  padding: '4px 10px',
-                  background: 'var(--surface-2)',
-                  border: '1px solid var(--border)',
-                  color: 'var(--text-muted)',
-                  fontFamily: 'inherit',
-                }}
+          <Field label="Theme" hint="Saved on this device">
+            {(control) => (
+              <select
+                {...control}
+                value={theme}
+                onChange={(e) => setTheme(e.target.value as Theme)}
+                style={{ width: '100%', maxWidth: 260 }}
               >
-                Switch to {theme === 'light' ? 'dark' : 'light'}
-              </button>
-              <span className="text-xs" style={{ color: 'var(--text-faint)' }}>
-                Saved on this device
-              </span>
-            </div>
+                <option value="dark">Dark</option>
+                <option value="light">Light</option>
+                <option value="system">As computer</option>
+              </select>
+            )}
           </Field>
 
           <Field label="Reduced Motion" hint="Disables animation transitions throughout the app">
@@ -92,7 +83,7 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
                   type="checkbox"
                   checked={reducedMotion}
                   onChange={(e) => setReducedMotion(e.target.checked)}
-                  style={{ accentColor: 'var(--accent)', width: 14, height: 14 }}
+                  style={{ width: 14, height: 14 }}
                 />
                 <span className="text-sm" style={{ color: 'var(--text)' }}>
                   Enable reduced motion
@@ -107,7 +98,6 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
                 {...control}
                 value={defaultTab}
                 onChange={(e) => setDefaultTab(e.target.value as SettingsTab)}
-                className="fm-control"
                 style={{ width: '100%', maxWidth: 260 }}
               >
                 {TABS.map((t) => (
@@ -125,7 +115,6 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
                 {...control}
                 value={units}
                 onChange={(e) => setUnits(e.target.value as Units)}
-                className="fm-control"
                 style={{ width: '100%', maxWidth: 180 }}
               >
                 <option value="feet">Feet</option>
@@ -141,7 +130,6 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
                   {...control}
                   value={coordFormat}
                   onChange={(e) => setCoordFormat(e.target.value as CoordFormat)}
-                  className="fm-control"
                   style={{ width: '100%', maxWidth: 180 }}
                 >
                   <option value="decimal">Decimal Degrees</option>
@@ -157,7 +145,6 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
                         max={10}
                         value={coordPrecision}
                         onChange={(e) => setCoordPrecision(Number(e.target.value))}
-                        className="fm-control"
                         style={{ width: '100%', maxWidth: 80 }}
                       />
                     )}
@@ -181,7 +168,6 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
                 {...control}
                 value={form.default_basemap}
                 onChange={(e) => updateForm('default_basemap', e.target.value)}
-                className="fm-control"
                 style={{ width: '100%', maxWidth: 260 }}
               >
                 {BASEMAPS.map((b) => (
@@ -204,7 +190,6 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
                 type="text"
                 value={form.target_crs}
                 onChange={(e) => updateForm('target_crs', e.target.value)}
-                className="fm-control"
                 style={{ width: '100%', maxWidth: 240 }}
                 placeholder="EPSG:32617"
               />
@@ -218,7 +203,6 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
                 type="text"
                 value={form.imports_dir}
                 onChange={(e) => updateForm('imports_dir', e.target.value)}
-                className="fm-control"
                 style={{ width: '100%', maxWidth: 480 }}
               />
             )}
@@ -235,7 +219,6 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
                 type="text"
                 value={form.processed_dir}
                 onChange={(e) => updateForm('processed_dir', e.target.value)}
-                className="fm-control"
                 style={{ width: '100%', maxWidth: 480 }}
               />
             )}
@@ -248,7 +231,6 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
                 type="text"
                 value={form.exports_dir}
                 onChange={(e) => updateForm('exports_dir', e.target.value)}
-                className="fm-control"
                 style={{ width: '100%', maxWidth: 480 }}
               />
             )}
@@ -265,7 +247,6 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
                 type="text"
                 value={form.data_dir}
                 onChange={(e) => updateForm('data_dir', e.target.value)}
-                className="fm-control"
                 style={{ width: '100%', maxWidth: 480 }}
               />
             )}
@@ -275,12 +256,7 @@ export default function GeneralSettings({ settings }: { settings: AppSettings })
 
       {dirty && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={updateMutation.isPending || hasErrors}
-            onClick={handleSave}
-          >
+          <Button variant="primary" disabled={updateMutation.isPending || hasErrors} onClick={handleSave}>
             {updateMutation.isPending ? 'Saving…' : 'Save changes'}
           </Button>
           {updateMutation.isError && (

@@ -29,7 +29,7 @@ function SliderRow({ label, value, min, max, step, format, onChange, disabled }:
     <div style={{ marginBottom: 16 }}>
       <div className="flex justify-between text-xs" style={{ color: 'var(--text-muted)', marginBottom: 6 }}>
         <span>{label}</span>
-        <span style={{ color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>{format(value)}</span>
+        <span style={{ color: 'var(--text)' }}>{format(value)}</span>
       </div>
       <input
         type="range"
@@ -40,7 +40,7 @@ function SliderRow({ label, value, min, max, step, format, onChange, disabled }:
         value={value}
         disabled={disabled}
         onChange={(e) => onChange(Number(e.target.value))}
-        style={{ width: '100%', accentColor: 'var(--accent)', cursor: disabled ? 'not-allowed' : 'pointer' }}
+        style={{ width: '100%', cursor: disabled ? 'not-allowed' : 'pointer' }}
       />
     </div>
   )
@@ -52,7 +52,7 @@ export default function FlightSettingsPanel({ settings, onChange, disabled }: Pr
 
   return (
     <div>
-      <h3 className="text-xs font-semibold uppercase" style={{ color: 'var(--text-muted)', letterSpacing: '0.06em', marginBottom: 12 }}>
+      <h3 className="text-xs font-semibold" style={{ color: 'var(--text-muted)', marginBottom: 12 }}>
         Flight Settings
       </h3>
       <SliderRow
@@ -91,13 +91,7 @@ export default function FlightSettingsPanel({ settings, onChange, disabled }: Pr
             aria-invalid={!edgeOk}
             aria-describedby="edge-distance-help"
             onChange={(e) => set({ edgeDistanceM: e.target.value === '' ? null : Number(e.target.value) })}
-            style={{
-              width: 80,
-              padding: '4px 8px',
-              border: `1px solid ${edgeOk ? 'var(--border)' : 'var(--danger-accent)'}`,
-              background: 'var(--surface-2)',
-              color: 'var(--text)',
-            }}
+            style={{ width: 80 }}
           />
         </label>
         <div id="edge-distance-help">
@@ -114,7 +108,6 @@ export default function FlightSettingsPanel({ settings, onChange, disabled }: Pr
             checked={settings.terrainFollow}
             disabled={disabled}
             onChange={(e) => set({ terrainFollow: e.target.checked })}
-            style={{ accentColor: 'var(--accent)' }}
           />
           Follow terrain
         </label>

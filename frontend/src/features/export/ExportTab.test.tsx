@@ -434,6 +434,13 @@ describe('ExportTab mesh and orthomosaic status', () => {
 })
 
 describe('ExportTab export status', () => {
+  it('converts the point cloud for Potree', async () => {
+    const calls = stubApi(({ method }) => (method === 'POST' ? jsonResponse({ output_dir: 'potree/5' }) : undefined))
+    renderExportTab()
+    await userEvent.click(await screen.findByRole('button', { name: 'Generate Potree' }))
+    await waitFor(() => expect(calls.filter((c) => c.method === 'POST').map((c) => c.url)).toEqual([`/reconstruction/${REC_ID}/potree`]))
+  })
+
   it('reads the status again after starting a mesh or orthomosaic', async () => {
     const calls = stubApi(({ method }) => (method === 'POST' ? jsonResponse({}) : undefined))
     renderExportTab()

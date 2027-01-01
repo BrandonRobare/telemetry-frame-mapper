@@ -534,7 +534,7 @@ describe('profile and volume', () => {
   // three is imported on demand; each case acts before that import has resolved.
   it('draws nothing when gaps are hidden while three is loading', async () => {
     await open(block, GEO, { '/coverage-gaps': [cell(1)] })
-    const toggle = await screen.findByRole('button', { name: /○ Coverage Gaps/ })
+    const toggle = await screen.findByRole('button', { name: /Coverage Gaps/ })
     const add = vi.spyOn(viewer.threeScene, 'add')
     fireEvent.click(toggle)
     fireEvent.click(toggle)
@@ -544,7 +544,7 @@ describe('profile and volume', () => {
 
   it('draws only the new cells when gaps are refreshed while three is loading', async () => {
     const { client } = await open(block, GEO, { '/coverage-gaps': [cell(1)] })
-    const toggle = await screen.findByRole('button', { name: /○ Coverage Gaps/ })
+    const toggle = await screen.findByRole('button', { name: /Coverage Gaps/ })
     const add = vi.spyOn(viewer.threeScene, 'add')
     fireEvent.click(toggle)
     // Query results are normally announced a timer later, after the import.
@@ -559,7 +559,7 @@ describe('profile and volume', () => {
 
   it('draws nothing when the viewer is closed while three is loading', async () => {
     const { unmount } = await open(block, GEO, { '/coverage-gaps': [cell(1)] })
-    const toggle = await screen.findByRole('button', { name: /○ Coverage Gaps/ })
+    const toggle = await screen.findByRole('button', { name: /Coverage Gaps/ })
     const add = vi.spyOn(viewer.threeScene, 'add')
     fireEvent.click(toggle)
     unmount()

@@ -159,3 +159,20 @@ it('opens an older saved comparison with the warning and says its source is not 
   expect(screen.getByText('Comparison #7 · Captured 2026-06-01 → on an unknown date · source not recorded')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Open comparison 9' })).toBeNull()
 })
+
+it('adds a third and fourth run and opens one of them in the scene', async () => {
+  const more = [33, 44].map((id) => ({ ...jobs[0]!, id }))
+  mockApi((url) => {
+    if (url === '/sessions/') return jsonResponse([{ id: 1, name: 'Before' }, { id: 2, name: 'After' }])
+    if (url === '/jobs/') return jsonResponse([...jobs, ...more])
+    if (url === '/comparisons') return jsonResponse([])
+    throw new Error(`Unexpected request: ${url}`)
+  })
+  renderWithQuery(<CompareTab />)
+  await userEvent.selectOptions(await screen.findByLabelText('Third view (optional)'), '33')
+  await userEvent.selectOptions(screen.getByLabelText('Fourth view (optional)'), '44')
+  const open = screen.getAllByRole('button', { name: 'Open synced 3D view' })
+  expect(open).toHaveLength(4)
+  await userEvent.click(open[2]!)
+  expect(useMapStore.getState()).toMatchObject({ requestedTab: 'splat', targetReconstructionId: 33 })
+})

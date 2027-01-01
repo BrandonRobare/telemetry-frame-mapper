@@ -5,7 +5,6 @@ import { driveName, useTeslaCapture, useTeslaDrives, useTeslaTiming, type TeslaD
 import WindowAnswer from './WindowAnswer'
 
 const muted = { color: 'var(--text-muted)' }
-const card = { background: 'var(--surface)', border: '1px solid var(--border)' }
 
 function SavedWindow({ sessionId, drive }: { sessionId: number; drive: TeslaDrive }) {
   const { data, error } = useTeslaTiming(sessionId, drive)
@@ -28,7 +27,7 @@ function Windows({ sessionId }: { sessionId: number }) {
   const error = capture.error ?? drives.error
   const loading = !found || (found.manifest_state === 'ready' && !drives.data)
   return (
-    <section aria-labelledby="tesla-window" className="p-4" style={card}>
+    <section aria-labelledby="tesla-window" className="fm-panel p-4">
       <h2 id="tesla-window" className="text-base font-semibold" style={{ margin: 0 }}>Saved window</h2>
       {error ? (
         <p role="alert" style={{ color: 'var(--danger)' }}>{error.message}</p>
@@ -39,7 +38,7 @@ function Windows({ sessionId }: { sessionId: number }) {
       ) : (
         saved.map((drive) => <SavedWindow key={drive.digest} sessionId={sessionId} drive={drive} />)
       )}
-      <Button variant="ghost" size="sm" onClick={() => setRequestedTab('review')} style={{ marginTop: 8 }}>
+      <Button variant="ghost" onClick={() => setRequestedTab('review')} style={{ marginTop: 8 }}>
         Open Clips
       </Button>
     </section>

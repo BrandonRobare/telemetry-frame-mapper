@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- The app has a new look: grey around your pictures, one yellow for what is selected, larger text and
+  one kind of button. Every state also has a word, so none is told by colour alone. New installs start
+  dark; **Settings**, **Preferences**, **General**, **Theme** also offers light and as the computer is set.
 - The check before a run says "Problem found", "Check this" or "No problem found", with the reason first.
   The score out of 100, the photo-match check and the advice to drop frames from well-flown surveys are
   gone. In the API, `score` and the `match_density` fields are no longer returned by the quick report,
@@ -18,6 +21,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- The line around the control the keyboard is on now also shows on tabs, on the map and on a selected
+  photo. On a phone, the photo list beside the map scrolls to its end. The form for an annotation stays
+  inside the scene; opened near the edge, it used to push the picture out of its frame.
 - **Reconstruct** says above Start what a run will give: a 3D scene, camera positions only, or that it
   cannot start because COLMAP is missing, with the install command. It warns when there is too little
   memory for the pictures. After a failure, the error, the log and **Start again** are at the top of the screen.

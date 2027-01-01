@@ -1,49 +1,27 @@
-import React from 'react';
+import type { ComponentProps } from 'react'
+import { Icon } from './Icon'
 
-type BadgeColor = 'sage' | 'amber' | 'red' | 'terracotta' | 'tan' | 'muted';
+export type StateKind = 'done' | 'caution' | 'failed' | 'plain'
 
-interface BadgeProps {
-  color: BadgeColor;
-  children: React.ReactNode;
-  className?: string;
-  style?: React.CSSProperties;
-  title?: string;
-}
+const SIGN = { done: 'check', caution: 'warn', failed: 'warn', plain: null } as const
 
-// Warm-light token pairs: readable text on a soft tint of the same family.
-const colorMap: Record<BadgeColor, { text: string; bg: string }> = {
-  sage:       { text: 'var(--success)', bg: 'var(--success-soft)' },
-  amber:      { text: 'var(--warning)', bg: 'var(--warning-soft)' },
-  red:        { text: 'var(--danger)',  bg: 'var(--danger-soft)' },
-  terracotta: { text: 'var(--accent-strong)', bg: 'var(--accent-soft)' },
-  tan:        { text: 'var(--tan-text)', bg: 'var(--tan-soft)' },
-  muted:      { text: 'var(--text-muted)', bg: 'var(--surface-2)' },
-};
-
-export function Badge({ color, children, className = '', style, title }: BadgeProps) {
-  const c = colorMap[color];
+/** A state in words. The sign says the same as the word, and only a failure is red. */
+export function StatusBadge({ label, kind, title }: { label: string; kind: StateKind; title?: string }) {
+  const sign = SIGN[kind]
   return (
-    <span
-      title={title}
-      className={`rounded-full text-xs px-2 py-0.5 inline-flex font-medium ${className}`}
-      style={{
-        color: c.text,
-        background: c.bg,
-        ...style,
-      }}
-    >
-      {children}
-    </span>
-  );
-}
-
-/** A state shown as words on a tint, so the colour is never the only signal. */
-export function StatusBadge({ label, color, title }: { label: string; color: BadgeColor; title?: string }) {
-  return (
-    <Badge color={color} title={title} style={{ borderRadius: 'var(--edge)', padding: '2px 8px', whiteSpace: 'nowrap' }}>
+    <span title={title} className="fm-state text-xs" data-kind={kind}>
+      {sign && <Icon name={sign} size={16} />}
       {label || 'Unknown'}
-    </Badge>
-  );
+    </span>
+  )
 }
 
-export default Badge;
+/** A sentence that asks for care. */
+export function Caution({ children, className = '', ...props }: ComponentProps<'p'>) {
+  return (
+    <p {...props} className={`fm-caution ${className}`}>
+      <Icon name="warn" size={16} />
+      <span>{children}</span>
+    </p>
+  )
+}

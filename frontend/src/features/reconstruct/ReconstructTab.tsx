@@ -9,14 +9,16 @@ import {
 import { useMapStore } from '../../shared/stores/mapStore'
 import { useToast } from '../../shared/hooks/useToast'
 import { useSessions } from '../sessions/useSessions'
+import { Progress } from '../../shared/components/Progress'
+import { Icon } from '../../shared/components/Icon'
 import { Button } from '../../shared/components/Button'
 import { StatusBadge } from '../../shared/components/Badge'
 import { Field } from '../../shared/components/Field'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import TabHeader from '../../shared/components/TabHeader'
 import EmptyState from '../../shared/components/EmptyState'
-import { formatDuration, reconstructionStatusBadge } from '../../shared/jobs/status'
-import { hasScene, latestScene, preflightLabel } from '../../shared/pipeline/stages'
+import { checkBadge, formatDuration, reconstructionStatusBadge } from '../../shared/jobs/status'
+import { hasScene, latestScene } from '../../shared/pipeline/stages'
 import { RunDetails } from '../jobs/RunDetails'
 import { useSystemResources } from '../splat/queries'
 import { RunOutcomeNote } from './RunOutcomeNote'
@@ -83,27 +85,13 @@ function QualityReportInline({ jobId }: { jobId: number }) {
 
   return (
     <div style={{ marginTop: 4 }}>
-      <button
-        onClick={() => setExpanded(!expanded)}
-        className="text-xs"
-        style={{
-          background: 'var(--surface-2)', border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-sm)', padding: '3px 10px',
-          color: 'var(--accent-strong)', cursor: 'pointer',
-        }}
-      >
-        {expanded ? '▲ Hide report' : '▼ Quality report'}
-      </button>
+      <Button variant="ghost" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>
+        {expanded ? 'Hide report' : 'Quality report'}
+      </Button>
       {expanded && (
         <div
-          className="flex flex-col gap-2 text-xs"
-          style={{
-            marginTop: 8, padding: 10,
-            background: 'var(--surface-2)',
-            border: '1px solid var(--border)',
-            borderRadius: 'var(--radius-sm)',
-            color: 'var(--text-muted)',
-          }}
+          className="fm-box flex flex-col gap-2 text-xs"
+          style={{ marginTop: 8, padding: 10, color: 'var(--text-muted)' }}
         >
           {isLoading && <span>Loading…</span>}
           {isError && <span style={{ color: 'var(--danger)' }}>Failed to load report</span>}
@@ -139,7 +127,8 @@ function QualityReportInline({ jobId }: { jobId: number }) {
                 href={apiUrl(`/reconstruction/${jobId}/quality-scorecard`)}
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{ color: 'var(--accent-strong)', textDecoration: 'underline', alignSelf: 'flex-start' }}
+                className="fm-button"
+                style={{ alignSelf: 'flex-start' }}
               >
                 Export JSON
               </a>
@@ -175,17 +164,9 @@ function GcpAccuracyInline({ sessionId }: { sessionId: number }) {
 
   return (
     <div style={{ marginTop: 6 }}>
-      <button
-        onClick={() => setExpanded(!expanded)}
-        className="text-xs"
-        style={{
-          background: 'var(--surface-2)', border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-sm)', padding: '3px 10px',
-          color: 'var(--accent-strong)', cursor: 'pointer',
-        }}
-      >
-        {expanded ? '▲ Hide GCP accuracy' : '▼ GCP accuracy'}
-      </button>
+      <Button variant="ghost" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>
+        {expanded ? 'Hide GCP accuracy' : 'GCP accuracy'}
+      </Button>
       {expanded && (
         <div className="flex flex-col gap-2 text-xs" style={{ marginTop: 8 }}>
           <p style={{ margin: 0, color: 'var(--text-muted)' }}>
@@ -195,12 +176,9 @@ function GcpAccuracyInline({ sessionId }: { sessionId: number }) {
             value={pointsText}
             onChange={(e) => setPointsText(e.target.value)}
             rows={4}
-            style={{
-              width: '100%', background: 'var(--surface-2)', border: '1px solid var(--border)',
-              borderRadius: 'var(--radius-sm)', color: 'var(--text)', fontFamily: 'monospace', fontSize: 11,
-            }}
+            style={{ width: '100%', fontFamily: 'var(--font-mono)' }}
           />
-          <Button size="sm" variant="ghost" disabled={mutation.isPending} onClick={() => mutation.mutate()}>
+          <Button variant="ghost" disabled={mutation.isPending} onClick={() => mutation.mutate()}>
             {mutation.isPending ? 'Computing…' : 'Compute GCP RMSE'}
           </Button>
           {report && (
@@ -210,7 +188,8 @@ function GcpAccuracyInline({ sessionId }: { sessionId: number }) {
                 <a
                   href={downloadUrl}
                   download={`gcp_accuracy_${sessionId}.json`}
-                  style={{ marginLeft: 10, color: 'var(--accent-strong)', textDecoration: 'underline' }}
+                  className="fm-button"
+                  style={{ marginLeft: 10 }}
                 >
                   Download report
                 </a>
@@ -232,15 +211,8 @@ function PresetPicker({ name, value, onChange }: { name: string; value: Preset; 
     <fieldset className="flex gap-6" style={{ border: 0, margin: 0, padding: 0 }}>
       <legend className="sr-only">Preset</legend>
       {(['quick', 'full'] as const).map((p) => (
-        <label key={p} style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13 }}>
-          <input
-            type="radio"
-            name={name}
-            value={p}
-            checked={value === p}
-            onChange={() => onChange(p)}
-            style={{ accentColor: 'var(--accent)' }}
-          />
+        <label key={p} style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 'var(--text-xs)' }}>
+          <input type="radio" name={name} value={p} checked={value === p} onChange={() => onChange(p)} />
           <span style={{ color: value === p ? 'var(--text)' : 'var(--text-muted)' }}>
             {p === 'quick' ? 'Quick: fewer iterations, faster' : 'Full: best quality, slower'}
           </span>
@@ -266,7 +238,6 @@ function TargetAreaSelect({
           {...control}
           value={value ?? ''}
           onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
-          className="fm-control"
           style={{ maxWidth: 280 }}
         >
           <option value="">No crop: use all usable frames</option>
@@ -277,12 +248,6 @@ function TargetAreaSelect({
       )}
     </Field>
   )
-}
-
-const PREFLIGHT_TONES: Record<string, { background: string; color: string }> = {
-  yes:     { background: 'var(--success-soft)', color: 'var(--success)' },
-  caution: { background: 'var(--warning-soft)', color: 'var(--warning)' },
-  no:      { background: 'var(--danger-soft)',  color: 'var(--danger)' },
 }
 
 // ---- main component ----
@@ -423,10 +388,7 @@ export default function ReconstructTab() {
       <div className="mx-auto flex flex-col gap-6" style={{ maxWidth: 720 }}>
 
         {newest?.status === 'failed' && (
-          <section
-            className="p-5 flex flex-col gap-3"
-            style={{ background: 'var(--surface)', border: '1px solid var(--danger-accent)' }}
-          >
+          <section className="fm-panel p-5 flex flex-col gap-3" style={{ borderColor: 'var(--danger)' }}>
             <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
               Run #{newest.id} failed
             </h2>
@@ -435,12 +397,9 @@ export default function ReconstructTab() {
         )}
 
         {/* ---- Multi-session toggle ---- */}
-        <section
-          className="p-5 flex flex-col gap-4"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-        >
+        <section className="fm-panel p-5 flex flex-col gap-4">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 'var(--text-xs)' }}>
               <input
                 type="checkbox"
                 checked={multiSessionMode}
@@ -450,7 +409,6 @@ export default function ReconstructTab() {
                     setSelectedSessionIds(new Set())
                   }
                 }}
-                style={{ accentColor: 'var(--accent)' }}
               />
               <span style={{ color: 'var(--text)' }}>
                 Merge multiple sessions into one reconstruction
@@ -460,14 +418,8 @@ export default function ReconstructTab() {
 
           {multiSessionMode && (
             <div
-              className="flex flex-col gap-2"
-              style={{
-                padding: 10,
-                background: 'var(--surface-2)',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-sm)',
-                maxHeight: 200, overflowY: 'auto',
-              }}
+              className="fm-box flex flex-col gap-2"
+              style={{ padding: 10, maxHeight: 200, overflowY: 'auto' }}
             >
               <p className="text-xs" style={{ color: 'var(--text-muted)', margin: 0 }}>
                 Select two or more sessions with overlapping geography:
@@ -477,9 +429,8 @@ export default function ReconstructTab() {
                   key={s.id}
                   style={{
                     display: 'flex', alignItems: 'center', gap: 8,
-                    cursor: 'pointer', fontSize: 13,
+                    cursor: 'pointer', fontSize: 'var(--text-xs)',
                     padding: '4px 6px',
-                    borderRadius: 'var(--radius-sm)',
                     background: selectedSessionIds.has(s.id) ? 'var(--accent-soft)' : 'transparent',
                   }}
                 >
@@ -487,7 +438,6 @@ export default function ReconstructTab() {
                     type="checkbox"
                     checked={selectedSessionIds.has(s.id)}
                     onChange={() => toggleSession(s.id)}
-                    style={{ accentColor: 'var(--accent)' }}
                   />
                   <span style={{ color: 'var(--text)' }}>
                     {s.name}
@@ -503,16 +453,13 @@ export default function ReconstructTab() {
 
         {/* ---- Start card ---- */}
         {!multiSessionMode && (
-        <section
-          className="p-5 flex flex-col gap-4"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-        >
+        <section className="fm-panel p-5 flex flex-col gap-4">
           <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
             Start Reconstruction
           </h2>
 
           {selectedCount > 0 && (
-            <p className="text-xs" style={{ color: 'var(--accent-strong)', margin: 0 }}>
+            <p className="text-xs" style={{ color: 'var(--accent)', margin: 0 }}>
               {selectedCount} frames manually selected (under Frames). Only these frames will be used.
             </p>
           )}
@@ -525,15 +472,7 @@ export default function ReconstructTab() {
 
           {preflightFailed && <ReadError />}
           {preflightReport && (
-            <div
-              className="flex flex-col gap-3"
-              style={{
-                padding: 12,
-                background: 'var(--surface-2)',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-sm)',
-              }}
-            >
+            <div className="fm-box flex flex-col gap-3" style={{ padding: 12 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
                 <div>
                   <h3 className="text-sm font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
@@ -543,16 +482,8 @@ export default function ReconstructTab() {
                     {preflightReport.usable_frames}/{preflightReport.total_frames} usable frames · {preflightReport.recommended_action}
                   </p>
                 </div>
-                <span
-                  className="text-xs rounded"
-                  style={{
-                    alignSelf: 'flex-start',
-                    padding: '2px 8px',
-                    ...(PREFLIGHT_TONES[preflightReport.safe_to_reconstruct] ?? PREFLIGHT_TONES.no),
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {preflightLabel(preflightReport.safe_to_reconstruct)}
+                <span style={{ whiteSpace: 'nowrap' }}>
+                  <StatusBadge {...checkBadge(preflightReport.safe_to_reconstruct)} />
                 </span>
               </div>
 
@@ -572,7 +503,7 @@ export default function ReconstructTab() {
               </div>
 
               {preflightReport.warnings.length > 0 && (
-                <ul className="text-xs" style={{ color: 'var(--warning)', margin: 0, paddingLeft: 18 }}>
+                <ul className="text-xs" style={{ margin: 0, paddingLeft: 18 }}>
                   {preflightReport.warnings.slice(0, 4).map((warning) => (
                     <li key={warning}>{warning}</li>
                   ))}
@@ -607,10 +538,7 @@ export default function ReconstructTab() {
 
         {/* ---- Multi-session start button ---- */}
         {multiSessionMode && (
-        <section
-          className="p-5 flex flex-col gap-4"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-        >
+        <section className="fm-panel p-5 flex flex-col gap-4">
           <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
             Merge & Start Reconstruction
           </h2>
@@ -640,10 +568,7 @@ export default function ReconstructTab() {
 
         {/* ---- Active job progress ---- */}
         {activeJob && (
-          <section
-            className="p-5 flex flex-col gap-3"
-            style={{ background: 'var(--surface)', border: '1px solid var(--accent)' }}
-          >
+          <section className="fm-panel p-5 flex flex-col gap-3">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
                 Reconstruction #{activeJob.id}: In Progress
@@ -656,10 +581,8 @@ export default function ReconstructTab() {
               <Button
                 type="button"
                 variant="danger"
-                size="sm"
                 onClick={() => setConfirmCancelId(activeJob.id)}
                 disabled={cancelMutation.isPending}
-                style={{ borderRadius: 4, fontSize: 12 }}
               >
                 {cancelMutation.isPending ? 'Cancelling…' : 'Cancel'}
               </Button>
@@ -672,16 +595,7 @@ export default function ReconstructTab() {
               </span>
             </div>
 
-            <div style={{ height: 6, borderRadius: 3, background: 'var(--surface-2)', overflow: 'hidden' }}>
-              <div
-                style={{
-                  height: '100%', borderRadius: 3,
-                  background: 'var(--accent)',
-                  width: `${activeJob.progress_pct}%`,
-                  transition: 'width 0.5s ease',
-                }}
-              />
-            </div>
+            <Progress label={`Run #${activeJob.id} progress`} value={activeJob.progress_pct} />
 
             <p className="text-xs" style={{ color: 'var(--text-muted)', margin: 0 }}>
               {activeJob.progress_pct.toFixed(1)}%
@@ -693,10 +607,7 @@ export default function ReconstructTab() {
 
         {/* ---- History ---- */}
         {sessionJobs.length > 0 && (
-          <section
-            className="p-5 flex flex-col gap-3"
-            style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-          >
+          <section className="fm-panel p-5 flex flex-col gap-3">
             <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
               History
             </h2>
@@ -729,14 +640,10 @@ export default function ReconstructTab() {
                       <a
                         href={apiUrl(`/reconstruction/${job.id}/splat?lod=full`)}
                         download={`splat_${job.id}.ply`}
-                        style={{
-                          padding: '0 10px', borderRadius: 'var(--radius-sm)', fontSize: 12,
-                          background: 'var(--accent-soft)',
-                          border: '1px solid var(--accent-soft)',
-                          color: 'var(--accent-strong)', textDecoration: 'none', whiteSpace: 'nowrap',
-                        }}
+                        className="fm-button"
                       >
-                        ↓ Download .ply
+                        <Icon name="download" />
+                        Download .ply
                       </a>
                     )}
                     {job.status === 'failed' && job.error_msg && (

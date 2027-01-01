@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Button } from '../../shared/components/Button'
 import { post } from '../../shared/api/client'
 import { useToast } from '../../shared/hooks/useToast'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
@@ -13,15 +14,6 @@ interface Props {
   sessions: Session[]
 }
 
-const controlStyle: React.CSSProperties = {
-  background: 'var(--surface-2)',
-  border: '1px solid var(--border)',
-  borderRadius: 'var(--radius-sm)',
-  color: 'var(--text)',
-  fontFamily: 'inherit',
-  fontSize: 11,
-  padding: '3px 6px',
-}
 
 function deleteTitle(sessions: Session[]) {
   const assigned = sessions.flatMap((s) => s.project_id == null ? [] : [s.project_id])
@@ -107,33 +99,20 @@ export default function BulkSessionOperations({ sessions }: Props) {
   return (
     <details className="relative">
       <summary
-        className="cursor-pointer select-none"
-        style={{ ...controlStyle, display: 'block', listStyle: 'none', cursor: 'pointer' }}
+        className="fm-button"
       >
         Bulk{selectedVisibleIds.length ? ` (${selectedVisibleIds.length})` : ''}
       </summary>
-      <div
-        className="absolute"
-        style={{
-          top: 32,
-          left: 0,
-          zIndex: 50,
-          width: 310,
-          padding: 8,
-          background: 'var(--surface)',
-          border: '1px solid var(--border-strong)',
-          boxShadow: 'var(--shadow-2)',
-        }}
-      >
-        <div className="flex justify-between items-center" style={{ fontSize: 11, marginBottom: 6 }}>
+      <div className="fm-window absolute" style={{ top: '100%', left: 0, zIndex: 50, width: 310, padding: 8 }}>
+        <div className="flex justify-between items-center" style={{ fontSize: 'var(--text-xs)', marginBottom: 6 }}>
           <strong>Selected sessions</strong>
-          <button onClick={selectAll} disabled={mutation.isPending} style={controlStyle}>
+          <Button variant="ghost" onClick={selectAll} disabled={mutation.isPending}>
             {selectedVisibleIds.length === visibleIds.length ? 'Clear' : 'All'}
-          </button>
+          </Button>
         </div>
         <div style={{ maxHeight: 130, overflowY: 'auto', borderBottom: '1px solid var(--border)', paddingBottom: 6 }}>
           {sessions.map((session) => (
-            <label key={session.id} className="flex items-center gap-1.5" style={{ fontSize: 11, padding: '2px 0' }}>
+            <label key={session.id} className="flex items-center gap-1.5" style={{ fontSize: 'var(--text-xs)', padding: '2px 0' }}>
               <input
                 type="checkbox"
                 checked={selectedVisibleIds.includes(session.id)}
@@ -150,18 +129,18 @@ export default function BulkSessionOperations({ sessions }: Props) {
             value={projectId}
             onChange={(event) => setProjectId(event.target.value)}
             aria-label="Assign selected sessions to project"
-            style={{ ...controlStyle, flex: 1, minWidth: 0 }}
+            style={{ flex: 1, minWidth: 0 }}
           >
             <option value="">Assign project…</option>
             {projects?.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
           </select>
-          <button
+          <Button
+            variant="ghost"
             onClick={() => run('assign_project', { projectId: Number(projectId) })}
             disabled={actionDisabled || !projectId}
-            style={controlStyle}
           >
             Assign
-          </button>
+          </Button>
         </div>
 
         <div className="flex gap-1" style={{ marginTop: 5 }}>
@@ -170,54 +149,54 @@ export default function BulkSessionOperations({ sessions }: Props) {
             onChange={(event) => setTagInput(event.target.value)}
             placeholder="Tags, comma-separated"
             aria-label="Bulk session tags"
-            style={{ ...controlStyle, flex: 1, minWidth: 0 }}
+            style={{ flex: 1, minWidth: 0 }}
           />
-          <button onClick={() => run('add_tags', { tags })} disabled={actionDisabled || !tags.length} style={controlStyle}>Add</button>
-          <button
+          <Button variant="ghost" onClick={() => run('add_tags', { tags })} disabled={actionDisabled || !tags.length}>Add</Button>
+          <Button
+            variant="ghost"
             onClick={() => run('replace_tags', { tags })}
             disabled={actionDisabled || !tags.length}
-            style={controlStyle}
           >
             Replace
-          </button>
+          </Button>
         </div>
 
         <div className="flex gap-1" style={{ marginTop: 5 }}>
-          <button onClick={() => run('archive')} disabled={actionDisabled} style={controlStyle}>Archive</button>
+          <Button variant="ghost" onClick={() => run('archive')} disabled={actionDisabled}>Archive</Button>
           <input
             value={deleteConfirm}
             onChange={(event) => setDeleteConfirm(event.target.value)}
             placeholder="Type DELETE"
             aria-label="Confirm bulk delete"
-            style={{ ...controlStyle, flex: 1, minWidth: 0 }}
+            style={{ flex: 1, minWidth: 0 }}
           />
-          <button
+          <Button
+            variant="danger"
             onClick={() => setToDelete(sessions.filter((s) => selectedVisibleIds.includes(s.id)))}
             disabled={mutation.isPending || !canDelete(deleteConfirm, selectedVisibleIds.length)}
-            style={{ ...controlStyle, color: 'var(--danger)' }}
           >
             Delete
-          </button>
+          </Button>
         </div>
 
-        <div style={{ marginTop: 4, fontSize: 10, color: 'var(--text-muted)' }}>
+        <div style={{ marginTop: 4, fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
           Delete also removes photos uploaded through the browser. Folders imported in place are kept.
         </div>
 
-        <div style={{ minHeight: 17, marginTop: 6, fontSize: 10, color: 'var(--text-muted)' }}>
+        <div style={{ minHeight: 17, marginTop: 6, fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
           {mutation.isPending && 'Applying…'}
           {mutation.isError && <span style={{ color: 'var(--danger)' }}>Bulk operation failed</span>}
           {result && !mutation.isPending && <span>{summarizeBulkResults(result)}</span>}
         </div>
         {result?.outcomes.filter((outcome) => !outcome.ok).map((outcome) => (
-          <div key={outcome.session_id} style={{ fontSize: 10, color: 'var(--danger)' }}>
+          <div key={outcome.session_id} style={{ fontSize: 'var(--text-xs)', color: 'var(--danger)' }}>
             #{outcome.session_id}: {outcome.error}
           </div>
         ))}
         {result?.outcomes.some((outcome) => outcome.error?.includes('Projects, Compare')) && (
-          <button onClick={() => setRequestedTab('compare')} style={{ ...controlStyle, marginTop: 4 }}>
+          <Button variant="quiet" onClick={() => setRequestedTab('compare')} style={{ marginTop: 4 }}>
             Open Compare
-          </button>
+          </Button>
         )}
       </div>
       <ConfirmDialog

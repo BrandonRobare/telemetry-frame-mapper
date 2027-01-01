@@ -69,12 +69,11 @@ function Bound({ name, text, duration, onChange }: { name: string; text: string;
         step={1}
         value={us === null ? 0 : Math.round(us / 1e6)}
         onChange={(e) => onChange(formatTime(Math.min(Number(e.target.value) * 1e6, duration)))}
-        style={{ flex: 1, minWidth: 140, minHeight: 24, accentColor: 'var(--accent)' }}
+        style={{ flex: 1, minWidth: 140, minHeight: 24 }}
       />
       <input
         type="text"
         aria-label={`${name} time`}
-        className="fm-control"
         inputMode="numeric"
         value={text}
         onChange={(e) => onChange(e.target.value)}
@@ -141,7 +140,6 @@ function WindowChoice({ sessionId, timing, draft, setDraft }: { sessionId: numbe
       {invalid && <p style={{ color: 'var(--danger)', margin: '6px 0' }}>{invalid}</p>}
       <div className="flex items-center gap-2 flex-wrap">
         <Button
-          size="sm"
           disabled={!!invalid || save.isPending}
           onClick={() => save.mutate({ start_us: start!, end_us: end!, measurement: timing.measurement!, range })}
         >
@@ -181,13 +179,12 @@ function Drive({ sessionId, drive, canMeasure, draft, setDraft }: { sessionId: n
         about 5 seconds per recorded minute.
       </p>
       {busy ? (
-        <Button variant="ghost" size="sm" disabled={run.isPending} onClick={once(`/jobs/queue/${timing.job_id}/cancel`)}>
+        <Button variant="ghost" disabled={run.isPending} onClick={once(`/jobs/queue/${timing.job_id}/cancel`)}>
           Cancel measurement
         </Button>
       ) : (
         <Button
           variant={measured ? 'ghost' : 'primary'}
-          size="sm"
           disabled={run.isPending || !canMeasure}
           onClick={once(`/sessions/${sessionId}/tesla/drives/${drive.digest}/timing`)}
         >

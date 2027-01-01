@@ -1,6 +1,8 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useQueryClient } from '@tanstack/react-query'
+import { Button } from '../../shared/components/Button'
+import EmptyState from '../../shared/components/EmptyState'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { useSession } from './hooks/useSession'
 import { useFootprints } from './hooks/useFootprints'
@@ -12,9 +14,6 @@ import LayerControls from './LayerControls'
 import SessionSidebar from './SessionSidebar'
 import NoLocation from './NoLocation'
 import { useMapLocation } from './useMapLocation'
-
-// Code-split: three.js only ships when the no-session hero is shown.
-const GlassHero3D = lazy(() => import('../hero/GlassHero3D'))
 
 interface Props {
   onImport?: () => void
@@ -65,15 +64,18 @@ export default function MapTab({ onImport, secondary = false, follow = false }: 
 
   const sidebarWidth = sidebarOpen ? 200 : 20
 
-  // No session yet → the 3D landing hero instead of an empty map.
   const heading = !secondary && <h1 className="sr-only">Map</h1>
   if (!selectedSessionId) {
     return (
       <>
         {heading}
-        <Suspense fallback={<div className="tg-topo-backdrop flex-1" />}>
-          <GlassHero3D onImport={onImport} />
-        </Suspense>
+        <EmptyState
+          heading="h2"
+          title="No session selected"
+          description="Pick a session above to see its photos on the map, or import a capture."
+          actionLabel="Import a capture"
+          onAction={onImport}
+        />
       </>
     )
   }
@@ -82,29 +84,13 @@ export default function MapTab({ onImport, secondary = false, follow = false }: 
     <div className="fm-map-layout flex flex-1 overflow-hidden relative">
       {heading}
       {/* Map + floating controls */}
-      <div className="fm-map-canvas relative flex-1 flex flex-col">
+      <div className="fm-map-canvas relative flex-1 flex flex-col" data-theme={noLocation ? undefined : 'dark'} style={{ background: 'var(--bg)' }}>
         {isImporting && (
           <div
-            className="absolute z-20 flex items-center gap-2 text-xs"
-            style={{
-              top: 12,
-              left: 12,
-              background: 'var(--surface)',
-              border: '1px solid var(--border)',
-              borderRadius: 'var(--radius-sm)',
-              padding: '6px 10px',
-              color: 'var(--text)',
-            }}
+            className="fm-panel absolute z-20 flex items-center gap-2 text-xs"
+            style={{ top: 12, left: 12, padding: '6px 10px', color: 'var(--text)' }}
           >
-            <span
-              aria-hidden
-              style={{
-                width: 7, height: 7, borderRadius: '50%',
-                background: 'var(--accent)',
-                display: 'inline-block',
-                animation: 'fm-pulse 1.2s var(--ease) infinite',
-              }}
-            />
+            <span className="tg-button-spinner" aria-hidden="true" />
             Importing…{' '}
             {importProgress && importProgress.total > 0
               ? `${importProgress.processed}/${importProgress.total} frames mapped`
@@ -132,11 +118,8 @@ export default function MapTab({ onImport, secondary = false, follow = false }: 
             />
             {points.length > 0 && (
               <p
-                className="absolute z-[1000] text-xs"
-                style={{
-                  left: 12, bottom: 12, right: 60, maxWidth: 420, margin: 0, padding: '6px 10px',
-                  background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)',
-                }}
+                className="fm-panel absolute z-[1000] text-xs"
+                style={{ left: 12, bottom: 12, right: 60, maxWidth: 420, margin: 0, padding: '6px 10px', color: 'var(--text)' }}
               >
                 {points.length === 1
                   ? '1 photo has a location but no map footprint, so it is drawn as a point.'
@@ -150,19 +133,15 @@ export default function MapTab({ onImport, secondary = false, follow = false }: 
 
       {/* Collapse / expand tab — sibling of aside so overflow-y-auto can't clip it */}
       {sidebarOpen && (
-        <button
+        <Button
+          variant="ghost"
           onClick={toggleSidebar}
           title="Collapse sidebar"
-          style={{
-            position: 'absolute', right: sidebarWidth, top: '50%',
-            transform: 'translateY(-50%)', zIndex: 500,
-            /* No width: the 24px WCAG target floor in index.css sizes it. */
-            height: 36, cursor: 'pointer',
-            background: 'var(--surface)', border: '1px solid var(--border)',
-            borderRight: 'none', borderRadius: '4px 0 0 4px',
-            color: 'var(--text-muted)', fontSize: 12,
-          }}
-        >›</button>
+          className="fm-square"
+          style={{ position: 'absolute', right: sidebarWidth, top: '50%', transform: 'translateY(-50%)', zIndex: 500, width: 24, borderRight: 'none', borderRadius: 'var(--radius-sm) 0 0 var(--radius-sm)' }}
+        >
+          ›
+        </Button>
       )}
 
       {/* Sidebar */}

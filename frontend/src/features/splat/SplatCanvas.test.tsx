@@ -208,14 +208,14 @@ it('records keyframes, previews them, and steers the presentation from the keybo
   expect(viewer.camera.position.x).toBeCloseTo(10, 6)
   expect(await screen.findByText('Preview complete.')).toBeTruthy()
 
-  fireEvent.click(screen.getByRole('button', { name: '▶ Present' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Present' }))
   expect(enter).toHaveBeenCalledOnce()
   rerender(props({ presenting: true, onEnterPresentation: enter, onExitPresentation: exit }))
   run(0)
   expect(screen.getByText('1 / 2')).toBeTruthy()
   fireEvent.keyDown(window, { key: ' ' })
   run(100)
-  expect(screen.getByRole('button', { name: '▶ Play' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy()
   fireEvent.keyDown(window, { key: 'ArrowRight' })
   run(200)
   expect(screen.getByText('2 / 2')).toBeTruthy()
@@ -274,14 +274,14 @@ async function mountFlight(changes: Partial<ComponentProps<typeof SplatCanvas>> 
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 const toasts = () => useToast.getState().toasts.map((toast) => toast.message)
 
-it.each(['Preview', 'Record', '\u25b6 Present'])('lets %s take over from a running preview', async (next) => {
+it.each(['Preview', 'Record', 'Present'])('lets %s take over from a running preview', async (next) => {
   const clock = flightClock()
   const view = await mountFlight()
   press('Preview')
   await clock.run(0)
   await clock.run(1500)
   press(next)
-  expect(clock.pending.size).toBe(next === '\u25b6 Present' ? 0 : 1)
+  expect(clock.pending.size).toBe(next === 'Present' ? 0 : 1)
   await settle()
   expect(screen.queryByText('Preview complete.')).toBeNull()
   view.unmount()

@@ -3,6 +3,7 @@ import type { KeyboardEvent, RefObject } from 'react'
 import { moveCamera } from './plyViewer'
 import type { SplatViewerHandle } from './plyViewer'
 import type { ActiveTool } from './types'
+import { Button } from '../../shared/components/Button'
 
 const OUTLINE_CORNERS: Partial<Record<ActiveTool, number>> = {
   'measure-area': 3, 'measure-profile': 2, 'measure-volume': 3,
@@ -10,8 +11,7 @@ const OUTLINE_CORNERS: Partial<Record<ActiveTool, number>> = {
 
 const overlay = { position: 'absolute', zIndex: 20 } as const
 const note = {
-  margin: 0, maxWidth: 320, padding: '6px 10px', borderRadius: 'var(--radius-md)',
-  background: 'var(--scene-panel)', border: '1px solid var(--scene-border)', fontSize: 11,
+  margin: 0, maxWidth: 320, padding: '6px 10px', fontSize: 'var(--text-xs)',
 } as const
 
 /** The canvas as one keyboard stop, with what a tool needs on top of it. */
@@ -69,9 +69,10 @@ export default function SceneSurface({
         <span
           data-testid="crosshair"
           aria-hidden="true"
+          className="fm-cross"
           style={{
             ...overlay, left: '50%', top: '50%', transform: 'translate(-50%, -50%)', pointerEvents: 'none',
-            color: 'var(--scene-accent)', fontSize: 22, lineHeight: 1,
+            color: 'var(--mark)', fontSize: 'var(--text-xl)', lineHeight: 1,
           }}
         >
           +
@@ -80,29 +81,26 @@ export default function SceneSurface({
       <div style={{ ...overlay, left: 12, top: 12, pointerEvents: 'none' }}>
         <div role="status" aria-label="Scene messages">
           {clickNote && clickNote.kind !== 'error' && (
-            <p style={{ ...note, color: 'var(--scene-text-soft)' }}>{clickNote.text}</p>
+            <p className="fm-panel" style={{ ...note, color: 'var(--text)' }}>{clickNote.text}</p>
           )}
           {!active && announcement && <p className="sr-only">{announcement}</p>}
         </div>
         {clickNote?.kind === 'error' && (
-          <p role="alert" style={{ ...note, color: 'var(--scene-danger)' }}>{clickNote.text}</p>
+          <p role="alert" className="fm-panel" style={{ ...note, color: 'var(--danger)' }}>{clickNote.text}</p>
         )}
       </div>
       {needed && (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
           disabled={corners < needed}
           onClick={() => {
             containerRef.current?.focus({ preventScroll: true })
             onFinish()
           }}
-          style={{
-            ...overlay, ...note, right: 12, top: 12, cursor: corners < needed ? 'not-allowed' : 'pointer',
-            color: 'var(--scene-text-soft)', fontFamily: 'inherit', opacity: corners < needed ? 0.6 : 1,
-          }}
+          style={{ ...overlay, right: 12, top: 12 }}
         >
           Finish
-        </button>
+        </Button>
       )}
     </>
   )

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import MapTab from './MapTab'
+import { MARK, PLAIN_MARK } from '../../shared/marks'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { jsonResponse, mockApi, renderWithQuery } from '../../test/api'
 
@@ -45,8 +46,8 @@ it('selects a footprint from the list and stays on the map', async () => {
   expect(state()).toEqual({ requestedTab: null, targetSessionId: null })
   expect(third.getAttribute('aria-pressed')).toBe('true')
   expect(second.getAttribute('aria-pressed')).toBe('false')
-  await waitFor(() => expect(paths()[2]!.getAttribute('stroke-width')).toBe('4'))
-  expect(paths()[1]!.getAttribute('stroke-width')).toBe('1.5')
+  await waitFor(() => expect(paths()[2]!.getAttribute('stroke')).toBe(MARK))
+  expect(paths()[1]!.getAttribute('stroke')).toBe(PLAIN_MARK)
 })
 
 it('opens the scene from a click on the map itself', async () => {
@@ -76,4 +77,6 @@ it('draws one page of a large survey at a time', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Next footprints' }))
   expect(await rows()).toHaveLength(25)
   expect(within(await list()).getByRole('button', { name: 'frame_26.jpg' })).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: 'Previous footprints' }))
+  expect(within(await list()).getByRole('button', { name: 'frame_1.jpg' })).toBeTruthy()
 }, 30_000)

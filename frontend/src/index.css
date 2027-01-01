@@ -1,143 +1,93 @@
 @import "tailwindcss";
 
 /* ---------------------------------------------------------------------------
-   Warm themes — design tokens
-   Built out from four base colors: cream #F7F1DE, terracotta #B87C4C,
-   tan #C4A484, sage #A8BBA3. Light is the default theme; dark keeps the
-   same warm material language with ember/umber surfaces and softened text.
+   Design tokens. The interface is grey, so that the pictures have the colour.
+   Yellow marks what is selected or drawn on a picture. Red means failed, missing,
+   or "this deletes something". index.css.test.ts checks the contrast of every pair.
+
+   Panels and buttons on top of a picture, map or scene are dark in both themes:
+   put data-theme="dark" on the element around them.
 --------------------------------------------------------------------------- */
 :root {
-  /* surfaces */
-  --bg: #F7F1DE;            /* cream page background (base) */
-  --surface: #FFFDF7;       /* cards / nav — warm white, lifts off cream */
-  --surface-2: #F1E8D2;     /* insets / inputs / skeleton base / hover */
-  --border: #E4D8C2;        /* hairline borders (soft tan tint) */
-  --border-strong: #D8C39E; /* hover / emphasis borders */
+  color-scheme: light;
 
-  /* text */
-  --text: #2E2A22;          /* warm near-black (never pure black) */
-  --text-muted: #696255;    /* secondary text */
-  --text-faint: #736850;    /* hints — darkened to clear WCAG AA on warm surfaces */
+  --bg: #E6E8E9;            /* the ground */
+  --surface: #FFFFFF;       /* panels and bars */
+  --surface-2: #ECEEEF;     /* raised: a chosen card, the pointer over a button */
+  --accent-soft: #CFD5D8;   /* selected */
+  --border: #C9CDD0;        /* lines between things */
+  --border-strong: #767D83; /* edges of fields and buttons */
 
-  /* terracotta accent — brand vs. accessible variants */
-  --accent: #B87C4C;        /* brand accent (base): underlines, bars, focus, UI chrome */
-  --accent-strong: #8E562E; /* accessible terracotta: filled buttons (white text) + text links */
-  --accent-hover: #7B4723;  /* hover for strong fills / links */
-  --accent-soft: #F0DEC9;   /* terracotta tint — active backgrounds, badges */
-  --on-accent: #FFFDF7;     /* readable text/icon on filled accent surfaces */
+  --text: #141617;
+  --text-muted: #484E54;    /* second text */
+  --text-faint: #596066;    /* least important text; not on --accent-soft */
 
-  /* sage (success / complete) */
-  --sage: #A8BBA3;          /* raw sage indicator / bar fill (base) */
-  --success: #4F6349;       /* readable sage-derived text on light */
-  --success-soft: #DEE8D6;  /* sage tint background */
+  --accent: #141617;        /* the strong button, bars, ticks */
+  --accent-hover: #3A3F43;
+  --on-accent: #FFFFFF;
 
-  /* tan (neutral / pending / secondary) */
-  --tan: #C4A484;           /* tan accent (base) */
-  --tan-text: #75654C;      /* readable tan text */
-  --tan-soft: #EFE6D2;      /* tan tint background */
+  --danger: #B3261E;        /* failed, missing, deletes; not on --accent-soft */
+  --focus: #141617;         /* the line around what the keyboard is on */
 
-  /* amber (warning) */
-  --warning: #866117;       /* readable warm-amber text */
-  --warning-accent: #C8902F;/* warm amber accent / bar */
-  --warning-soft: #F4E6C8;
+  /* Colours that stand for data. They stay when the interface changes. */
+  --data-new: #4F6349;
+  --data-removed: #8A3A28;
 
-  /* brick (danger) */
-  --danger: #8A3A28;        /* readable danger text */
-  --danger-accent: #B5503C; /* danger accent / border */
-  --danger-soft: #F1DBD3;
-
-  /* typography */
-  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-display: 'Space Grotesk Variable', var(--font-sans);  /* UI labels / nav / headings */
-  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace; /* instrument readouts */
-  --text-xs: 0.75rem;
-  --text-sm: 0.875rem;
-  --text-base: 1rem;
+  /* Type: 28 px the title of a screen, 18 headings, 15 everything else, 13 labels.
+     Nothing is smaller. Tailwind's text-* classes read the same variables. */
+  --font-sans: 'Barlow', system-ui, sans-serif;
+  --font-narrow: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;  /* photo numbers, percentages, times */
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;    /* logs and paths */
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --text-base: 0.9375rem;
   --text-lg: 1.125rem;
-  --text-xl: 1.5rem;
-  --leading-tight: 1.2;
-  --leading-normal: 1.5;
+  --text-xl: 1.75rem;
 
-  /* radii — sharp editorial: rectangular surfaces are near-flat (2px). One
-     source of truth; the sized aliases stay for call-site intent. Pills and
-     node dots stay round via explicit 50% / 999px, not these tokens. */
-  --radius: 2px;
-  --edge: var(--radius);
-  --radius-sm: var(--radius);
-  --radius-md: var(--radius);
-  --radius-lg: var(--radius);
+  --radius-sm: 4px;  /* buttons and fields */
+  --radius-md: 6px;  /* panels */
+  --radius-lg: 8px;  /* windows */
 
-  /* motion */
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-fast: 120ms;
-  --dur: 180ms;
-  --dur-slow: 280ms;
+  --control: 36px;   /* the height of buttons and fields; more on a phone */
 
-  /* warm-tinted elevation (none existed before — flat surfaces only) */
-  --shadow-tint: 74 52 30;
-  --shadow-1: 0 2px 6px -2px rgb(var(--shadow-tint) / 0.28);
-  --shadow-2: 0 14px 34px -16px rgb(var(--shadow-tint) / 0.5), 0 2px 6px -2px rgb(var(--shadow-tint) / 0.32);
-  --shadow-3: 0 22px 48px -18px rgb(var(--shadow-tint) / 0.58), 0 4px 10px -4px rgb(var(--shadow-tint) / 0.4);
+  /* Marks on pictures, the same in both themes, always with a dark line around them.
+     shared/marks.ts holds the same values for maps and scenes. */
+  --mark: #FFD23F;
+  --mark-line: #17181A;
 
-  /* survey grid behind hero and empty surfaces */
-  --grid: rgba(110, 100, 84, 0.16);
-
-  /* numbers inside the pipeline dots, whose fills are the same in both themes */
-  --on-stage: #1D1712;
-  --on-stage-failed: #FFFDF7;
-
-  /* 3D scenes and the panels floating over them: near-black in both themes */
-  --scene-bg: #0A0A0A;
-  --scene-panel: #1C1B19;
-  --scene-border: rgba(255, 255, 255, 0.14);
-  --scene-btn-bg: rgba(255, 255, 255, 0.06);
-  --scene-text: #F2ECE0;
-  --scene-text-soft: #D8D2C7;
-  --scene-text-muted: #B9B2A6;
-  --scene-accent: #E2A877;
-  --scene-accent-soft: rgba(226, 168, 119, 0.14);
-  --scene-danger: #F0A18C;
+  /* Behind a dialog */
+  --scrim: rgba(0, 0, 0, 0.55);
 }
 
 [data-theme="dark"] {
-  --bg: #1D1712;            /* dark umber page background */
-  --surface: #2A211A;       /* charcoal-brown cards / nav */
-  --surface-2: #372B22;     /* raised inputs / hover */
-  --border: #4B3A2C;        /* warm low-contrast hairlines */
-  --border-strong: #6B513C; /* focus / emphasis borders */
+  color-scheme: dark;
 
-  --text: #F1E7D2;          /* warm cream foreground */
-  --text-muted: #C9B99D;    /* secondary text */
-  --text-faint: #A99477;    /* hints */
+  --bg: #17181A;
+  --surface: #202224;
+  --surface-2: #2E3134;
+  --accent-soft: #484D52;
+  --border: #3B3F43;
+  --border-strong: #7A8187;
 
-  --accent: #D69462;        /* terracotta glow */
-  --accent-strong: #E1A170; /* readable links / controls on dark */
-  --accent-hover: #F0B685;
-  --accent-soft: rgba(214, 148, 98, 0.18);
-  --on-accent: #1D1712;     /* dark text on the light dark-theme fills */
+  --text: #F4F5F5;
+  --text-muted: #BDC2C6;
+  --text-faint: #A1A7AC;
 
-  --sage: #9DB58F;
-  --success: #B8D1A9;
-  --success-soft: rgba(157, 181, 143, 0.18);
+  --accent: #FFFFFF;
+  --accent-hover: #DADDDF;
+  --on-accent: #17181A;
 
-  --tan: #C7A783;
-  --tan-text: #DCC39F;
-  --tan-soft: rgba(199, 167, 131, 0.17);
+  --danger: #FF9C8C;
+  --focus: #FFD23F;
 
-  --warning: #E2B761;
-  --warning-accent: #C98F35;
-  --warning-soft: rgba(201, 143, 53, 0.18);
+  --data-new: #B8D1A9;
+  --data-removed: #F0A18D;
+}
 
-  --danger: #F0A18D;
-  --danger-accent: #C96A55;
-  --danger-soft: rgba(201, 106, 85, 0.18);
-
-  --shadow-tint: 0 0 0;
-  --shadow-1: 0 2px 6px -2px rgb(var(--shadow-tint) / 0.5);
-  --shadow-2: 0 14px 34px -16px rgb(var(--shadow-tint) / 0.66), 0 2px 6px -2px rgb(var(--shadow-tint) / 0.5);
-  --shadow-3: 0 22px 48px -18px rgb(var(--shadow-tint) / 0.72), 0 4px 10px -4px rgb(var(--shadow-tint) / 0.55);
-
-  --grid: rgba(240, 224, 198, 0.07);
+/* Ticks, sliders and inherited text also follow inside a dark panel. */
+:root, [data-theme="dark"] {
+  color: var(--text);
+  accent-color: var(--accent);
 }
 
 * {
@@ -149,37 +99,201 @@ body {
   color: var(--text);
   margin: 0;
   font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* The heaviest weight that ships. */
+b, strong, th {
+  font-weight: 600;
+}
+
+.fm-number {
+  font-family: var(--font-narrow);
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 /* Visible keyboard focus, app-wide. Controls that previously set inline
    outline:none have had it removed so this can show through. */
 :focus-visible {
-  outline: 2px solid var(--accent-strong);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
-/* ---------------------------------------------------------------------------
-   WCAG 2.2 SC 2.5.8 — minimum target size (24 x 24 CSS px)
+/* Drawn inside where the window or a neighbour leaves no room, and where a photo lies behind. */
+:is(.fm-brand, .fm-nav-item, .fm-panel-item, .fm-button[data-theme], .leaflet-bar a):focus-visible {
+  outline-offset: -4px;
+}
 
-   A floor here rather than per component: ~78 raw <button>s bypass
-   shared/components/Button, so one rule covers them all and covers every
-   button written after this one. It is deliberately unconditional — the 44px
-   nav minimums further down are inside @media (max-width: 430px), but 2.5.8
-   applies at every viewport width.
-
-   Grow the box, never the glyph: min-height/min-width enlarge the hit area
-   while padding-free icon buttons keep centring their compact mark (see
-   InfoHint.tsx for the same pattern written by hand).
---------------------------------------------------------------------------- */
+/* Nothing one can click is smaller than 24 x 24 px (WCAG 2.2, 2.5.8). */
 button,
 [role="button"],
 input[type="checkbox"],
 input[type="radio"],
+input[type="range"],
 select {
   min-height: 24px;
   min-width: 24px;
+}
+
+/* ---------------------------------------------------------------------------
+   Controls. Each shows four states: normal, under the pointer, pressed, focused.
+--------------------------------------------------------------------------- */
+
+/* .fm-button: shared/components/Button, and links that look like one.
+   .fm-option: a row, a tab or an option. The chosen one has aria-current, aria-pressed or
+   aria-selected. --ground, --over and --down are the backgrounds: as it is, under the
+   pointer, pressed or chosen. */
+.fm-button,
+.fm-option {
+  --ground: transparent;
+  --over: var(--surface-2);
+  --down: var(--accent-soft);
+  color: var(--text);
+  background: var(--ground);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color 120ms;
+
+  &:hover {
+    background: var(--over);
+  }
+
+  &:is(:active, [aria-current], [aria-pressed='true'], [aria-selected='true']) {
+    background: var(--down);
+  }
+
+  &:is(:disabled, [aria-disabled='true']) {
+    background: var(--ground);
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.fm-option {
+  min-height: var(--control);
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.fm-button {
+  --ground: var(--surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--control);
+  padding: 0 12px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+  border-color: var(--border-strong);
+
+  &[data-variant='primary'] {
+    --ground: var(--accent);
+    --over: var(--accent-hover);
+    --down: var(--text-muted);
+    padding: 0 16px;
+    font-weight: 600;
+    color: var(--on-accent);
+    border-color: transparent;
+  }
+
+  &[data-variant='danger'] {
+    --down: var(--danger);
+    color: var(--danger);
+    border-color: var(--danger);
+
+    &:active {
+      color: var(--surface);
+    }
+  }
+
+  &[data-variant='quiet'] {
+    --ground: transparent;
+    border-color: transparent;
+  }
+}
+
+/* A panel, a box inside one, a window above everything, a message about a failure. */
+.fm-panel,
+.fm-box,
+.fm-window,
+.fm-error {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.fm-box {
+  background: var(--surface-2);
+}
+
+.fm-window {
+  border-color: var(--border-strong);
+  border-radius: var(--radius-lg);
+}
+
+.fm-error {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+/* A button that holds only an icon. */
+.fm-square {
+  width: var(--control);
+  padding: 0;
+}
+
+/* A line that folds out what stands below it. */
+summary {
+  min-height: 24px;
+  cursor: pointer;
+  align-content: center;
+}
+
+dialog::backdrop {
+  background: var(--scrim);
+}
+
+/* Every field. Ticks, sliders, file and colour pickers keep the browser's own look. */
+input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']),
+select,
+textarea {
+  min-height: var(--control);
+  padding: 6px 10px;
+  font-size: var(--text-sm);
+  color: var(--text);
+  background-color: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+
+  &:hover {
+    background-color: var(--surface-2);
+  }
+
+  &[aria-invalid='true'] {
+    border-color: var(--danger);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+  }
+}
+
+/* Safari ignores min-height on a list and draws it 23 px high. */
+select {
+  height: var(--control);
+}
+
+::placeholder {
+  color: var(--text-faint);
+  opacity: 1;
 }
 
 /* Navigation: rows wrap when they run out of room, so nothing scrolls sideways. */
@@ -195,19 +309,16 @@ select {
 
 .fm-brand-text {
   color: var(--text);
-  font-family: var(--font-display);
-  letter-spacing: 0.01em;
 }
 
 .fm-nav-item,
 .fm-panel-item {
-  min-height: 40px;
+  min-height: max(40px, var(--control));
   padding: 0 12px;
   border: none;
   background: transparent;
   color: var(--text-muted);
-  font-family: var(--font-display);
-  font-size: 14px;
+  font-size: var(--text-sm);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -216,10 +327,17 @@ select {
   min-height: 44px;
 }
 
-.fm-nav-item[aria-current],
-.fm-panel-item[aria-current] {
+:is(.fm-nav-item, .fm-panel-item):hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+:is(.fm-nav-item, .fm-panel-item):is(:active, [aria-current]) {
   color: var(--text);
   background: var(--accent-soft);
+}
+
+:is(.fm-nav-item, .fm-panel-item)[aria-current] {
   box-shadow: inset 0 -2px 0 var(--accent);
 }
 
@@ -230,29 +348,8 @@ select {
   min-width: 0;
 }
 
-.fm-return,
-.fm-import-button {
-  min-height: 28px;
-  padding: 3px 12px;
-  border-radius: var(--edge);
-  font-family: var(--font-display);
-}
-
 .fm-return {
   max-width: 14rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  color: var(--text);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  cursor: pointer;
-}
-
-.fm-import-button {
-  color: var(--on-accent);
-  border: 1px solid var(--accent-hover);
 }
 
 .fm-session-header {
@@ -262,13 +359,12 @@ select {
 
 .fm-session-select {
   max-width: 100%;
-  min-height: 28px;
   font-weight: 600;
 }
 
 .fm-source-badge {
   padding: 1px 8px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--text-muted);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
@@ -277,7 +373,7 @@ select {
 .fm-session-status {
   flex: 1 1 10rem;
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--text-xs);
   color: var(--text-muted);
 }
 
@@ -291,8 +387,8 @@ select {
 }
 
 .fm-panel-item {
-  min-height: 32px;
-  font-size: 13px;
+  min-height: var(--control);
+  font-size: var(--text-xs);
 }
 
 /* View: the scene and the map stay mounted and are shown one at a time or side by side. */
@@ -311,6 +407,21 @@ select {
 
 /* Stacked, each panel keeps a usable height and the section scrolls. */
 @media (max-width: 767px) {
+  :root {
+    --control: 44px;
+  }
+
+  summary {
+    min-height: var(--control);
+  }
+
+  /* Rows of buttons this tall would push the photos off the screen. */
+  .fm-review-batch {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
   .fm-view {
     flex-direction: column;
   }
@@ -334,25 +445,37 @@ select {
   outline: none;
 }
 
-/* Drawn over the canvas, which would cover an outline. */
-.fm-scene-canvas:focus-visible::after {
+/* Drawn over the scene or map, which would cover an outline. */
+:is(.fm-scene-canvas, .leaflet-container):focus-visible::after {
   content: '';
   position: absolute;
   inset: 0;
-  border: 2px solid var(--scene-accent);
+  z-index: 1000;
+  border: 2px solid var(--focus);
+  box-shadow: inset 0 0 0 1px var(--mark-line);
   pointer-events: none;
 }
 
-/* Projects page */
-.fm-link {
-  border: none;
-  background: transparent;
-  color: var(--accent-strong);
-  font-size: 13px;
-  font-family: inherit;
-  cursor: pointer;
+/* The viewer library's own loading box. Two classes outrank its styles, which load later. */
+.fm-scene-canvas [class^='spinnerContainer'] {
+  background: var(--surface);
+  border-color: var(--border);
 }
 
+.fm-scene-canvas [class^='messageContainer'] {
+  height: auto;
+  font: inherit;
+  color: var(--text);
+}
+
+.fm-scene-canvas [class^='spinner'][class*=' spinner'] {
+  width: 40px;
+  margin-inline: auto;
+  padding: 4px;
+  background: var(--accent);
+}
+
+/* Projects page */
 .fm-session-list {
   display: flex;
   flex-direction: column;
@@ -369,32 +492,13 @@ select {
   align-items: baseline;
   gap: 4px 10px;
   width: 100%;
-  min-height: 40px;
-  padding: 8px 12px;
-  text-align: left;
   overflow-wrap: anywhere;
-  color: var(--text);
-  background: var(--surface);
   border: 1px solid var(--border);
-  cursor: pointer;
-}
-
-.fm-session-list button[aria-current] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
 }
 
 .fm-session-list span {
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--text-muted);
-}
-
-/* Download links are button-shaped actions but not <button>s; min-height is
-   inert on an inline box, so give them a flex box to grow. */
-a[download] {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
 }
 
 /* Skip link: off screen until the keyboard reaches it. */
@@ -407,7 +511,7 @@ a[download] {
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
 }
 
 .fm-skip-link:focus {
@@ -419,30 +523,11 @@ main:focus-visible {
   outline-offset: -2px;
 }
 
-/* Form controls used with shared/components/Field. */
-.fm-control {
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 5px 8px;
-  color: var(--text);
-  font-size: 13px;
-  font-family: inherit;
-}
-
-select.fm-control {
-  cursor: pointer;
-}
-
-.fm-control[aria-invalid="true"] {
-  border-color: var(--danger-accent);
-}
-
 /* shared/components/Table */
 .fm-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--text-xs);
 }
 
 .fm-table tr {
@@ -463,17 +548,37 @@ select.fm-control {
   color: var(--text-muted);
 }
 
+/* shared/components/Badge */
+.fm-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.fm-state[data-kind="plain"] {
+  color: var(--text-muted);
+}
+
+.fm-state[data-kind="failed"] {
+  color: var(--danger);
+}
+
+.fm-caution {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+}
+
 /* shared/components/LogPanel */
 .fm-log {
   margin-top: 6px;
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .fm-log > summary {
-  min-height: 24px;
-  cursor: pointer;
   color: var(--text-muted);
-  align-content: center;
 }
 
 .fm-log > pre {
@@ -484,7 +589,7 @@ select.fm-control {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-xs);
   color: var(--text);
   background: var(--surface-2);
   border: 1px solid var(--border);
@@ -504,22 +609,71 @@ select.fm-control {
   min-width: 0;
 }
 
-/* Leaflet's default attribution links are cold blue — warm them.
-   Two classes outrank Leaflet's own .leaflet-container a (equal-specificity, later in cascade). */
-.leaflet-container .leaflet-control-attribution a {
-  color: var(--accent-strong);
+/* Marks on a picture: the frame around what is selected. It is wider than the gap to the next row. */
+.fm-marked {
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px var(--mark), 0 0 0 6px var(--mark-line);
 }
 
-/* Skeleton loading — calm opacity pulse (no shimmer sweep) */
-@keyframes fm-pulse {
-  0%, 100% { opacity: 0.55; }
-  50% { opacity: 0.9; }
+/* The focus is a second frame outside the yellow one. */
+.fm-marked:focus-visible,
+.fm-marked > :first-child:focus-visible {
+  outline-offset: 7px;
+}
+
+/* Maps, and the cross in the scene. The dark line keeps white and yellow visible on a light picture. */
+.leaflet-overlay-pane svg,
+.fm-cross {
+  filter: drop-shadow(0 0 1px var(--mark-line)) drop-shadow(0 0 1px var(--mark-line));
+}
+
+/* Leaflet's own buttons and credits, in the colours of the dark panels around them.
+   :root outranks Leaflet's rules, which load later. */
+:root .leaflet-container {
+  .leaflet-control-attribution,
+  .leaflet-control-attribution a {
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+    background: var(--surface);
+  }
+
+  .leaflet-bar {
+    border: 1px solid var(--border);
+  }
+
+  .leaflet-bar:not(.leaflet-draw-toolbar) a {
+    color: var(--text);
+    background-color: var(--surface);
+    border-bottom-color: var(--border);
+
+    &:is(:hover, :focus) {
+      background-color: var(--surface-2);
+    }
+
+    &.leaflet-disabled {
+      color: var(--border-strong);
+      background-color: var(--surface);
+    }
+  }
+
+  /* The drawing tools are dark pictures on white. Turned round, these grounds are --surface
+     and --surface-2, and this line is --focus. */
+  .leaflet-draw-toolbar a {
+    --focus: #002DC0;
+    --turned: #DFDDDB;
+    background-color: var(--turned);
+    filter: invert(1);
+
+    &:not(.leaflet-disabled):is(:hover, :focus) {
+      --turned: #D1CECB;
+    }
+  }
 }
 
 .fm-skeleton {
   background: var(--surface-2);
   border-radius: var(--radius-sm);
-  animation: fm-pulse 1.6s var(--ease) infinite;
 }
 
 /* Button loading state. */
@@ -549,58 +703,7 @@ select.fm-control {
   100% { transform: translateX(320%); }
 }
 .tg-indeterminate {
-  animation: tg-indeterminate 1.3s var(--ease) infinite;
-}
-
-/* Faint survey grid backdrop for hero / empty surfaces. */
-.tg-topo-backdrop {
-  background-color: var(--bg);
-  background-image:
-    repeating-linear-gradient(0deg, transparent 0 79px, var(--grid) 79px 80px),
-    repeating-linear-gradient(90deg, transparent 0 119px, var(--grid) 119px 120px);
-}
-
-/* Fine engineering grid for blueprint-accent surfaces (overview / empty / framed). */
-.tg-grid {
-  background-color: var(--bg);
-  background-image:
-    linear-gradient(var(--grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size: 24px 24px;
-}
-
-/* ---------------------------------------------------------------------------
-   Domain materials — the visual language is derived from the data this tool
-   produces: point clouds, gaussian splats, camera frustums.
---------------------------------------------------------------------------- */
-
-/* Point-cloud field — a sparse dot layer that reads as a sparse reconstruction.
-   Sits as an absolute background behind hero / empty / loader surfaces. */
-.fm-pointfield circle {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-/* ambient parallax twinkle for resting fields (hero backdrops) */
-@keyframes fm-pf-drift {
-  0%, 100% { transform: translate3d(0, 0.6%, 0); }
-  50% { transform: translate3d(0, -0.9%, 0); }
-}
-.fm-pointfield--drift {
-  animation: fm-pf-drift 16s ease-in-out infinite;
-}
-
-/* sparse → dense: points bloom in, staggered, then settle — the reconstruction
-   metaphor as a loading state. Per-point animation-delay is set inline. */
-@keyframes fm-pf-build {
-  0% { opacity: 0; transform: scale(0.2); }
-  55% { opacity: 1; transform: scale(1); }
-  92% { opacity: 1; transform: scale(1); }
-  100% { opacity: 0.85; transform: scale(1); }
-}
-.fm-pointfield--reconstruct circle {
-  opacity: 0;
-  animation: fm-pf-build 2s var(--ease) infinite;
+  animation: tg-indeterminate 1.3s ease-in-out infinite;
 }
 
 /* In-app "Reduced motion" toggle (settingsStore) — mirrors the media query below
@@ -623,29 +726,7 @@ select.fm-control {
   }
 }
 
-/* Splat-trio nav mark: gentle pulse while a stage is active. The global
-   reduced-motion rules above (the wildcard animation-duration overrides) disable
-   this automatically — no extra gating needed here. */
-@keyframes fm-trio-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.05);
-  }
-}
-.fm-trio-pulse {
-  transform-box: view-box;
-  transform-origin: center;
-  animation: fm-trio-pulse 1.6s ease-in-out infinite;
-}
-
 /* These rows scroll; without this their buttons shrink until the labels overlap. */
-.fm-review-stats {
-  overflow-x: auto;
-}
-
 .fm-review-stats > *,
 .fm-review-batch > * {
   flex-shrink: 0;
@@ -751,6 +832,7 @@ select.fm-control {
   .fm-review-stats {
     gap: 10px !important;
     padding: 10px 12px !important;
+    flex-wrap: nowrap;
     overflow-x: auto;
     white-space: nowrap;
     scrollbar-width: thin;
@@ -763,7 +845,6 @@ select.fm-control {
   .fm-review-batch {
     padding-left: 12px !important;
     padding-right: 12px !important;
-    scrollbar-width: thin;
   }
 
   .fm-review-grid {
@@ -774,17 +855,6 @@ select.fm-control {
 
   .fm-overview-shell {
     padding: 12px 10px 28px !important;
-  }
-
-  .fm-overview-hero {
-    height: 200px !important;
-  }
-
-  .fm-overview-copy {
-    left: 14px !important;
-    top: 14px !important;
-    right: 14px;
-    max-width: none !important;
   }
 
   .fm-overview-cta {
@@ -800,6 +870,7 @@ select.fm-control {
   .fm-map-layout,
   .fm-plan-layout {
     flex-direction: column;
+    overflow-y: auto;
   }
 
   .fm-map-canvas,

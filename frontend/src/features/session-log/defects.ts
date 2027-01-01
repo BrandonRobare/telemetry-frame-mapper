@@ -22,15 +22,3 @@ export function formatCategoryLabel(category: string): string {
   if (known) return known
   return String(category).replace(/_/g, ' ')
 }
-
-const SEVERITY_COLOR_VAR: Record<DefectSeverity, string> = {
-  low: 'var(--text-muted)',
-  medium: 'var(--warning)',
-  high: 'var(--danger)',
-}
-
-/** CSS color variable for a severity badge; a neutral fallback covers null/unset severity. */
-export function severityColorVar(severity: string | null): string {
-  if (severity == null) return 'var(--text-faint)'
-  return Object.entries(SEVERITY_COLOR_VAR).find(([key]) => key === severity)?.[1] ?? 'var(--text-faint)'
-}

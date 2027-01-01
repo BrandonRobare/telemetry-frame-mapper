@@ -2,6 +2,8 @@ import ReadError from '../../shared/components/ReadError'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { del, get, post } from '../../shared/api/client'
+import { Icon } from '../../shared/components/Icon'
+import { Button } from '../../shared/components/Button'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import { useToast } from '../../shared/hooks/useToast'
 import type { FlightEntry } from '../../types/api'
@@ -9,15 +11,6 @@ import { formatDurationS, parseFlightEntryForm } from './flightEntries'
 
 const EMPTY_FORM = { batteryId: '', startPct: '', endPct: '', durationMin: '', notes: '' }
 
-const inputStyle: React.CSSProperties = {
-  background: 'var(--surface-2)',
-  border: '1px solid var(--border)',
-  color: 'var(--text)',
-  fontFamily: 'inherit',
-  fontSize: 12,
-  padding: '5px 8px',
-  minWidth: 0,
-}
 
 /** Names the specific row a delete button acts on. */
 function entryLabel(entry: FlightEntry): string {
@@ -78,16 +71,13 @@ export default function FlightEntriesSection({ sessionId }: { sessionId: number 
       onKeyDown={(e) => { if (e.key === 'Enter') submit() }}
       placeholder={placeholder}
       aria-label={placeholder}
-      style={{ ...inputStyle, width }}
+      style={{ width }}
     />
   )
 
   return (
     <section style={{ padding: '16px 24px 0' }}>
-      <div
-        className="text-xs uppercase tracking-wide"
-        style={{ color: 'var(--text-muted)', marginBottom: 8 }}
-      >
+      <div className="text-xs" style={{ color: 'var(--text-muted)', marginBottom: 8 }}>
         Battery / flight records
       </div>
 
@@ -98,20 +88,9 @@ export default function FlightEntriesSection({ sessionId }: { sessionId: number 
         {field('endPct', 'End %', 70)}
         {field('durationMin', 'Duration (min)', 100)}
         {field('notes', 'Note (optional)', 220)}
-        <button
-          onClick={submit}
-          disabled={createEntry.isPending}
-          className="text-xs cursor-pointer border-none transition-all duration-150 active:scale-[0.98]"
-          style={{
-            padding: '6px 14px',
-            background: 'var(--accent-strong)',
-            color: 'var(--on-accent)',
-            fontFamily: 'inherit',
-            opacity: createEntry.isPending ? 0.7 : 1,
-          }}
-        >
+        <Button onClick={submit} disabled={createEntry.isPending}>
           {createEntry.isPending ? 'Adding…' : 'Add flight'}
-        </button>
+        </Button>
       </div>
       {formError && (
         <div className="text-xs" style={{ color: 'var(--danger)', marginBottom: 8 }}>
@@ -130,7 +109,7 @@ export default function FlightEntriesSection({ sessionId }: { sessionId: number 
       {entries.length > 0 && (
         <div style={{ overflowX: 'auto' }}>
           <table
-            style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, color: 'var(--text)' }}
+            style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-xs)', color: 'var(--text)' }}
           >
             <thead>
               <tr style={{ borderBottom: '1px solid var(--border)' }}>
@@ -148,7 +127,7 @@ export default function FlightEntriesSection({ sessionId }: { sessionId: number 
             <tbody>
               {entries.map((entry) => (
                 <tr key={entry.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                  <td style={{ padding: '8px 12px', fontFamily: 'var(--font-mono)' }}>
+                  <td style={{ padding: '8px 12px' }}>
                     {entry.battery_id ?? '—'}
                   </td>
                   <td style={{ padding: '8px 12px', color: 'var(--text-muted)' }}>
@@ -164,20 +143,15 @@ export default function FlightEntriesSection({ sessionId }: { sessionId: number 
                     {entry.notes ?? '—'}
                   </td>
                   <td style={{ padding: '8px 12px', textAlign: 'right' }}>
-                    <button
+                    <Button
+                      variant="quiet"
                       onClick={() => setEntryToDelete(entry)}
                       aria-label={`Delete ${entryLabel(entry)}`}
                       title={`Delete ${entryLabel(entry)}`}
-                      className="text-xs cursor-pointer"
-                      style={{
-                        background: 'transparent',
-                        border: '1px solid var(--border-strong)',
-                        color: 'var(--text-muted)',
-                        padding: '2px 8px',
-                      }}
+                      className="fm-square"
                     >
-                      ✕
-                    </button>
+                      <Icon name="close" />
+                    </Button>
                   </td>
                 </tr>
               ))}

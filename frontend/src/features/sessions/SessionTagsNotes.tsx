@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Icon } from '../../shared/components/Icon'
+import { Button } from '../../shared/components/Button'
 import { patch } from '../../shared/api/client'
 import { useToast } from '../../shared/hooks/useToast'
 import type { Session } from '../../types/api'
@@ -58,7 +60,7 @@ export default function SessionTagsNotes({ session }: Props) {
 
   return (
     <div className="px-3 py-2" style={{ borderBottom: '1px solid var(--border)' }}>
-      <div className="text-xs uppercase tracking-wide mb-2" style={{ color: 'var(--text-muted)' }}>
+      <div className="text-xs mb-2" style={{ color: 'var(--text-muted)' }}>
         Tags &amp; Notes
       </div>
 
@@ -68,34 +70,20 @@ export default function SessionTagsNotes({ session }: Props) {
           {tags.map((tag) => (
             <span
               key={tag}
-              className="inline-flex items-center gap-1"
-              style={{
-                background: 'var(--surface-2)',
-                border: '1px solid var(--border)',
-                borderRadius: 999,
-                padding: '1px 4px 1px 8px',
-                fontSize: 11,
-                color: 'var(--text)',
-              }}
+              className="fm-box inline-flex items-center text-xs"
+              style={{ paddingLeft: 8 }}
             >
               {tag}
-              <button
+              <Button
+                variant="quiet"
                 onClick={() => removeTag(tag)}
                 disabled={mutation.isPending}
                 aria-label={`Remove tag ${tag}`}
                 title={`Remove tag ${tag}`}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  color: 'var(--text-muted)',
-                  fontSize: 11,
-                  padding: '0 2px',
-                  fontFamily: 'inherit',
-                }}
+                className="fm-square"
               >
-                ✕
-              </button>
+                <Icon name="close" size={14} />
+              </Button>
             </span>
           ))}
         </div>
@@ -116,33 +104,10 @@ export default function SessionTagsNotes({ session }: Props) {
           placeholder="Add tags (comma-separated)"
           aria-label="Add tags"
           className="flex-1 min-w-0"
-          style={{
-            background: 'var(--surface-2)',
-            border: '1px solid var(--border)',
-            borderRadius: 'var(--radius-sm)',
-            color: 'var(--text)',
-            fontSize: 11,
-            fontFamily: 'inherit',
-            padding: '3px 6px',
-          }}
         />
-        <button
-          onClick={addTags}
-          disabled={mutation.isPending || parseTagInput(tagInput).length === 0}
-          style={{
-            background: 'var(--surface-2)',
-            border: '1px solid var(--border-strong)',
-            borderRadius: 'var(--radius-sm)',
-            color: 'var(--text)',
-            fontSize: 11,
-            fontFamily: 'inherit',
-            padding: '3px 8px',
-            cursor: 'pointer',
-            opacity: parseTagInput(tagInput).length === 0 ? 0.5 : 1,
-          }}
-        >
+        <Button variant="ghost" onClick={addTags} disabled={mutation.isPending || parseTagInput(tagInput).length === 0}>
           Add
-        </button>
+        </Button>
       </div>
 
       {/* operator notes */}
@@ -154,23 +119,14 @@ export default function SessionTagsNotes({ session }: Props) {
         aria-label="Operator notes"
         rows={3}
         className="w-full"
-        style={{
-          background: 'var(--surface-2)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-sm)',
-          color: 'var(--text)',
-          fontSize: 11,
-          fontFamily: 'inherit',
-          padding: '4px 6px',
-          resize: 'vertical',
-        }}
+        style={{ resize: 'vertical' }}
       />
       <div className="flex justify-between items-center" style={{ minHeight: 16 }}>
-        <span style={{ fontSize: 10, color: 'var(--text-faint)' }}>
+        <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-faint)' }}>
           {mutation.isPending ? 'Saving…' : notesDirty ? 'Unsaved — click away to save' : ''}
         </span>
         {mutation.isError && (
-          <span style={{ fontSize: 10, color: 'var(--danger)' }}>Save failed</span>
+          <span style={{ fontSize: 'var(--text-xs)', color: 'var(--danger)' }}>Save failed</span>
         )}
       </div>
     </div>

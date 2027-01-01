@@ -15,7 +15,11 @@ afterEach(() => {
 })
 
 function renderAt(url: string) {
-  mockApi((path) => jsonResponse(path === '/system/resources' ? { tools: [], workflows: [] } : []))
+  mockApi((path) => jsonResponse(
+    path === '/system/resources' ? { tools: [], workflows: [] }
+      : path === '/storage/summary' ? { total_bytes: 0, by_type: {}, by_session: [], errors: [] }
+        : [],
+  ))
   localStorage.removeItem('fm-selection')
   useMapStore.setState({ selectedProjectId: null, selectedSessionId: null })
   useSettingsStore.setState({ lastActiveTab: null })
@@ -115,7 +119,8 @@ describe('landmarks and headings', () => {
     renderAt('/?tab=gps-sync')
     await userEvent.click(screen.getByRole('button', { name: 'Settings' }))
     await userEvent.click(screen.getByRole('button', { name: 'Back to session' }))
-    expect(window.location.search).toContain('view=frames&panel=gps-sync')
+    const address = new URLSearchParams(window.location.search)
+    expect([address.get('view'), address.get('panel')]).toEqual(['frames', 'gps-sync'])
     expect(screen.queryByRole('button', { name: 'Back to session' })).toBeNull()
   })
 

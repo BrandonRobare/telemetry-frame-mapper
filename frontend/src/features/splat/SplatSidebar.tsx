@@ -1,4 +1,5 @@
 import type { Dispatch, ReactNode, SetStateAction } from 'react'
+import { Button } from '../../shared/components/Button'
 import { apiUrl } from '../../shared/api/client'
 import { isLiveJobStatus } from '../../shared/jobs/status'
 import type {
@@ -115,14 +116,11 @@ export default function SplatSidebar({
           </p>
           {completed.map((job) => (
             <button
+              type="button"
               key={job.id}
               onClick={() => setSelectedJobId(job.id)}
-              style={{
-                background: activeId === job.id ? 'var(--accent-soft)' : 'none',
-                border: activeId === job.id ? '1px solid var(--accent)' : '1px solid transparent',
-                borderRadius: 'var(--radius-md)', padding: '8px 10px', cursor: 'pointer',
-                textAlign: 'left', fontFamily: 'inherit',
-              }}
+              className="fm-option"
+              aria-pressed={activeId === job.id}
             >
               <p className="text-xs font-medium" style={{ color: 'var(--text)', margin: '0 0 2px' }}>
                 #{job.id} · {job.preset}
@@ -161,17 +159,8 @@ export default function SplatSidebar({
           <a
             href={apiUrl(`/reconstruction/${activeId}/pointcloud`)}
             download={`pointcloud_${activeId}.las`}
-            style={{
-              display: 'block',
-              padding: '4px 8px',
-              borderRadius: 'var(--radius-sm)',
-              fontSize: 11,
-              marginTop: 4,
-              border: '1px solid var(--accent-soft)',
-              background: 'var(--accent-soft)',
-              color: 'var(--accent-strong)',
-              textDecoration: 'none',
-            }}
+            className="fm-button"
+            style={{ marginTop: 4 }}
           >
             Download LAS
           </a>
@@ -184,24 +173,15 @@ export default function SplatSidebar({
 
       {activeId !== null && selectedJobComplete && (
         <div style={{ marginTop: 8 }}>
-          <button
+          <Button
+            variant="ghost"
             onClick={() => setShowCoverageGaps((v) => !v)}
             disabled={gapsFetching}
-            style={{
-              width: '100%',
-              padding: '4px 8px',
-              borderRadius: 'var(--radius-sm)',
-              border: showCoverageGaps ? '1px solid var(--danger-accent)' : '1px solid var(--border)',
-              background: showCoverageGaps ? 'var(--danger-soft)' : 'var(--surface-2)',
-              color: showCoverageGaps ? 'var(--danger)' : 'var(--text-muted)',
-              cursor: gapsFetching ? 'default' : 'pointer',
-              fontFamily: 'inherit',
-              fontSize: 11,
-              textAlign: 'left',
-            }}
+            className="w-full"
+            aria-pressed={showCoverageGaps}
           >
-            {gapsFetching ? '⟳ Computing…' : showCoverageGaps ? '◉ Coverage Gaps' : '○ Coverage Gaps'}
-          </button>
+            {gapsFetching ? 'Computing…' : 'Coverage Gaps'}
+          </Button>
           {showCoverageGaps && !gapsFetching && coverageGaps && coverageGaps.length > 0 && (
             <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 4, flexWrap: 'wrap' }}>
               {([
@@ -209,8 +189,8 @@ export default function SplatSidebar({
                 { level: 'thin', label: 'thin' },
                 { level: 'very_sparse', label: 'very sparse' },
               ] as const).map(({ level, label }) => (
-                <span key={label} style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: 10, color: 'var(--text-muted)' }}>
-                  <span style={{ width: 8, height: 8, background: `#${GAP_COLORS[level].toString(16).padStart(6, '0')}`, borderRadius: 1, display: 'inline-block', opacity: 0.7 }} />
+                <span key={label} style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
+                  <span style={{ width: 8, height: 8, background: `#${GAP_COLORS[level].toString(16).padStart(6, '0')}`, display: 'inline-block', opacity: 0.7 }} />
                   {label}
                 </span>
               ))}
@@ -221,7 +201,8 @@ export default function SplatSidebar({
 
       {activeId !== null && selectedJobComplete && reconstructionDetails?.splat_path && (
         <div style={{ marginTop: 8 }}>
-          <button
+          <Button
+            variant="ghost"
             onClick={() => {
               if (semanticStatus?.semantic_status === 'complete') {
                 setShowSemanticOverlay((v) => !v)
@@ -231,49 +212,39 @@ export default function SplatSidebar({
             }}
             disabled={!semanticAvailable || semanticPending || isLiveJobStatus(semanticStatus?.semantic_status)}
             title={semanticAvailable ? 'Compute or show semantic labels' : `Semantic labeling unavailable: ${(semanticWorkflow?.missing ?? []).join(', ')}`}
-            style={{
-              width: '100%', padding: '4px 8px', borderRadius: 'var(--radius-sm)',
-              border: showSemanticOverlay ? '1px solid var(--accent)' : '1px solid var(--border)',
-              background: showSemanticOverlay ? 'var(--accent-soft)' : 'var(--surface-2)',
-              color: showSemanticOverlay ? 'var(--accent-strong)' : 'var(--text-muted)',
-              cursor: semanticAvailable ? 'pointer' : 'not-allowed', fontFamily: 'inherit', fontSize: 11,
-              textAlign: 'left', opacity: semanticAvailable ? 1 : 0.55,
-            }}
+            className="w-full"
+            aria-pressed={showSemanticOverlay}
           >
             {isLiveJobStatus(semanticStatus?.semantic_status)
-              ? '⟳ Semantic labels…'
+              ? 'Semantic labels…'
               : semanticStatus?.semantic_status === 'complete'
-                ? showSemanticOverlay ? '◉ Semantic Labels' : '○ Semantic Labels'
+                ? 'Semantic Labels'
                 : 'Compute semantic labels'}
-          </button>
+          </Button>
           {semanticAvailable && semanticStatus?.semantic_status !== 'complete' && (
-            <p style={{ color: 'var(--text-muted)', fontSize: 10, margin: '4px 0 0' }}>
+            <p style={{ color: 'var(--text-muted)', fontSize: 'var(--text-xs)', margin: '4px 0 0' }}>
               Downloads NVIDIA&apos;s SegFormer model on first use. Its licence is for research or evaluation only.
             </p>
           )}
           {semanticStatus?.semantic_error && (
-            <p style={{ color: 'var(--danger)', fontSize: 10, margin: '4px 0 0' }}>{semanticStatus.semantic_error}</p>
+            <p style={{ color: 'var(--danger)', fontSize: 'var(--text-xs)', margin: '4px 0 0' }}>{semanticStatus.semantic_error}</p>
           )}
           {showSemanticOverlay && semanticSummary && (
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
               {SEMANTIC_CLASS_NAMES.map((name, idx) => (
-                <button
+                <Button
+                  variant="ghost"
                   key={name}
                   onClick={() => setVisibleSemanticClasses((prev) => {
                     const next = new Set(prev)
                     if (next.has(idx)) next.delete(idx); else next.add(idx)
                     return next
                   })}
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: 3, fontSize: 10,
-                    border: '1px solid var(--border)', borderRadius: 2, padding: '2px 4px',
-                    background: visibleSemanticClasses.has(idx) ? 'var(--surface-2)' : 'transparent',
-                    color: 'var(--text-muted)', cursor: 'pointer', fontFamily: 'inherit',
-                  }}
+                  aria-pressed={visibleSemanticClasses.has(idx)}
                 >
                   <span style={{ width: 7, height: 7, background: SEMANTIC_CLASS_COLORS[name], display: 'inline-block' }} />
                   {name} {semanticSummary.class_counts[name] ?? 0}
-                </button>
+                </Button>
               ))}
             </div>
           )}

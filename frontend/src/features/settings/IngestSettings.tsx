@@ -72,7 +72,6 @@ export default function IngestSettings({ settings }: { settings: AppSettings }) 
               max={1024}
               value={form.thumbnail_size_px}
               onChange={(e) => updateForm('thumbnail_size_px', Number(e.target.value))}
-              className="fm-control"
               style={{ maxWidth: 120 }}
             />
           )}
@@ -91,7 +90,6 @@ export default function IngestSettings({ settings }: { settings: AppSettings }) 
               type="text"
               value={displayExtStr}
               onChange={(e) => handleExtChange(e.target.value)}
-              className="fm-control"
               style={{ maxWidth: 300 }}
             />
           )}
@@ -110,7 +108,6 @@ export default function IngestSettings({ settings }: { settings: AppSettings }) 
               max={100}
               value={form.thumbnail_jpeg_quality}
               onChange={(e) => updateForm('thumbnail_jpeg_quality', Number(e.target.value))}
-              className="fm-control"
               style={{ maxWidth: 120 }}
             />
           )}
@@ -124,7 +121,6 @@ export default function IngestSettings({ settings }: { settings: AppSettings }) 
               step={0.1}
               value={form.blur_threshold}
               onChange={(e) => updateForm('blur_threshold', Number(e.target.value))}
-              className="fm-control"
               style={{ maxWidth: 120 }}
             />
           )}
@@ -140,7 +136,6 @@ export default function IngestSettings({ settings }: { settings: AppSettings }) 
               max={255}
               value={form.dark_threshold}
               onChange={(e) => updateForm('dark_threshold', Number(e.target.value))}
-              className="fm-control"
               style={{ maxWidth: 120 }}
             />
           )}
@@ -156,7 +151,6 @@ export default function IngestSettings({ settings }: { settings: AppSettings }) 
               max={255}
               value={form.bright_threshold}
               onChange={(e) => updateForm('bright_threshold', Number(e.target.value))}
-              className="fm-control"
               style={{ maxWidth: 120 }}
             />
           )}
@@ -170,7 +164,7 @@ export default function IngestSettings({ settings }: { settings: AppSettings }) 
                 type="checkbox"
                 checked={form.filter_zero_gps}
                 onChange={(e) => updateForm('filter_zero_gps', e.target.checked)}
-                style={{ accentColor: 'var(--accent)', width: 14, height: 14 }}
+                style={{ width: 14, height: 14 }}
               />
               <span className="text-sm" style={{ color: 'var(--text)' }}>
                 Enabled
@@ -182,12 +176,7 @@ export default function IngestSettings({ settings }: { settings: AppSettings }) 
 
       {dirty && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={updateMutation.isPending || hasErrors}
-            onClick={handleSave}
-          >
+          <Button variant="primary" disabled={updateMutation.isPending || hasErrors} onClick={handleSave}>
             {updateMutation.isPending ? 'Saving…' : 'Save changes'}
           </Button>
           {updateMutation.isError && (

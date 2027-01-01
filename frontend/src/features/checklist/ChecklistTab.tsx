@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Icon } from '../../shared/components/Icon'
 import TabHeader from '../../shared/components/TabHeader'
 import { Button } from '../../shared/components/Button'
 import { useChecklistStore } from './checklistStore'
@@ -9,15 +10,6 @@ const GROUP_LABELS: Record<ChecklistGroup, string> = {
   'post-flight': 'Post-flight',
 }
 
-const inputStyle: React.CSSProperties = {
-  flex: 1,
-  background: 'var(--surface-2)',
-  border: '1px solid var(--border)',
-  color: 'var(--text)',
-  fontFamily: 'inherit',
-  fontSize: 12,
-  padding: '5px 8px',
-}
 
 function ChecklistGroupSection({ group, items }: { group: ChecklistGroup; items: ChecklistItem[] }) {
   const toggle = useChecklistStore((s) => s.toggle)
@@ -37,11 +29,11 @@ function ChecklistGroupSection({ group, items }: { group: ChecklistGroup; items:
       <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
         <h2
           className="text-sm font-semibold"
-          style={{ color: 'var(--text)', margin: 0, fontFamily: 'var(--font-display)' }}
+          style={{ color: 'var(--text)', margin: 0 }}
         >
           {GROUP_LABELS[group]}
         </h2>
-        <span className="text-xs" style={{ color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
+        <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
           {progress.completed}/{progress.total}
         </span>
       </div>
@@ -54,8 +46,7 @@ function ChecklistGroupSection({ group, items }: { group: ChecklistGroup; items:
           style={{
             height: '100%',
             width: `${progress.pct}%`,
-            background: 'var(--accent-strong)',
-            transition: 'width 200ms ease',
+            background: 'var(--accent)',
           }}
         />
       </div>
@@ -73,7 +64,7 @@ function ChecklistGroupSection({ group, items }: { group: ChecklistGroup; items:
                 type="checkbox"
                 checked={item.checked}
                 onChange={() => toggle(item.id)}
-                style={{ accentColor: 'var(--accent)', width: 14, height: 14, flexShrink: 0 }}
+                style={{ width: 14, height: 14, flexShrink: 0 }}
               />
               <span
                 className="text-sm"
@@ -86,15 +77,15 @@ function ChecklistGroupSection({ group, items }: { group: ChecklistGroup; items:
               </span>
             </label>
             {item.custom && (
-              <button
+              <Button
+                variant="quiet"
                 onClick={() => remove(item.id)}
                 title="Remove item"
                 aria-label={`Remove ${item.label}`}
-                className="text-xs cursor-pointer border-none bg-transparent"
-                style={{ color: 'var(--text-faint)', padding: '2px 6px', flexShrink: 0 }}
+                className="fm-square"
               >
-                ✕
-              </button>
+                <Icon name="close" />
+              </Button>
             )}
           </li>
         ))}
@@ -109,9 +100,9 @@ function ChecklistGroupSection({ group, items }: { group: ChecklistGroup; items:
           }}
           placeholder="Add item…"
           aria-label={`Add ${GROUP_LABELS[group].toLowerCase()} item`}
-          style={inputStyle}
+          style={{ flex: 1 }}
         />
-        <Button variant="ghost" size="sm" onClick={submitDraft} disabled={!draft.trim()}>
+        <Button variant="ghost" onClick={submitDraft} disabled={!draft.trim()}>
           Add
         </Button>
       </div>
@@ -131,7 +122,7 @@ export default function ChecklistTab() {
         title="Field Checklist"
         description="Pre-flight and post-flight reminders for the operator. Saved on this device only."
         right={
-          <Button variant="ghost" size="sm" onClick={reset} disabled={overall.completed === 0}>
+          <Button variant="ghost" onClick={reset} disabled={overall.completed === 0}>
             Reset checks
           </Button>
         }

@@ -4,6 +4,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import 'leaflet-draw/dist/leaflet.draw.css'
 import 'leaflet-draw'
+import { FAILED_MARK, MARK, PLAIN_MARK } from '../../shared/marks'
 
 interface DrawControlProps {
   onPolygonDrawn: (geojsonStr: string) => void
@@ -20,7 +21,7 @@ function DrawControl({ onPolygonDrawn }: DrawControlProps) {
     const drawControl = new (L.Control as unknown as { Draw: new (opts: unknown) => L.Control }).Draw({
       edit: { featureGroup: drawnItems },
       draw: {
-        polygon: { shapeOptions: { color: '#B87C4C', fillOpacity: 0.15 } },
+        polygon: { shapeOptions: { color: MARK, fillOpacity: 0.1 } },
         polyline: false,
         rectangle: false,
         circle: false,
@@ -79,8 +80,8 @@ export default function PlanMap({ lanesGeoJSON, onPolygonDrawn }: PlanMapProps) 
           key={JSON.stringify(lanesGeoJSON)}
           data={lanesGeoJSON as GeoJSON.GeoJsonObject}
           style={feature => feature?.properties?.outside
-            ? { color: '#dc2626', weight: 4, dashArray: '8 5' }
-            : { color: '#f0c040', weight: 2, fillOpacity: 0 }}
+            ? { color: FAILED_MARK, weight: 4, dashArray: '8 5' }
+            : { color: PLAIN_MARK, weight: 2, fillOpacity: 0 }}
         />
       )}
     </MapContainer>

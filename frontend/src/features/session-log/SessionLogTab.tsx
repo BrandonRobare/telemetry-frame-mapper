@@ -3,6 +3,7 @@ import type { LogEntryOut as SessionLogEntry } from '../../types/api'
 import { useQuery } from '@tanstack/react-query'
 import { get } from '../../shared/api/client'
 import { useMapStore } from '../../shared/stores/mapStore'
+import { StatusBadge, type StateKind } from '../../shared/components/Badge'
 import TabHeader from '../../shared/components/TabHeader'
 import EmptyState from '../../shared/components/EmptyState'
 import DefectsSection from './DefectsSection'
@@ -20,25 +21,10 @@ function useSessionLog(sessionId: number | null) {
   })
 }
 
-const EVENT_BADGE: Record<string, React.CSSProperties> = {
-  import_complete: { background: 'var(--success-soft)', color: 'var(--success)' },
-  import_error:    { background: 'var(--danger-soft)',  color: 'var(--danger)' },
-  coverage_run:    { background: 'var(--accent-soft)',  color: 'var(--accent-strong)' },
-}
+const EVENT_KIND: Record<string, StateKind> = { import_complete: 'done', import_error: 'failed' }
 
 function EventBadge({ type }: { type: string }) {
-  const style = EVENT_BADGE[type] ?? {
-    background: 'var(--surface-2)',
-    color: 'var(--text-muted)',
-  }
-  return (
-    <span
-      className="text-xs rounded"
-      style={{ padding: '2px 8px', whiteSpace: 'nowrap', fontFamily: 'inherit', ...style }}
-    >
-      {type.replace(/_/g, ' ')}
-    </span>
-  )
+  return <StatusBadge kind={EVENT_KIND[type] ?? 'plain'} label={type.replace(/_/g, ' ')} />
 }
 
 export default function SessionLogTab() {
@@ -77,12 +63,12 @@ export default function SessionLogTab() {
     )
   } else {
     body = (
-      <div className="flex-1 overflow-auto" style={{ padding: 24 }}>
+      <div className="shrink-0 overflow-x-auto" style={{ padding: 24 }}>
         <table
         style={{
           width: '100%',
           borderCollapse: 'collapse',
-          fontSize: 13,
+          fontSize: 'var(--text-xs)',
           color: 'var(--text)',
         }}
       >
@@ -129,7 +115,7 @@ export default function SessionLogTab() {
   }
 
   return (
-    <div className="flex flex-col flex-1 overflow-hidden">
+    <div className="flex flex-col flex-1 overflow-auto">
       <TabHeader
         title="Session Log"
         description={tesla ? 'A timeline of imports and jobs for this session.' : 'A timeline of imports, coverage runs, and jobs for this session.'}
