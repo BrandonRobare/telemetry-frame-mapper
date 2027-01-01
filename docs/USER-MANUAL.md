@@ -82,7 +82,12 @@ ingest, analysis, planning, reconstruction, and export.
   sampled point has no elevation, no plan is made. The model describes the ground:
   it does not necessarily include trees, wires or buildings. Estimated distance
   and batteries count horizontal distance only, not climbing.
-- **Gap coverage.** A re-fly plan lists each gap's area and the share of it under
+- **Fly the gaps again.** This section of **Plan** makes a plan over what a
+  session's photos left uncovered. Choose the session at the top and press
+  **Check coverage** in **View > Map**. **Plan** then names the session and the
+  share that its newest check found covered, and **Re-fly** makes the plan and
+  moves the map to it. Without a check, or without gaps, the button is off and the
+  reason stands beside it. The plan lists each gap's area and the share of it under
   the planned lanes. A lane counts as a strip as wide as one photo on the ground
   at the set altitude, ending where the lane ends. Transits between lanes are not
   counted. It is a plan estimate, not a check of what was photographed.
@@ -216,7 +221,7 @@ and the app remembers the last selection in this browser. Old `?tab=` links stil
 | **Session > View, Side by side** | (the Split View button) | The scene and the map together; the map follows the 3D camera. Below 768 px wide they stack |
 | **Session > Export** | Export | Every file the session can give, in one list, with the survey report and the share links. See **Export** below |
 | **Projects, Compare** | Compare | Voxel change detection between two reconstructions of the same site (both must be georeferenced; otherwise the request is refused with `422`), plus a selected-project trend table of existing session quality, coverage, and completed-reconstruction metrics. `—` means a metric has not yet been recorded. **Saved comparisons** opens earlier comparisons and lets you delete ones that block deleting a session, project or reconstruction. |
-| **Plan** | Plan | Target-area drawing, lawnmower plan generation, KML/GPX export, shutter-interval calculator (photo spacing and timed-shot interval from speed, altitude, overlap, and camera FOV); plan validation includes RTH/terrain sanity checks (return-path terrain clearance, cruise-below-terrain, battery-reserve distance) when a DEM is configured |
+| **Plan** | Plan | Target-area drawing, lawnmower plan generation, a plan over the gaps of a coverage check, KML/GPX export, shutter-interval calculator (photo spacing and timed-shot interval from speed, altitude, overlap, and camera FOV); plan validation includes RTH/terrain sanity checks (return-path terrain clearance, cruise-below-terrain, battery-reserve distance) when a DEM is configured |
 | **Plan, Checklist** | Field Checklist | Pre-flight and post-flight operator reminders — checkboxes for defaults (batteries charged, SD card formatted, propellers inspected, firmware/RTH height set, GPS lock, takeoff altitude recorded; video+SRT copied, frames extracted, battery state noted), plus custom items you add/remove and a reset-checks action. Saved to this browser's local storage — no session or backend involved |
 | **Activity** | Jobs | Every run with its picture, session, state and times, the running ones first. A run opens to its settings, its saved log and, if it failed or was cancelled, its full error and **Start again**, which reuses the same photos and preset with your current Settings. Beside the runs: how busy this computer is, and which programs are missing, with the command that installs each on it. When a run ends, a message names its session and the result (also outside the browser when the tab is hidden and you allowed notifications) |
 | **Settings** | Settings | **General** (theme, first screen, map picture, folders), **Import** (kinds of files, limits for blurry, dark and bright), **Plan** (the drone's camera, battery, flight log), **Reconstruction**, **Training**, **Video and pictures**. You can change several sections and press **Save** once; **Undo changes** takes back what is not saved. What nothing reads yet stands under **Not used yet** |
@@ -298,7 +303,8 @@ Closing the panel keeps the views and does not stop a recording.
 when it is chosen. Press a dot, or go through the photos with the arrows on the card. The card shows the
 photo, its height, its sharpness and whether the run uses it, and **Open in Frames** goes to it there. The
 switches show or hide the photos, their footprints, the coverage of an area and the slope of the ground.
-For coverage, choose an area drawn under **Plan** and press **Check coverage**; gaps are yellow. The slope
+On a phone they are under **Layers**. For coverage, choose an area drawn under **Plan** and press
+**Check coverage**; gaps are yellow, and **Fly the gaps again** on **Plan** makes a plan over them. The slope
 needs a surface model (DSM) of the scene, which so far only the API makes; see **API-only workflows**.
 
 **Sessions without GPS.** When no photo in a session has a location, **View > Map** explains this

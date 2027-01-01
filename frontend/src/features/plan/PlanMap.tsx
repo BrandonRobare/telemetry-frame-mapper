@@ -53,12 +53,24 @@ function DrawControl({ onPolygonDrawn }: DrawControlProps) {
   return null
 }
 
+/** Goes to where the lanes are. */
+function FitLanes({ lanes }: { lanes: object }) {
+  const map = useMap()
+  useEffect(() => {
+    const bounds = L.geoJSON(lanes as GeoJSON.GeoJsonObject).getBounds()
+    if (bounds.isValid()) map.fitBounds(bounds, { padding: [48, 48], animate: false })
+  }, [map, lanes])
+  return null
+}
+
 interface PlanMapProps {
   lanesGeoJSON: object | null
+  /** Go to the lanes: their area was not drawn on this map, so it can be somewhere else. */
+  fit: boolean
   onPolygonDrawn: (geojsonStr: string) => void
 }
 
-export default function PlanMap({ lanesGeoJSON, onPolygonDrawn }: PlanMapProps) {
+export default function PlanMap({ lanesGeoJSON, fit, onPolygonDrawn }: PlanMapProps) {
   // Keep the first callback so DrawControl doesn't re-mount on parent re-renders
   const [stableCallback] = useState(() => onPolygonDrawn)
 
@@ -84,6 +96,7 @@ export default function PlanMap({ lanesGeoJSON, onPolygonDrawn }: PlanMapProps) 
             : { color: PLAIN_MARK, weight: 2, fillOpacity: 0 }}
         />
       )}
+      {lanesGeoJSON && fit && <FitLanes lanes={lanesGeoJSON} />}
     </MapContainer>
   )
 }

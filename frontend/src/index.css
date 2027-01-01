@@ -3374,6 +3374,8 @@ select {
 
 .fm-plan-map {
   position: relative;
+  /* Keeps the map's own layers below the messages. */
+  isolation: isolate;
   flex: 1;
   min-width: 0;
 

@@ -2,6 +2,7 @@ import { useRunCoverage } from '../../shared/api/mutations'
 import { Button } from '../../shared/components/Button'
 import { useMapStore } from '../../shared/stores/mapStore'
 import type { CoverageResult } from '../../types/api'
+import { coveredPercent } from './hooks/useCoverageResult'
 import type { TargetArea } from './hooks/useTargetAreas'
 
 /** How much of an area the photos cover, and the check that finds out. */
@@ -28,12 +29,10 @@ export default function CoveragePanel({ sessionId, areas, area, onArea, result, 
       </>
     )
   }
-  // 99.8% is not all of it.
-  const percent = result && Math.min(Math.round(result.coverage_pct ?? 0), result.gap_geojson ? 99 : 100)
   return (
     <>
       <strong role="status">
-        Coverage: {result ? `${percent}%, ${result.gap_geojson ? 'the gaps are yellow' : 'no gaps'}` : 'not checked yet'}
+        Coverage: {result ? `${coveredPercent(result)}%, ${result.gap_geojson ? 'the gaps are yellow' : 'no gaps'}` : 'not checked yet'}
       </strong>
       <div className="fm-line">
         <label>

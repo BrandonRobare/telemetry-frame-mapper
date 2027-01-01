@@ -8,11 +8,11 @@ import { useToast } from '../../shared/hooks/useToast'
 import { Icon } from '../../shared/components/Icon'
 import { Button } from '../../shared/components/Button'
 import { Caution, StatusBadge } from '../../shared/components/Badge'
-import { Field } from '../../shared/components/Field'
 import { Numbers } from '../../shared/components/Numbers'
 import { checkBadge } from '../../shared/jobs/status'
 import { countOf } from '../../shared/utils/count'
 import FlightSettingsPanel, { type FlightSettings } from './FlightSettingsPanel'
+import ReflyPanel from './ReflyPanel'
 import ShutterIntervalPanel from './ShutterIntervalPanel'
 import WeatherAdvisorPanel from './WeatherAdvisorPanel'
 import PlanMap from './PlanMap'
@@ -81,7 +81,6 @@ export default function PlanTab() {
   const [gaps, setGaps] = useState<components['schemas']['GapCoverageOut'][]>([])
   const [validation, setValidation] = useState<ValidationOut | null>(null)
   const [segments, setSegments] = useState<SegmentOut[] | null>(null)
-  const [coverageRunId, setCoverageRunId] = useState<number | null>(null)  // re-fly source
   const [drawnGeometry, setDrawnGeometry] = useState<CentroidGeometry | null>(null)
 
   // Step 1: create target area from drawn polygon
@@ -238,29 +237,7 @@ export default function PlanTab() {
           lon={weatherCentroid?.lon ?? null}
         />
 
-        <section className="fm-stack">
-          <h2>Fly the gaps again</h2>
-          <Field label="Coverage run ID">
-            {(control) => (
-              <div className="flex gap-2">
-                <input
-                  {...control}
-                  type="number"
-                  className="min-w-0 flex-1"
-                  value={coverageRunId ?? ''}
-                  onChange={(e) => setCoverageRunId(e.target.value ? Number(e.target.value) : null)}
-                />
-                <Button
-                  variant="ghost"
-                  disabled={!coverageRunId || !edgeOk || generateRefly.isPending}
-                  onClick={() => coverageRunId && generateRefly.mutate(coverageRunId)}
-                >
-                  Re-fly
-                </Button>
-              </div>
-            )}
-          </Field>
-        </section>
+        <ReflyPanel disabled={!edgeOk} pending={generateRefly.isPending} onRefly={generateRefly.mutate} />
 
         <section className="fm-stack">
           <Button
@@ -397,7 +374,7 @@ export default function PlanTab() {
       </div>
 
       <div className="fm-plan-map" data-theme="dark">
-        <PlanMap lanesGeoJSON={lanesGeoJSON} onPolygonDrawn={handlePolygonDrawn} />
+        <PlanMap lanesGeoJSON={lanesGeoJSON} fit={gaps.length > 0} onPolygonDrawn={handlePolygonDrawn} />
         {isBusy && (
           <div className="absolute inset-0 flex items-center justify-center" style={{ background: 'var(--scrim)', zIndex: 999 }}>
             <span className="fm-panel px-3 py-1">Working…</span>
