@@ -129,15 +129,18 @@ it('downloads a full scene with the library and puts it in place of the splats',
   const file = new Uint8Array([
     ...new TextEncoder().encode(head), ...new Uint8Array(new Float32Array(fields.length * 2).fill(1).buffer),
   ])
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(file, { headers: { 'content-length': String(file.length) } })))
+  const fetched = vi.fn<(file: Request) => Promise<Response>>(async () => new Response(file, { headers: { 'content-length': String(file.length) } }))
+  vi.stubGlobal('fetch', fetched)
   const swap = vi.spyOn(viewer, 'addSplatBuffers').mockResolvedValue()
   const percents: (number | undefined)[] = []
-  const { done, cancel } = loadFullScene(viewer, '/full', (percent) => percents.push(percent))
+  const { done, cancel } = loadFullScene(viewer, 'http://api.test/full', (percent) => percents.push(percent))
   await done
   const [buffer] = swap.mock.calls[0]![0] as { getSplatCount(): number }[]
   expect(buffer!.getSplatCount()).toBe(2)
   expect(swap.mock.calls[0]!.at(-1)).toBe(true)
   expect(percents.at(-1)).toBe(100)
+  // The API can have another origin than the page, and wants the cookie all the same.
+  expect(fetched.mock.calls[0]![0]).toMatchObject({ url: 'http://api.test/full', credentials: 'include' })
   expect(cancel()).toBe(false)
   vi.unstubAllGlobals()
 })

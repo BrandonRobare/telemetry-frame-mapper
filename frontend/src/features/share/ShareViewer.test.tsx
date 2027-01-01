@@ -62,8 +62,8 @@ describe('the page behind a link', () => {
   it('has the title and the flight date above the scene, which comes from the link itself', async () => {
     let loaded = () => {}
     library.Viewer = class extends FakeViewer {
-      addSplatScene = vi.fn((url: string) => {
-        this.url = url
+      addSplatScene = vi.fn((file: Request) => {
+        this.url = String(file)
         return new Promise<void>((resolve) => { loaded = resolve })
       })
     }

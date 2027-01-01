@@ -34,9 +34,9 @@ export interface SplatViewerHandle {
   render(): void
   /** Otherwise the library only repaints when the camera moves. */
   forceRenderNextFrame(): void
-  addSplatScene(url: string, options: { streamView: boolean; format: number }): Promise<void>
+  addSplatScene(file: Request, options: { streamView: boolean; format: number }): Promise<void>
   downloadSplatSceneToSplatBuffer(
-    url: string, leastAlpha: number, onProgress: (percent: number | undefined) => void,
+    file: Request, leastAlpha: number, onProgress: (percent: number | undefined) => void,
     inSections: boolean, onSection: undefined, format: number,
   ): Promise<SplatBuffer> & { abort(reason: string): void }
   addSplatBuffers(
@@ -209,6 +209,11 @@ export function drawOverlaysOnTop(viewer: SplatViewerHandle) {
   }
 }
 
+/** The library hands this to `fetch`, where a plain address would go without the cookie of a shared
+    page or the PIN if the API has another origin. Its error messages name the file by toString. */
+const withCookies = (url: string) =>
+  Object.assign(new Request(new URL(url, location.href), { credentials: 'include' }), { toString: () => url })
+
 /** Shows *buffers* in place of the splats there are. */
 function replaceSplats(viewer: SplatViewerHandle, buffers: SplatBuffer[]) {
   const build = viewer.addSplatBuffersToMesh
@@ -239,7 +244,7 @@ export function loadFullScene(
   async function load() {
     const { SceneFormat } = await import('@mkkellogg/gaussian-splats-3d')
     if (stage === 'cancelled') return
-    const download = viewer.downloadSplatSceneToSplatBuffer(url, 1, (percent) => {
+    const download = viewer.downloadSplatSceneToSplatBuffer(withCookies(url), 1, (percent) => {
       if (stage === 'download') onProgress(percent)
     }, false, undefined, SceneFormat.Ply)
     abort = () => download.abort('cancelled')
@@ -302,7 +307,7 @@ export function mountPlyViewer(rootElement: HTMLElement, url: string, options: P
     drawOverlaysOnTop(instance)
     // AbortablePromise.then ignores the rejection callback supplied by await.
     await new Promise<void>((resolve, reject) => {
-      instance.addSplatScene(url, { streamView: true, format: SceneFormat.Ply }).then(resolve).catch(reject)
+      instance.addSplatScene(withCookies(url), { streamView: true, format: SceneFormat.Ply }).then(resolve).catch(reject)
     })
     if (cancelled) return
     instance.start()
