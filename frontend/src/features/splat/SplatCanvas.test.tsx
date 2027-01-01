@@ -97,7 +97,8 @@ async function mount(changes: Partial<ComponentProps<typeof SplatCanvas>> = {}) 
 
 async function mountReady(changes: Partial<ComponentProps<typeof SplatCanvas>> = {}) {
   const view = await mount(changes)
-  act(() => view.viewer.finishLoading())
+  // Awaited, so the effects have run too: the button shows a moment before the scene handles clicks.
+  await act(async () => view.viewer.finishLoading())
   await screen.findByRole('button', { name: 'Add Keyframe' })
   return view
 }

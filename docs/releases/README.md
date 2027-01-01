@@ -9,7 +9,7 @@
 
 **Status on 2026-12-29** · [GitHub milestones](https://github.com/BrandonRobare/telemetry-frame-mapper/milestones) · [Release checklist](PLAYBOOK.md) · [Tesla design](../tesla/README.md) · [Research](../tesla/RESEARCH.md)
 
-[**v4.0.0**](https://github.com/BrandonRobare/telemetry-frame-mapper/releases/tag/v4.0.0) is the latest published release. It covers v3.6, v4.0, the first Tesla work and six fixes planned for v4.0.1. See the [upgrade guide](../../release-notes/v4.0.0.md) and the [release evidence](v4.0.md). The accepted Pillow advisory now covers only the `v4.0.0` tag, so update Pillow before v4.0.1. Before the next release, confirm the physical M5 runner is available.
+[**v4.0.0**](https://github.com/BrandonRobare/telemetry-frame-mapper/releases/tag/v4.0.0) is the latest published release. It covers v3.6, v4.0, the first Tesla work and six fixes planned for v4.0.1. See the [upgrade guide](../../release-notes/v4.0.0.md) and the [release evidence](v4.0.md). The accepted Pillow advisory now covers only the `v4.5.0` tag, so any other tag needs the Pillow update first. Before the next release, confirm the physical M5 runner is available.
 
 New in v4.0.0 and early: TeslaCam import, timing, windows, route, and building and viewing a 3D scene on an Apple silicon Mac ([what works](../PLATFORM-MATRIX.md#tesla-dashcam)). The [developer preview](../tesla/INSPECT.md) takes an existing Dashsplat scene.
 
