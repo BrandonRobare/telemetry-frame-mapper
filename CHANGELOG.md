@@ -62,6 +62,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- **Fly the gaps again** on **Plan** no longer asks for a number that no screen showed. It takes the newest
+  coverage check of the session chosen at the top and says how much was covered. Without a check, or
+  without gaps, it says so and leads to the map. The map on **Plan** moves to the new plan, and no longer
+  hides the messages.
 - A drive whose car records four cameras no longer says that its cameras can be lined up for a 3D scene.
   **Clips** names the missing cameras, and the button at the top right no longer offers to build a scene from it
   ([#1254](https://github.com/BrandonRobare/telemetry-frame-mapper/issues/1254)).

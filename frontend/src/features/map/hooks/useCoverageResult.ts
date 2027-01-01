@@ -12,3 +12,7 @@ export function useCoverageResult(sessionId: number | null) {
     staleTime: 30_000,
   })
 }
+
+/** The covered share in whole percent. 99.8% is not all of it. */
+export const coveredPercent = ({ coverage_pct, gap_geojson }: CoverageResult) =>
+  Math.min(Math.round(coverage_pct ?? 0), gap_geojson ? 99 : 100)
