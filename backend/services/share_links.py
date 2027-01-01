@@ -15,6 +15,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from backend.services.reconstruction.paths import stored_thumbnail
+
 SHARE_LINK_EXPIRY_S = 7 * 24 * 3600  # 7 days default
 SHARE_LINK_PREFIX = "tfm_share_"
 UNLOCK_COOKIE_NAME = "tfm_share_unlock"
@@ -199,14 +201,24 @@ def verify_password(password: str, encoded: str) -> bool:
 
 
 def build_public_viewer_payload(
-    rec: Any, *, available: Callable[[str | None], bool], legacy: bool = False
+    rec: Any,
+    *,
+    available: Callable[[str | None], bool],
+    title: str | None = None,
+    flown_at: datetime | None = None,
+    legacy: bool = False,
 ) -> dict:
     """Return a read-only payload for the public viewer.
 
     The response NEVER includes filesystem paths — only curated metadata
     and relative download URLs that the public viewer routes resolve.
     """
+    picture = rec.thumb_path and stored_thumbnail(rec.thumb_path)
     return {
+        "title": title,
+        "flown_at": flown_at.isoformat() if flown_at else None,
+        "finished_at": rec.completed_at.isoformat() if rec.completed_at else None,
+        "picture": f"/share/{rec.id}/picture" if available(picture and str(picture)) else None,
         "reconstruction_id": rec.id,
         "session_id": rec.session_id,
         "status": rec.status,
@@ -216,6 +228,10 @@ def build_public_viewer_payload(
         "psnr": rec.psnr,
         "ssim": rec.ssim,
         "artifacts": {
+            "splat": f"/share/{rec.id}/splat?lod=full" if available(rec.splat_path) else None,
+            "splat_preview": (
+                f"/share/{rec.id}/splat?lod=preview" if available(rec.splat_preview_path) else None
+            ),
             "pointcloud": (
                 f"/share/{rec.id}/pointcloud" if available(rec.pointcloud_path) else None
             ),
@@ -229,5 +245,4 @@ def build_public_viewer_payload(
         # The frontend only appends a query token for pre-#376 signed links.
         # New artifact URLs rely on the scoped HttpOnly cookie instead.
         "legacy_token_required": legacy,
-        "generated_at": time.time(),
     }

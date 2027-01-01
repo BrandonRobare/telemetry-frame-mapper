@@ -1,6 +1,7 @@
-/** A day such as "14 Oct 2026", written the way this computer is set to. */
+/** A day such as "14 Oct 2026", written the way this computer is set to.
+    JavaScript takes a plain day as midnight in Greenwich, which is the day before in America. */
 export const formatDay = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+  new Date(iso.length === 10 ? `${iso}T00:00` : iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
 /** "Today 15:02", "26 Dec", and the year too if it is another one. */
 export function formatWhen(iso: string, now = new Date()): string {

@@ -50,14 +50,15 @@ interface Props {
   path: string | null // of the drive, unless its files are away
   role: string // whose pictures it shows
   duration: number
-  time: number
-  onTime: (us: number) => void
+  /** Without the functions the strip is only a picture. */
+  time?: number
+  onTime?: (us: number) => void
   /** The part to use, once one can be chosen. A side that cannot be read is null. */
-  part?: { start: number | null; end: number | null; onStart: (us: number) => void; onEnd: (us: number) => void }
+  part?: { start: number | null; end: number | null; onStart?: (us: number) => void; onEnd?: (us: number) => void }
 }
 
 /** The whole drive as a strip of pictures: the chosen part in yellow, the rest darkened. */
-export default function DriveStrip({ path, role, duration, time, onTime, part }: Props) {
+export default function DriveStrip({ path, role, duration, time = 0, onTime, part }: Props) {
   const at = (us: number) => `${(Math.min(us, duration) / duration) * 100}%`
   const { start = null, end = null } = part ?? {}
   const chosen = start !== null && end !== null && end > start && start < duration
@@ -79,9 +80,9 @@ export default function DriveStrip({ path, role, duration, time, onTime, part }:
             <div className="fm-strip-part" style={{ left: at(start), width: at(Math.min(end, duration) - start) }} />
           </>
         )}
-        <Slider kind="moment" name="Moment shown" duration={duration} value={time} onChange={onTime} />
-        {part && <Slider kind="start" name="Start" duration={duration} value={start ?? 0} onChange={part.onStart} />}
-        {part && <Slider kind="end" name="End" duration={duration} value={end ?? duration} onChange={part.onEnd} />}
+        {onTime && <Slider kind="moment" name="Moment shown" duration={duration} value={time} onChange={onTime} />}
+        {part?.onStart && <Slider kind="start" name="Start" duration={duration} value={start ?? 0} onChange={part.onStart} />}
+        {part?.onEnd && <Slider kind="end" name="End" duration={duration} value={end ?? duration} onChange={part.onEnd} />}
       </div>
       <div className="fm-strip-times" aria-hidden="true">
         {marks.map((us) => <span key={us} style={{ left: at(us) }}>{formatTime(us).slice(0, -2)}</span>)}

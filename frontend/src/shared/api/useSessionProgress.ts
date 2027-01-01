@@ -13,12 +13,10 @@ export function isLiveImportStatus(status: SessionProgressStatus | undefined): b
 }
 
 /**
- * Poll interval for /sessions/{id}/progress when watching an arbitrary selected
- * session (not necessarily one this browser tab just started importing). Only
- * keeps polling while the status is actively 'pending' or 'running' — unlike the
- * import-modal's own progress poll (see importProgress.ts), 'unknown' and the
- * pre-response 'undefined' state stop polling here so that selecting a session
- * with no in-flight import doesn't poll forever (#361).
+ * Poll interval for /sessions/{id}/progress. Only keeps polling while the status is
+ * 'pending' or 'running': 'unknown' and the pre-response 'undefined' stop it, so that
+ * selecting a session with no in-flight import doesn't poll forever (#361). The server
+ * keeps the progress in memory, so after a restart it stays 'unknown' (#507).
  */
 export function sessionProgressRefetchInterval(
   status: SessionProgressStatus | undefined
@@ -54,12 +52,15 @@ export function refreshPhotos(client: QueryClient, sessionId: number) {
   void client.invalidateQueries({ queryKey: ['footprints', sessionId] })
 }
 
-// Uploads outlive the dialog, and a second one can start while the first is still importing.
-export function watchBrowserImport(client: QueryClient, sessionId: number) {
+/** Looks after an import until it ends. It outlives the window, and a second one can start meanwhile.
+    `onEnd` gets nothing if it could not be learned how it stands. */
+export function watchImport(client: QueryClient, sessionId: number, onEnd: (end: SessionProgress | undefined) => void) {
   const observer = new QueryObserver(client, progressOptions(sessionId))
   observer.subscribe(({ data, isError, isFetching }) => {
-    if (isFetching || (!isError && (!data || isLiveImportStatus(data.status)))) return
+    // One unanswered question in between ends nothing: it is asked again.
+    if (isFetching || (data ? isLiveImportStatus(data.status) : !isError)) return
     observer.destroy()
     refreshPhotos(client, sessionId)
+    onEnd(data)
   })
 }

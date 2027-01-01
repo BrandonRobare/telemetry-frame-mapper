@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { post } from '../../shared/api/client'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { useToast } from '../../shared/hooks/useToast'
+import { runTitle } from '../../shared/jobs/status'
 import type { GeoTransform, CoverageGapCell, Annotation } from '../../types/api'
 import { worldToGps } from './useViewerCoords'
 import type { LocatePoint } from './useViewerCoords'
@@ -108,7 +109,9 @@ export default function SplatCanvas({
     stopFlythrough,
   } = useFlythrough(reconstructionId, viewerRef, containerRef)
 
-  const file = useSceneFile(reconstructionId, viewerRef, viewerReady)
+  const file = useSceneFile(
+    { preview: sceneFileUrl(reconstructionId, 'preview'), full: sceneFileUrl(reconstructionId, 'full') }, viewerRef, viewerReady,
+  )
   const onLoadError = useLayerLoadFailure()
 
   // The layer and tool hooks are called in the order their effects must run.
@@ -276,7 +279,7 @@ export default function SplatCanvas({
         </div>
       ) : (
         <SceneSurface
-          runId={reconstructionId}
+          label={`3D scene of ${runTitle(reconstructionId).toLowerCase()}`}
           containerRef={containerRef}
           viewerRef={viewerRef}
           placing={activeTool !== 'none'}

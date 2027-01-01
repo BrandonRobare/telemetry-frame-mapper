@@ -1,6 +1,6 @@
 import { Progress } from '../../shared/components/Progress'
 import { Button } from '../../shared/components/Button'
-import { RECONSTRUCTION_STEP_LABELS, runName } from '../../shared/jobs/status'
+import { runDoing, runName } from '../../shared/jobs/status'
 import { countOf } from '../../shared/utils/count'
 import type { Job, Reconstruction, TrainingMetricPoint } from '../../types/api'
 import type { SceneFile } from './sceneFile'
@@ -39,7 +39,7 @@ export default function RunPanel({ running, completed, activeId, details, onChoo
           <span>{runName(job)}</span>
           <span className="fm-number">{job.progress_pct.toFixed(0)}%</span>
           <Progress label={`Progress of ${runName(job)}`} value={job.progress_pct} />
-          <p>{RECONSTRUCTION_STEP_LABELS[job.status] ?? job.step}</p>
+          <p>{runDoing(job)}</p>
         </div>
       ))}
       {completed.map((job) => (

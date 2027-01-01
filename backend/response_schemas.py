@@ -534,6 +534,7 @@ class CreatedShareLink(BaseModel):
 class ShareLinkState(BaseModel):
     id: int
     reconstruction_id: int
+    title: str | None
     expires_at: str
     password_protected: bool
     revoked_at: str | None
@@ -639,12 +640,18 @@ class SessionProgress(BaseModel):
 
 
 class ShareViewerArtifacts(BaseModel):
+    splat: str | None
+    splat_preview: str | None
     pointcloud: str | None
     mesh_glb: str | None
     mesh_obj: str | None
 
 
 class ShareViewerPayload(BaseModel):
+    title: str | None
+    flown_at: str | None  # only with a title
+    finished_at: str | None
+    picture: str | None
     reconstruction_id: int
     session_id: int
     status: str
@@ -655,4 +662,3 @@ class ShareViewerPayload(BaseModel):
     ssim: float | None
     artifacts: ShareViewerArtifacts
     legacy_token_required: bool
-    generated_at: float

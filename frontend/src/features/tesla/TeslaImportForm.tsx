@@ -1,20 +1,26 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ApiError, post } from '../../shared/api/client'
 import { addImportedSession } from '../../shared/api/mutations'
 import { Caution } from '../../shared/components/Badge'
 import Button from '../../shared/components/Button'
-import { projectIdForApi, useMapStore } from '../../shared/stores/mapStore'
+import { Field } from '../../shared/components/Field'
+import { Fold } from '../../shared/components/Fold'
+import { useMapStore } from '../../shared/stores/mapStore'
 import type { Session } from '../../types/api'
 import { useSettings } from '../settings/api'
 import { teslaCaptureKey } from './useTeslaCapture'
 
 interface Props {
   name: string
-  onNameChange: (name: string) => void
-  backendDown: boolean
+  projectId: number | null
+  /** The app does not answer. */
+  stopped: boolean
   onBusyChange: (busy: boolean) => void
   onClose: () => void
+  /** The fields for the name and the project. */
+  children: ReactNode
 }
 
 /** Quotes come along with a copied path on some systems. */
@@ -23,8 +29,8 @@ const unquote = (line: string) => line.trim().replace(/^(["'])(.*)\1$/, '$2')
 const why = (error: unknown) => (error instanceof Error ? error.message : 'The request failed.')
 
 /** Choose recordings, create a session for them and start the first inspection. The
-    locations live only in this form, which goes away with the dialog. */
-export default function TeslaImportForm({ name, onNameChange, backendDown, onBusyChange, onClose }: Props) {
+    locations live only in this form, which goes away with the window. */
+export default function TeslaImportForm({ name, projectId, stopped, onBusyChange, onClose, children }: Props) {
   const roots = useSettings().data?.tesla?.media_roots
   const [typed, setTyped] = useState<string | null>(null)
   const [files, setFiles] = useState('')
@@ -33,15 +39,18 @@ export default function TeslaImportForm({ name, onNameChange, backendDown, onBus
   const [sessionId, setSessionId] = useState<number | null>(null)
   // State lags a second click; this does not.
   const running = useRef(false)
+  const id = useId()
   const queryClient = useQueryClient()
-  const projectId = useMapStore((s) => projectIdForApi(s.selectedProjectId))
   const setSession = useMapStore((s) => s.setSession)
   const setRequestedTab = useMapStore((s) => s.setRequestedTab)
 
   const folder = typed ?? roots?.[0] ?? ''
   const lines = files.split('\n').map(unquote).filter(Boolean)
   const noRoots = roots?.length === 0
-  const ready = sessionId !== null || (!noRoots && !!name.trim() && (lines.length > 0 || !!unquote(folder)))
+  const missing = sessionId !== null ? null
+    : noRoots ? 'No folder is allowed yet.'
+      : !lines.length && !unquote(folder) ? 'Write the folder first.'
+        : name.trim() ? null : 'Give the session a name first.'
 
   function open(id: number) {
     setSession(id)
@@ -71,10 +80,10 @@ export default function TeslaImportForm({ name, onNameChange, backendDown, onBus
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
-    if (running.current || !ready) return
+    if (running.current || missing) return
     running.current = true
     setBusy(true)
-    onBusyChange(true) // the dialog must not close part way
+    onBusyChange(true) // the window must not close part way
     setError(null)
     const id = sessionId ?? await createSession()
     let started = false
@@ -99,70 +108,46 @@ export default function TeslaImportForm({ name, onNameChange, backendDown, onBus
     }
   }
 
-  const locked = busy || sessionId !== null
-
   return (
-    <form aria-label="Tesla Dashcam recordings" onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 text-xs">
-      <label className="flex flex-col gap-1.5" style={{ color: 'var(--text-muted)' }}>
-        Session name
-        <input value={name} maxLength={200} autoComplete="off" disabled={locked}
-          onChange={(e) => onNameChange(e.target.value)} />
-      </label>
-
-      {noRoots ? (
-        <Caution role="status">
-          No folder is allowed for dashcam recordings yet. Add tesla.media_roots to config.yaml, for
-          example a list holding the folder that contains your TeslaCam folder.
-        </Caution>
-      ) : (
-        <>
-          <label className="flex flex-col gap-1.5" style={{ color: 'var(--text-muted)' }}>
-            Folder
-            <input list="tesla-media-roots" value={folder} autoComplete="off" spellCheck={false}
-              disabled={locked || lines.length > 0} onChange={(e) => setTyped(e.target.value)} />
-          </label>
-          <datalist id="tesla-media-roots">
-            {roots?.map((root) => <option key={root} value={root} />)}
-          </datalist>
-          <p style={{ color: 'var(--text-muted)', margin: 0 }}>
-            The full location of a folder inside one listed in tesla.media_roots. The recordings are
-            only read.
-          </p>
-          <details>
-            <summary style={{ color: 'var(--text)' }}>
-              Choose single files instead
-            </summary>
-            <label className="flex flex-col gap-1.5" style={{ color: 'var(--text-muted)', marginTop: 6 }}>
-              File locations, one per line
-              <textarea rows={4} value={files} spellCheck={false} autoComplete="off"
-                disabled={locked} onChange={(e) => setFiles(e.target.value)} />
-            </label>
-            {lines.length > 0 && (
-              <p role="status" style={{ color: 'var(--text-muted)', margin: '4px 0 0' }}>
-                These files are used instead of the folder.
-              </p>
-            )}
-          </details>
-        </>
-      )}
-
-      {error && (
-        <p role="alert" className="fm-error" style={{ margin: 0, padding: '8px 12px' }}>
-          {error}
-        </p>
-      )}
-      {busy && <p role="status" style={{ color: 'var(--text-muted)', margin: 0 }}>Working…</p>}
-
-      <div className="fm-import-actions flex gap-2 justify-end flex-wrap">
-        {!busy && (
-          <Button type="button" variant="ghost" onClick={onClose}>
-            {sessionId === null ? 'Cancel' : 'Close'}
-          </Button>
+    <form aria-label="Tesla Dashcam recordings" className="fm-stack" onSubmit={(e) => void submit(e)}>
+      <fieldset className="fm-stack" disabled={busy || sessionId !== null}>
+        {noRoots ? (
+          <Caution role="status">
+            No folder is allowed for dashcam recordings yet. Add tesla.media_roots to config.yaml, for
+            example a list holding the folder that contains your TeslaCam folder.
+          </Caution>
+        ) : (
+          <>
+            <Field label="Folder" hint="The full location of a folder inside one listed in tesla.media_roots. The recordings are only read.">
+              {(control) => (
+                <input {...control} list={`${id}-roots`} value={folder} autoComplete="off" spellCheck={false}
+                  disabled={lines.length > 0} onChange={(e) => setTyped(e.target.value)} />
+              )}
+            </Field>
+            <datalist id={`${id}-roots`}>{roots?.map((root) => <option key={root} value={root} />)}</datalist>
+            <Fold title="Choose single files instead">
+              <Field label="File locations, one per line">
+                {(control) => (
+                  <textarea {...control} rows={4} value={files} spellCheck={false} autoComplete="off" onChange={(e) => setFiles(e.target.value)} />
+                )}
+              </Field>
+            </Fold>
+            {lines.length > 0 && <p role="status">These files are used instead of the folder.</p>}
+          </>
         )}
-        {sessionId !== null && !busy && (
-          <Button type="button" variant="ghost" onClick={() => open(sessionId)}>Open the session</Button>
-        )}
-        <Button type="submit" disabled={busy || backendDown || !ready}>
+        {children}
+      </fieldset>
+
+      {error && <p role="alert" className="fm-error">{error}</p>}
+
+      <div className="fm-ask">
+        <p id={`${id}-missing`} role="status">{missing}</p>
+        <Button variant="ghost" disabled={busy} onClick={onClose}>{sessionId === null ? 'Cancel' : 'Close'}</Button>
+        {sessionId !== null && <Button variant="ghost" disabled={busy} onClick={() => open(sessionId)}>Open the session</Button>}
+        <Button
+          type="submit" disabled={!!missing || stopped} aria-describedby={missing ? `${id}-missing` : undefined}
+          loading={busy} loadingLabel="Working…"
+        >
           {sessionId === null ? 'Create and inspect' : 'Try the inspection again'}
         </Button>
       </div>

@@ -378,6 +378,7 @@ class ShareLink(Base):
     token_hash = Column(String, nullable=False, unique=True, index=True)
     expires_at = Column(UtcDateTime, nullable=False)
     password_hash = Column(Text)
+    title = Column(String)  # null = shared without a name
     revoked_at = Column(UtcDateTime)
     created_at = Column(UtcDateTime, default=lambda: datetime.now(UTC))
     reconstruction = relationship("Reconstruction", back_populates="share_links")

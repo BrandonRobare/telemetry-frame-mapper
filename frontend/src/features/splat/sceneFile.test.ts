@@ -64,7 +64,7 @@ async function open(respond: (url: string) => Response = (url) => sceneFile(url.
   const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children)
   const viewer = new FakeViewer({ rootElement: document.createElement('div') })
   const ref = { current: viewer as unknown as SplatViewerHandle }
-  const hook = renderHook(({ ready }) => useSceneFile(8, ref, ready), { wrapper, initialProps: { ready: false } })
+  const hook = renderHook(({ ready }) => useSceneFile({ preview: '/reconstruction/8/splat?lod=preview', full: '/reconstruction/8/splat?lod=full' }, ref, ready), { wrapper, initialProps: { ready: false } })
   expect(hook.result.current.text).toBeNull()
   expect(fetch).not.toHaveBeenCalled()
   hook.rerender({ ready: true })

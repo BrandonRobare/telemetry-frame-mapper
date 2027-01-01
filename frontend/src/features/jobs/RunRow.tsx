@@ -3,7 +3,7 @@ import { StatusBadge } from '../../shared/components/Badge'
 import { Icon } from '../../shared/components/Icon'
 import Picture from '../../shared/components/Picture'
 import { Progress } from '../../shared/components/Progress'
-import { RECONSTRUCTION_ACTIVITY_LABELS, formatDuration, reconstructionStatusBadge, runName, runSession } from '../../shared/jobs/status'
+import { RECONSTRUCTION_STATUS_BADGES, formatDuration, reconstructionStatusBadge, runName, runSession } from '../../shared/jobs/status'
 import { countOf } from '../../shared/utils/count'
 import { formatWhen } from '../../shared/utils/day'
 import type { Job, ListedSession } from '../../types/api'
@@ -13,7 +13,7 @@ import type { Entry } from './useRuns'
 function State({ entry: { live, status, run }, title, percent }: { entry: Entry; title: string; percent: number }) {
   if (!live) return <StatusBadge {...reconstructionStatusBadge(status, run?.sessions_left_out)} />
   // The build of a drive's scene is only ever `running`.
-  const doing = RECONSTRUCTION_ACTIVITY_LABELS[status as Job['status']] ?? 'Building'
+  const doing = RECONSTRUCTION_STATUS_BADGES[status as Job['status']]?.label ?? 'Building'
   if (status === 'pending' || status === 'cancelling') return <StatusBadge kind="plain" label={doing} />
   return (
     <>

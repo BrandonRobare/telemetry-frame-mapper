@@ -1,3 +1,6 @@
+import { Field } from '../../shared/components/Field'
+import Slider from './Slider'
+
 export interface FlightSettings {
   altitudeFt: number
   sideOverlapPct: number
@@ -13,49 +16,14 @@ interface Props {
   disabled?: boolean
 }
 
-interface SliderRowProps {
-  label: string
-  value: number
-  min: number
-  max: number
-  step: number
-  format: (v: number) => string
-  onChange: (v: number) => void
-  disabled?: boolean
-}
-
-function SliderRow({ label, value, min, max, step, format, onChange, disabled }: SliderRowProps) {
-  return (
-    <div style={{ marginBottom: 16 }}>
-      <div className="flex justify-between text-xs" style={{ color: 'var(--text-muted)', marginBottom: 6 }}>
-        <span>{label}</span>
-        <span style={{ color: 'var(--text)' }}>{format(value)}</span>
-      </div>
-      <input
-        type="range"
-        aria-label={label}
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        disabled={disabled}
-        onChange={(e) => onChange(Number(e.target.value))}
-        style={{ width: '100%', cursor: disabled ? 'not-allowed' : 'pointer' }}
-      />
-    </div>
-  )
-}
-
 export default function FlightSettingsPanel({ settings, onChange, disabled }: Props) {
   const set = (patch: Partial<FlightSettings>) => onChange({ ...settings, ...patch })
   const edgeOk = settings.edgeDistanceM != null && settings.edgeDistanceM >= 0
+  const share = { min: 50, max: 90, step: 5, format: (v: number) => `${v}%`, disabled }
 
   return (
-    <div>
-      <h3 className="text-xs font-semibold" style={{ color: 'var(--text-muted)', marginBottom: 12 }}>
-        Flight Settings
-      </h3>
-      <SliderRow
+    <>
+      <Slider
         label="Altitude"
         value={settings.altitudeFt}
         min={50} max={500} step={10}
@@ -63,46 +31,27 @@ export default function FlightSettingsPanel({ settings, onChange, disabled }: Pr
         onChange={(v) => set({ altitudeFt: v })}
         disabled={disabled}
       />
-      <SliderRow
-        label="Side Overlap"
-        value={settings.sideOverlapPct}
-        min={50} max={90} step={5}
-        format={(v) => `${v}%`}
-        onChange={(v) => set({ sideOverlapPct: v })}
-        disabled={disabled}
-      />
-      <SliderRow
-        label="Forward Overlap"
-        value={settings.forwardOverlapPct}
-        min={50} max={90} step={5}
-        format={(v) => `${v}%`}
-        onChange={(v) => set({ forwardOverlapPct: v })}
-        disabled={disabled}
-      />
-      <div className="text-xs" style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
-        <label className="flex justify-between items-center gap-2" style={{ color: 'var(--text)', marginBottom: 4 }}>
-          Distance from edge (m)
+      <Slider {...share} label="Side overlap" value={settings.sideOverlapPct} onChange={(v) => set({ sideOverlapPct: v })} />
+      <Slider {...share} label="Forward overlap" value={settings.forwardOverlapPct} onChange={(v) => set({ forwardOverlapPct: v })} />
+      <Field
+        label="Distance from edge (m)"
+        error={edgeOk ? undefined : 'Enter 0 or more.'}
+        hint="Keeps the route at least this far inside the area you drew, and away from holes in it. At 0 the route can run along the edge. The reserve in Settings is something else: spare battery."
+      >
+        {(control) => (
           <input
+            {...control}
             type="number"
             min={0}
             step="any"
             value={settings.edgeDistanceM ?? ''}
             disabled={disabled}
-            aria-invalid={!edgeOk}
-            aria-describedby="edge-distance-help"
             onChange={(e) => set({ edgeDistanceM: e.target.value === '' ? null : Number(e.target.value) })}
-            style={{ width: 80 }}
           />
-        </label>
-        <div id="edge-distance-help">
-          {!edgeOk && <strong style={{ color: 'var(--text)' }}>Enter 0 or more. </strong>}
-          Keeps the route at least this far inside the area you drew, and away from holes in it.
-          At 0 the route can run along the edge. This is separate from the mission buffer in
-          Settings, which is spare battery.
-        </div>
-      </div>
-      <div className="text-xs" style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
-        <label className="flex gap-2" style={{ color: 'var(--text)', marginBottom: 4 }}>
+        )}
+      </Field>
+      <div>
+        <label className="fm-tick">
           <input
             type="checkbox"
             checked={settings.terrainFollow}
@@ -111,9 +60,11 @@ export default function FlightSettingsPanel({ settings, onChange, disabled }: Pr
           />
           Follow terrain
         </label>
-        Keeps the set height above the ground along the route. Needs a terrain model
-        that covers the whole area.
+        <p className="fm-tick-hint">
+          Keeps the set height above the ground along the route. Needs a terrain model that covers
+          the whole area.
+        </p>
       </div>
-    </div>
+    </>
   )
 }

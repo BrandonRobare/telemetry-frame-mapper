@@ -2,7 +2,7 @@
 import type { Session, SessionProgress, ListedSession, Job, CoverageResult, PreflightQualityReport, SystemResources } from '../../types/api'
 import { isLiveReconstructionStatus } from '../api/reconstructionStatusEvents'
 import type { StateKind } from '../components/Badge'
-import { RECONSTRUCTION_ACTIVITY_LABELS } from '../jobs/status'
+import { RECONSTRUCTION_STATUS_BADGES } from '../jobs/status'
 
 export type StageKey = 'import' | 'review' | 'align' | 'train' | 'view' | 'export'
 /** `unknown` means the data needed to decide has not arrived, or failed to load. */
@@ -320,7 +320,7 @@ export function sessionCondition({ source, session, runs, importing }: {
   if (condition !== 'running') return CONDITIONS[condition].label
   const run = lastRun(runs)!
   // The scene builds of a drive are only ever `running`.
-  const doing = (RECONSTRUCTION_ACTIVITY_LABELS as Record<string, string>)[run.status] ?? 'Building the scene'
+  const doing = RECONSTRUCTION_STATUS_BADGES[run.status as Job['status']]?.label ?? 'Building the scene'
   return run.status === 'pending' || run.progress_pct === undefined ? doing : `${doing}, ${Math.floor(run.progress_pct)}%`
 }
 

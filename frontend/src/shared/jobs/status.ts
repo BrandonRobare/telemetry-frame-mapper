@@ -1,4 +1,4 @@
-import type { Job, LiveJobStatus } from '../../types/api'
+import type { Job, LiveJobStatus, LiveReconstructionStatus } from '../../types/api'
 import type { StateKind } from '../components/Badge'
 import { capital } from '../utils/capital'
 
@@ -14,36 +14,28 @@ export function isLiveJobStatus(status: string | null | undefined): boolean {
 type StatusBadge = { label: string; kind: StateKind }
 
 export const RECONSTRUCTION_STATUS_BADGES: Record<Job['status'], StatusBadge> = {
-  pending:        { label: 'Pending',    kind: 'plain' },
-  running_colmap: { label: 'COLMAP',     kind: 'plain' },
-  running_gsplat: { label: 'Gaussian',   kind: 'plain' },
-  running_remote: { label: 'Remote',     kind: 'plain' },
-  cancelling:     { label: 'Cancelling', kind: 'plain' },
-  cancelled:      { label: 'Cancelled',  kind: 'plain' },
-  complete:       { label: 'Complete',   kind: 'done' },
-  failed:         { label: 'Failed',     kind: 'failed' },
-  archived:       { label: 'Archived',   kind: 'plain' },
+  pending:        { label: 'Queued',        kind: 'plain' },
+  running_colmap: { label: 'Aligning',      kind: 'plain' },
+  running_gsplat: { label: 'Training',      kind: 'plain' },
+  running_remote: { label: 'Remote worker', kind: 'plain' },
+  cancelling:     { label: 'Cancelling',    kind: 'plain' },
+  cancelled:      { label: 'Cancelled',     kind: 'plain' },
+  complete:       { label: 'Complete',      kind: 'done' },
+  failed:         { label: 'Failed',        kind: 'failed' },
+  archived:       { label: 'Archived',      kind: 'plain' },
 }
 
-/** The longer wording, for views that say what a job is doing. */
-export const RECONSTRUCTION_ACTIVITY_LABELS: Record<Job['status'], string> = {
+const DOING: Partial<Record<string, string>> = {
   pending: 'Queued',
-  running_colmap: 'Aligning',
-  running_gsplat: 'Training',
-  running_remote: 'Remote worker',
-  cancelling: 'Cancelling',
-  cancelled: 'Cancelled',
-  complete: 'Complete',
-  failed: 'Failed',
-  archived: 'Archived',
-}
+  running_colmap: 'Aligning the photos',
+  running_gsplat: 'Training the scene',
+  running_remote: 'Working on the other computer',
+  cancelling: 'Cancelling the run',
+} satisfies Record<LiveReconstructionStatus, string>
 
-/** Headline for a running job's card. Statuses left out show the job's own step text. */
-export const RECONSTRUCTION_STEP_LABELS: Partial<Record<Job['status'], string>> = {
-  pending: 'Queued…',
-  running_colmap: 'COLMAP: feature extraction & matching',
-  running_gsplat: 'Gaussian Splatting',
-}
+/** What a run is doing, as a headline. */
+export const runDoing = ({ status, step }: { status: string; step?: string | null }) =>
+  step === COPYING ? 'Preparing the photos' : DOING[status] ?? ''
 
 export const runTitle = (id: number) => `Run ${id}`
 export const runName = ({ id, preset }: Pick<Job, 'id' | 'preset'>) => `${runTitle(id)}, ${preset}`
@@ -52,8 +44,25 @@ export const runName = ({ id, preset }: Pick<Job, 'id' | 'preset'>) => `${runTit
 export const runSession = (name: string, { source_session_ids: all }: Pick<Job, 'source_session_ids'>) =>
   all && all.length > 1 ? `${name} and ${all.length - 1} more` : name
 
-/** What a run says it is doing: "iter 775/1250" is "Iteration 775 of 1250". */
-export const stepText = (step: string) => capital(step).replace(/^Iter (\d+)\/(\d+)$/, 'Iteration $1 of $2')
+/** The step in which a run copies its photos. */
+export const COPYING = 'writing workspace'
+
+/* COLMAP names its steps for the people who made it. */
+const STEPS: Partial<Record<string, string>> = {
+  [COPYING]: 'Copying the photos',
+  'feature extraction': 'Looking for details in each photo',
+  'feature matching': 'Finding the same details in other photos',
+  'bundle adjustment': 'Working out where each photo was taken',
+  'model conversion': 'Saving the positions',
+  'colmap complete': 'Saving the positions',
+  training: 'Starting',
+  'loading COLMAP model': 'Loading the placed photos',
+  'exporting splat PLY': 'Saving the scene',
+}
+
+/** What a run says it is doing: "training 775/1250" is "Iteration 775 of 1250". */
+export const stepText = (step: string) =>
+  STEPS[step] ?? capital(step).replace(/^(?:Iter|Training) (\d+)\/(\d+)$/, 'Iteration $1 of $2')
 
 /** "42 s", "9 min", "1 h 20 min" */
 export function formatSeconds(seconds: number): string {

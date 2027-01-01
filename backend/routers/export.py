@@ -706,6 +706,7 @@ def export_compact_splat(
 class CreateShareLinkRequest(BaseModel):
     expires_in_s: int = Field(default=7 * 24 * 3600, ge=60, le=365 * 24 * 3600)
     password: str | None = Field(default=None, max_length=1024)
+    title: str | None = Field(default=None, max_length=200)  # what the shared page is called
 
 
 def _share_link_owner_payload(link: ShareLink) -> dict:
@@ -713,6 +714,7 @@ def _share_link_owner_payload(link: ShareLink) -> dict:
     return {
         "id": link.id,
         "reconstruction_id": link.reconstruction_id,
+        "title": link.title,
         "expires_at": link.expires_at.isoformat(),
         "password_protected": bool(link.password_hash),
         "revoked_at": link.revoked_at.isoformat() if link.revoked_at else None,
@@ -774,6 +776,7 @@ def create_share_link(
         token_hash=token_hash(raw_token),
         expires_at=now_utc() + timedelta(seconds=body.expires_in_s),
         password_hash=hash_password(body.password) if body.password else None,
+        title=(body.title or "").strip() or None,
     )
     db.add(link)
     db.commit()

@@ -30,19 +30,13 @@ function show(name: string, answers: Record<string, unknown> = {}, onImport?: ()
 const requested = () => useMapStore.getState().requestedTab
 const step = (name: string) => screen.findByRole('button', { name: new RegExp(`^${name} `) })
 
-it('introduces the app and offers the import while there is no session', async () => {
+it('does not introduce the app again in an empty project', async () => {
   const onImport = vi.fn()
   show('no session', {}, onImport)
-  expect(screen.getByRole('heading', { level: 1, name: 'Telemetry Frame Mapper' })).toBeTruthy()
-  await userEvent.click(screen.getByRole('button', { name: 'Import' }))
-  expect(onImport).toHaveBeenCalledTimes(1)
-})
-
-it('does not introduce the app again in an empty project', () => {
-  useMapStore.setState({ selectedProjectId: 2 })
-  show('no session')
   expect(screen.getByRole('heading', { level: 1, name: 'No session here yet' })).toBeTruthy()
   expect(screen.queryByText('Telemetry Frame Mapper')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Import' }))
+  expect(onImport).toHaveBeenCalledExactlyOnceWith('drone')
 })
 
 it('fills the left side with the scene, which opens it', async () => {

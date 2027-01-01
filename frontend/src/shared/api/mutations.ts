@@ -1,7 +1,5 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { useState, useEffect } from 'react'
-import { get, post, patch } from './client'
-import { importProgressRefetchInterval } from './importProgress'
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { post, patch } from './client'
 import { useToast } from '../hooks/useToast'
 import { refreshPhotos } from './useSessionProgress'
 import type { FlightSyncResult, Image, ListedSession, Session } from '../../types/api'
@@ -69,68 +67,4 @@ export function addImportedSession(queryClient: QueryClient, session: Session) {
       old && [listed, ...old.filter((s) => s.id !== session.id)])
   }
   void queryClient.invalidateQueries({ queryKey: ['sessions'] })
-}
-
-export function useImportSession() {
-  const queryClient = useQueryClient()
-  const { addToast } = useToast()
-  const [importingSessionId, setImportingSessionId] = useState<number | null>(null)
-
-  const progressQuery = useQuery({
-    queryKey: ['session-progress', importingSessionId],
-    queryFn: () => get<{
-      processed: number
-      total: number
-      status: 'running' | 'done' | 'error' | 'unknown'
-      error?: string
-    }>(
-      `/sessions/${importingSessionId}/progress`
-    ),
-    enabled: importingSessionId !== null,
-    refetchInterval: (query) => importProgressRefetchInterval(query.state.data?.status),
-  })
-
-  useEffect(() => {
-    const status = progressQuery.data?.status
-    if (!status || importingSessionId === null) return
-    if (status === 'done') {
-      refreshPhotos(queryClient, importingSessionId)
-      addToast('Session imported successfully', 'success')
-      // #860: retain the tracked session id so the modal's post-import
-      // Quick QA card can still observe the terminal progress. isImporting
-      // flips false for terminal states below; reset() clears it entirely
-      // when the modal closes or a new import starts.
-    } else if (status === 'error') {
-      addToast(progressQuery.data?.error || 'Import failed', 'error')
-    }
-    // 'unknown' (#507) has no effect branch: the id stays tracked so the
-    // modal can surface the progress-unavailable panel until reset().
-  }, [progressQuery.data?.status, progressQuery.data?.error, importingSessionId, queryClient, addToast])
-
-  const mutation = useMutation({
-    mutationFn: (body: { folder_path: string; name: string; project_id: number | null }) =>
-      post<Session>('/sessions/import', body),
-    onSuccess: (session) => {
-      addImportedSession(queryClient, session)
-      setImportingSessionId(session.id)
-    },
-    onError: () => addToast('Failed to start import', 'error'),
-  })
-
-  return {
-    ...mutation,
-    // Clear the tracked session id so reopening the modal starts fresh.
-    reset: () => {
-      mutation.reset()
-      setImportingSessionId(null)
-    },
-    progress: progressQuery.data ?? null,
-    // A terminal status is no longer an active import: the modal must be
-    // closable and the QA card visible, while the retained `progress`
-    // payload keeps the final state readable (#860).
-    isImporting:
-      importingSessionId !== null
-      && progressQuery.data?.status !== 'done'
-      && progressQuery.data?.status !== 'error',
-  }
 }

@@ -1,41 +1,24 @@
 import { create } from 'zustand'
+import type { ScreenId } from '../../shared/navigation/screens'
 
 // ---------------------------------------------------------------------------
 // GUI-only prefs — NOT in the backend contract — persisted to localStorage.
 // ---------------------------------------------------------------------------
 
-export type SettingsTab =
-  | 'overview'
-  | 'map'
-  | 'route'
-  | 'gps-sync'
-  | 'review'
-  | 'plan'
-  | 'export'
-  | 'session-log'
-  | 'checklist'
-  | 'reconstruct'
-  | 'jobs'
-  | 'storage'
-  | 'splat'
-  | 'side-by-side'
-  | 'compare'
-  | 'settings'
-  | 'projects'
-
 export type Units = 'feet' | 'meters'
 export type CoordFormat = 'decimal' | 'dms'
 
 interface SettingsStore {
-  defaultTab: SettingsTab
-  lastActiveTab: SettingsTab | null
+  /** null: the screen that was used last. */
+  firstScreen: ScreenId | null
+  lastActiveTab: ScreenId | null
   units: Units
   coordFormat: CoordFormat
   coordPrecision: number
   reducedMotion: boolean
 
-  setDefaultTab: (tab: SettingsTab) => void
-  setLastActiveTab: (tab: SettingsTab) => void
+  setFirstScreen: (screen: ScreenId | null) => void
+  setLastActiveTab: (tab: ScreenId) => void
   setUnits: (units: Units) => void
   setCoordFormat: (fmt: CoordFormat) => void
   setCoordPrecision: (n: number) => void
@@ -45,8 +28,8 @@ interface SettingsStore {
 const STORAGE_KEY = 'gui-settings'
 
 interface StoredPrefs {
-  defaultTab?: SettingsTab
-  lastActiveTab?: SettingsTab | null
+  firstScreen?: ScreenId | null
+  lastActiveTab?: ScreenId | null
   units?: Units
   coordFormat?: CoordFormat
   coordPrecision?: number
@@ -73,16 +56,16 @@ function savePrefs(prefs: StoredPrefs) {
 const saved = loadPrefs()
 
 export const useSettingsStore = create<SettingsStore>((set, get) => ({
-  defaultTab: saved.defaultTab ?? 'map',
+  firstScreen: saved.firstScreen ?? null,
   lastActiveTab: saved.lastActiveTab ?? null,
   units: saved.units ?? 'feet',
   coordFormat: saved.coordFormat ?? 'decimal',
   coordPrecision: saved.coordPrecision ?? 6,
   reducedMotion: saved.reducedMotion ?? false,
 
-  setDefaultTab: (defaultTab) => {
-    set({ defaultTab })
-    savePrefs({ ...get(), defaultTab })
+  setFirstScreen: (firstScreen) => {
+    set({ firstScreen })
+    savePrefs({ ...get(), firstScreen })
   },
   setLastActiveTab: (lastActiveTab) => {
     set({ lastActiveTab })

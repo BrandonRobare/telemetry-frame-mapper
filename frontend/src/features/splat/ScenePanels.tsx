@@ -19,7 +19,7 @@ import type { ActiveTool } from './types'
 import type { Drawing } from './useDrawing'
 import { gpsToWorld } from './useViewerCoords'
 
-export interface ScenePanelsProps {
+interface ScenePanelsProps {
   running: Job[]
   completed: Job[]
   activeId: number | null

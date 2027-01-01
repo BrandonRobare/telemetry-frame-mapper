@@ -1202,7 +1202,7 @@ def test_policy_rejects_changed_sessions_before_deleting(client, db_session, tmp
     _old_session(db_session, extra)
     body.update(execute=True, preview_id=preview["preview_id"])
     response = client.post("/storage/apply-policy", json=body)
-    assert response.status_code == 422 and "changed" in response.json()["detail"]
+    assert response.status_code == 422 and "not the same any more" in response.json()["detail"]
     assert folder.exists() and extra.exists()
 
     fresh = client.post("/storage/apply-policy", json={"rules": body["rules"]}).json()

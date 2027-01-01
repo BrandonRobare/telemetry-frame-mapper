@@ -15,6 +15,8 @@ from ..db.database import get_db
 from ..db.models import Reconstruction, ShareLink, ShareLinkUnlockSession
 from ..response_schemas import ShareViewerPayload
 from ..services.pin_lock import record_unlock_failure, reset_unlock_attempts, unlock_retry_after
+from ..services.reconstruction.paths import stored_thumbnail
+from ..services.session_list import first_photos
 from ..services.share_links import (
     SHARE_LINK_PREFIX,
     UNLOCK_COOKIE_NAME,
@@ -25,12 +27,20 @@ from ..services.share_links import (
     token_hash,
     verify_password,
 )
+from .images import stored_picture_response
 
 router = APIRouter(prefix="/share", tags=["share"])
 
 # Sent as ``code`` beside ``detail`` in the 401 for a locked link. The share viewer
 # shows its password form on this code, so the message text can change freely.
 SHARE_PASSWORD_REQUIRED_CODE = "share_password_required"
+
+# The shared page shows these to whoever opened the link.
+_UNKNOWN = (
+    "This link is not known here, or it has ended. Check that the whole address was opened, "
+    "or ask whoever sent it for a new one."
+)
+_GONE = "What this link showed is no longer here. Ask whoever sent it."
 
 
 class ShareLinkUnlockRequest(BaseModel):
@@ -46,37 +56,49 @@ def _bare_token(token: str) -> str:
 
 
 def _active_link(link: ShareLink) -> None:
-    if link.revoked_at is not None or link.expires_at <= now_utc():
-        raise HTTPException(status_code=410, detail="Share link has expired or been revoked")
+    if link.revoked_at is not None:
+        state = "was taken back"
+    elif link.expires_at <= now_utc():
+        state = "has ended"
+    else:
+        return
+    raise HTTPException(
+        status_code=410, detail=f"This link {state}. Ask whoever sent it for a new one."
+    )
+
+
+def _finished(rec: Reconstruction | None) -> Reconstruction:
+    if not rec:
+        raise HTTPException(status_code=404, detail=_GONE)
+    if rec.status != "complete":
+        raise HTTPException(status_code=410, detail=_GONE)
+    return rec
 
 
 def _reconstruction_for_link(link: ShareLink, db: DBSession) -> Reconstruction:
     _active_link(link)
-    rec = db.query(Reconstruction).filter(Reconstruction.id == link.reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
-    if rec.status != "complete":
-        raise HTTPException(status_code=410, detail="Reconstruction not available")
-    return rec
-
-
-def _unlock_link(
-    request: Request, db: DBSession, *, include_expired: bool = False
-) -> ShareLink | None:
-    session_token = request.cookies.get(UNLOCK_COOKIE_NAME)
-    if not session_token:
-        return None
-    session = (
-        db.query(ShareLinkUnlockSession)
-        .filter(ShareLinkUnlockSession.token_hash == token_hash(session_token))
-        .first()
+    return _finished(
+        db.query(Reconstruction).filter(Reconstruction.id == link.reconstruction_id).first()
     )
-    if not session or (session.expires_at <= now_utc() and not include_expired):
-        return None
-    link = db.query(ShareLink).filter(ShareLink.id == session.share_link_id).first()
-    if not link:
-        return None
-    return link
+
+
+def _opened_links(
+    request: Request, db: DBSession, *, include_expired: bool = False
+) -> list[ShareLink]:
+    """The links this browser has opened. Each has its own cookie, so that two can stay open."""
+    hashes = [
+        token_hash(value)
+        for name, value in request.cookies.items()
+        if name.startswith(UNLOCK_COOKIE_NAME)
+    ]
+    opened = (
+        db.query(ShareLink)
+        .join(ShareLink.unlock_sessions)
+        .filter(ShareLinkUnlockSession.token_hash.in_(hashes))
+    )
+    if not include_expired:
+        opened = opened.filter(ShareLinkUnlockSession.expires_at > now_utc())
+    return opened.all()
 
 
 def _cookie_secure(request: Request) -> bool:
@@ -88,8 +110,7 @@ def _cookie_secure(request: Request) -> bool:
 def _set_unlock_cookie(
     response: Response, request: Request, link: ShareLink, db: DBSession
 ) -> None:
-    existing = _unlock_link(request, db)
-    if existing and existing.id == link.id:
+    if link in _opened_links(request, db):
         return
     raw_session = create_opaque_token()
     db.add(
@@ -101,7 +122,7 @@ def _set_unlock_cookie(
     )
     db.commit()
     response.set_cookie(
-        UNLOCK_COOKIE_NAME,
+        f"{UNLOCK_COOKIE_NAME}_{link.id}",
         raw_session,
         max_age=max(1, int((link.expires_at - now_utc()).total_seconds())),
         path="/share",
@@ -116,30 +137,25 @@ def _resolve_legacy_token(token: str, db: DBSession) -> Reconstruction:
     try:
         parsed = parse_share_token(token)
     except ValueError as exc:
-        raise HTTPException(status_code=403, detail="Invalid or expired share link") from exc
-    rec = db.query(Reconstruction).filter(Reconstruction.id == parsed.reconstruction_id).first()
-    if not rec:
-        raise HTTPException(status_code=404, detail="Reconstruction not found")
-    if rec.status != "complete":
-        raise HTTPException(status_code=410, detail="Reconstruction not available")
-    return rec
+        raise HTTPException(status_code=403, detail=_UNKNOWN) from exc
+    return _finished(
+        db.query(Reconstruction).filter(Reconstruction.id == parsed.reconstruction_id).first()
+    )
 
 
 def _resolve_metadata_link(
     token: str, request: Request, response: Response, db: DBSession
-) -> tuple[Reconstruction, bool]:
-    """Resolve a new link first; unrecognised values retain the legacy path."""
+) -> tuple[Reconstruction, ShareLink | None]:
+    """Resolve a new link first; unrecognised values retain the legacy path, without a link."""
     raw_token = _bare_token(token)
     link = db.query(ShareLink).filter(ShareLink.token_hash == token_hash(raw_token)).first()
     if not link:
-        return _resolve_legacy_token(raw_token, db), True
+        return _resolve_legacy_token(raw_token, db), None
     rec = _reconstruction_for_link(link, db)
-    if link.password_hash:
-        unlocked = _unlock_link(request, db)
-        if not unlocked or unlocked.id != link.id:
-            raise _SharePasswordRequired
+    if link.password_hash and link not in _opened_links(request, db):
+        raise _SharePasswordRequired
     _set_unlock_cookie(response, request, link, db)
-    return rec, False
+    return rec, link
 
 
 def _resolve_artifact_link(
@@ -149,9 +165,16 @@ def _resolve_artifact_link(
     if token:
         rec = _resolve_legacy_token(_bare_token(token), db)
     else:
-        link = _unlock_link(request, db, include_expired=True)
-        if not link:
+        opened = _opened_links(request, db, include_expired=True)
+        if not opened:
             raise HTTPException(status_code=401, detail="Share link unlock required")
+        # Of two links to one run, the one that still works counts.
+        link = max(
+            opened,
+            key=lambda one: (
+                one.reconstruction_id == reconstruction_id, one.revoked_at is None, one.expires_at,
+            ),
+        )
         rec = _reconstruction_for_link(link, db)
     if rec.id != reconstruction_id:
         raise HTTPException(status_code=403, detail="Share link does not match reconstruction")
@@ -194,19 +217,19 @@ def unlock_share_link(
     if retry_after:
         raise HTTPException(
             status_code=429,
-            detail="Too many failed attempts",
+            detail="Too many wrong passwords. Wait a while, then try again.",
             headers={"Retry-After": str(retry_after)},
         )
     raw_token = _bare_token(token)
     link = db.query(ShareLink).filter(ShareLink.token_hash == token_hash(raw_token)).first()
     if not link:
-        raise HTTPException(status_code=404, detail="Share link not found")
+        raise HTTPException(status_code=404, detail=_UNKNOWN)
     _reconstruction_for_link(link, db)
     if not link.password_hash:
         raise HTTPException(status_code=403, detail="Share link does not require a password")
     if not verify_password(body.password, link.password_hash):
         record_unlock_failure(attempts, client)
-        raise HTTPException(status_code=403, detail="Incorrect share link password")
+        raise HTTPException(status_code=403, detail="This is not the right password.")
     reset_unlock_attempts(attempts, client)
     _set_unlock_cookie(response, request, link, db)
 
@@ -224,7 +247,7 @@ def public_viewer_metadata(
     ``code: "share_password_required"`` for the viewer to branch on.
     """
     try:
-        rec, legacy = _resolve_metadata_link(token, request, response, db)
+        rec, link = _resolve_metadata_link(token, request, response, db)
     except _SharePasswordRequired:
         return JSONResponse(
             status_code=401,
@@ -233,7 +256,36 @@ def public_viewer_metadata(
                 "code": SHARE_PASSWORD_REQUIRED_CODE,
             },
         )
-    return build_public_viewer_payload(rec, available=_artifact_available, legacy=legacy)
+    # The flight date comes with the title: a link shared without a name tells neither.
+    title = link.title if link else None
+    _photo, flown_at = first_photos(db, [rec.session_id]).get(rec.session_id, (None, None))
+    return build_public_viewer_payload(
+        rec,
+        available=_artifact_available,
+        title=title,
+        flown_at=flown_at if title else None,
+        legacy=link is None,
+    )
+
+
+@router.get("/{reconstruction_id}/picture", response_class=FileResponse)
+def public_picture(
+    reconstruction_id: int,
+    request: Request,
+    token: str | None = Query(None, description="Legacy signed share token"),
+    db: DBSession = Depends(get_db),
+):
+    """The picture of a shared scene, for whoever may open its link."""
+    rec = _resolve_artifact_link(reconstruction_id, token, request, db)
+    stored = stored_thumbnail(rec.thumb_path)
+    if stored is None:
+        raise HTTPException(status_code=404, detail="Picture not found")
+    picture = stored_picture_response(
+        str(_safe_artifact_access(str(stored))), "Picture not found", "Not a JPEG or PNG"
+    )
+    # Asked for again each time, so that it is gone when the link is.
+    picture.headers["Cache-Control"] = "private, no-cache"
+    return picture
 
 
 @router.get("/{reconstruction_id}/pointcloud")

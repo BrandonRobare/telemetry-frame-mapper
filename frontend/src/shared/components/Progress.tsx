@@ -14,16 +14,9 @@ export function Progress({ label, value }: ProgressProps) {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={pct === undefined ? undefined : Math.round(pct)}
-      style={{ height: 4, background: 'var(--border)', overflow: 'hidden' }}
+      className="fm-progress"
     >
-      <div
-        className={pct === undefined ? 'tg-indeterminate' : undefined}
-        style={{
-          height: '100%',
-          width: `${pct ?? 40}%`,
-          background: 'var(--accent)',
-        }}
-      />
+      <div className={pct === undefined ? 'tg-indeterminate' : undefined} style={{ width: `${pct ?? 40}%` }} />
     </div>
   )
 }

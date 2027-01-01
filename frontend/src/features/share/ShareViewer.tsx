@@ -1,265 +1,92 @@
-import type { ShareViewerPayload } from '../../types/api'
-import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { Button } from '../../shared/components/Button'
+import { useEffect, useState } from 'react'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { ApiError, apiUrl, get, post } from '../../shared/api/client'
+import { Button } from '../../shared/components/Button'
+import { EmptyState } from '../../shared/components/EmptyState'
+import { Field } from '../../shared/components/Field'
+import type { ShareViewerPayload } from '../../types/api'
+import SharedPage from './SharedPage'
 
 /** The `code` GET /share/token/{token} sends with its 401 for a locked link. */
 const SHARE_PASSWORD_REQUIRED = 'share_password_required'
 
-function getToken(): string {
-  // URL format: /view/share/<token>
-  const parts = window.location.pathname.split('/')
-  const idx = parts.indexOf('share')
-  return idx >= 0 ? parts.slice(idx + 1).join('/') : ''
-}
+/** What stands behind /view/share/ in the address. */
+const tokenInAddress = () => window.location.pathname.split('/share/')[1] ?? ''
 
+/** What a person sees who opens a link. Until the server allows it, that is nothing of the run. */
 export default function ShareViewer() {
-  const token = getToken()
-  const [password, setPassword] = useState('')
-  const [unlockError, setUnlockError] = useState('')
-
-  const { data, isLoading, error, refetch, isFetching } = useQuery<ShareViewerPayload>({
+  const token = tokenInAddress()
+  const { data, error, refetch } = useQuery<ShareViewerPayload>({
     queryKey: ['share', token],
     queryFn: () => get<ShareViewerPayload>(`/share/token/${token}`),
     enabled: !!token,
+    // A refusal stays one.
+    retry: (count, problem) => !(problem instanceof ApiError) && count < 1,
   })
+  const unlock = useMutation({
+    mutationFn: (password: string) => post<void>(`/share/token/${token}/unlock`, { password }),
+    onSuccess: () => refetch(), // it is busy until the page is there
+  })
+  const title = data?.title ?? 'Shared scene'
+  useEffect(() => { document.title = title }, [title])
 
-  if (!token) {
-    return <ShareError status={400} message="No share token in URL" />
-  }
+  // Only links from before #376 have their token in every address.
+  const address = (path: string) =>
+    apiUrl(data?.legacy_token_required ? `${path}${path.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}` : path)
 
-  if (isLoading) {
-    return (
-      <main
-        id="main"
-        tabIndex={-1}
-        className="flex-1 flex items-center justify-center"
-        style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--text-muted)' }}
-      >
-        <h1 className="sr-only">Shared reconstruction</h1>
-        <div className="flex flex-col items-center gap-3">
-          <div
-            className="tg-indeterminate"
-            style={{
-              width: 40,
-              height: 4,
-              background: 'var(--accent)',
-            }}
-          />
-          <span className="text-sm">Loading shared reconstruction…</span>
-        </div>
-      </main>
-    )
-  }
+  if (data) return <SharedPage page={data} title={title} address={address} takeFocus={unlock.variables !== undefined} />
 
-  if (error) {
-    const msg = error instanceof Error ? error.message : 'Failed to load share'
-    if (error instanceof ApiError && error.code === SHARE_PASSWORD_REQUIRED) {
-      return (
-        <SharePasswordPrompt
-          password={password}
-          onPasswordChange={setPassword}
-          error={unlockError}
-          busy={isFetching}
-          onSubmit={async () => {
-            setUnlockError('')
-            try {
-              await post<void>(`/share/token/${token}/unlock`, { password })
-              setPassword('')
-              await refetch()
-            } catch (unlockErr) {
-              setUnlockError(unlockErr instanceof Error ? unlockErr.message : 'Password unlock failed')
-            }
-          }}
-        />
-      )
-    }
-    // Show what the backend answered, e.g. 410 for a revoked or expired link.
-    return <ShareError status={error instanceof ApiError ? error.status : 403} message={msg} />
-  }
-
-  if (!data || data.status !== 'complete') {
-    return <ShareError status={410} message="Reconstruction is not available for viewing" />
-  }
-
+  const refused = error instanceof ApiError && error.status < 500 ? error : null
   return (
-    <div
-      className="flex flex-col"
-      style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--text)' }}
-    >
-      {/* Header banner */}
-      <header
-        className="shrink-0 flex items-center justify-between px-6"
-        style={{
-          height: 44,
-          background: 'var(--surface)',
-          borderBottom: '1px solid var(--border)',
-        }}
-      >
-        <h1
-          className="text-sm font-semibold"
-          style={{ margin: 0 }}
-        >
-          Telemetry Frame Mapper · Shared View
-        </h1>
-      </header>
-
-      {/* Metadata panel */}
-      <main
-        id="main"
-        tabIndex={-1}
-        className="flex-1 p-6 mx-auto flex flex-col gap-6"
-        style={{ maxWidth: 640, width: '100%' }}
-      >
-        <section className="fm-panel p-5 flex flex-col gap-3">
-          <h2 className="text-base font-semibold" style={{ margin: 0 }}>
-            Reconstruction #{data.reconstruction_id}
-          </h2>
-
-          <dl
-            className="grid gap-x-8 gap-y-2 text-sm"
-            style={{ gridTemplateColumns: 'auto 1fr' }}
-          >
-            <dt style={{ color: 'var(--text-muted)' }}>Frames used</dt>
-            <dd style={{ margin: 0 }}>{data.frames_used}</dd>
-
-            <dt style={{ color: 'var(--text-muted)' }}>Frames registered</dt>
-            <dd style={{ margin: 0 }}>{data.frames_registered ?? '—'}</dd>
-
-            <dt style={{ color: 'var(--text-muted)' }}>Gaussian count</dt>
-            <dd style={{ margin: 0 }}>
-              {data.gaussian_count != null ? data.gaussian_count.toLocaleString() : '—'}
-            </dd>
-
-            <dt style={{ color: 'var(--text-muted)' }}>PSNR</dt>
-            <dd style={{ margin: 0 }}>
-              {data.psnr != null ? `${data.psnr.toFixed(2)} dB` : '—'}
-            </dd>
-
-            <dt style={{ color: 'var(--text-muted)' }}>SSIM</dt>
-            <dd style={{ margin: 0 }}>
-              {data.ssim != null ? data.ssim.toFixed(4) : '—'}
-            </dd>
-          </dl>
-        </section>
-
-        {/* Download links */}
-        <section className="fm-panel p-5 flex flex-col gap-4">
-          <h2 className="text-base font-semibold" style={{ margin: 0 }}>
-            Available Artifacts
-          </h2>
-
-          {(Object.keys(data.artifacts) as Array<keyof typeof data.artifacts>).every(
-            (k) => !data.artifacts[k]
-          ) && (
-            <p className="text-sm" style={{ color: 'var(--text-muted)', margin: 0 }}>
-              No downloadable artifacts available for this reconstruction.
-            </p>
-          )}
-
-          <div className="flex gap-2 flex-wrap">
-            {data.artifacts.pointcloud && (
-              <a href={artifactUrl(data.artifacts.pointcloud, token, data.legacy_token_required)} className="fm-button">
-                Download Point Cloud (LAS)
-              </a>
-            )}
-            {data.artifacts.mesh_glb && (
-              <a href={artifactUrl(data.artifacts.mesh_glb, token, data.legacy_token_required)} className="fm-button">
-                Download Mesh (GLB)
-              </a>
-            )}
-            {data.artifacts.mesh_obj && (
-              <a href={artifactUrl(data.artifacts.mesh_obj, token, data.legacy_token_required)} className="fm-button">
-                Download Mesh (OBJ)
-              </a>
-            )}
-          </div>
-        </section>
-
-        {/* Footer */}
-        <footer
-          className="text-xs"
-          style={{ color: 'var(--text-muted)', textAlign: 'center' }}
-        >
-          Generated {new Date(data.generated_at * 1000).toLocaleString()} · Read-only
-          viewer · Telemetry Frame Mapper
-        </footer>
+    <div className="fm-app">
+      <main id="main" tabIndex={-1}>
+        {unlock.isPending || refused?.code === SHARE_PASSWORD_REQUIRED ? (
+          <PasswordForm
+            busy={unlock.isPending}
+            problem={unlock.error?.message ?? (unlock.isSuccess ? 'The password is right, but the browser did not keep it. Allow cookies for this page.' : undefined)}
+            onSubmit={unlock.mutate}
+          />
+        ) : !token || refused ? (
+          <EmptyState
+            title="This link cannot be opened"
+            description={refused?.message ?? 'A part of its address is missing. Open the whole link, or ask whoever sent it.'}
+          />
+        ) : error ? (
+          <EmptyState
+            title="This page could not be loaded" description="The computer it comes from may be switched off."
+            actionLabel="Try again" onAction={() => void refetch()}
+          />
+        ) : (
+          <EmptyState title="Shared scene" description="Loading…" />
+        )}
       </main>
     </div>
   )
 }
 
-function ShareError({ status, message }: { status: number; message: string }) {
-  return (
-    <main
-      id="main"
-      tabIndex={-1}
-      className="flex flex-col items-center justify-center gap-3"
-      style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--text)' }}
-    >
-      <h1
-        className="text-xl font-semibold"
-        style={{ color: 'var(--text-muted)', margin: 0 }}
-      >
-        {status}
-      </h1>
-      <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
-        {message}
-      </p>
-      <a href="/" className="fm-button" style={{ marginTop: 8 }}>
-        Back to Telemetry Frame Mapper
-      </a>
-    </main>
-  )
-}
-
-function artifactUrl(path: string, token: string, legacy: boolean) {
-  const withToken = legacy
-    ? path + (path.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token)
-    : path
-  return apiUrl(withToken)
-}
-
-function SharePasswordPrompt({
-  password,
-  onPasswordChange,
-  onSubmit,
-  error,
-  busy,
-}: {
-  password: string
-  onPasswordChange: (value: string) => void
-  onSubmit: () => Promise<void>
-  error: string
-  busy: boolean
+function PasswordForm({ busy, problem, onSubmit }: {
+  busy: boolean; problem: string | undefined; onSubmit: (password: string) => void
 }) {
+  const [password, setPassword] = useState('')
   return (
-    <main
-      id="main"
-      tabIndex={-1}
-      className="flex flex-col items-center justify-center gap-4"
-      style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--text)' }}
+    <form
+      className="fm-panel fm-password"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (!busy) onSubmit(password)
+      }}
     >
-      <form
-        className="fm-panel p-5 flex flex-col gap-3"
-        style={{ width: 320 }}
-        onSubmit={(event) => { event.preventDefault(); void onSubmit() }}
-      >
-        <h1 className="text-base font-semibold" style={{ margin: 0 }}>Password-protected share</h1>
-        <label className="text-sm" htmlFor="share-password">Password</label>
-        <input
-          id="share-password"
-          type="password"
-          value={password}
-          onChange={(event) => onPasswordChange(event.target.value)}
-          autoComplete="current-password"
-          autoFocus
-          required
-        />
-        {error && <p className="text-sm" style={{ color: 'var(--danger)', margin: 0 }}>{error}</p>}
-        <Button type="submit" disabled={busy || !password}>Unlock</Button>
-      </form>
-    </main>
+      <h1>This page has a password</h1>
+      <p>Whoever sent the link can tell you what it is.</p>
+      <Field label="Password" error={problem}>
+        {(control) => (
+          <input
+            {...control} type="password" autoComplete="current-password" autoFocus required
+            value={password} onChange={(event) => setPassword(event.target.value)}
+          />
+        )}
+      </Field>
+      <Button type="submit" variant="primary" loading={busy} loadingLabel="Opening…">Open</Button>
+    </form>
   )
 }

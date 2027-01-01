@@ -1390,6 +1390,18 @@
               }
             ],
             "title": "Password"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           }
         },
         "title": "CreateShareLinkRequest",
@@ -4323,6 +4335,13 @@
       },
       "PhotoSizesOut": {
         "properties": {
+          "image_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Image Ids",
+            "type": "array"
+          },
           "kept_filename": {
             "anyOf": [
               {
@@ -4377,6 +4396,7 @@
         },
         "required": [
           "total",
+          "image_ids",
           "left_out",
           "kept_filename",
           "kept_width",
@@ -8112,11 +8132,23 @@
               }
             ],
             "title": "Revoked At"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           }
         },
         "required": [
           "id",
           "reconstruction_id",
+          "title",
           "expires_at",
           "password_protected",
           "revoked_at",
@@ -8172,9 +8204,33 @@
               }
             ],
             "title": "Pointcloud"
+          },
+          "splat": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Splat"
+          },
+          "splat_preview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Splat Preview"
           }
         },
         "required": [
+          "splat",
+          "splat_preview",
           "pointcloud",
           "mesh_glb",
           "mesh_obj"
@@ -8186,6 +8242,28 @@
         "properties": {
           "artifacts": {
             "$ref": "#/components/schemas/ShareViewerArtifacts"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "flown_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flown At"
           },
           "frames_registered": {
             "anyOf": [
@@ -8213,13 +8291,20 @@
             ],
             "title": "Gaussian Count"
           },
-          "generated_at": {
-            "title": "Generated At",
-            "type": "number"
-          },
           "legacy_token_required": {
             "title": "Legacy Token Required",
             "type": "boolean"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
           },
           "psnr": {
             "anyOf": [
@@ -8254,9 +8339,24 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           }
         },
         "required": [
+          "title",
+          "flown_at",
+          "finished_at",
+          "picture",
           "reconstruction_id",
           "session_id",
           "status",
@@ -8266,8 +8366,7 @@
           "psnr",
           "ssim",
           "artifacts",
-          "legacy_token_required",
-          "generated_at"
+          "legacy_token_required"
         ],
         "title": "ShareViewerPayload",
         "type": "object"
@@ -15279,7 +15378,7 @@
     },
     "/reconstruction/photo-sizes": {
       "get": {
-        "description": "What the sizes of its photos mean for a run started now: which are left out, and memory.",
+        "description": "The photos of a run started now, and what their sizes mean: some left out, and memory.",
         "operationId": "get_photo_sizes_reconstruction_photo_sizes_get",
         "parameters": [
           {
@@ -16629,6 +16728,53 @@
         ]
       }
     },
+    "/reconstruction/{reconstruction_id}/photos": {
+      "get": {
+        "description": "The IDs of the photos a run was started with, in the order they were taken.",
+        "operationId": "get_photos_reconstruction__reconstruction_id__photos_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reconstruction_id",
+            "required": true,
+            "schema": {
+              "title": "Reconstruction Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "title": "Response Get Photos Reconstruction  Reconstruction Id  Photos Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Photos",
+        "tags": [
+          "reconstruction"
+        ]
+      }
+    },
     "/reconstruction/{reconstruction_id}/pointcloud": {
       "get": {
         "operationId": "download_pointcloud_reconstruction__reconstruction_id__pointcloud_get",
@@ -16682,7 +16828,7 @@
     },
     "/reconstruction/{reconstruction_id}/potree": {
       "post": {
-        "description": "Convert an already-generated LAS/LAZ point cloud for Potree hosting.",
+        "description": "Convert the LAS/LAZ point cloud for Potree hosting. It is made first if there is none.",
         "operationId": "generate_potree_export_reconstruction__reconstruction_id__potree_post",
         "parameters": [
           {
@@ -19567,6 +19713,60 @@
           }
         },
         "summary": "Public Mesh",
+        "tags": [
+          "share"
+        ]
+      }
+    },
+    "/share/{reconstruction_id}/picture": {
+      "get": {
+        "description": "The picture of a shared scene, for whoever may open its link.",
+        "operationId": "public_picture_share__reconstruction_id__picture_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reconstruction_id",
+            "required": true,
+            "schema": {
+              "title": "Reconstruction Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Legacy signed share token",
+            "in": "query",
+            "name": "token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Legacy signed share token",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Public Picture",
         "tags": [
           "share"
         ]

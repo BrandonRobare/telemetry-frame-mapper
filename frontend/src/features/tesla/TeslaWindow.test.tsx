@@ -123,6 +123,7 @@ function api(start: { drives?: unknown[]; timings?: Record<string, unknown>; cap
       groups: [], quarantine: [], encrypted_folder: false, ...start.capture,
     })
     if (url === '/sessions/4/tesla/drives') return jsonResponse({ drives: state.drives })
+    if (url === '/sessions/4/tesla/scenes') return jsonResponse({ scenes: [] })
     if (url.includes('/timing')) return jsonResponse(state.timings[digest])
     return jsonResponse(null)
   })
@@ -273,7 +274,7 @@ it('shows the saved window again, blocked with its reasons and gaps', async () =
   renderWithQuery(<ClipsTab />)
   expect(await screen.findByText('The saved window is out of date. Save it again.')).toBeTruthy()
   expect(screen.getAllByText('Too little agrees to line up every camera.').length).toBeGreaterThan(0)
-  expect(screen.getByText('Gaps in 2 cameras')).toBeTruthy()
+  await userEvent.click(screen.getByText('Gaps in 2 cameras'))
   expect([field('Start time').value, field('End time').value]).toEqual(['00:10.0', '01:10.0'])
   expect(screen.getByText('Front: gaps at 00:20.0 (5.00 s), 01:00.0 (0.03 s).')).toBeTruthy()
   expect(screen.getByText('Back: gaps not known, not lined up.')).toBeTruthy()
@@ -418,7 +419,7 @@ it('says in place of a picture why there is none, and gives the memory of old on
 it('says in Reconstruct that no window is saved yet', async () => {
   api()
   renderWithQuery(<ReconstructSection />)
-  expect(await screen.findByText(/No window is saved yet/)).toBeTruthy()
+  expect(await screen.findByText('No part of a drive is saved yet')).toBeTruthy()
   await userEvent.click(screen.getByRole('button', { name: 'Open Clips' }))
   expect(useMapStore.getState().requestedTab).toBe('review')
 })

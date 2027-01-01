@@ -2,7 +2,8 @@
 
 import asyncio
 import time
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -110,6 +111,10 @@ class TestPublicViewerPayload:
             self.pointcloud_path = "/path/to/cloud.las"
             self.mesh_glb_path = "/path/to/mesh.glb"
             self.mesh_obj_path = None
+            self.splat_path = "/path/to/splat.ply"
+            self.splat_preview_path = None
+            self.thumb_path = None
+            self.completed_at = None
 
     def test_build_payload(self):
         rec = self.FakeReconstruction()
@@ -119,7 +124,11 @@ class TestPublicViewerPayload:
         assert payload["artifacts"]["mesh_glb"] == "/share/10/mesh?format=glb"
         assert payload["artifacts"]["mesh_obj"] is None
         assert payload["artifacts"]["pointcloud"] == "/share/10/pointcloud"
-        assert "generated_at" in payload
+        assert payload["artifacts"]["splat"] == "/share/10/splat?lod=full"
+        assert payload["artifacts"]["splat_preview"] is None
+        assert payload["picture"] is None
+        assert payload["finished_at"] is None
+        assert "generated_at" not in payload  # it was the time of the request
 
 
 class TestShareLinkCreateEndpoint:
@@ -405,7 +414,7 @@ class TestPersistedShareLinks:
         _db(client).commit()
         for token in (self._create(client, rec)["share_token"], create_share_token(rec.id)):
             metadata = client.get(f"/share/token/{token}").json()
-            assert metadata["artifacts"] == {"pointcloud": None, "mesh_glb": None, "mesh_obj": None}
+            assert set(metadata["artifacts"].values()) == {None}
         assert client.get(f"/share/{rec.id}/pointcloud").status_code == 403
 
     @pytest.mark.parametrize(
@@ -627,6 +636,67 @@ class TestPersistedShareLinks:
         assert unlock.status_code == 204
         assert client.get(f"/share/{rec_b.id}/pointcloud").status_code == 403
 
+    def test_two_links_can_be_open_in_one_browser(self, client, tmp_path, monkeypatch):
+        """A customer opens both links of a mail at once. Neither may lock the other out."""
+        import backend.routers.share_links as share_router
+
+        exports_dir = tmp_path / "exports"
+        exports_dir.mkdir()
+        cfg = {"exports_dir": str(exports_dir), "processed_dir": str(tmp_path / "processed")}
+        monkeypatch.setattr(share_router, "get_config", lambda: SimpleNamespace(**cfg))
+        recs, links = [], []
+        for name, password in (("first", "secret"), ("second", None)):
+            cloud = exports_dir / f"{name}.las"
+            cloud.write_bytes(name.encode())
+            recs.append(self._completed_reconstruction(client, pointcloud_path=cloud))
+            links.append(self._create(client, recs[-1], password=password)["share_token"])
+
+        client.post(f"/share/token/{links[0]}/unlock", json={"password": "secret"})
+        assert client.get(f"/share/token/{links[1]}").status_code == 200
+
+        assert client.get(f"/share/{recs[0].id}/pointcloud").content == b"first"
+        assert client.get(f"/share/{recs[1].id}/pointcloud").content == b"second"
+        assert client.get(f"/share/token/{links[0]}").status_code == 200  # no password again
+
+        # Of two links to one run, the one that still works counts.
+        ended = self._create(client, recs[1])
+        client.get(f"/share/token/{ended['share_token']}")
+        client.post(
+            f"/export/reconstructions/{recs[1].id}/share-links/{ended['share_link_id']}/revoke"
+        )
+        assert client.get(f"/share/{recs[1].id}/pointcloud").content == b"second"
+
+    def test_every_refusal_says_what_to_do(self, client):
+        """These words are all that the person sees."""
+        from backend.db.models import ShareLink
+
+        db = _db(client)
+        rec = self._completed_reconstruction(client)
+        ended, revoked, unfinished = (self._create(client, rec) for _ in range(3))
+        link = db.query(ShareLink).filter(ShareLink.id == ended["share_link_id"]).one()
+        link.expires_at = now_utc() - timedelta(seconds=1)
+        db.commit()
+        client.post(
+            f"/export/reconstructions/{rec.id}/share-links/{revoked['share_link_id']}/revoke"
+        )
+
+        def refusal(token):
+            response = client.get(f"/share/token/{token}")
+            assert response.status_code in (403, 410)
+            return response.json()["detail"]
+
+        words = [refusal(ended["share_token"]), refusal(revoked["share_token"]), refusal("nobody")]
+        rec.status = "archived"
+        db.commit()
+        words.append(refusal(unfinished["share_token"]))
+        assert [text.split(".")[0] for text in words] == [
+            "This link has ended",
+            "This link was taken back",
+            "This link is not known here, or it has ended",
+            "What this link showed is no longer here",
+        ]
+        assert all("sent it" in text for text in words)
+
     def test_owner_list_never_returns_bearer_or_password_hash(self, client):
         from backend.db.models import ShareLink
 
@@ -640,6 +710,126 @@ class TestPersistedShareLinks:
         assert "share_token" not in links.text
         assert "password_hash" not in links.text
         assert created["share_token"] not in links.text
+
+    def _pictured_run(self, client, tmp_path, monkeypatch):
+        """A finished run with a scene and its picture, of a flight on 14 October."""
+        from backend.core.config import get_config
+        from backend.db.models import Image
+
+        exports, processed = tmp_path / "exports", tmp_path / "processed"
+        exports.mkdir()
+        processed.mkdir()
+        monkeypatch.setattr(get_config(), "exports_dir", str(exports))
+        monkeypatch.setattr(get_config(), "processed_dir", str(processed))
+        for name in ("cloud.las", "splat.ply", "splat_preview.ply"):
+            (exports / name).write_bytes(name.encode())
+        rec = self._completed_reconstruction(client, pointcloud_path=exports / "cloud.las")
+        rec.splat_path = str(exports / "splat.ply")
+        rec.splat_preview_path = str(exports / "splat_preview.ply")
+        rec.thumb_path = str(processed / "splat_1.jpg")
+        (processed / "splat_1.jpg").write_bytes(b"\xff\xd8\xff picture")
+        rec.completed_at = datetime(2026, 10, 15, 9, 30, tzinfo=UTC)
+        db = _db(client)
+        db.add(Image(
+            session_id=rec.session_id, filename="a.jpg", filepath="/a.jpg", usable=True,
+            timestamp=datetime(2026, 10, 14, 12, 0), timestamp_has_zone=False,
+        ))
+        db.commit()
+        return rec
+
+    def test_a_new_link_tells_title_flight_date_scene_and_picture(
+        self, client, tmp_path, monkeypatch
+    ):
+        rec = self._pictured_run(client, tmp_path, monkeypatch)
+        created = self._create(client, rec, title="  North field  ")
+
+        told = client.get(f"/share/token/{created['share_token']}").json()
+        assert told["title"] == "North field"
+        assert told["flown_at"] == "2026-10-14T12:00:00"  # local time, so without a zone
+        assert told["finished_at"].startswith("2026-10-15T09:30:00")
+        assert told["picture"] == f"/share/{rec.id}/picture"
+        assert told["artifacts"]["splat"] == f"/share/{rec.id}/splat?lod=full"
+        assert told["artifacts"]["splat_preview"] == f"/share/{rec.id}/splat?lod=preview"
+        assert client.get(told["artifacts"]["splat_preview"]).content == b"splat_preview.ply"
+        picture = client.get(told["picture"])
+        assert picture.content == b"\xff\xd8\xff picture"
+        assert picture.headers["content-type"] == "image/jpeg"
+        assert picture.headers["cache-control"] == "private, no-cache"
+
+        listed = client.get(f"/export/reconstructions/{rec.id}/share-links").json()
+        assert [link["title"] for link in listed] == ["North field"]
+
+    @pytest.mark.parametrize("body", [{}, {"title": None}, {"title": "   "}])
+    def test_a_link_without_a_title_tells_neither_name_nor_flight_date(
+        self, client, tmp_path, monkeypatch, body
+    ):
+        """The same holds for every link made before links had titles."""
+        rec = self._pictured_run(client, tmp_path, monkeypatch)
+        for token in (self._create(client, rec, **body)["share_token"], create_share_token(rec.id)):
+            answer = client.get(f"/share/token/{token}")
+            assert answer.json()["title"] is None
+            assert answer.json()["flown_at"] is None
+            assert "Persisted share" not in answer.text
+            assert "2026-10-14" not in answer.text
+
+    def test_a_title_has_at_most_200_characters(self, client):
+        rec = self._completed_reconstruction(client)
+        address = f"/export/reconstructions/{rec.id}/share-link"
+        assert client.post(address, json={"title": "x" * 201}).status_code == 422
+        assert client.post(address, json={"title": "x" * 200}).status_code == 201
+
+    def test_the_picture_follows_password_and_end_of_the_link(
+        self, client, tmp_path, monkeypatch
+    ):
+        from backend.db.models import ShareLink
+
+        rec = self._pictured_run(client, tmp_path, monkeypatch)
+        other = self._completed_reconstruction(client)
+        created = self._create(client, rec, title="North field", password="secret")
+        page, picture = f"/share/token/{created['share_token']}", f"/share/{rec.id}/picture"
+
+        locked = client.get(page)
+        assert locked.status_code == 401
+        assert set(locked.json()) == {"detail", "code"}
+        assert "North field" not in locked.text
+        assert client.get(picture).status_code == 401
+
+        client.post(f"{page}/unlock", json={"password": "secret"})
+        assert client.get(page).json()["title"] == "North field"
+        assert client.get(picture).status_code == 200
+        assert client.get(f"/share/{other.id}/picture").status_code == 403
+
+        db = _db(client)
+        link = db.query(ShareLink).filter(ShareLink.id == created["share_link_id"]).one()
+        end = link.expires_at
+        link.expires_at = now_utc() - timedelta(seconds=1)
+        db.commit()
+        assert client.get(picture).status_code == 410
+        link.expires_at = end
+        db.commit()
+        assert client.get(picture).status_code == 200
+        client.post(f"/export/reconstructions/{rec.id}/share-links/{link.id}/revoke")
+        assert client.get(picture).status_code == 410
+
+    @pytest.mark.parametrize("stored", [None, "processed/../secret.jpg", "outside", "gone"])
+    def test_the_picture_comes_from_processed_or_not_at_all(
+        self, client, tmp_path, monkeypatch, stored
+    ):
+        rec = self._pictured_run(client, tmp_path, monkeypatch)
+        (tmp_path / "secret.jpg").write_bytes(b"\xff\xd8\xff secret")
+        rec.thumb_path = {
+            "outside": str(tmp_path / "secret.jpg"),
+            "gone": str(tmp_path / "processed" / "gone.jpg"),
+        }.get(stored, stored)
+        _db(client).commit()
+        told = client.get(f"/share/token/{self._create(client, rec)['share_token']}").json()
+        assert told["picture"] is None
+        assert client.get(f"/share/{rec.id}/picture").status_code in (403, 404)
+
+    def test_a_signed_link_opens_the_picture_with_its_token(self, client, tmp_path, monkeypatch):
+        rec = self._pictured_run(client, tmp_path, monkeypatch)
+        assert client.get(f"/share/{rec.id}/picture").status_code == 401
+        assert client.get(f"/share/{rec.id}/picture?token={create_share_token(rec.id)}").is_success
 
     def test_legacy_signed_link_still_uses_token_query_for_artifacts(
         self, client, tmp_path, monkeypatch

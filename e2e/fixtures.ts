@@ -58,14 +58,15 @@ export const SURVEY = 'Synthetic survey'
 export async function upload(page: Page, app: App, folder: string, name: string) {
   await page.goto(app.origin)
   await (await placeButton(page, 'Import')).click()
-  await page.getByLabel('Session name').fill(name)
   await page.locator('input[type="file"][webkitdirectory]').setInputFiles(folder)
+  await page.getByLabel(/^Session name/).fill(name)
   const [response] = await Promise.all([
     page.waitForResponse(/\/uploads\/imports\/[^/]+\/complete$/),
-    page.getByRole('button', { name: 'Upload & Import' }).click(),
+    page.getByRole('button', { name: 'Upload and import' }).click(),
   ])
   expect(response.ok()).toBe(true)
-  await expect(page.getByRole('dialog', { name: 'Import Session' })).toBeHidden()
+  await page.getByRole('button', { name: 'Open this session' }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
   return (await response.json()).session.id as number
 }
 
@@ -90,13 +91,13 @@ export async function tabTo(page: Page, control: Locator) {
 export const PLACES: [string, string[], string[]][] = [
   ['Overview', ['', 'Log'], [SURVEY, 'Log']],
   ['Frames', ['', 'GPS Sync'], ['Frames', 'GPS Sync']],
-  ['Reconstruct', [''], ['Reconstruct']],
+  ['Reconstruct', [''], ['New run']],
   ['View', ['Scene', 'Map', 'Side by side'], ['Scene', 'Map', 'Scene']],
   ['Export', [''], ['Export']],
   ['Projects', ['', 'Compare'], ['Projects', 'Compare']],
   ['Plan', ['', 'Checklist'], ['Plan', 'Checklist']],
   ['Activity', [''], ['Activity']],
-  ['Settings', ['', 'Storage'], ['Settings', 'Settings']],
+  ['Settings', ['', 'Storage'], ['General', 'Storage']],
 ]
 
 /** The button that opens a place. In a narrow window the app's own places are in the menu. */
@@ -119,8 +120,8 @@ export function panelButton(page: Page, panel: string) {
 
 export async function reconstruct(page: Page) {
   await selectTab(page, 'Reconstruct')
-  await page.getByRole('button', { name: 'Start Reconstruction', exact: true }).click()
-  await expect(page.getByRole('link', { name: /Download \.ply/ })).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('button', { name: 'Start run', exact: true }).click()
+  await expect(page.getByRole('link', { name: 'Download PLY' })).toBeVisible({ timeout: 30_000 })
 }
 
 /** The photos on Frames, apart from the options of select fields. */

@@ -10,6 +10,7 @@ import BackLine from '../../shared/navigation/BackLine'
 import EmptyState from '../../shared/components/EmptyState'
 import InfoHint from '../../shared/components/InfoHint'
 import { ApiError, get, postForm } from '../../shared/api/client'
+import { useSettings } from '../settings/api'
 
 interface MatchPreviewRow {
   image_id: number
@@ -117,7 +118,9 @@ export default function GpsSyncTab() {
   const [uploadSuccess, setUploadSuccess] = useState(false)
   const [previewEnabled, setPreviewEnabled] = useState(false)
   const [offsetS, setOffsetS] = useState(0)
-  const [toleranceS, setToleranceS] = useState(2)
+  const { data: settings } = useSettings()
+  const [ownTolerance, setToleranceS] = useState<number>()
+  const toleranceS = ownTolerance ?? settings?.mission.flight_log_match_tolerance_sec ?? 2
 
   const syncParams = `session_id=${selectedSessionId}&offset_s=${offsetS}&tolerance_s=${toleranceS}`
 
@@ -249,10 +252,10 @@ export default function GpsSyncTab() {
         </section>
 
         {previewEnabled && (
-          <section className="fm-panel fm-part">
+          <section className="fm-panel fm-part fm-stack">
             <h2>Time offset</h2>
             {zoneUnknown > 0 && (
-              <Caution role="status" className="text-xs mb-3">
+              <Caution role="status" className="text-xs">
                 {zoneUnknown === 1 ? '1 photo does' : `${zoneUnknown} photos do`} not record a time zone, so
                 the camera&apos;s local time is used. If nothing matches, enter the difference to UTC as the
                 time offset: 14400 if the camera was set to UTC−4, or −7200 for UTC+2.
@@ -289,7 +292,7 @@ export default function GpsSyncTab() {
             </div>
 
             {offsetPreviewQuery.isSuccess && offsetPreviewQuery.data.length > 0 && (
-              <div className="mt-4">
+              <div>
                 <div className="mb-2 flex items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
                   <span>Offset preview</span>
                   <InfoHint text="Each bar is an offset close to this one. The higher it is, the more photos match. Of the highest, take the one with the smallest gap." />
@@ -329,7 +332,7 @@ export default function GpsSyncTab() {
         )}
 
         {previewEnabled && (
-          <section className="fm-panel fm-part">
+          <section className="fm-panel fm-part" aria-label="Matches" tabIndex={hasMatches ? 0 : undefined}>
             <h2>Matches</h2>
 
             {matchPreviewQuery.isLoading && (

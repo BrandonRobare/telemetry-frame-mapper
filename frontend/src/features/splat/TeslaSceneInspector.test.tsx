@@ -56,7 +56,8 @@ it('uses the normal PLY loader, tears down the static overlay and reopens DJI in
   const fetchMock = mockApi(() => { throw new Error('Unexpected API request') })
   const tesla = render(<TeslaSceneInspector manifest={manifest} />)
   await screen.findByText(/Drag to orbit/)
-  expect(load).toHaveBeenCalledWith('/snapshot.ply', { streamView: true, format: 7 })
+  expect(String(load.mock.calls[0]![0])).toBe('/snapshot.ply')
+  expect(load).toHaveBeenCalledWith(expect.any(Request), { streamView: true, format: 7 })
   expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
     'Overview', 'Front camera',
   ])
@@ -98,7 +99,8 @@ it('uses the normal PLY loader, tears down the static overlay and reopens DJI in
   })
   const dji = renderWithQuery(<SplatViewerTab />)
   await waitFor(() => expect(start).toHaveBeenCalledTimes(2))
-  expect(load).toHaveBeenLastCalledWith('/reconstruction/8/splat?lod=preview', {
+  expect(String(load.mock.lastCall![0])).toBe('/reconstruction/8/splat?lod=preview')
+  expect(load).toHaveBeenLastCalledWith(expect.any(Request), {
     streamView: true, format: 7,
   })
   const [options, secondViewer] = created.mock.calls[1]!

@@ -687,7 +687,7 @@ def apply_policy(
 
     current_id = hashlib.sha256(json.dumps(candidates, sort_keys=True).encode()).hexdigest()
     if execute and preview_id is not None and preview_id != current_id:
-        return {"error": "Cleanup candidates changed. Run a new dry run before confirming."}
+        return {"error": "These files are not the same any more. Make the list again."}
 
     actions: dict[str, int] = {}
     for c in candidates:

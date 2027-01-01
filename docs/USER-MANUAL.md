@@ -58,11 +58,11 @@ ingest, analysis, planning, reconstruction, and export.
   Battery estimates include the horizontal route distance and use the configured
   range. Each segment keeps its survey lanes intact, even when one lane alone
   exceeds that range. Check the return path and reserve separately.
-- **Distance from edge.** Set this under **Plan > Mission**, in metres (`edge_distance_m`
+- **Distance from edge.** Set this on **Plan**, in metres (`edge_distance_m`
   in the API), to keep lanes and connections at least that far inside the area you
   drew and away from its holes. It is 0 by default, which lets the route run along
   the edge. It is measured on the ground along the planned line, so allow for GPS
-  drift and wind when you choose it. It is not the mission buffer in Settings,
+  drift and wind when you choose it. It is not the **Reserve** in Settings,
   which is spare battery. Ground near the edge gets fewer photos, or none, and an
   arm narrower than twice the distance gets no lanes. If the distance splits the
   area, the pieces are planned separately and each crossing between them is
@@ -72,7 +72,7 @@ ingest, analysis, planning, reconstruction, and export.
   part of the plan and are not checked. A re-fly plan measures the distance from the
   drawn area, not from each gap, so a small gap in the middle is still flown and a
   gap beside the edge may stay partly uncovered.
-- **Follow terrain.** Tick this under **Plan > Mission** (`terrain_follow` in the API) to
+- **Follow terrain.** Tick this on **Plan** (`terrain_follow` in the API) to
   keep the set height above the ground. It is off by default. It needs a GeoTIFF
   terrain model, named in the `TERRAIN_DEM_PATH` environment variable, with
   heights in **metres above sea level**. The height unit is not checked, so a
@@ -110,7 +110,7 @@ ingest, analysis, planning, reconstruction, and export.
 - **Defect flagging:** per-session defect records (`/sessions/{id}/defects`) —
   category (crack, corrosion, vegetation, water damage, missing material,
   other), optional severity (low/medium/high) and note, linked to one or more
-  source photos (which carry the GPS coordinates). Flagged under **Frames > Review**;
+  source photos (which carry the GPS coordinates). Flagged under **Frames**;
   listed per-session under **Overview > Log**.
 - **Reconstruction jobs:** COLMAP structure-from-motion plus gaussian-splat
   training, run as cancellable background jobs with live progress and logs.
@@ -210,17 +210,17 @@ and the app remembers the last selection in this browser. Old `?tab=` links stil
 | **Session > Overview, Open the log** | Session Log | The defects as pictures (category, severity, photo number, note), the batteries (charge at the start and the end, time, note), notes and tags, and what happened from the first photo to the last run |
 | **Session > Frames** | Review | The photos, as many as fit, and beside them everything about the selected one: quality, place, COLMAP's error, whether a run uses it, and its defects. Several can be changed at once; see below |
 | **Session > Frames, GPS Sync** | GPS Sync | Gives photos without a location one from a DJI flight log (.csv): choose the log, correct the time offset, read which photo gets which time, then apply |
-| **Session > Reconstruct** | Reconstruct | Start quick/full reconstruction jobs |
+| **Session > Reconstruct** | Reconstruct | Start a run, follow it, and read what each finished one made. See **Reconstruct** below |
 | **Session > View, Map** | Map | A dot for every photo on a satellite map, with switches for footprints, coverage and slope, and a card with the chosen photo. During an import the footprints appear as the photos come in; coverage is worked out only when you press **Check coverage**. See **View** below |
 | **Session > View, Scene** | Splat Viewer | The 3D scene, with tools to measure and annotate, notes and measurements, the runs with their training curves, coverage gaps, semantic labels, flythrough and presentation. See **View** below |
 | **Session > View, Side by side** | (the Split View button) | The scene and the map together; the map follows the 3D camera. Below 768 px wide they stack |
-| **Session > Export** | Export | WebODM georeferencing CSV-only zip, GeoJSON, LAS point cloud, mesh (GLB/OBJ/MTL) |
+| **Session > Export** | Export | Every file the session can give, in one list, with the survey report and the share links. See **Export** below |
 | **Projects, Compare** | Compare | Voxel change detection between two reconstructions of the same site (both must be georeferenced; otherwise the request is refused with `422`), plus a selected-project trend table of existing session quality, coverage, and completed-reconstruction metrics. `—` means a metric has not yet been recorded. **Saved comparisons** opens earlier comparisons and lets you delete ones that block deleting a session, project or reconstruction. |
 | **Plan** | Plan | Target-area drawing, lawnmower plan generation, KML/GPX export, shutter-interval calculator (photo spacing and timed-shot interval from speed, altitude, overlap, and camera FOV); plan validation includes RTH/terrain sanity checks (return-path terrain clearance, cruise-below-terrain, battery-reserve distance) when a DEM is configured |
 | **Plan, Checklist** | Field Checklist | Pre-flight and post-flight operator reminders — checkboxes for defaults (batteries charged, SD card formatted, propellers inspected, firmware/RTH height set, GPS lock, takeoff altitude recorded; video+SRT copied, frames extracted, battery state noted), plus custom items you add/remove and a reset-checks action. Saved to this browser's local storage — no session or backend involved |
 | **Activity** | Jobs | Every run with its picture, session, state and times, the running ones first. A run opens to its settings, its saved log and, if it failed or was cancelled, its full error and **Start again**, which reuses the same photos and preset with your current Settings. Beside the runs: how busy this computer is, and which programs are missing, with the command that installs each on it. When a run ends, a message names its session and the result (also outside the browser when the tab is hidden and you allowed notifications) |
-| **Settings** | Settings | App preferences, import/storage paths, mission parameters, reconstruction presets, rendering/export defaults |
-| **Settings, Storage** | Storage | Disk usage by category, a file browser, and configured artifact backups |
+| **Settings** | Settings | **General** (theme, first screen, map picture, folders), **Import** (kinds of files, limits for blurry, dark and bright), **Plan** (the drone's camera, battery, flight log), **Reconstruction**, **Training**, **Video and pictures**. You can change several sections and press **Save** once; **Undo changes** takes back what is not saved. What nothing reads yet stands under **Not used yet** |
+| **Settings, Storage** | Storage | How much the app keeps in each folder, clearing out old files, single files, and whether the daily backup is on |
 
 **Looking at photos and choosing them.** **Frames** fills the window with the photos. Beside them is
 the selected one, large, with its quality, its place and height, whether a run uses it, and a form to
@@ -235,12 +235,20 @@ add a defect. On a phone it opens as a page of its own, and the phone's Back lea
 - Enter, a double click or **Show full size** opens the original (JPEG or PNG; otherwise the small copy
   stays, with a note). The arrow keys step through the photos as filtered and sorted, Escape closes it.
 
+### Reconstruct
+
+The new run comes first: its photos, a check of them, the quality, an area drawn on **Plan** if the run is to use
+only the photos of that area, and other sessions to merge with. While a run goes on, or after one failed, that run
+stands there instead, with its step, its log and **Cancel run** or **Start again**, and **New run** opens below it.
+Beside it is what the finished runs made: how many photos were placed and which were not, the error, the number of
+Gaussians and the gaps. **Quality report** and **Control points** open more.
+
 **Which photos a run uses.** A run uses the photos marked **Used**. If any photo is ticked **for
 reconstruction**, it uses only the ticked ones that are also marked **Used**. A skipped photo is
 crossed out and says why. The quality flag (Good, Blurry, No GPS) decides at import whether a photo is
 used, and nothing after that. A target area chosen in Reconstruct narrows the photos further.
 
-**Before you press Start.** The line above **Start** says what the run will give. Without COLMAP it
+**Before you press Start run.** The line beside **Start run** says what the run will give. Without COLMAP it
 cannot start, and the line has the install command. Without a splat trainer you get camera positions
 only. With a remote worker, only the tools on that computer count. A warning appears if training would
 need more than three quarters of this computer's memory for the pictures alone. On a Mac that is about
@@ -249,17 +257,10 @@ and 28 GB with Full. The figure was measured with msplat 1.1.4 on an M5 with syn
 
 **Photos left out of a run.** COLMAP uses one camera for the whole run, with the size of the first
 photo by file name, and skips photos of any other size, such as portrait shots or another camera.
-Reconstruct says before Start how many that is. Set them aside under Frames, or run them on their own.
-After a run, **Placed photos** in the history shows how many photos were placed in each session. A
+Reconstruct says before you start how many that is. Set them aside under Frames, or run them on their own.
+After a run, **Photos placed** says how many photos have a position, for a merge in each session. A
 long gap in a row means that a part may be missing from the scene; the same number spread out
 hardly matters. "Partly complete" means that a merge placed no photo from one of its sessions.
-
-**Sessions without GPS.** When no photo in a session has a location, **View > Map** explains this
-instead of showing an empty map and links to GPS Sync, Frames and the 3D scene.
-
-**Photos with only a height above sea level.** A footprint needs the height above take-off. DJI
-photos and frames made by the command line carry it. Other photos are only a dot on the map and do not
-count towards coverage until a flight log adds the height under GPS Sync.
 
 ### View
 
@@ -300,6 +301,13 @@ switches show or hide the photos, their footprints, the coverage of an area and 
 For coverage, choose an area drawn under **Plan** and press **Check coverage**; gaps are yellow. The slope
 needs a surface model (DSM) of the scene, which so far only the API makes; see **API-only workflows**.
 
+**Sessions without GPS.** When no photo in a session has a location, **View > Map** explains this
+instead of showing an empty map and links to GPS Sync, Frames and the 3D scene.
+
+**Photos with only a height above sea level.** A footprint needs the height above take-off. DJI
+photos and frames made by the command line carry it. Other photos are only a dot on the map and do not
+count towards coverage until a flight log adds the height under GPS Sync.
+
 **Keyboard.** Tab to the 3D scene, then:
 
 | Key | Action |
@@ -314,9 +322,34 @@ needs a surface model (DSM) of the scene, which so far only the API makes; see *
 Every note and measurement can be reached through its list, and every photo on the map through the
 arrows on its card, so neither needs a mouse.
 
-**Theme.** New installs start dark. **Settings**, **Preferences**, **General**, **Theme** offers
+**Theme.** New installs start dark. **Settings**, **General**, **Theme** offers
 **Dark**, **Light** and **As computer**, which follows the computer's own setting. The choice is kept
 in this browser.
+
+### Export
+
+**Files from** at the top chooses the finished run. Below it is every file there is: the 3D scene, the point cloud,
+the orthomosaic, the mesh, where each photo was taken, the footprints, the coverage and the table for WebODM. A
+format that cannot be made is grey, with the reason beside it. A few have to be made first, such as the
+orthomosaic, the mesh and the Potree files; their button says so, and the file stays afterwards.
+
+**Survey report.** **Open or print** opens a few pages in black on white: a picture of the scene, the day of the
+flight, the check of the photos, the coverage, the runs and the notes in the scene. For a PDF, print it and choose "Save as PDF".
+**JSON** has the same for programs. The report loads nothing from the internet and can be sent as a file.
+
+**Share link.** See [Sharing a reconstruction](#5-sharing-a-reconstruction). The scenes of a Tesla drive cannot be
+exported or shared yet.
+
+### Clearing out old files
+
+**Settings**, **Storage**, **Clear out old files** makes room. Choose what (original photos, working files of finished
+runs, or 3D scenes and the files made from them) and which of them, then press **Show what would go**. Nothing happens
+before you have seen the list and confirmed it.
+
+- **Old ones**, by days: original photos and scenes **move** to `exports/storage_archive`, which frees no space if
+  exports is on the same disk. Working files are deleted; nothing needs them after a run.
+- **All, on a full disk**: once the disk is as full as you say, everything of that kind is **deleted**, whatever its age.
+  A session without its original photos cannot be run again.
 
 ### Mobile quick-check (PWA)
 
@@ -324,13 +357,12 @@ in this browser.
 operator glancing at their phone in the field — it bypasses the desktop
 shell entirely. It shows:
 
-- A compact session picker (auto-selects the most recent session).
-- Session status: frame/usable counts, coverage %, and which pipeline stage
-  is active.
+- A list to choose the session (at first the newest).
+- Where the session stands and what comes next, how many photos it has and how many
+  are usable, and its coverage.
 - The photo check, the same as on Overview (`/sessions/{id}/quick-report`):
   "Problem found", "Check this" or "No problem found", with the reason for it first.
-- Running-job progress, both for the selected session and any other session
-  with a job in flight.
+- The five newest runs of the session, and what is running in other sessions.
 
 Everything is read-only and reuses existing queries — no new endpoints.
 `GET /` from a phone still opens the full desktop app.
@@ -440,8 +472,8 @@ stops when less than 2 GB of disk space is left, or when one COLMAP step takes l
 `reconstruction.colmap_step_timeout_hours` in `config.yaml` (24). What COLMAP printed is in
 `<data_dir>/colmap/<run>/logs`.
 
-Per-frame reprojection errors from COLMAP are stored and surfaced as badges in
-**Frames > Review**. If torch/gsplat are not installed, the job completes gracefully
+Per-frame reprojection errors from COLMAP are stored and shown for each photo in
+**Frames**. If torch/gsplat are not installed, the job completes gracefully
 as **`colmap_only`** — you still get the sparse cloud, LAS export, and coverage
 data, just no splat.
 
@@ -688,7 +720,7 @@ Output lands in `extracted_geotagged/`. Add `--in-place` to update the original 
 
 ### Browser upload import
 
-Click **Import** in the top bar. The default **Upload / cloud drive** mode lets you choose or drag a local folder of frames; the browser streams those files to the backend in chunks, then the backend starts the normal import pipeline. Use this when the frames are on your workstation and not already under the backend `imports/` folder. Use **Server path** mode only when the folder already exists under `imports/` on the machine running the backend.
+Click **Import** in the top bar and choose or drop the folder with the JPEG photos of one flight. The window shows what it found before anything is sent; **Upload and import** then sends the files to the backend in pieces and imports them. Use **Folder on the server** only when the photos already lie under `imports/` on the machine that runs the backend.
 
 ### Run the web app
 
@@ -701,7 +733,7 @@ cd frontend && npm install && VITE_API_URL=http://localhost:8000 npm run dev   #
 ```
 
 Then: drop a geotagged frame folder under `imports/`, import it from the app,
-mark usable frames under **Frames > Review**, and start a reconstruction from **Reconstruct**
+mark usable frames under **Frames**, and start a reconstruction from **Reconstruct**
 (start with the `quick` preset). Watch progress in **Activity**, then open the result
 under **View > Scene**.
 
@@ -712,8 +744,13 @@ and detected at runtime). See [INSTALL.md](INSTALL.md) and [SETUP.md](SETUP.md).
 
 ## 5. Sharing a reconstruction
 
-**Export** creates a revocable, opaque link to one completed reconstruction. Links default to
-seven days and can carry an optional password.
+**Export**, **Share link** creates a revocable, opaque link to the run chosen at the top of that screen. A link
+works for seven days and can have a password. Its address is shown only once, so copy it then.
+
+The page behind it fills the window with the scene, opened as a preview first, like **View**. **About this scene**
+has its numbers, and **Download** its files: the scene (PLY), the point cloud (LAS) and the mesh (GLB, OBJ), as far
+as there are any. The **title** you give a link stands at the top with the day of the flight; without a title
+the page shows neither, nor the name of the session. Behind a password nothing is told before it is entered.
 
 The bearer token is returned once, in the creation response, and lives only in the viewer URL — it
 is never stored in plaintext and never appended to artifact URLs. Password unlock issues an
@@ -730,11 +767,12 @@ Public responses distinguish the failure modes:
 
 The viewer shows its password form on that `code`, not on the message text.
 
-**Export** lists each reconstruction's links that still work (created and expiry dates, and
-whether a password is set) with a **Revoke** button. Over the API, owners can inspect and revoke
-links:
+The links that still work are listed below the form, with their title, their run, the day they end and
+whether they have a password, each with a **Revoke** button. Over the API, owners can create, inspect and
+revoke links:
 
 ```bash
+POST /export/reconstructions/{id}/share-link         # optional: title, password, expires_in_s
 GET  /export/reconstructions/{id}/share-links
 POST /export/reconstructions/{id}/share-links/{share_link_id}/revoke
 ```
@@ -872,14 +910,17 @@ host-specific secret, so an existing link keeps working until its recorded expir
 
 ## 7. Importing
 
-The Import dialog defaults to **Upload / cloud drive**: pick or drag a folder of frames and the app
-streams it to the backend in chunks, then runs the same import pipeline as any other source. This
-is the easiest route when the images are on your workstation but not already under `imports/`. The
-**Server path** mode remains for folders that already live there. A finished upload is kept under
+**Import** opens a window. Choose or drop the folder with the JPEG photos of one flight: the window shows how many
+it found, their size and the first few, and takes the session's name from the folder. **Upload and import** sends
+them to the backend in pieces and runs the same import pipeline as any other source. At the end it says how many
+photos are good and why the others are not, and **Open this session** goes to them. You can close the
+window while the photos are read; a message tells you when that is done.
+
+**Folder on the server** is for photos that already lie under `imports/`. A finished upload is kept under
 `imports/browser_imports/<upload id>/`, the folder its session imports from; an upload left
 unfinished for `browser_uploads.cleanup_after_hours` (24 h by default) is removed from staging.
 
-**Upload / cloud drive** covers files a desktop client has already synced from OneDrive, Google
+**Choose a folder** also takes files that a desktop client has already synced from OneDrive, Google
 Drive, Dropbox, or similar. The provider's own client and the operating system authorize access;
 the browser only submits the files you explicitly select, through the same chunked upload. There is
 deliberately no "import from URL" endpoint, and the backend never stores cloud-provider OAuth
@@ -901,8 +942,8 @@ from up to 30 seconds of a drive. It only reads the recordings and never changes
        - /path/to/your/recordings
    ```
 
-2. **Choose.** Open the app as `localhost` on the computer that runs it. In the Import dialog pick
-   **Tesla Dashcam**, type a session name and the folder (your `TeslaCam` folder, or one below it).
+2. **Choose.** Open the app as `localhost` on the computer that runs it. In **Import** pick
+   **Tesla Dashcam**, and write the folder (your `TeslaCam` folder, or one below it) and a session name.
    To take single files, open **Choose single files instead** and paste their locations, one per
    line.
 3. **Inspect.** The first inspection starts by itself and the session opens on **Clips**. You can
@@ -933,14 +974,14 @@ and whether it is measured or has a saved window.
    Then press **Save window**. The app says **Ready for a 3D scene**, or why it is not, such as cameras
    the car does not have. A window can be saved while the recordings are not connected.
 
-**Build a scene.** **Reconstruct** shows each saved window with a **Build scene** button. When a scene
-cannot be built, the button is off and the reason is written below it: scenes need a Mac with Apple
-silicon and a window of at most 30 seconds.
+**Build a scene.** **Reconstruct** shows the part of the drive you saved and whether a scene can be built from
+it. With several drives, choose one first. When a scene cannot be built, **Build scene** is off and the reason stands
+beside it: scenes need a Mac with Apple silicon and a window of at most 30 seconds.
 
 - One build runs at a time, and the recordings have to be connected. On one Mac with an M5 chip, 22
   seconds of driving took 15 to 20 minutes. Keep the app running until it is done; if it stops, start
   the build again.
-- The step and the percentage are shown under the button and in **Activity**. **Cancel build** stops
+- The step and the percentage are shown at the top of the screen and in **Activity**. **Cancel build** stops
   it and keeps nothing of it.
 - **Open scene** shows the result under **View**, **Scene**. It opens where the front camera was; the
   slider **Along the drive** moves along it, **From above** shows the whole stretch with the car's path, and
@@ -961,7 +1002,7 @@ model zoo. The app never downloads it.
    [OpenCV's page](https://huggingface.co/opencv/object_detection_yolox).
 2. Put it, under that name, in a folder named `models` inside the app's data folder, `data_dir` in
    `config.yaml`. The app checks that it is exactly this file and otherwise builds scenes as before.
-3. Under **Reconstruct**, leave **Take out moving cars** ticked and build a scene. For 22 seconds of
+3. Under **Reconstruct**, **Options**, leave **Take out moving cars** ticked and build a scene. For 22 seconds of
    driving it added about 2 minutes on a Mac with an M5 chip. Untick it to keep the cars, for example
    when a parked one went missing. Without the right file the box is off and says why.
 
@@ -1038,8 +1079,8 @@ curl -O -J "http://127.0.0.1:8000/reconstruction/1/download-bundle"
 ```
 
 **Surface model (DSM)** — the heights of a scene as a GeoTIFF in `exports/{id}/dsm.tif`. It is made from the
-point cloud, so press **Download LAS** under **View > Scene** once before. **Slope** on the map is worked
-out from it.
+point cloud, so download that once before: **LAS** under **Export**, or **Download LAS** under **View > Scene**.
+**Slope** on the map is worked out from it.
 
 ```bash
 curl -X POST "http://127.0.0.1:8000/export/reconstructions/1/elevation?product=dsm&resolution_m=1"
@@ -1114,7 +1155,7 @@ the region is defect-free or defective. The model card identifies this checkpoin
 as ADE20K `scene_parse_150`, not an aerial-inspection or defect dataset
 ([model card](https://huggingface.co/nvidia/segformer-b0-finetuned-ade-512-512)).
 
-Use **Frames > Review** to flag a defect, select one or more supporting
+Use **Frames** to flag a defect, select one or more supporting
 photos, and record category, severity, and notes. Semantic Labels can be used as
 an optional scene-context overlay while reviewing, but never to create defect
 records automatically or to prioritize a safety decision without operator review.

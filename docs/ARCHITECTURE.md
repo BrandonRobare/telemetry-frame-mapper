@@ -68,13 +68,13 @@ Vite + React 19 + TypeScript, feature-sliced (`src/features/<screen>/` + `src/sh
 
 Navigation comes from one table, `src/shared/navigation/screens.ts`. A selected session has five sections:
 
-- **Overview** — Summary (pipeline status and import CTA) and Log (event history + battery/flight records, defects).
-- **Frames** — Review (quality flags, frame selection, reprojection-error badges) and GPS Sync (flight-log matching).
-- **Reconstruct** — presets, job start.
+- **Overview** — the picture of the session, what each step came to, and Log (event history + battery/flight records, defects).
+- **Frames** — the photos (quality flags, frame selection, reprojection errors) and GPS Sync (flight-log matching).
+- **Reconstruct** — the new run or the one in work, and what the finished runs made.
 - **View** — the scene or the map fills the window, and `shared/components/Over.tsx` places the panels on it (beside the picture, or behind buttons where the place is small). Scene (tools, notes and measurements, runs with their training curves, coverage gaps, semantic labels, flythrough, presentation; it opens the preview file and loads the full one on request), Map (photo dots, footprints, coverage and slope on satellite imagery; while an import is running for the selected session, footprints poll incrementally via `since_id` and render live) and Side by side. A drive has Scene and Route instead.
-- **Export** — WebODM georeferencing CSV-only zip, GeoJSON, LAS, mesh.
+- **Export** — every file of the session in one list (`features/export/FileRows.tsx`), the survey report and the share links. The page behind a share link (`features/share/`) has no bar and asks only for the link's own addresses.
 
-Outside a session: **Projects** (Sessions list; Compare: voxel change detection plus a selected-project trend table), **Plan** (Mission: target areas, lawnmower plans; Checklist: pre-flight/post-flight operator reminders, localStorage-only), **Activity** (job logs + resource monitor) and **Settings** (Preferences: app, storage, mission, reconstruction, and render preferences; Storage: disk breakdown + file browser).
+Outside a session: **Projects** (Sessions list; Compare: voxel change detection plus a selected-project trend table), **Plan** (target areas, lawnmower plans; Checklist: pre-flight/post-flight operator reminders, localStorage-only), **Activity** (job logs + resource monitor) and **Settings** (one form over one table of fields, `features/settings/fields.ts`; Storage: disk use, clearing out old files, single files). `/mobile` is a read-only page for a phone, without the bar.
 
 ## The reconstruction job
 

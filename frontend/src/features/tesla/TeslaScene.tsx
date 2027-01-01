@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { apiUrl, del, get } from '../../shared/api/client'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { apiUrl, del } from '../../shared/api/client'
 import Button from '../../shared/components/Button'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import EmptyState from '../../shared/components/EmptyState'
@@ -16,7 +16,7 @@ import HowToMove from '../splat/HowToMove'
 import { mountPlyViewer, moveCamera, setRendering, type SplatViewerHandle } from '../splat/plyViewer'
 import { createTeslaScene, prepareSnapshotMesh, type TeslaView } from '../splat/teslaScene'
 import { formatTime } from './time'
-import { buildStep, teslaScenesKey, useTeslaScenes, type TeslaScene as Scene } from './useTeslaScenes'
+import { buildStep, sceneViewKey, teslaScenesKey, useSceneView, useTeslaScenes, type TeslaScene as Scene } from './useTeslaScenes'
 
 type SceneView = components['schemas']['TeslaSceneViewOut']
 
@@ -75,7 +75,6 @@ function movingCars(pictures: number | null) {
   return `Moving cars taken out of ${pictures.toLocaleString()} ${pictures === 1 ? 'picture' : 'pictures'}`
 }
 
-const viewKey = (sessionId: number, sceneId: number) => ['tesla-scene-view', sessionId, sceneId]
 const nameOf = (s: Scene) => `Scene ${s.id}, ${formatTime(s.start_us)} to ${formatTime(s.end_us)}`
 
 const START = { time: null as number | null, from: 'car' as From, state: 'loading' as 'loading' | 'ready' | 'failed' }
@@ -88,12 +87,7 @@ function OpenScene({ sessionId, scene, visible, choice, actions }: {
   const root = useRef<HTMLDivElement>(null)
   const viewer = useRef<SplatViewerHandle | null>(null)
   const drawn = useRef<ReturnType<typeof createTeslaScene> | null>(null)
-  const { data, error } = useQuery({
-    queryKey: viewKey(sessionId, scene.id),
-    queryFn: () => get<SceneView>(`/sessions/${sessionId}/tesla/scenes/${scene.id}/view`),
-    staleTime: Infinity, // a finished scene never changes
-    retry: false,
-  })
+  const { data, error } = useSceneView(sessionId, scene.id)
   const view = error ? undefined : data
   const [at, setAt] = useState({ ...START, scene: scene.id })
   if (at.scene !== scene.id) setAt({ ...START, scene: scene.id })
@@ -220,7 +214,7 @@ export default function TeslaScene({ visible }: { visible: boolean }) {
       qc.setQueryData<Scene[]>(teslaScenesKey(sessionId), (all) => all?.filter((s) => s.id !== gone.id))
       setTeslaSceneId(null)
       // A later build can get the same number, so nothing of this one may stay cached.
-      qc.removeQueries({ queryKey: viewKey(sessionId!, gone.id) })
+      qc.removeQueries({ queryKey: sceneViewKey(sessionId!, gone.id) })
     },
     onSettled: () => {
       setDoomed(null)

@@ -2,7 +2,6 @@ import { create } from 'zustand'
 
 /** As chosen in Settings. `system` follows the computer. */
 export type Theme = 'dark' | 'light' | 'system'
-export type BasemapId = string
 /** null means no scope has been chosen yet. */
 export type ProjectScope = number | 'all' | 'none' | null
 
@@ -29,9 +28,10 @@ interface MapStore {
   selectedSessionId: number | null
   activeLayers: ActiveLayers
   theme: Theme
-  basemapId: BasemapId
+  /** null: none was chosen in this browser, so the one of the settings. */
+  basemapId: string | null
   slopeOpacity: number
-  setBasemapId: (id: BasemapId) => void
+  setBasemapId: (id: string) => void
   setSlopeOpacity: (opacity: number) => void
   setProject: (id: ProjectScope) => void
   setSession: (id: number | null) => void
@@ -85,16 +85,15 @@ function applyTheme(theme: Theme) {
 const savedTheme = getSavedTheme()
 applyTheme(savedTheme)
 
-function getSavedBasemap(): BasemapId {
+function getSavedBasemap(): string | null {
   try {
-    if (typeof localStorage === 'undefined') return 'esri_satellite'
-    return localStorage.getItem('basemapId') || 'esri_satellite'
+    return globalThis.localStorage?.getItem('basemapId') || null
   } catch {
-    return 'esri_satellite'
+    return null
   }
 }
 
-function saveBasemap(id: BasemapId) {
+function saveBasemap(id: string) {
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem('basemapId', id)

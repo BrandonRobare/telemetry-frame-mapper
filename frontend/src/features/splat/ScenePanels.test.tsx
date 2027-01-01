@@ -102,7 +102,7 @@ it('shows the runs, and gives the scene the keyboard after one is chosen', async
   await press('Run 8, quick')
   const runs = within(region('Runs')!)
   expect(runs.getByRole('progressbar', { name: 'Progress of Run 9, quick' })).toBeTruthy()
-  expect(runs.getByText('Gaussian Splatting')).toBeTruthy()
+  expect(runs.getByText('Training the scene')).toBeTruthy()
   expect(runs.getByText('2 of 3 photos placed in the scene')).toBeTruthy()
   expect(runs.getByText('Pixel accuracy (PSNR): 25.0 dB')).toBeTruthy()
   expect(runs.getByText('Likeness (SSIM): 0.81')).toBeTruthy()

@@ -12,6 +12,8 @@ interface Props {
   status: PipelineStatus
   /** The session last open is still being looked for. */
   findingSession?: boolean
+  /** Nothing was ever imported, so there is no session to go to. */
+  empty?: boolean
   onSelect: (screen: ScreenId) => void
   onImport: () => void
 }
@@ -43,7 +45,7 @@ globalThis.matchMedia?.('(max-width: 1240px)').addEventListener('change', ({ mat
 })
 
 /** The one bar: the session, its five places, the app's places and the next step. */
-export function TopBar({ screen, status, findingSession = false, onSelect, onImport }: Props) {
+export function TopBar({ screen, status, findingSession = false, empty = false, onSelect, onImport }: Props) {
   const projectId = useMapStore((s) => s.selectedProjectId)
   const sessionId = useMapStore((s) => s.selectedSessionId)
   const setSession = useMapStore((s) => s.setSession)
@@ -52,7 +54,7 @@ export function TopBar({ screen, status, findingSession = false, onSelect, onImp
   const short = usePhone()
   const menu = useRef<HTMLButtonElement>(null)
   const [menuOpen, setMenuOpen] = useState(false)
-  const next = findingSession ? null : nextStepOn(sessionId === null ? 'overview' : screen, status)
+  const next = findingSession || empty ? null : nextStepOn(sessionId === null ? 'overview' : screen, status)
   // Without a session its places are empty and have no strong button.
   const outlined = OUTLINED.includes(screen) && (sessionId !== null || !PLACES[SCREENS[screen].place].session)
 
@@ -81,7 +83,7 @@ export function TopBar({ screen, status, findingSession = false, onSelect, onImp
           value={sessionId ?? ''}
           onChange={(e) => setSession(Number(e.target.value))}
         >
-          {sessionId === null && <option value="">{findingSession ? 'Loading…' : 'No session selected'}</option>}
+          {sessionId === null && <option value="">{findingSession ? 'Loading…' : empty ? 'No session yet' : 'No session selected'}</option>}
           {/* The list can be on its way, or belong to another project. */}
           {sessionId !== null && !sessions.some((s) => s.id === sessionId) && (
             <option value={sessionId}>{session?.name ?? 'Loading…'}</option>
@@ -90,13 +92,15 @@ export function TopBar({ screen, status, findingSession = false, onSelect, onImp
         </select>
         <Icon name="down" size={16} />
         <p id="fm-session-condition" data-testid="session-condition" data-failed={status.failed || undefined}>
-          {findingSession ? '' : condition}
+          {findingSession ? '' : empty ? 'Import one to begin' : condition}
         </p>
       </div>
 
-      <nav aria-label="Session" className="fm-places">
-        {SESSION_PLACES.map((place) => link(place, placeLabel(place, source), openingScreen(place, status)))}
-      </nav>
+      {!empty && (
+        <nav aria-label="Session" className="fm-places">
+          {SESSION_PLACES.map((place) => link(place, placeLabel(place, source), openingScreen(place, status)))}
+        </nav>
+      )}
 
       <button ref={menu} type="button" className="fm-nav-item fm-menu-button" aria-label="Menu" popoverTarget="fm-menu">
         <Icon name="menu" />

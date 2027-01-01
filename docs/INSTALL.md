@@ -329,7 +329,7 @@ startup or the test suite.
 | `colmap` | Reconstruction SfM | The run fails with `COLMAP is not installed`, and Activity shows the command that installs it. |
 | `torch` + `gsplat` + CUDA GPU | Splat training, pictures of the scenes, server-side video render | The job completes COLMAP-only, and its session shows a photo; server video rendering tells you to record in the browser instead. Manual two-step install — see [SETUP.md](SETUP.md). |
 | SuGaR | Mesh export | Mesh export fails with `SuGaR is not installed`. No pip package exists; install from the upstream project. |
-| PotreeConverter | Potree export | Install the [PotreeConverter](https://github.com/potree/PotreeConverter) executable on `PATH`, or point `POTREE_CONVERTER` at it. Download a reconstruction LAS first, then choose **Generate Potree**; the API writes `exports/{id}/potree/metadata.json` and its hierarchy. |
+| PotreeConverter | Potree export | Install the [PotreeConverter](https://github.com/potree/PotreeConverter) executable on `PATH`, or point `POTREE_CONVERTER` at it. Choose **Make Potree files** on Export; the API writes `exports/{id}/potree/metadata.json` and its hierarchy. |
 
 ## 6. GPU splat training (optional)
 

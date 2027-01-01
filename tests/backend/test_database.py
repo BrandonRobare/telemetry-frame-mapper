@@ -750,8 +750,9 @@ def test_fk_rule_migration_upgrades_a_v3_0_0_database_without_data_loss(isolated
     head = ScriptDirectory.from_config(database_module._alembic_config()).get_current_head()
     assert _revision(db_path) == head
     # Every row of every table survives, byte for byte. 0020 and 0024 each add an empty
-    # column to images, and 0021 a source to sessions and an empty table.
+    # column to images, 0025 one to share_links, and 0021 a source to sessions and an empty table.
     before["images"] = [(*row, None, None) for row in before["images"]]
+    before["share_links"] = [(*row, None) for row in before["share_links"]]
     before["sessions"] = [(*row, "drone") for row in before["sessions"]]
     before["tesla_captures"] = []
     before["tesla_drives"] = []
@@ -1084,9 +1085,10 @@ def test_photo_zone_migration_keeps_existing_times_and_replays_cleanly(isolated_
         ("0003_semantic_labels", "reconstructions"),
         ("0004_dji_flight_log_columns", "flight_logs"),
         ("0004_dji_flight_log_columns", "flight_log_points"),
+        ("0025_share_link_title", "share_links"),
     ],
 )
-def test_early_column_migrations_fill_in_an_old_database(tmp_path, revision, table):
+def test_column_migrations_fill_in_an_old_database(tmp_path, revision, table):
     """A database from before the column has the table without it, or lacks the table."""
     versions = database_module.REPO_ROOT / "backend/db/migrations/versions"
     migration = runpy.run_path(str(versions / f"{revision}.py"))

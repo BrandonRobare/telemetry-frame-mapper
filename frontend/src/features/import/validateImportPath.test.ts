@@ -9,19 +9,19 @@ describe('validateImportPath', () => {
   })
 
   it('rejects absolute paths (F4 regression: backend requires relative-under-imports/)', () => {
-    expect(validateImportPath('C:\\flights\\site-a')).toMatch(/must be relative/)
-    expect(validateImportPath('/flights/site-a')).toMatch(/must be relative/)
-    expect(validateImportPath('\\\\server\\share')).toMatch(/must be relative/)
+    expect(validateImportPath('C:\\flights\\site-a')).toMatch(/as seen from imports/)
+    expect(validateImportPath('/flights/site-a')).toMatch(/as seen from imports/)
+    expect(validateImportPath('\\\\server\\share')).toMatch(/as seen from imports/)
   })
 
   it('rejects traversal and dot segments', () => {
-    expect(validateImportPath('../escape')).toMatch(/invalid segments/)
-    expect(validateImportPath('a/../b')).toMatch(/invalid segments/)
-    expect(validateImportPath('./a')).toMatch(/invalid segments/)
+    expect(validateImportPath('../escape')).toMatch(/has to lie in imports/)
+    expect(validateImportPath('a/../b')).toMatch(/has to lie in imports/)
+    expect(validateImportPath('./a')).toMatch(/has to lie in imports/)
   })
 
   it('rejects empty input', () => {
-    expect(validateImportPath('')).toMatch(/required/)
-    expect(validateImportPath('   ')).toMatch(/required/)
+    expect(validateImportPath('')).toMatch(/first/)
+    expect(validateImportPath('   ')).toMatch(/first/)
   })
 })

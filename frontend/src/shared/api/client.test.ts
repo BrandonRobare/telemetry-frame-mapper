@@ -160,11 +160,11 @@ describe('postForm', () => {
 
   it('joins the messages of an array-shaped 422 detail', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
-      detail: [{ loc: ['body', 'file'], msg: 'Field required' }, { msg: 'Input should be a valid integer' }],
+      detail: [{ loc: ['body', 'file'], msg: 'Field required' }, { msg: 'Value error, storage paths cannot be empty' }],
     }), { status: 422, headers: { 'content-type': 'application/json' } })))
 
     await expect(postForm('/upload', new FormData())).rejects.toMatchObject({
-      message: 'Field required; Input should be a valid integer',
+      message: 'Field required; storage paths cannot be empty',
       status: 422,
     })
   })

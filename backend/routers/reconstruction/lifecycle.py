@@ -15,7 +15,7 @@ from starlette.concurrency import run_in_threadpool
 
 from ...core.config import get_config
 from ...db.database import get_db
-from ...db.models import Reconstruction
+from ...db.models import Image, Reconstruction, ReconstructionFrame
 from ...services.artifact_cleanup import reconstruction_artifact_paths, remove_artifacts
 from ...services.delete_guard import DeleteBlocked, commit_delete, refuse_if_compared
 from ...services.job_queue import LIVE_RECONSTRUCTION_STATUSES
@@ -178,6 +178,20 @@ def start_dense_rerun(
         )
     except ValueError as exc:
         _raise_start_error(exc)
+
+
+@router.get("/{reconstruction_id}/photos", response_model=list[int])
+def get_photos(
+    rec: Reconstruction = Depends(get_reconstruction_or_404), db: DBSession = Depends(get_db)
+):
+    """The IDs of the photos a run was started with, in the order they were taken."""
+    rows = (
+        db.query(Image.id)
+        .join(ReconstructionFrame, ReconstructionFrame.image_id == Image.id)
+        .filter(ReconstructionFrame.reconstruction_id == rec.id)
+        .order_by(Image.timestamp.is_(None), Image.timestamp, Image.id)
+    )
+    return [image_id for (image_id,) in rows]
 
 
 @router.get("/{reconstruction_id}/restart-plan", response_model=RestartPlanOut)

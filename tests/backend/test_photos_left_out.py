@@ -97,7 +97,7 @@ def test_the_count_before_start_covers_the_photos_of_that_run(client, db):
         return client.get("/reconstruction/photo-sizes", params={"session_ids": ids}).json()
 
     assert sizes(june.id) == {
-        "total": 5, "left_out": 2,
+        "total": 5, "image_ids": [img.id for img in photos], "left_out": 2,
         "kept_filename": "DJI_0000.JPG", "kept_width": 4000, "kept_height": 3000,
         "memory_short": None,
     }
@@ -110,6 +110,7 @@ def test_the_count_before_start_covers_the_photos_of_that_run(client, db):
     )
     db.commit()
     assert (sizes(june.id)["total"], sizes(june.id)["left_out"]) == (4, 1)
+    assert sizes(june.id)["image_ids"] == [img.id for img in photos[:4]]
     assert client.get("/reconstruction/photo-sizes").status_code == 422
 
 

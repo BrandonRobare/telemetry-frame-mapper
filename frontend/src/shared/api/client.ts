@@ -73,7 +73,7 @@ async function apiError(res: Response): Promise<ApiError> {
         const message = detail
           .map((entry) => {
             if (typeof entry === 'string') return entry
-            if (entry && typeof entry === 'object' && 'msg' in entry) return String(entry.msg)
+            if (entry && typeof entry === 'object' && 'msg' in entry) return String(entry.msg).replace(/^Value error, /, '')
             return JSON.stringify(entry)
           })
           .join('; ')

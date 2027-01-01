@@ -1,4 +1,5 @@
 // level: component; area: import
+import '../../test/dialog'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -105,13 +106,18 @@ it('chooses, creates and inspects in that order, then opens Clips', async () => 
   const { posts, urls } = api()
   renderWithQuery(<Shell />)
   await userEvent.click((await screen.findAllByRole('button', { name: /import/i }))[0]!)
-  const view = await fill(await openTeslaForm())
-  await userEvent.click(view.getByRole('button', { name: 'Create and inspect' }))
+  const form = await openTeslaForm()
+  const start = within(form).getByRole<HTMLButtonElement>('button', { name: 'Create and inspect' })
+  await waitFor(() => expect(document.getElementById(start.getAttribute('aria-describedby')!)!.textContent).toBe('Give the session a name first.'))
+  expect(start.disabled).toBe(true)
+  const view = await fill(form)
+  await userEvent.selectOptions(view.getByLabelText('Project'), 'P')
+  await userEvent.click(start)
 
   expect(await screen.findByRole('heading', { level: 1, name: 'Clips' })).toBeTruthy()
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(urls()).toEqual(['/tesla/selections', '/sessions/tesla', '/sessions/4/tesla/inspect'])
-  expect(posts[0]!.body).toEqual({ folder: '/media/one' })
+  expect(posts.slice(0, 2).map((p) => p.body)).toEqual([{ folder: '/media/one' }, { selection_id: 's1', name: 'Drive', project_id: 1 }])
   expect(window.location.href).not.toContain('media')
   expect(JSON.stringify(localStorage)).not.toContain('media')
 })
@@ -146,7 +152,7 @@ it.each(['answered before', 'still open when'])('follows the inspection although
 
 it('offers every allowed folder and sends several locations as files', async () => {
   const { posts } = api()
-  renderWithQuery(<ImportModal open onClose={() => {}} />)
+  renderWithQuery(<ImportModal onClose={() => {}} />)
   const form = await openTeslaForm()
   const view = await fill(form)
   const list = view.getByLabelText('Folder').getAttribute('list')!
@@ -162,9 +168,7 @@ it('offers every allowed folder and sends several locations as files', async () 
 
 it('keeps what was typed when the source is switched, and forgets the location on close', async () => {
   api()
-  const view = renderWithQuery(<ImportModal open onClose={() => {}} />)
-  // The dialog focuses its first field shortly after opening.
-  await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Session name')))
+  const view = renderWithQuery(<ImportModal onClose={() => {}} />)
   await userEvent.type(screen.getByLabelText('Session name'), 'Field')
   let form = await openTeslaForm()
   const folder = () => within(form).getByLabelText('Folder') as HTMLInputElement
@@ -172,25 +176,23 @@ it('keeps what was typed when the source is switched, and forgets the location o
   expect((within(form).getByLabelText('Session name') as HTMLInputElement).value).toBe('Field')
   await userEvent.clear(folder())
   await userEvent.type(folder(), '/media/one/TeslaCam')
-  await userEvent.click(screen.getByRole('radio', { name: 'Drone' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Server path' }))
-  await userEvent.type(screen.getByLabelText('Path inside imports/ folder'), 'survey')
+  await userEvent.click(screen.getByRole('radio', { name: 'Drone photos' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Folder on the server' }))
+  await userEvent.type(screen.getByLabelText('Folder in imports/ on the server'), 'survey')
   form = await openTeslaForm()
   expect(folder().value).toBe('/media/one/TeslaCam')
-  await userEvent.click(screen.getByRole('radio', { name: 'Drone' }))
-  expect((screen.getByLabelText('Path inside imports/ folder') as HTMLInputElement).value).toBe('survey')
+  await userEvent.click(screen.getByRole('radio', { name: 'Drone photos' }))
+  expect((screen.getByLabelText('Folder in imports/ on the server') as HTMLInputElement).value).toBe('survey')
 
-  await userEvent.click(screen.getByRole('button', { name: 'Close' }))
-  view.rerender(<></>)
   view.unmount()
-  renderWithQuery(<ImportModal open onClose={() => {}} />)
+  renderWithQuery(<ImportModal onClose={() => {}} />)
   form = await openTeslaForm()
   await waitFor(() => expect(folder().value).toBe('/media/one'))
 })
 
 it('says what to add to config.yaml when no folder is allowed', async () => {
   api({ roots: [] })
-  renderWithQuery(<ImportModal open onClose={() => {}} />)
+  renderWithQuery(<ImportModal onClose={() => {}} />)
   const view = within(await openTeslaForm())
   expect(await view.findByText(/Add tesla\.media_roots to config\.yaml/)).toBeTruthy()
   expect((view.getByRole('button', { name: 'Create and inspect' }) as HTMLButtonElement).disabled).toBe(true)
@@ -198,7 +200,7 @@ it('says what to add to config.yaml when no folder is allowed', async () => {
 
 it('creates one session for a double click', async () => {
   const { urls } = api()
-  renderWithQuery(<ImportModal open onClose={() => {}} />)
+  renderWithQuery(<ImportModal onClose={() => {}} />)
   const view = await fill(await openTeslaForm())
   await userEvent.dblClick(view.getByRole('button', { name: 'Create and inspect' }))
   await waitFor(() => expect(urls()).toContain('/sessions/4/tesla/inspect'))
@@ -210,7 +212,7 @@ it.each([
   ['create', 'Could not create the session', ['/tesla/selections', '/sessions/tesla']],
 ] as const)('names a failed %s step and tries again', async (step, said, first) => {
   const { urls } = api({ fail: { [step]: ['No good.'] } })
-  renderWithQuery(<ImportModal open onClose={() => {}} />)
+  renderWithQuery(<ImportModal onClose={() => {}} />)
   const view = await fill(await openTeslaForm())
   await userEvent.click(view.getByRole('button', { name: 'Create and inspect' }))
   expect((await view.findByRole('alert')).textContent).toBe(`${said}: No good.`)
@@ -222,7 +224,7 @@ it.each([
 
 it('retries only the inspection once the session exists', async () => {
   const { urls } = api({ fail: { inspect: ['Busy.'] } })
-  renderWithQuery(<ImportModal open onClose={() => {}} />)
+  renderWithQuery(<ImportModal onClose={() => {}} />)
   const view = await fill(await openTeslaForm())
   await userEvent.click(view.getByRole('button', { name: 'Create and inspect' }))
   expect((await view.findByRole('alert')).textContent).toBe('The session was created, but the inspection did not start: Busy.')
@@ -239,8 +241,8 @@ it('leaves DJI import, GPS Sync and Plan to a drone session', async () => {
   const places = await screen.findByRole('navigation', { name: 'Session' })
   await within(places).findByRole('button', { name: 'Frames' })
   await userEvent.click(screen.getByRole('button', { name: 'Import', hidden: true }))
-  expect((screen.getByRole('radio', { name: 'Drone' }) as HTMLInputElement).checked).toBe(true)
-  expect(screen.getByRole('button', { name: 'Server path' })).toBeTruthy()
+  expect((screen.getByRole('radio', { name: 'Drone photos' }) as HTMLInputElement).checked).toBe(true)
+  expect(screen.getByRole('button', { name: 'Folder on the server' })).toBeTruthy()
 })
 
 // ---- Clips ----

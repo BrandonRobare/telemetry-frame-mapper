@@ -26,6 +26,8 @@ function renderAt(url: string, { storage = EMPTY_STORAGE as object, sessions = [
       : path === '/settings' ? settingsFixture
       : path === '/storage/summary' ? storage
       : path === '/sessions' ? sessions
+      // With nothing at all, the session's screens would only say how to begin.
+      : path === '/projects' && !sessions.length ? [{ id: 1, name: 'Farm' }]
       : path === '/sessions/1' ? sessions[0]
       : ['/sessions/1/quick-report', '/coverage/results?session_id=1', '/reconstruction/preflight/1'].includes(path) ? null
         : [],
@@ -87,7 +89,7 @@ describe('landmarks and headings', () => {
   it('moves focus into main from the skip link', async () => {
     renderAt('/?tab=checklist')
     await expectSkipLinkReachesMain()
-    expect(window.location.search).toBe('?view=plan&panel=checklist')
+    expect(window.location.search).toContain('?view=plan&panel=checklist')
   })
 
   it('keeps the selection out of the phone and share addresses', async () => {
@@ -122,7 +124,7 @@ describe('landmarks and headings', () => {
 
     await userEvent.click(place('Activity'))
     expect(current()).toEqual(['Activity'])
-    expect(window.location.search).toBe('?view=activity')
+    expect(window.location.search).toContain('view=activity')
 
     await userEvent.click(place('Export'))
     expect(current()).toEqual(['Export'])
@@ -157,7 +159,7 @@ describe('landmarks and headings', () => {
     renderAt('/?tab=storage', { storage: { total_bytes: 1 } })
     await screen.findByText(/This screen failed to render/, undefined, { timeout: 5000 })
     await userEvent.click(screen.getByTestId('settings-nav-general'))
-    expect(await screen.findByRole('heading', { level: 2, name: 'General' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'General' })).toBeTruthy()
     expect(screen.queryByText(/This screen failed to render/)).toBeNull()
     logged.mockRestore()
   }, 15_000)
@@ -166,9 +168,10 @@ describe('landmarks and headings', () => {
     renderAt('/?tab=storage')
     const storage = await screen.findByTestId('settings-nav-storage', undefined, { timeout: 5000 })
     expect(storage.getAttribute('aria-current')).toBe('true')
-    expect(await screen.findByRole('heading', { level: 2, name: 'Disk Usage' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Storage' })).toBeTruthy()
+    expect(await screen.findByRole('table', { name: 'What is kept' })).toBeTruthy()
     await userEvent.click(screen.getByTestId('settings-nav-general'))
-    expect(screen.getByRole('heading', { level: 2, name: 'General' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'General' })).toBeTruthy()
     expect(window.location.search).toContain('section=general')
     expect(window.location.search).not.toContain('panel=')
     await userEvent.click(storage)

@@ -16,19 +16,19 @@ export class FakeViewer {
   nextCameraTarget = new Vector3()
   keyDownListener = null
   url = ''
-  addSplatScene = vi.fn(async (url: string) => { this.url = url })
+  addSplatScene = vi.fn(async (file: Request) => { this.url = String(file) })
   splatRenderReady = true
   splatMesh = { scenes: [{ splatBuffer: { of: 'preview' } }] }
   /** The download that goes on, for a test to move along and end. */
   download: { url: string; progress(percent?: number): void; finish(): void; fail(): void; abort(): void } | null = null
-  downloadSplatSceneToSplatBuffer = (url: string, _least: number, progress: (percent?: number) => void) => {
+  downloadSplatSceneToSplatBuffer = (file: Request, _least: number, progress: (percent?: number) => void) => {
     const settle = {} as { finish(): void; fail(): void }
     const promise = new Promise<object>((resolve, reject) => {
       settle.finish = () => resolve({ of: 'full' })
       settle.fail = () => reject(new Error('Fetch failed'))
     })
     const abort = vi.fn(() => settle.fail())
-    this.download = { url, progress, ...settle, abort }
+    this.download = { url: String(file), progress, ...settle, abort }
     return Object.assign(promise, { abort })
   }
   addSplatBuffersToMesh = (buffers: object[]) => {

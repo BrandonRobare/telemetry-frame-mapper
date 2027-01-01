@@ -1,43 +1,42 @@
 import Button from '../../shared/components/Button'
 import EmptyState from '../../shared/components/EmptyState'
 import { Icon, type IconName } from '../../shared/components/Icon'
-import LogoMark from '../../shared/components/LogoMark'
 import Picture from '../../shared/components/Picture'
 import ReadError from '../../shared/components/ReadError'
 import { SOURCES } from '../../shared/navigation/screens'
-import type { PipelineStage, StageState } from '../../shared/pipeline/stages'
+import type { CaptureSource, PipelineStage, StageState } from '../../shared/pipeline/stages'
 import { usePipelineStatus, type PipelineStatus } from '../../shared/pipeline/usePipelineStatus'
 import { useMapStore } from '../../shared/stores/mapStore'
 import { capital } from '../../shared/utils/capital'
 import { countOf } from '../../shared/utils/count'
 import { formatDay } from '../../shared/utils/day'
+import { evenly } from '../../shared/utils/evenly'
 import type { Image, Session } from '../../types/api'
 import { useQuickReport } from '../map/hooks/useQuickReport'
 import { useImages } from '../review/useImages'
 import { useDefects } from '../session-log/defects'
 import { useFlightEntries } from '../session-log/flightEntries'
 import SessionNotes from '../sessions/SessionNotes'
+import FirstStart from './FirstStart'
 import { useSessions } from '../sessions/useSessions'
 import { useReconstructionDetails } from '../splat/queries'
 import PhotoCheck from './PhotoCheck'
 import { countedRun, pictureLine, placedText, stepTexts } from './steps'
 
 interface Props {
-  onImport?: () => void
+  onImport?: (kind: CaptureSource) => void
+  /** Nothing was ever imported. */
+  first?: boolean
 }
 
 const STEP_ICONS: Record<Exclude<StageState, 'pending'>, IconName> = {
   done: 'check', active: 'right', unknown: 'right', blocked: 'warn', needs_review: 'warn', stale: 'warn', failed: 'warn',
 }
 
-const STRIP = 7
-
-/** A few photos from the whole flight, evenly apart. */
+/** A few photos from the whole flight. */
 function strip(photos: Image[]): Image[] {
   const good = photos.filter((p) => p.usable)
-  const from = good.length ? good : photos
-  if (from.length <= STRIP) return from
-  return Array.from({ length: STRIP }, (_, i) => from[Math.round((i * (from.length - 1)) / (STRIP - 1))]!)
+  return evenly(good.length ? good : photos, 7)
 }
 
 /** The photo that was taken first, a usable one if there is any: the one Projects shows too. */
@@ -72,7 +71,7 @@ function About({ session, status, onImport }: Props & { session: Session; status
   const reason = run?.failed ? run.error?.trim().split('\n').at(-1) : null
 
   const open = (stage: PipelineStage) => {
-    if (stage.key === 'import') onImport?.()
+    if (stage.key === 'import') onImport?.(source)
     else setRequestedTab(stage.tab)
   }
 
@@ -86,7 +85,7 @@ function About({ session, status, onImport }: Props & { session: Session; status
             description={importing.total ? `${importing.processed} of ${importing.total} so far. You can leave this page.` : 'Looking for the photos.'}
           />
         ) : nothing ? (
-          <EmptyState heading="h2" title="No photos yet" description="Choose a folder with the photos of one flight." actionLabel="Import" onAction={onImport} />
+          <EmptyState heading="h2" title="No photos yet" description="Choose a folder with the photos of one flight." actionLabel="Import" onAction={() => onImport?.('drone')} />
         ) : (
           <div className="fm-hero">
             <button
@@ -161,23 +160,14 @@ function About({ session, status, onImport }: Props & { session: Session; status
   )
 }
 
-export default function OverviewTab({ onImport }: Props) {
+export default function OverviewTab({ onImport, first = false }: Props) {
   const sessionId = useMapStore((s) => s.selectedSessionId)
-  const inProject = useMapStore((s) => typeof s.selectedProjectId === 'number')
   const status = usePipelineStatus(sessionId)
 
   if (sessionId === null) {
-    if (inProject) {
-      return <EmptyState title="No session here yet" description="Import one into this project, or choose another project." actionLabel="Import" onAction={onImport} />
-    }
-    return (
-      <div className="fm-start">
-        <LogoMark size={56} />
-        <h1>Telemetry Frame Mapper</h1>
-        <p>Choose a folder with the photos of one flight to start.</p>
-        <Button variant="ghost" onClick={onImport}>Import</Button>
-      </div>
-    )
+    return first
+      ? <FirstStart onImport={onImport} />
+      : <EmptyState title="No session here yet" description="Import one, or choose another project." actionLabel="Import" onAction={() => onImport?.('drone')} />
   }
   if (!status.session) {
     return (

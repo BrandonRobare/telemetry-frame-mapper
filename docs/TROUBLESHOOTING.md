@@ -36,8 +36,8 @@ The SRT timestamps give no flight length to estimate the rate from. Pass the ext
 
 ## Web app
 
-**Import modal: `400 — Folder not found: <path>`**
-The import field takes a path **relative to the repo's `imports/` directory** — enter `2026-06-11-site-a`, not `C:\flights\site-a`. Absolute paths and `..` are rejected (path-traversal hardening). Move your folder under `imports/` first.
+**Import: `Folder not found: <path>`**
+**Folder on the server** takes a path **as seen from the repo's `imports/` directory** — enter `2026-06-11-site-a`, not `C:\flights\site-a`. Absolute paths and `..` are rejected (path-traversal hardening). Move your folder under `imports/` first, or use **Choose a folder**, which uploads the photos from the computer you sit at.
 
 **Frontend loads but every panel says it can't reach the API.**
 The backend isn't running or is on a different port. Start `python -m backend` from the **repo root**; it uses the `deployment` settings in `config.yaml` and starts one API process. The UI expects `http://localhost:8000` by default (override with `VITE_API_URL`). If the frontend is on another origin, add that exact `http://` or `https://` origin to `deployment.cors_origins` and restart.
@@ -60,7 +60,7 @@ Common causes: too few overlapping frames (extract at a higher fps or fly with m
 Training dependencies are missing, and the app says "Photos placed, but no 3D scene: no splat trainer is installed." The log will show `Gaussian Splatting skipped: …` with guidance ending in "The reconstruction will complete with COLMAP sparse cloud only." Install torch + gsplat per [SETUP.md](SETUP.md). You still have the sparse cloud, LAS export, and coverage data.
 
 **`GPU ran out of memory — switch to 'quick' preset or reduce frame count`**
-Exactly that. 4 GB cards: use `quick`, reduce the frame selection under **Frames > Review**, or crop to a target area. Close other GPU apps (browsers with WebGL tabs count).
+Exactly that. 4 GB cards: use `quick`, reduce the frame selection under **Frames**, or choose a target area. Close other GPU apps (browsers with WebGL tabs count).
 
 **First training job sits at the start of `running_gsplat` for many minutes.**
 If no prebuilt gsplat wheel matched your torch/CUDA, gsplat JIT-compiles its CUDA kernels on the **first rasterization** (5–15 min; needs MSVC `cl.exe` and `nvcc` on PATH on Windows). Warm up once before starting jobs (see the SETUP.md GPU section).

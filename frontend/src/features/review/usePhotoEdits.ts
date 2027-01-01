@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { get, patch, post } from '../../shared/api/client'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { patch, post } from '../../shared/api/client'
 import { useToast } from '../../shared/hooks/useToast'
 import type { Image } from '../../types/api'
 import { invalidateUsableCount } from './photo'
+import { useFrameSelection } from './useFrameSelection'
 
 type Mark = Partial<Pick<Image, 'flag' | 'usable'>>
 type Patch = Mark & { image_ids: number[] }
@@ -81,14 +82,11 @@ export function usePhotoEdits(sessionId: number) {
   }
 }
 
-/** The ticks "For reconstruction". Once there is one, a run takes only ticked photos. */
+/** The ticks, and how they are saved. */
 export function useTicks(sessionId: number) {
   const qc = useQueryClient()
   const queryKey = ['frame-selection', sessionId]
-  const { data, isLoadingError } = useQuery<{ image_ids: number[] }>({
-    queryKey,
-    queryFn: () => get(`/reconstruction/frame-selection/${sessionId}`),
-  })
+  const { data, isLoadingError } = useFrameSelection(sessionId)
   const mutationKey = ['ticks', sessionId]
   const save = useMutation({
     mutationKey,

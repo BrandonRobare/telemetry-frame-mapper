@@ -1,603 +1,328 @@
-import { useState, useEffect, useEffectEvent, useRef, useCallback } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { watchBrowserImport } from '../../shared/api/useSessionProgress'
-import { addImportedSession, useImportSession } from '../../shared/api/mutations'
-import {
-  browserUploadDisplayPath,
-  summarizeBrowserUpload,
-  uploadBrowserImport,
-  type BrowserUploadFilePlan,
-  type BrowserUploadProgress,
-} from '../../shared/api/browserUpload'
-import { projectIdForApi, useMapStore } from '../../shared/stores/mapStore'
-import { useQuickReport } from '../map/hooks/useQuickReport'
-import PhotoCheck from '../overview/PhotoCheck'
-import { countOf } from '../../shared/utils/count'
-import { Progress } from '../../shared/components/Progress'
-import { Icon } from '../../shared/components/Icon'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import type { DragEvent } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { uploadBrowserImport, type BrowserUploadFilePlan, type BrowserUploadProgress } from '../../shared/api/browserUpload'
+import { get, post } from '../../shared/api/client'
+import { addImportedSession } from '../../shared/api/mutations'
+import { useSessionProgress, watchImport } from '../../shared/api/useSessionProgress'
 import { Caution } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
-import { apiUrl } from '../../shared/api/client'
-import { validateImportPath } from './validateImportPath'
+import { Choice } from '../../shared/components/Choice'
+import { Field } from '../../shared/components/Field'
+import { Icon } from '../../shared/components/Icon'
+import { Progress } from '../../shared/components/Progress'
+import { useToast } from '../../shared/hooks/useToast'
+import type { CaptureSource } from '../../shared/pipeline/stages'
+import { projectIdForApi, useMapStore } from '../../shared/stores/mapStore'
+import { countOf } from '../../shared/utils/count'
+import { evenly } from '../../shared/utils/evenly'
+import type { Session, SessionProgress } from '../../types/api'
+import { useQuickReport } from '../map/hooks/useQuickReport'
+import { projectName, useProjects } from '../sessions/useProjects'
+import { formatBytes } from '../storage/formatBytes'
 import TeslaImportForm from '../tesla/TeslaImportForm'
+import Imported from './Imported'
+import { dropped, picked, sortOut, type Chosen } from './chosenPhotos'
+import { validateImportPath } from './validateImportPath'
 
-type HealthStatus = 'checking' | 'ok' | 'down'
-type ImportMode = 'browser' | 'server-path'
+const KINDS: Record<CaptureSource, string> = { drone: 'Drone photos', tesla: 'Tesla Dashcam' }
 
-function useBackendHealth(enabled: boolean): HealthStatus {
-  const [status, setStatus] = useState<HealthStatus>('checking')
-
-  const check = useCallback(async (signal: AbortSignal) => {
-    try {
-      const res = await fetch(apiUrl('/health'), { signal, credentials: 'include' })
-      setStatus(res.ok ? 'ok' : 'down')
-    } catch {
-      if (!signal.aborted) setStatus('down')
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!enabled) return
-    const controller = new AbortController()
-
-    queueMicrotask(() => setStatus('checking'))
-    const initialCheck = window.setTimeout(() => { void check(controller.signal) }, 0)
-    // Re-poll every 5 s while the modal is open so it auto-recovers
-    const interval = setInterval(() => { void check(controller.signal) }, 5_000)
-    return () => {
-      controller.abort()
-      window.clearTimeout(initialCheck)
-      clearInterval(interval)
-    }
-  }, [enabled, check])
-
-  return status
+/** A photo that only the browser has yet. Its address is given back when it goes, and one that is
+    no picture leaves its place grey. */
+function LocalPhoto({ file }: { file: File }) {
+  const show = useCallback((img: HTMLImageElement) => {
+    const address = URL.createObjectURL(file)
+    img.src = address
+    return () => URL.revokeObjectURL(address)
+  }, [file])
+  return <img ref={show} className="fm-picture" alt="" decoding="async" onError={(event) => event.currentTarget.removeAttribute('src')} />
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  const units = ['KB', 'MB', 'GB']
-  let value = bytes / 1024
-  let unitIndex = 0
-  while (value >= 1024 && unitIndex < units.length - 1) {
-    value /= 1024
-    unitIndex += 1
-  }
-  return `${value.toFixed(value >= 10 ? 0 : 1)} ${units[unitIndex]}`
+function openSession(id: number) {
+  const { setSession, setRequestedTab } = useMapStore.getState()
+  setSession(id)
+  setRequestedTab('overview')
 }
 
-function filesToPlans(fileList: FileList | File[]): BrowserUploadFilePlan[] {
-  return Array.from(fileList).map((file) => ({
-    file,
-    path: browserUploadDisplayPath(file),
-  }))
+/** How an import ended whose window was closed before. */
+function tell({ id, name }: Session, end: SessionProgress | undefined) {
+  const { addToast } = useToast.getState()
+  if (end?.status === 'done') addToast(`The photos of ${name} are imported`, 'success', { label: 'Open', onClick: () => openSession(id) })
+  else addToast(`${name}: ${end?.error ?? 'it is not known how the import ended'}`, 'error')
 }
 
-interface ImportModalProps {
-  open: boolean
+function leftOutText({ photos, other }: Chosen): string | null {
+  const names = other.slice(0, 3).join(', ') + (other.length > 3 ? ` and ${other.length - 3} more` : '')
+  if (photos.length) return other.length ? `${countOf(other.length, 'file')} left out, as only JPEG photos can be used: ${names}` : null
+  return `There is no JPEG photo in it${names && `, only ${names}`}.`
+}
+
+const holdsFiles = (event: DragEvent) => event.dataTransfer.types.includes('Files')
+
+interface Props {
+  /** What it starts with. */
+  kind?: CaptureSource
   onClose: () => void
 }
 
-export default function ImportModal({ open, onClose }: ImportModalProps) {
-  const [mode, setMode] = useState<ImportMode>('browser')
-  const [source, setSource] = useState<'drone' | 'tesla'>('drone')
-  // The Tesla form stays mounted once opened, so switching keeps what was typed.
-  const [teslaOpened, setTeslaOpened] = useState(false)
-  const [teslaBusy, setTeslaBusy] = useState(false)
-  const [name, setName] = useState('')
-  const [folderPath, setFolderPath] = useState('')
-  const [pathError, setPathError] = useState<string | null>(null)
-  const [browserFiles, setBrowserFiles] = useState<BrowserUploadFilePlan[]>([])
-  const [skippedFiles, setSkippedFiles] = useState<string[]>([])
-  const [browserProgress, setBrowserProgress] = useState<BrowserUploadProgress | null>(null)
-  const [browserError, setBrowserError] = useState<string | null>(null)
-  const [isBrowserUploading, setIsBrowserUploading] = useState(false)
-  const uploadAbortRef = useRef<AbortController | null>(null)
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const { mutate, isPending, isImporting, progress, data: importedSession, isError, error, reset } = useImportSession()
-  const selectedProjectId = useMapStore((s) => projectIdForApi(s.selectedProjectId))
-  const { setSession } = useMapStore()
-  const queryClient = useQueryClient()
-  const nameRef = useRef<HTMLInputElement>(null)
-  const dialogRef = useRef<HTMLDivElement>(null)
-  const prevFocusRef = useRef<HTMLElement | null>(null)
-  const backendStatus = useBackendHealth(open)
-  const lastDoneSessionRef = useRef<number | null>(null)
-  const [postImportDismissed, setPostImportDismissed] = useState(false)
-  const importDoneSessionId = (!isImporting && importedSession && progress?.status === 'done')
-    ? importedSession.id
-    : null
-  const { data: quickReport } = useQuickReport(importDoneSessionId)
+/** The window that brings photos or clips in, from choosing them to the new session. */
+export default function ImportModal({ kind: first = 'drone', onClose }: Props) {
+  const qc = useQueryClient()
+  const { data: projects = [] } = useProjects()
+  // Asked again and again, so that it goes on by itself once the app runs again.
+  const stopped = useQuery({ queryKey: ['health'], queryFn: () => get('/health'), refetchInterval: 5000, retry: false }).isError
 
-  // Auto-focus name input when modal opens; remember what to restore focus to.
-  useEffect(() => {
-    if (open) {
-      prevFocusRef.current = document.activeElement as HTMLElement
-      setTimeout(() => nameRef.current?.focus(), 50)
-    }
-  }, [open])
+  const [kind, setKind] = useState(first)
+  // The form for clips stays once it was open, so switching keeps what was typed.
+  const [clipsOpened, setClipsOpened] = useState(first === 'tesla')
+  const [clipsBusy, setClipsBusy] = useState(false)
+  const [projectId, setProjectId] = useState(() => projectIdForApi(useMapStore.getState().selectedProjectId))
+  /** What was typed as the name. Until then it is the folder's. */
+  const [typed, setTyped] = useState<string | null>(null)
+  const [onServer, setOnServer] = useState(false)
+  const [path, setPath] = useState('')
+  const [chosen, setChosen] = useState<Chosen | null>(null)
+  const [sent, setSent] = useState<BrowserUploadProgress | null>(null)
 
-  // Keep Tab focus inside the dialog.
-  function trapTab(e: React.KeyboardEvent) {
-    if (e.key !== 'Tab' || !dialogRef.current) return
-    const nodes = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), input:not([disabled]), [href], select, textarea, summary, [tabindex]:not([tabindex="-1"])',
-    )).filter((node) => !node.closest('[hidden]') && !node.closest('details:not([open]) > :not(summary)'))
-    const first = nodes[0]
-    const last = nodes[nodes.length - 1]
-    if (!first || !last) return
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
-  }
+  const dialog = useRef<HTMLDialogElement>(null)
+  const title = useRef<HTMLHeadingElement>(null)
+  const folderButton = useRef<HTMLButtonElement>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const nameInput = useRef<HTMLInputElement>(null)
+  const upload = useRef<AbortController | null>(null)
+  // State lags a second click; this does not.
+  const starting = useRef(false)
+  const open = useRef(true)
+  const titleId = useId()
+  const missingId = useId()
 
-  // Select the session as soon as it's created (server-path mode) — well before
-  // ingest finishes — so the Map tab can render footprints accumulating live
-  // and make coverage gaps visible during the import, not just after (#361).
-  const importedSessionId = importedSession?.id
-  useEffect(() => {
-    if (importedSessionId !== undefined) {
-      setSession(importedSessionId)
-    }
-  }, [importedSessionId, setSession])
+  const photos = chosen?.photos ?? []
+  const folder = onServer ? path.split(/[\\/]/).filter(Boolean).at(-1) : chosen?.folder
+  const name = typed ?? (kind === 'drone' && folder ? folder : '')
 
-  // When the background import finishes successfully, show the post-import QA card.
-  useEffect(() => {
-    if (!isImporting && importedSessionId !== undefined && progress?.status === 'done') {
-      // If a new import completed (different session), reset dismiss state
-      if (lastDoneSessionRef.current !== importedSessionId) {
-        lastDoneSessionRef.current = importedSessionId
-        setPostImportDismissed(false)
-      }
-      // Don't auto-close — let the user see the QA card and dismiss
-    }
-  }, [isImporting, progress?.status, importedSessionId])
-
-  const summary = summarizeBrowserUpload(browserFiles)
-  const uploadPct = browserProgress && browserProgress.totalBytes > 0
-    ? Math.round((browserProgress.uploadedBytes / browserProgress.totalBytes) * 100)
-    : browserProgress?.status === 'importing'
-      ? 100
-      : 0
-  const progressPct =
-    progress && progress.total > 0
-      ? Math.round((progress.processed / progress.total) * 100)
-      : progress?.status === 'running'
-        ? 5          // show a sliver while total hasn't been computed yet
-        : 0
-
-  // Terminal 'unknown' state: the server lost this import's in-memory progress (e.g. after
-  // an API restart, #507). Treat it as not-busy so the user can close/dismiss the modal.
-  const progressUnavailable = isImporting && progress?.status === 'unknown'
-  const isBusy = ((isPending || isImporting || isBrowserUploading) && !progressUnavailable) || teslaBusy
-  const backendDown = backendStatus === 'down'
-  const errorMessage = browserError
-    || (isError
-      ? (error as Error)?.message ?? 'Import failed. Check the folder path and that the backend is running.'
-      : progress?.status === 'error'
-        ? progress.error || 'Import pipeline failed on the server. Check the backend logs and try again.'
-        : null)
-
-  function resetBrowserState() {
-    setBrowserFiles([])
-    setSkippedFiles([])
-    setBrowserProgress(null)
-    setBrowserError(null)
-    uploadAbortRef.current = null
-    if (fileInputRef.current) fileInputRef.current.value = ''
-  }
-
-  function handleClose() {
-    if (isBusy) return
-    setName('')
-    setSource('drone')
-    setTeslaOpened(false)
-    setFolderPath('')
-    setPathError(null)
-    resetBrowserState()
-    reset()
-    onClose()
-    prevFocusRef.current?.focus?.()
-  }
-
-  // ESC key closes modal (unless import is in progress). An effect event sees the
-  // current isBusy, which also depends on the polled progress status.
-  const onEscape = useEffectEvent((e: KeyboardEvent) => {
-    if (e.key === 'Escape') handleClose()
+  const start = useMutation({
+    mutationFn: async () => {
+      if (onServer) return post<Session>('/sessions/import', { name: name.trim(), folder_path: path.trim(), project_id: projectId })
+      upload.current = new AbortController()
+      return (await uploadBrowserImport({
+        name: name.trim(), projectId, files: photos, signal: upload.current.signal, onProgress: setSent,
+      })).session
+    },
+    onSuccess: (session) => {
+      addImportedSession(qc, session)
+      watchImport(qc, session.id, (end) => { if (!open.current) tell(session, end) })
+    },
+    onSettled: () => { starting.current = false },
   })
+  const session = start.data
+  const { data: progress, isLoadingError: lost } = useSessionProgress(session?.id ?? null)
+  const step = start.isPending ? 'sending'
+    : !session || progress?.status === 'error' ? 'choosing'
+      : lost || progress?.status === 'unknown' ? 'lost'
+        : progress?.status === 'done' ? 'done' : 'reading'
+  const { data: report, isLoadingError: reportFailed } = useQuickReport(step === 'done' && session ? session.id : null)
+  const busy = step === 'sending' || clipsBusy
+
+  const reading = 'Reading the photos'
+  const heading = clipsBusy ? 'Opening the recordings' : {
+    choosing: 'Import',
+    sending: onServer ? reading : 'Uploading the photos',
+    reading,
+    done: report ? `${countOf(report.total_frames, 'photo')} imported` : reportFailed ? 'The photos are imported' : 'Checking the photos',
+    lost: 'It is not known how the import ended',
+  }[step]
+
   useEffect(() => {
-    if (!open) return
-    const handler = (e: KeyboardEvent) => onEscape(e)
-    window.addEventListener('keydown', handler)
-    return () => window.removeEventListener('keydown', handler)
-  }, [open])
+    open.current = true
+    if (dialog.current && !dialog.current.open) dialog.current.showModal()
+    folderButton.current?.focus()
+    return () => { open.current = false }
+  }, [])
 
-  function handleFilesSelected(fileList: FileList | File[]) {
-    const plans = filesToPlans(fileList).filter((item) => /\.jpe?g$/i.test(item.path))
-    const skipped = Array.from(fileList)
-      .map((file) => browserUploadDisplayPath(file))
-      .filter((path) => !/\.jpe?g$/i.test(path))
-    setSkippedFiles(skipped)
-    setBrowserFiles(plans)
-    setBrowserError(plans.length === 0 ? 'Choose one or more JPEG images to upload.' : null)
-    setBrowserProgress(null)
+  // What was pressed is gone or off by then, and the title says what is happening.
+  const before = useRef(heading)
+  useEffect(() => {
+    if (before.current !== heading) title.current?.focus()
+    before.current = heading
+  }, [heading])
+
+  const close = () => dialog.current?.close()
+
+  function take(files: BrowserUploadFilePlan[]) {
+    const now = sortOut(files)
+    start.reset()
+    setOnServer(false)
+    setChosen(now)
+    if (!typed?.trim()) setTyped(null)
+    if (now.photos.length) nameInput.current?.focus()
   }
 
-  async function handleBrowserUpload() {
-    if (!name.trim() || browserFiles.length === 0) return
-    const controller = new AbortController()
-    uploadAbortRef.current = controller
-    setBrowserError(null)
-    setIsBrowserUploading(true)
-    try {
-      const result = await uploadBrowserImport({
-        name: name.trim(),
-        projectId: selectedProjectId,
-        files: browserFiles,
-        signal: controller.signal,
-        onProgress: setBrowserProgress,
-      })
-      // Ingest keeps running server-side after this resolves; selecting the
-      // session now (rather than waiting for it to finish) lets the Map tab
-      // pick up the live coverage-gap overlay while frames are still being
-      // processed (#361).
-      addImportedSession(queryClient, result.session)
-      watchBrowserImport(queryClient, result.session.id)
-      setSession(result.session.id)
-      setIsBrowserUploading(false)
-      handleClose()
-    } catch (err) {
-      const message = err instanceof DOMException && err.name === 'AbortError'
-        ? 'Upload cancelled.'
-        : err instanceof Error ? err.message : 'Upload failed.'
-      setBrowserError(message)
-      setIsBrowserUploading(false)
-      uploadAbortRef.current = null
-    }
+  function again() {
+    start.reset()
+    setChosen(null)
+    setPath('')
+    setTyped(null)
   }
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
-    if (mode === 'browser') {
-      void handleBrowserUpload()
-      return
-    }
-    if (!name.trim() || !folderPath.trim()) return
-    const pathProblem = validateImportPath(folderPath)
-    setPathError(pathProblem)
-    if (pathProblem) return
-    mutate({ name: name.trim(), folder_path: folderPath.trim(), project_id: selectedProjectId })
-  }
+  const missing = (onServer ? validateImportPath(path) : photos.length ? null : 'Choose a folder with photos first.')
+    ?? (name.trim() ? null : 'Give the session a name first.')
+  const failure = start.error
+    ? start.error.name === 'AbortError' ? 'The upload was cancelled.' : start.error.message
+    : progress?.status === 'error' ? progress.error ?? 'The photos could not be read.' : null
+  const leftOut = !onServer && chosen && leftOutText(chosen)
 
-  function cancelBrowserUpload() {
-    uploadAbortRef.current?.abort()
-  }
-
-  if (!open) return null
-
-  return (
-    /* Backdrop */
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Import Session"
-      onClick={(e) => { if (e.target === e.currentTarget && !isBusy) handleClose() }}
-      style={{
-        position: 'fixed', inset: 0, zIndex: 1000,
-        background: 'var(--scrim)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        padding: 12,
-      }}
-    >
-      {/* Dialog box */}
-      <div
-        ref={dialogRef}
-        onKeyDown={trapTab}
-        className="fm-window fm-import-dialog"
-        style={{
-          width: 520,
-          maxWidth: '100%',
-          maxHeight: 'calc(100dvh - 24px)',
-          overflowY: 'auto',
-          padding: '24px 28px',
-          position: 'relative',
-        }}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between" style={{ marginBottom: 20 }}>
-          <h2 className="text-base font-semibold" style={{ color: 'var(--text)', margin: 0 }}>
-            Import Session
-          </h2>
-          {!isBusy && (
-            <Button variant="quiet" onClick={handleClose} aria-label="Close" className="fm-square">
-              <Icon name="close" />
-            </Button>
-          )}
-        </div>
-
-        {/* Backend health warning */}
-        {backendStatus !== 'ok' && (
-          <div
-            className={`text-xs ${backendDown ? 'fm-error' : 'fm-box'}`}
-            style={{ padding: '8px 12px', marginBottom: 16 }}
-          >
-            {backendDown ? (
-              <>
-                <strong>Backend is not running.</strong> Start it with:
-                <code
-                  style={{
-                    display: 'block',
-                    marginTop: 5,
-                    padding: '4px 8px',
-                    background: 'var(--accent-soft)',
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: 'var(--text-xs)',
-                    userSelect: 'all',
-                  }}
-                >
-                  python -m backend
-                </code>
-              </>
-            ) : (
-              'Checking backend…'
-            )}
-          </div>
+  const fields = (
+    <div className="fm-two">
+      <Field label={typed === null && name ? 'Session name, from the folder' : 'Session name'}>
+        {(control) => (
+          <input {...control} ref={nameInput} type="text" maxLength={200} autoComplete="off" spellCheck={false}
+            value={name} onChange={(event) => setTyped(event.target.value)} />
         )}
-
-        <fieldset className="flex gap-4 flex-wrap text-sm" disabled={isBusy}
-          style={{ border: 'none', padding: 0, margin: '0 0 16px', color: 'var(--text)' }}>
-          <legend className="sr-only">Source</legend>
-          {([['drone', 'Drone'], ['tesla', 'Tesla Dashcam']] as const).map(([value, label]) => (
-            <label key={value} className="flex items-center gap-1.5 cursor-pointer" style={{ minHeight: 24 }}>
-              <input type="radio" name="import-source" checked={source === value}
-                onChange={() => { setSource(value); if (value === 'tesla') setTeslaOpened(true) }} />
-              {label}
-            </label>
-          ))}
-        </fieldset>
-
-        {teslaOpened && (
-          <div hidden={source !== 'tesla'}>
-            <TeslaImportForm name={name} onNameChange={setName} backendDown={backendDown}
-              onBusyChange={setTeslaBusy} onClose={handleClose} />
-          </div>
+      </Field>
+      <Field label="Project">
+        {(control) => (
+          <select {...control} value={projectId ?? ''} onChange={(event) => setProjectId(Number(event.target.value) || null)}>
+            {[...new Set([null, ...projects.map(({ id }) => id), projectId])].map((id) => (
+              <option key={id} value={id ?? ''}>{projectName(projects, id)}</option>
+            ))}
+          </select>
         )}
+      </Field>
+    </div>
+  )
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} hidden={source !== 'drone'}>
-          <div style={{ marginBottom: 16 }}>
-            <label
-              htmlFor="import-name"
-              className="text-xs font-medium block"
-              style={{ color: 'var(--text-muted)', marginBottom: 6 }}
-            >
-              Session name
-            </label>
-            <input
-              id="import-name"
-              ref={nameRef}
-              type="text"
-              name="session-name"
-              autoComplete="off"
-              spellCheck={false}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Field A, 2026-05-02"
-              disabled={isBusy}
-              style={{ width: '100%', boxSizing: 'border-box', opacity: isBusy ? 0.6 : 1 }}
-            />
-          </div>
-
-          <div className="fm-import-mode-toggle flex gap-2" style={{ marginBottom: 16 }}>
-            <Button
-              type="button"
-              variant={mode === 'browser' ? 'primary' : 'ghost'}
-              disabled={isBusy}
-              onClick={() => setMode('browser')}
-            >
-              Upload / cloud drive
-            </Button>
-            <Button
-              type="button"
-              variant={mode === 'server-path' ? 'primary' : 'ghost'}
-              disabled={isBusy}
-              onClick={() => setMode('server-path')}
-            >
-              Server path
-            </Button>
-          </div>
-
-          {mode === 'browser' ? (
-            <div style={{ marginBottom: 20 }}>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,.jpg,.jpeg"
-                multiple
-                // Chromium exposes directory selection via this non-standard attribute.
-                {...{ webkitdirectory: '' }}
-                style={{ display: 'none' }}
-                onChange={(e) => { if (e.target.files) handleFilesSelected(e.target.files) }}
-              />
-              <div
-                className="fm-box"
-                role="button"
-                tabIndex={0}
-                onClick={() => fileInputRef.current?.click()}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') fileInputRef.current?.click()
-                }}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault()
-                  handleFilesSelected(e.dataTransfer.files)
-                }}
-                style={{
-                  borderStyle: 'dashed',
-                  borderColor: 'var(--border-strong)',
-                  padding: 18,
-                  color: 'var(--text-muted)',
-                  cursor: isBusy ? 'default' : 'pointer',
-                  textAlign: 'center',
-                }}
-              >
-                <div className="text-sm" style={{ color: 'var(--text)', marginBottom: 4 }}>
-                  Drop a JPEG folder or image batch here
-                </div>
-                <div className="text-xs">or choose a local or cloud-synced folder</div>
-              </div>
-              <p className="text-xs" style={{ color: 'var(--text-muted)', marginTop: 8 }}>
-                {summary.count > 0
-                  ? `${summary.count} JPEG files selected (${formatBytes(summary.totalBytes)})`
-                  : 'Choose a folder synced by OneDrive, Google Drive, Dropbox, or another desktop client. Files are uploaded in chunks; the app never receives cloud-provider credentials.'}
-              </p>
-              {skippedFiles.length > 0 && (
-                <Caution className="text-xs" style={{ marginTop: 4 }} role="status">
-                  {skippedFiles.length} non-JPEG file{skippedFiles.length === 1 ? '' : 's'} skipped:{' '}
-                  {skippedFiles.slice(0, 3).join(', ')}
-                  {skippedFiles.length > 3 ? ` (+${skippedFiles.length - 3} more)` : ''}
-                </Caution>
-              )}
-            </div>
-          ) : (
-            <div style={{ marginBottom: 20 }}>
-              <label
-                htmlFor="import-folder"
-                className="text-xs font-medium block"
-                style={{ color: 'var(--text-muted)', marginBottom: 6 }}
-              >
-                Path inside imports/ folder
-              </label>
-              <input
-                id="import-folder"
-                type="text"
-                name="folder-path"
-                autoComplete="off"
-                spellCheck={false}
-                value={folderPath}
-                onChange={(e) => { setFolderPath(e.target.value); setPathError(null) }}
-                placeholder="e.g. 2026-05-02-field-a"
-                disabled={isBusy}
-                style={{ width: '100%', boxSizing: 'border-box', opacity: isBusy ? 0.6 : 1 }}
-              />
-              <p className="text-xs" style={{ color: 'var(--text-muted)', marginTop: 5 }}>
-                Relative path inside the server's imports/ folder. Copy your JPEG files there first.
-              </p>
-              {pathError && (
-                <p className="text-xs" style={{ color: 'var(--danger)', marginTop: 4 }}>
-                  {pathError}
-                </p>
-              )}
-            </div>
-          )}
-
-          {/* Progress section */}
-          {isBrowserUploading && browserProgress && (
-            <div style={{ marginBottom: 20 }}>
-              <div className="flex justify-between text-xs" style={{ color: 'var(--text-muted)', marginBottom: 6 }}>
-                <span>
-                  {browserProgress.status === 'importing'
-                    ? 'Upload complete — starting import…'
-                    : `Uploading… ${formatBytes(browserProgress.uploadedBytes)} / ${formatBytes(browserProgress.totalBytes)}`}
-                </span>
-                <span>{uploadPct}%</span>
-              </div>
-              <Progress label="Upload progress" value={uploadPct} />
-            </div>
-          )}
-
-          {isImporting && progress && progress.status !== 'unknown' && (
-            <div style={{ marginBottom: 20 }}>
-              <div className="flex justify-between text-xs" style={{ color: 'var(--text-muted)', marginBottom: 6 }}>
-                <span>
-                  {progress.status === 'running'
-                    ? `Processing… ${progress.processed} / ${progress.total} images`
-                    : progress.status === 'done'
-                      ? 'Complete!'
-                      : 'Starting…'}
-                </span>
-                <span>{progressPct}%</span>
-              </div>
-              <Progress label="Import progress" value={progressPct} />
-            </div>
-          )}
-
-          {/* Progress lost (e.g. API restarted mid-import) — terminal, not an error */}
-          {progressUnavailable && (
-            <div
-              className="fm-box text-xs"
-              style={{ padding: '8px 12px', marginBottom: 16, color: 'var(--text-muted)' }}
-            >
-              Progress unavailable — the import may have been interrupted; check the session list.
-            </div>
-          )}
-
-          {/* Error */}
-          {errorMessage && (
-            <div
-              className="fm-error text-xs"
-              style={{ padding: '8px 12px', marginBottom: 16 }}
-            >
-              {errorMessage}
-            </div>
-          )}
-
-          {/* What came in, and what the check found */}
-          {importDoneSessionId && quickReport && !postImportDismissed && !isBusy && (
-            <div style={{ marginBottom: 16 }}>
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold" style={{ color: 'var(--text)' }}>
-                  {countOf(quickReport.total_frames, 'photo')} imported
-                </span>
-                <Button
-                  variant="quiet"
-                  onClick={() => {
-                    setPostImportDismissed(true)
-                    handleClose()
-                  }}
-                  aria-label="Dismiss and close"
-                  className="fm-square"
-                >
-                  <Icon name="close" />
-                </Button>
-              </div>
-              <div className="fm-panel" style={{ padding: '10px 14px' }}>
-                <PhotoCheck report={quickReport} />
-              </div>
-            </div>
-          )}
-
-          {/* Actions */}
-          <div className="fm-import-actions flex gap-2 justify-end">
-            {isBrowserUploading ? (
-              <Button type="button" variant="ghost" onClick={cancelBrowserUpload}>
-                Cancel upload
-              </Button>
-            ) : !isBusy && (
-              <Button type="button" variant="ghost" onClick={handleClose}>
-                Cancel
-              </Button>
-            )}
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={
-                isBusy
-                || backendDown
-                || !name.trim()
-                || (mode === 'browser' ? browserFiles.length === 0 : !folderPath.trim())
-              }
-            >
-              {isBrowserUploading
-                ? 'Uploading…'
-                : isPending
-                  ? 'Creating…'
-                  : isImporting && !progressUnavailable
-                    ? 'Importing…'
-                    : mode === 'browser' ? 'Upload & Import' : 'Import'}
-            </Button>
-          </div>
-        </form>
+  const choosing = onServer ? (
+    <div>
+      <Field label="Folder in imports/ on the server" hint="Copy the photos into it first. Write its path as seen from imports/, such as 2026-05-02-field-a.">
+        {(control) => (
+          <input {...control} type="text" autoFocus autoComplete="off" spellCheck={false} value={path} onChange={(event) => setPath(event.target.value)} />
+        )}
+      </Field>
+      <Button variant="quiet" className="fm-flush" onClick={() => setOnServer(false)}>Photos on this computer</Button>
+    </div>
+  ) : (
+    <div className="fm-chosen" data-none={photos.length ? undefined : ''}>
+      <p>
+        {photos.length
+          ? <><strong>{folder || 'Chosen photos'}</strong> <span className="fm-muted">{countOf(photos.length, 'photo')}, {formatBytes(photos.reduce((sum, { file }) => sum + file.size, 0))}</span></>
+          : 'Drop a folder with the JPEG photos of one flight here, or choose it.'}
+      </p>
+      <div>
+        <Button ref={folderButton} variant="ghost" autoFocus onClick={() => fileInput.current?.click()}>
+          {photos.length ? 'Choose another folder' : 'Choose a folder'}
+        </Button>
+        <Button variant="quiet" onClick={() => setOnServer(true)}>Folder on the server</Button>
       </div>
     </div>
+  )
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={titleId}
+      className="fm-window fm-import-window"
+      onCancel={(event) => { if (busy) event.preventDefault() }}
+      // Pressed twice, Escape would close it all the same.
+      {...(busy && { closedby: 'none' })}
+      onClose={onClose}
+      onDragOver={(event) => { if (holdsFiles(event)) event.preventDefault() }}
+      onDrop={(event) => {
+        if (!holdsFiles(event)) return
+        event.preventDefault()
+        if (kind === 'drone' && step === 'choosing') void dropped(event.dataTransfer).then(take, () => take([]))
+      }}
+    >
+      <header>
+        <h2 key={heading} id={titleId} ref={title} tabIndex={-1}>{heading}</h2>
+        {!busy && <Button variant="quiet" className="fm-square" aria-label="Close" onClick={close}><Icon name="close" /></Button>}
+      </header>
+
+      {step === 'choosing' && (
+        <Choice
+          label="What to import" options={KINDS} value={kind} disabled={clipsBusy}
+          onChange={(next) => { setKind(next); if (next === 'tesla') setClipsOpened(true) }}
+        />
+      )}
+      {stopped && (
+        <p role="alert" className="fm-error">
+          The app has stopped. Start it again, then come back here. In a terminal: <code>python -m backend</code>
+        </p>
+      )}
+
+      {clipsOpened && (
+        <div hidden={kind !== 'tesla'}>
+          <TeslaImportForm name={name} projectId={projectId} stopped={stopped} onBusyChange={setClipsBusy} onClose={close}>
+            {kind === 'tesla' && fields}
+          </TeslaImportForm>
+        </div>
+      )}
+
+      {session && (step === 'done' || step === 'lost') && (
+        <>
+          {step === 'done' ? <Imported session={session} skipped={progress?.skipped} /> : <p>The photos that were read by then are in the new session.</p>}
+          <div className="fm-ask">
+            <Button variant="ghost" onClick={again}>Import more</Button>
+            <Button onClick={() => { openSession(session.id); close() }}>Open this session</Button>
+          </div>
+        </>
+      )}
+
+      {kind === 'drone' && step !== 'done' && step !== 'lost' && (
+        <form
+          className="fm-stack"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (missing || starting.current) return
+            starting.current = true
+            start.mutate()
+          }}
+        >
+          {/* This attribute lets one choose a folder. It is in every browser, but not in React's types. */}
+          <input
+            ref={fileInput} type="file" accept="image/jpeg,.jpg,.jpeg" multiple hidden {...{ webkitdirectory: '' }}
+            onChange={(event) => {
+              const files = picked(event.target.files!)
+              event.target.value = '' // so that the same folder can be chosen again
+              if (files.length) take(files)
+            }}
+          />
+          {photos.length > 0 && !onServer && (
+            <div className="fm-few">{evenly(photos, 14).map((photo) => <LocalPhoto key={photo.path} file={photo.file} />)}</div>
+          )}
+          {step === 'choosing' && (
+            <>
+              {choosing}
+              {leftOut && <Caution role="status">{leftOut}</Caution>}
+              {fields}
+              {failure && <p role="alert" className="fm-error">{failure}</p>}
+            </>
+          )}
+          {step === 'sending' && !onServer && sent && (
+            <>
+              <p>{formatBytes(sent.uploadedBytes)} of {formatBytes(sent.totalBytes)}. Keep this page open until all of it is there.</p>
+              <Progress label="Upload" value={(sent.uploadedBytes / Math.max(1, sent.totalBytes)) * 100} />
+            </>
+          )}
+          {step === 'reading' && (
+            <>
+              <p>{progress?.total ? `${progress.processed} of ${countOf(progress.total, 'photo')}. ` : ''}You can close this window. The import goes on.</p>
+              <Progress label="Import" value={progress?.total ? (progress.processed / progress.total) * 100 : undefined} />
+            </>
+          )}
+
+          <div className="fm-ask">
+            {step === 'choosing' && <p id={missingId} role="status">{missing}</p>}
+            {step === 'sending'
+              ? !onServer && <Button variant="ghost" onClick={() => upload.current?.abort()}>Cancel upload</Button>
+              : <Button variant="ghost" onClick={close}>{step === 'reading' ? 'Close' : 'Cancel'}</Button>}
+            {step === 'choosing' && (
+              <Button type="submit" disabled={!!missing || stopped} aria-describedby={missing ? missingId : undefined}>
+                {onServer ? 'Import' : 'Upload and import'}
+              </Button>
+            )}
+          </div>
+        </form>
+      )}
+    </dialog>
   )
 }

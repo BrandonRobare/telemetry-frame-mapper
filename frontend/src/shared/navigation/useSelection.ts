@@ -88,5 +88,7 @@ export function useSelection() {
   return {
     loading: projects === undefined || sessions === undefined || !!sessions?.length,
     failed: projectsFailed || sessionsFailed,
+    /** Nothing was ever imported here, and no project was made. */
+    empty: sessionId === null && projects?.length === 0 && sessions?.length === 0,
   }
 }

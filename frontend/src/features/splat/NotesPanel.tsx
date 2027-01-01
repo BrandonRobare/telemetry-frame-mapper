@@ -46,7 +46,7 @@ export default function NotesPanel({ runId, notes, measurements, read, geoTransf
       <span style={{ color: colour }}><Icon name={icon} /></span>
       {onShow
         ? <Button variant="quiet" aria-label={`Show ${entry.name} in the scene`} onClick={onShow}>{entry.name}</Button>
-        : <span className="fm-note-name">{entry.name}</span>}
+        : <span>{entry.name}</span>}
       {value && <span>{value}</span>}
       <Button
         variant="quiet" className="fm-square" aria-label={`Delete ${entry.noun} ${entry.name}`}
